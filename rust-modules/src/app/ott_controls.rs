@@ -1,6 +1,6 @@
 //! Shared admission and catalogue view for native remote playback commands.
 use super::*;
-use plx_media::player::{adapter::PlayerAdapter, PlaybackState};
+use ott_media::player::{adapter::PlayerAdapter, PlaybackState};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub(super) struct Channel {
@@ -100,7 +100,7 @@ pub(super) fn transport_ready(app: &App) -> bool {
     accepts_transport(
         super::super::playback_allowed(app) && matches!(app.route(), AppArg::Player),
         app.adapters.player.is_live(),
-        plx_media::player::state(&app.player.session),
+        ott_media::player::state(&app.player.session),
     )
 }
 
@@ -141,7 +141,7 @@ pub(super) fn volume_command(runtime: &mut Runtime, app: &mut App, inv: &Invocat
     let Some(level) = volume_level(&params, app.player.volume.desired().level()) else {
         return rejected("Use a finite volume level or step");
     };
-    let desired = plx_media::player::volume::DesiredVolume::new(i32::from(level), false).unwrap();
+    let desired = ott_media::player::volume::DesiredVolume::new(i32::from(level), false).unwrap();
     let dispatched = super::set_player_volume_with_runtime(runtime, app, desired);
     // This firmware has no reliable volume getter. Keep requested state distinct
     // from measured output, including when the native setter defers or refuses it.
@@ -168,27 +168,27 @@ pub(super) fn restartable(runtime: &Runtime, app: &App) -> bool {
         return true;
     }
     let session = &app.player.session;
-    let state = plx_media::player::state(session);
-    let external = plx_media::route::external_source(session);
-    let retryable = plx_media::route::can_retry_current_play(session);
+    let state = ott_media::player::state(session);
+    let external = ott_media::route::external_source(session);
+    let retryable = ott_media::route::can_retry_current_play(session);
     // A failed first resolve can retain a request without ever installing a
     // source. A failed plan may also carry its rating key but no server. Neither
     // case is an incoming selection competing with an older installed source.
     let failed_initial_resolve = state == PlaybackState::Error
         && retryable
         && external.is_none()
-        && !plx_media::route::has_url(session)
+        && !ott_media::route::has_url(session)
         && !app.adapters.player.is_live()
-        && plx_media::route::cur_sid(session) == plx_plex::plex::ServerId::UNSET
-        && plx_media::route::playback_request_identity(session).is_some_and(|(_, requested)| {
-            let installed = plx_media::route::cur_rk(session);
+        && ott_media::route::cur_sid(session) == ott_plex::plex::ServerId::UNSET
+        && ott_media::route::playback_request_identity(session).is_some_and(|(_, requested)| {
+            let installed = ott_media::route::cur_rk(session);
             installed.is_empty() || installed == requested
         });
     super::super::playback_allowed(app)
         && (runtime.play_target.is_none()
             || runtime.restore_play_generation == Some(runtime.play_generation))
         && (!super::super::retained_request_replaces_installed(app) || failed_initial_resolve)
-        && !plx_media::route::play_pending()
+        && !ott_media::route::play_pending()
         && state != PlaybackState::Idle
         && (external.is_some() || retryable)
 }
@@ -217,7 +217,7 @@ pub(super) fn restart_stream(runtime: &mut Runtime, app: &mut App) -> Result<Res
     let duration = playback::dur();
     let position = if duration > 0 {
         playback::intended_pos(&app.player.session)
-            .max(plx_media::route::unpresented_resume_ns(&app.player.session))
+            .max(ott_media::route::unpresented_resume_ns(&app.player.session))
             .max(0)
     } else {
         0
@@ -225,7 +225,7 @@ pub(super) fn restart_stream(runtime: &mut Runtime, app: &mut App) -> Result<Res
     let paused = lifecycle::viewer_paused();
     // Reload the actual route. The last selected catalogue row may have failed
     // to open, and is not proof of ownership of the stream currently playing.
-    let accepted = plx_media::player::engine::restart_current(
+    let accepted = ott_media::player::engine::restart_current(
         &mut app.player.session,
         &mut app.adapters.player,
         app.bridge.metadata_mut(),
@@ -352,10 +352,10 @@ mod tests {
     }
     #[test]
     fn explicit_pause_revokes_an_internal_holds_resume_even_if_already_paused() {
-        let _guard = plx_base::testlock::serial();
-        use plx_media::player::{claim_hold, transport};
+        let _guard = ott_base::testlock::serial();
+        use ott_media::player::{claim_hold, transport};
         let was_paused = transport::paused();
-        let mut adapter = PlayerAdapter::new(unsafe { plx_base::task::MainThread::assume() });
+        let mut adapter = PlayerAdapter::new(unsafe { ott_base::task::MainThread::assume() });
         transport::set_paused(true);
         claim_hold::hold_for_test(7, true);
         assert!(set_paused(&mut adapter, true));

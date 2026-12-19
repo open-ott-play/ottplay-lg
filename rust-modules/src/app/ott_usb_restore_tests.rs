@@ -48,7 +48,7 @@ fn take(r: &mut Runtime) {
 
 #[test]
 fn automatic_start_uses_saved_binding_without_navigation_or_saved_mutation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut r = fixture(true);
     let saved = serde_json::to_value(&r.saved).unwrap();
     let checkpoints = r.checkpoints.clone();
@@ -72,7 +72,7 @@ fn automatic_start_uses_saved_binding_without_navigation_or_saved_mutation() {
 
 #[test]
 fn path_only_legacy_profile_never_becomes_an_automatic_grant() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut r = fixture(false);
     let generation = r.generation;
     assert!(!r.usb_catalog_allowed());
@@ -84,7 +84,7 @@ fn path_only_legacy_profile_never_becomes_an_automatic_grant() {
 
 #[test]
 fn failed_restore_is_terminal_for_this_catalog_request() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app(); let mut r = fixture(true);
     let saved = serde_json::to_value(&r.saved).unwrap();
     begin(&mut r); take(&mut r); let generation = r.generation;
@@ -104,7 +104,7 @@ fn failed_restore_is_terminal_for_this_catalog_request() {
 
 #[test]
 fn failed_shared_worker_launch_does_not_rearm_automatic_restore() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut r = fixture(true); begin(&mut r); take(&mut r);
     r.usb_launch_failed();
     assert!(!r.local_inventory.usb.waiting);
@@ -117,7 +117,7 @@ fn failed_shared_worker_launch_does_not_rearm_automatic_restore() {
 
 #[test]
 fn newer_navigation_or_playback_epoch_retires_unlaunched_restore() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for change in 0..2 {
         let mut r = fixture(true); begin(&mut r);
         if change == 0 { r.navigation_epoch = r.navigation_epoch.wrapping_add(1); }
@@ -131,12 +131,12 @@ fn newer_navigation_or_playback_epoch_retires_unlaunched_restore() {
 
 #[test]
 fn native_ticket_change_retires_restore_even_without_application_epoch_change() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app(); let mut r = fixture(true); begin(&mut r);
     let epoch = r.playback_epoch;
     let ticket = r.local_inventory.usb.ticket.unwrap();
-    plx_media::route::cancel_play(&mut app.player.session);
-    assert!(!plx_media::route::play_request_is_current(ticket));
+    ott_media::route::cancel_play(&mut app.player.session);
+    assert!(!ott_media::route::play_request_is_current(ticket));
     assert_eq!(r.playback_epoch, epoch);
     assert!(r.take_usb_task().is_none());
     assert!(!r.local_inventory.usb.waiting);
@@ -144,7 +144,7 @@ fn native_ticket_change_retires_restore_even_without_application_epoch_change() 
 
 #[test]
 fn changed_saved_binding_discards_addressed_completion_before_any_install() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app(); let mut r = fixture(true); begin(&mut r); take(&mut r);
     let generation = r.generation;
     let folders = RememberedFolders::read(&r.saved.settings).unwrap();
@@ -161,7 +161,7 @@ fn changed_saved_binding_discards_addressed_completion_before_any_install() {
 
 #[test]
 fn a_nonactive_profile_cannot_reconnect_and_steal_selection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut r = fixture(true);
     let mut other = r.saved.profiles.profiles[0].clone(); other.id = "other-profile".into();
     r.saved.profiles.profiles.push(other.clone());

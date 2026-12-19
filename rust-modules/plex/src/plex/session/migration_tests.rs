@@ -1,6 +1,6 @@
 //! Canonical schema and the shipping client/coordinator path, using synthetic helper transport.
 use super::*;
-use plx_platform::storage::{client, state, wire::*};
+use ott_platform::storage::{client, state, wire::*};
 use persistence::CanonicalRead;
 
 fn fixture() -> Session {
@@ -290,7 +290,7 @@ struct MigrationFixture {
     pending: Option<String>,
     data: Option<String>,
     cleared: bool,
-    blocked: Option<plx_platform::storage::StoreError>,
+    blocked: Option<ott_platform::storage::StoreError>,
     verified: bool,
     wrong_readback: bool,
     commits: usize,
@@ -391,7 +391,7 @@ impl TempCanonicalState {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        plx_base::paths::redirect_persistent_state_root_for_test(Some(dir.clone()));
+        ott_base::paths::redirect_persistent_state_root_for_test(Some(dir.clone()));
         Self { dir }
     }
 }
@@ -399,14 +399,14 @@ impl TempCanonicalState {
 #[cfg(test)]
 impl Drop for TempCanonicalState {
     fn drop(&mut self) {
-        plx_base::paths::redirect_persistent_state_root_for_test(None);
+        ott_base::paths::redirect_persistent_state_root_for_test(None);
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 
 #[test]
 fn pending_ott_erasure_blocks_native_session_boot_and_cache_recovery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _state = TempCanonicalState::new("ott-erasure-boot");
     let session = fixture();
     assert!(matches!(persistence::write_session(&session, SaveAuthority::Routine),
@@ -414,7 +414,7 @@ fn pending_ott_erasure_blocks_native_session_boot_and_cache_recovery() {
     { let _io = io(); drop_cache_locked(); }
     assert_eq!(load().account_token, session.account_token, "fixture must be readable before reset");
 
-    plx_platform::storage::private::begin_erasure().unwrap();
+    ott_platform::storage::private::begin_erasure().unwrap();
     // Recreate a cold process cache after a crash between the durable barrier
     // and the canonical clear. The old account bytes deliberately still exist.
     { let _io = io(); drop_cache_locked(); }
@@ -428,7 +428,7 @@ fn pending_ott_erasure_blocks_native_session_boot_and_cache_recovery() {
     assert!(matches!(persistence::load(), CanonicalRead::Data { .. }),
         "a blocked reader must not rewrite the surviving canonical record");
 
-    plx_platform::storage::private::finish_erasure().unwrap();
+    ott_platform::storage::private::finish_erasure().unwrap();
     let next = Session { account_token: "newly-configured-account".into(), ..fixture() };
     assert!(matches!(persistence::write_session(&next, SaveAuthority::FreshReauthentication),
         persistence::CanonicalCommit::Durable { .. }));
@@ -439,12 +439,12 @@ fn pending_ott_erasure_blocks_native_session_boot_and_cache_recovery() {
 
 #[test]
 fn incomplete_ott_erasure_retains_only_public_preferences_for_cleanup() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _state = TempCanonicalState::new("ott-erasure-retained");
     let session = fixture().with_pref::<UiResolutionPref>(UiResolution::Hd720);
     assert!(matches!(persistence::write_session(&session, SaveAuthority::Routine),
         persistence::CanonicalCommit::Durable { .. }));
-    plx_platform::storage::private::begin_erasure().unwrap();
+    ott_platform::storage::private::begin_erasure().unwrap();
     let _io = io();
     assert!(matches!(read_live_locked(), ReadState::Blocked));
     assert_eq!(read_retained_for_erasure_locked().ui_resolution, UiResolution::Hd720,
@@ -456,11 +456,11 @@ fn incomplete_ott_erasure_retains_only_public_preferences_for_cleanup() {
 
 #[test]
 fn pending_ott_erasure_refuses_fresh_reauthentication_writes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _state = TempCanonicalState::new("ott-erasure-write");
     assert!(matches!(persistence::write_session(&fixture(), SaveAuthority::Routine),
         persistence::CanonicalCommit::Durable { .. }));
-    plx_platform::storage::private::begin_erasure().unwrap();
+    ott_platform::storage::private::begin_erasure().unwrap();
     { let _io = io(); drop_cache_locked(); }
     let before = std::fs::read(persistence::path()).unwrap();
     let next = Session { account_token: "new-account-before-reset-completes".into(), ..fixture() };
@@ -473,13 +473,13 @@ fn pending_ott_erasure_refuses_fresh_reauthentication_writes() {
 
 #[test]
 fn invalid_ott_erasure_marker_blocks_native_session_reads() {
-    use plx_platform::storage::{Record, RecordKey, RecordStore};
-    let _serial = plx_base::testlock::serial();
+    use ott_platform::storage::{Record, RecordKey, RecordStore};
+    let _serial = ott_base::testlock::serial();
     let _state = TempCanonicalState::new("ott-erasure-invalid");
     assert!(matches!(persistence::write_session(&fixture(), SaveAuthority::Routine),
         persistence::CanonicalCommit::Durable { .. }));
-    plx_platform::storage::private::begin_erasure().unwrap();
-    let store = plx_platform::storage::open(plx_platform::storage::private::root()).unwrap();
+    ott_platform::storage::private::begin_erasure().unwrap();
+    let store = ott_platform::storage::open(ott_platform::storage::private::root()).unwrap();
     store.commit(RecordKey::OttErasure, &Record::data(99, "unknown-reset-state".into())).unwrap();
     let _io = io();
     assert!(matches!(read_live_locked(), ReadState::Blocked),
@@ -489,7 +489,7 @@ fn invalid_ott_erasure_marker_blocks_native_session_reads() {
 
 #[test]
 fn live_load_and_update_use_the_canonical_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _state = TempCanonicalState::new("live-authority");
     let session = fixture();
     assert!(matches!(
@@ -531,15 +531,15 @@ fn canonical_cleared_blocked_and_existing_data_all_outrank_reappeared_legacy() {
             ..Default::default()
         },
         MigrationFixture {
-            blocked: Some(plx_platform::storage::StoreError::HelperUnavailable),
+            blocked: Some(ott_platform::storage::StoreError::HelperUnavailable),
             ..Default::default()
         },
         MigrationFixture {
-            blocked: Some(plx_platform::storage::StoreError::AuthLocked),
+            blocked: Some(ott_platform::storage::StoreError::AuthLocked),
             ..Default::default()
         },
         MigrationFixture {
-            blocked: Some(plx_platform::storage::StoreError::InvalidSchema),
+            blocked: Some(ott_platform::storage::StoreError::InvalidSchema),
             ..Default::default()
         },
         MigrationFixture {
@@ -737,7 +737,7 @@ struct Db8 {
     puts: usize,
     gets: usize,
 }
-impl plx_platform::storage::keymanager::Rpc for Db8 {
+impl ott_platform::storage::keymanager::Rpc for Db8 {
     fn call(&mut self, uri: &str, payload: &Value) -> Result<Value, ErrorCode> {
         match uri {
             "luna://com.palm.db/get" => {
@@ -768,7 +768,7 @@ impl plx_platform::storage::keymanager::Rpc for Db8 {
 
 #[test]
 fn production_client_coordinator_and_helper_backend_reconcile_committed_lost_reply() {
-    let mut backend = plx_platform::storage::backend::Backend::new(
+    let mut backend = ott_platform::storage::backend::Backend::new(
         Db8::default(),
         state::Flavor::Stable,
         "com.openottplay.player.native.storage".into(),
@@ -848,10 +848,10 @@ fn production_client_coordinator_and_helper_backend_reconcile_committed_lost_rep
 /// production coordinator and the real helper backend, without reviving any credential.
 #[test]
 fn helper_signout_retains_the_language_and_only_the_delete_all_reset_removes_it() {
-    let mut backend = plx_platform::storage::backend::Backend::new(
+    let mut backend = ott_platform::storage::backend::Backend::new(
         Db8::default(), state::Flavor::Stable, "com.openottplay.player.native.storage".into());
     let mut transport = |request: Request| Ok(backend.dispatch(request));
-    let session = Session { language: plx_platform::i18n::Preference::Be, ..fixture() }.with_ui_resolution(UiResolution::Hd720);
+    let session = Session { language: ott_platform::i18n::Preference::Be, ..fixture() }.with_ui_resolution(UiResolution::Hd720);
     assert!(matches!(
         persistence::commit_session_with(&session, false, SaveAuthority::FreshReauthentication, 4, &mut transport),
         persistence::CanonicalCommit::Durable { .. }));
@@ -859,7 +859,7 @@ fn helper_signout_retains_the_language_and_only_the_delete_all_reset_removes_it(
         persistence::CanonicalCommit::Durable { .. }));
     assert!(matches!(persistence::load_helper_with(&mut transport),
         CanonicalRead::Cleared {
-            kept: Retained { language: plx_platform::i18n::Preference::Be, ui_resolution: UiResolution::Hd720 }, ..
+            kept: Retained { language: ott_platform::i18n::Preference::Be, ui_resolution: UiResolution::Hd720 }, ..
         }),
         "sign-out must keep the install-wide language and Interface resolution readable");
     let client::Load::Present(cleared) = client::load_with(&mut transport).unwrap() else {
@@ -870,7 +870,7 @@ fn helper_signout_retains_the_language_and_only_the_delete_all_reset_removes_it(
         persistence::CanonicalCommit::Durable { .. }));
     assert!(matches!(persistence::load_helper_with(&mut transport),
         CanonicalRead::Cleared {
-            kept: Retained { language: plx_platform::i18n::Preference::System, ui_resolution: UiResolution::Hd720 }, ..
+            kept: Retained { language: ott_platform::i18n::Preference::System, ui_resolution: UiResolution::Hd720 }, ..
         }),
         "Delete all local data must reset the language (the cleared tenure accepts the removal of `language` alone)");
     let client::Load::Present(reset) = client::load_with(&mut transport).unwrap() else {
@@ -908,7 +908,7 @@ fn stored_preferences(transport: &mut dyn client::Transport) -> Value {
 /// reloaded the way the next boot reads it.
 #[test]
 fn a_preference_returned_to_its_default_is_not_resurrected_by_the_public_rewrite() {
-    let mut backend = plx_platform::storage::backend::Backend::new(
+    let mut backend = ott_platform::storage::backend::Backend::new(
         Db8::default(), state::Flavor::Stable, "com.openottplay.player.native.storage".into());
     let mut transport = |request: Request| Ok(backend.dispatch(request));
     let base = fixture();
@@ -953,10 +953,10 @@ fn a_preference_returned_to_its_default_is_not_resurrected_by_the_public_rewrite
 /// a session with no key.
 #[test]
 fn helper_signout_forgets_the_learned_server_keys_and_the_next_account_inherits_none() {
-    let mut backend = plx_platform::storage::backend::Backend::new(
+    let mut backend = ott_platform::storage::backend::Backend::new(
         Db8::default(), state::Flavor::Stable, "com.openottplay.player.native.storage".into());
     let mut transport = |request: Request| Ok(backend.dispatch(request));
-    let session = Session { language: plx_platform::i18n::Preference::Be, ..fixture() };
+    let session = Session { language: ott_platform::i18n::Preference::Be, ..fixture() };
     commit_fresh(&session, &mut transport);
 
     // A pin write: public-only, the auth half untouched.
@@ -964,7 +964,7 @@ fn helper_signout_forgets_the_learned_server_keys_and_the_next_account_inherits_
         prefs: Preferences {
             server_key_pins: vec![ServerKeyPin {
                 machine_id: "machine".into(),
-                pin: plx_base::spki::pin_from_spki_der(b"synthetic spki"),
+                pin: ott_base::spki::pin_from_spki_der(b"synthetic spki"),
                 extensions: Default::default(),
             }],
             ..session.prefs.clone()
@@ -1008,10 +1008,10 @@ fn helper_signout_forgets_the_learned_server_keys_and_the_next_account_inherits_
 /// again rather than handed its earlier answer.
 #[test]
 fn helper_signout_forgets_the_plaintext_answers_and_signing_back_in_asks_again() {
-    let mut backend = plx_platform::storage::backend::Backend::new(
+    let mut backend = ott_platform::storage::backend::Backend::new(
         Db8::default(), state::Flavor::Stable, "com.openottplay.player.native.storage".into());
     let mut transport = |request: Request| Ok(backend.dispatch(request));
-    let session = Session { language: plx_platform::i18n::Preference::Be, ..fixture() };
+    let session = Session { language: ott_platform::i18n::Preference::Be, ..fixture() };
     commit_fresh(&session, &mut transport);
 
     // An answer write: public-only, the auth half untouched.
@@ -1080,7 +1080,7 @@ fn pending_import_retries_only_its_recorded_envelope_and_never_another_legacy_fi
     );
     assert!(matches!(
         boot.state,
-        CanonicalRead::Blocked(plx_platform::storage::StoreError::AuthLocked)
+        CanonicalRead::Blocked(ott_platform::storage::StoreError::AuthLocked)
     ));
     assert_eq!(store.pending.as_ref(), Some(&envelope));
     assert_eq!(store.commits, 0);
@@ -1123,7 +1123,7 @@ fn check_v1_extension_bootstrap_roundtrip(keys: &[String]) {
     }
     let extensions = auth["extensions"].clone();
     let protected = serde_json::to_string_pretty(&auth).unwrap();
-    let mut backend = plx_platform::storage::backend::Backend::new(
+    let mut backend = ott_platform::storage::backend::Backend::new(
         Db8::default(),
         state::Flavor::Stable,
         "com.openottplay.player.native.storage".into(),
@@ -1223,7 +1223,7 @@ fn helper_migration_keeps_opened_session_typed_through_exact_readback() {
         "typed-helper-readback",
         &serde_json::to_value(&expected).unwrap(),
     );
-    let mut backend = plx_platform::storage::backend::Backend::new(
+    let mut backend = ott_platform::storage::backend::Backend::new(
         Db8::default(),
         state::Flavor::Stable,
         "com.openottplay.player.native.storage".into(),
@@ -1303,8 +1303,8 @@ mod published_06 {
         }
     }
 
-    fn helper(record: Option<Value>) -> plx_platform::storage::backend::Backend<Db8> {
-        plx_platform::storage::backend::Backend::new(
+    fn helper(record: Option<Value>) -> ott_platform::storage::backend::Backend<Db8> {
+        ott_platform::storage::backend::Backend::new(
             Db8 { record, ..Default::default() },
             state::Flavor::Stable,
             "com.openottplay.player.native.storage".into(),
@@ -1312,7 +1312,7 @@ mod published_06 {
     }
 
     fn boot(
-        backend: &mut plx_platform::storage::backend::Backend<Db8>,
+        backend: &mut ott_platform::storage::backend::Backend<Db8>,
         opener: &mut Opener,
         candidates: &[std::path::PathBuf],
     ) -> persistence::Bootstrap {
@@ -1421,7 +1421,7 @@ mod published_06 {
 
     #[test]
     fn a_066_host_store_session_record_reopens_on_host() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let state = TempCanonicalState::new("json-066");
         std::fs::write(
             state.dir.join("session.json"),
@@ -1441,7 +1441,7 @@ mod published_06 {
 
 #[test]
 fn fallback_written_file_migrates_into_recovered_missing_db8() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let file = test_support::TempSession::new("fallback-helper-migration");
     let expected = fixture();
     assert!(save_legacy_fallback_locked(&expected, false, false).is_some());
@@ -1454,7 +1454,7 @@ fn fallback_written_file_migrates_into_recovered_missing_db8() {
         serde_json::to_value(session_from_read(&read_legacy_locked())).unwrap(),
         serde_json::to_value(&expected).unwrap()
     );
-    let mut backend = plx_platform::storage::backend::Backend::new(
+    let mut backend = ott_platform::storage::backend::Backend::new(
         Db8::default(),
         state::Flavor::Stable,
         "com.openottplay.player.native.storage".into(),

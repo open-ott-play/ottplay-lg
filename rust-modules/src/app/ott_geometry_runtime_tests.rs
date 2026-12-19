@@ -3,8 +3,8 @@
 //! from the media test-support guard, not a fabricated opaque Source.
 use super::*;
 use crate::app::player_geometry;
-use plx_machine::machine::{InputEvent, Key, UiMode};
-use plx_media::{
+use ott_machine::machine::{InputEvent, Key, UiMode};
+use ott_media::{
     player::{
         self, ffi_host,
         video_geometry::{PictureMode, Transform, Zoom},
@@ -12,7 +12,7 @@ use plx_media::{
     },
     route,
 };
-use plx_screens::{
+use ott_screens::{
     player::overlay::{OverlayKind, Panel},
     registry::PlayerGeometryRequest,
 };
@@ -65,7 +65,7 @@ fn dispatch(app: &mut App, input: Vec<InputEvent<u32>>) {
 
 fn content(app: &mut App) {
     let frame = run::Frame {
-        ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+        ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: app.loop_t,
         dt: 0.016,
         underlay_moving: false,
@@ -110,7 +110,7 @@ fn open_more(app: &mut App) {
     );
 }
 
-fn menu(app: &mut App) -> &plx_appkit::more_menu::MoreMenuState {
+fn menu(app: &mut App) -> &ott_appkit::more_menu::MoreMenuState {
     let Panel::More(menu) = bridge::player_overlay_mut(&mut app.pages)
         .expect("live More")
         .panel()
@@ -224,7 +224,7 @@ fn reload(app: &mut App) -> media_viewport::Source {
 
 #[test]
 fn geometry_more_commits_once_in_both_modes_without_changing_transport() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let _reset = viewport::Reset::new();
@@ -283,7 +283,7 @@ fn geometry_more_commits_once_in_both_modes_without_changing_transport() {
 
 #[test]
 fn geometry_closed_owner_and_changed_source_cannot_apply_stale_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     let _reset = viewport::Reset::new();
     let _picture = media_viewport::picture_for_test();
@@ -314,7 +314,7 @@ fn geometry_closed_owner_and_changed_source_cannot_apply_stale_choice() {
 
 #[test]
 fn geometry_reapplies_same_identity_after_first_picture_but_not_new_logical_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     let _reset = viewport::Reset::new();
     let mut picture = media_viewport::picture_for_test();
@@ -356,7 +356,7 @@ fn geometry_reapplies_same_identity_after_first_picture_but_not_new_logical_sour
 
 #[test]
 fn geometry_failed_automatic_restore_is_bounded_but_explicit_retry_remains_available() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     let _reset = viewport::Reset::new();
     let _picture = media_viewport::picture_for_test();
@@ -388,7 +388,7 @@ fn geometry_failed_automatic_restore_is_bounded_but_explicit_retry_remains_avail
 
 #[test]
 fn geometry_standby_or_strict_policy_rejects_an_already_queued_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     for strict in [false, true] {
         let _reset = viewport::Reset::new();
@@ -398,7 +398,7 @@ fn geometry_standby_or_strict_policy_rejects_an_already_queued_choice() {
         choose(&mut app, 6);
         let request = pending(&mut app, 31);
         if strict {
-            let origin = plx_data::ott::favorites::Origin {
+            let origin = ott_data::ott::favorites::Origin {
                 provider: "local".into(),
                 profile: "Fixture".into(),
                 source_alias: "Fixture".into(),
@@ -441,7 +441,7 @@ fn exit_receipt(app: &App) -> player::machine::ExitReceipt {
 
 #[test]
 fn geometry_matching_exit_consumption_and_pending_fallback_clear_retained_intent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     for with_runtime in [true, false] {
         let _reset = viewport::Reset::new();
@@ -473,7 +473,7 @@ fn geometry_matching_exit_consumption_and_pending_fallback_clear_retained_intent
 
 #[test]
 fn geometry_old_exit_receipt_cannot_clear_a_later_logical_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     let _reset = viewport::Reset::new();
     let _picture = media_viewport::picture_for_test();
@@ -513,7 +513,7 @@ fn geometry_old_exit_receipt_cannot_clear_a_later_logical_choice() {
 
 #[test]
 fn geometry_waits_for_first_picture_of_same_item_and_revokes_after_picture_loss() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     let _reset = viewport::Reset::new();
     let mut picture = media_viewport::picture_for_test();
@@ -540,7 +540,7 @@ fn geometry_waits_for_first_picture_of_same_item_and_revokes_after_picture_loss(
 
 #[test]
 fn geometry_uncaptured_menu_cannot_adopt_a_different_logical_item() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     for identity_gap in [false, true] {
         let _reset = viewport::Reset::new();
@@ -570,7 +570,7 @@ fn geometry_uncaptured_menu_cannot_adopt_a_different_logical_item() {
 
 #[test]
 fn geometry_held_more_keeps_offer_but_cannot_apply_a_queued_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     let _reset = viewport::Reset::new();
     let _picture = media_viewport::picture_for_test();
@@ -604,8 +604,8 @@ fn geometry_held_more_keeps_offer_but_cannot_apply_a_queued_choice() {
 
 #[test]
 fn classic_more_pointer_back_cancels_pending_geometry_without_replaying_the_choice() {
-    use plx_machine::machine::{Delivery, ScreenEvent};
-    let _serial = plx_base::testlock::serial();
+    use ott_machine::machine::{Delivery, ScreenEvent};
+    let _serial = ott_base::testlock::serial();
     let _paused = Paused::capture();
     let _reset = viewport::Reset::new();
     let _picture = media_viewport::picture_for_test();
@@ -625,7 +625,7 @@ fn classic_more_pointer_back_cancels_pending_geometry_without_replaying_the_choi
     assert!(bridge::player_overlay_mut(&mut app.pages).unwrap().accepts_geometry_request(&request));
     // This is the actual pointer-only key registered by the Classic footer.
     app.pages.emit(MachineId::Input,
-        Fx::Deliver(request.reply.to, Delivery::Screen(ScreenEvent::Activate(plx_ui::page_stack::TITLE_KEY))));
+        Fx::Deliver(request.reply.to, Delivery::Screen(ScreenEvent::Activate(ott_ui::page_stack::TITLE_KEY))));
     settle(&mut app);
     assert!(bridge::player_overlay_kind(&app.pages).is_none(), "pending Back must retire and dismiss, not pop a page");
     // The old addressed request cannot apply after the pointer retired its owner.

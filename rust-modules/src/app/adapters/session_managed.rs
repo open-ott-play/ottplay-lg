@@ -1,12 +1,12 @@
 //! App-owned resource preparation for the existing SessionMachine commit pipeline.
 //! No serialized owner command can manufacture the retained ImportProof.
 use super::{Resources, SessionAdapter};
-use plx_session::auth::owner::{CommitAdmission, CommitPermit, CommitPlan, CommitReply,
+use ott_session::auth::owner::{CommitAdmission, CommitPermit, CommitPlan, CommitReply,
     CredentialPatch, ManagedActivation, ProfileScope, RegistryPlan};
-use plx_plex::plex::{self, grant::ImportProof, session::SourceRef};
+use ott_plex::plex::{self, grant::ImportProof, session::SourceRef};
 use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 use std::time::Duration;
-use plx_base::task::time::MainDeadline;
+use ott_base::task::time::MainDeadline;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ManagedStage { Prepared, EffectsStarted, RegistryApplied, Published, Refused, Retired }
@@ -30,7 +30,7 @@ pub(super) struct State {
     admission_refusal: Option<ManagedAdmissionRefusal>,
     publication: Option<(u64, ProfileScope)>,
     #[cfg(test)]
-    observation: Option<plx_base::task::time::ClockSample>,
+    observation: Option<ott_base::task::time::ClockSample>,
 }
 struct Record {
     activation: ManagedActivation,
@@ -49,8 +49,8 @@ struct Record {
 #[derive(Clone)]
 enum RegistryOwnership {
     Owned(plex::ImportedLease),
-    Borrowed { id: plex::ServerId, lifecycle: plx_session::auth::ClientLifecycle,
-        expected: plx_session::auth::owner::ServerLifecycle },
+    Borrowed { id: plex::ServerId, lifecycle: ott_session::auth::ClientLifecycle,
+        expected: ott_session::auth::owner::ServerLifecycle },
 }
 impl RegistryOwnership {
     fn id(&self) -> plex::ServerId {
@@ -235,7 +235,7 @@ impl SessionAdapter {
         record.stage = ManagedStage::EffectsStarted;
         record.registry = if existing.is_some() {
             plex::borrow_verified_import(&record.proof, &record.source.token).and_then(|id| {
-                let lifecycle = plx_session::auth::ClientLifecycle::capture(plex::client_for(id)?);
+                let lifecycle = ott_session::auth::ClientLifecycle::capture(plex::client_for(id)?);
                 Some(RegistryOwnership::Borrowed { id, expected: lifecycle.logical(id.raw()), lifecycle })
             })
         } else {
@@ -253,7 +253,7 @@ impl SessionAdapter {
         permit.reply(if admitted { CommitAdmission::RegistryOnly } else { CommitAdmission::StaleAuthority })
     }
     pub(crate) fn managed_published(&mut self, operation: u64, req: u32, epoch: u64, arrival: u64,
-        credentials: &CredentialPatch, disk: &plx_session::auth::owner::Identity, scope: ProfileScope) {
+        credentials: &CredentialPatch, disk: &ott_session::auth::owner::Identity, scope: ProfileScope) {
         let Some(record) = self.managed.record.as_ref() else { return };
         if record.settled || record.activation.operation != operation || record.correlation != Some((req, epoch, arrival))
             || record.stage != ManagedStage::RegistryApplied || record.activation.expected_disk != *disk
@@ -316,7 +316,7 @@ impl SessionAdapter {
             Some(RegistryOwnership::Borrowed { id: expected, lifecycle, expected: logical })
                 if lifecycle.is_current(*logical) => {
                 plex::borrow_verified_import(&proof, &record.source.token).filter(|id| id == expected).and_then(|id| {
-                    let lifecycle = plx_session::auth::ClientLifecycle::capture(plex::client_for(id)?);
+                    let lifecycle = ott_session::auth::ClientLifecycle::capture(plex::client_for(id)?);
                     Some(RegistryOwnership::Borrowed { id, expected: lifecycle.logical(id.raw()), lifecycle })
                 })
             }
@@ -343,7 +343,7 @@ impl SessionAdapter {
         if !self.managed_active_current(operation, &record.activation.credentials, &record.activation.expected_disk) { return None; }
         let registry = record.registry.as_ref()?.clone();
         let client = plex::client_for(registry.id())?;
-        let lifecycle = plx_session::auth::ClientLifecycle::capture(client);
+        let lifecycle = ott_session::auth::ClientLifecycle::capture(client);
         let expected = lifecycle.logical(registry.id().raw());
         let read = client.capture_bounded_read(expected.token_gen, &record.source.token)?;
         let captured = ManagedRead { registry, source: record.source.clone(), proof: record.proof.clone(),
@@ -351,7 +351,7 @@ impl SessionAdapter {
         captured.current().then_some(captured)
     }
     pub(crate) fn managed_active_current(&self, operation: u64, credentials: &CredentialPatch,
-        disk: &plx_session::auth::owner::Identity) -> bool {
+        disk: &ott_session::auth::owner::Identity) -> bool {
         self.managed.record.as_ref().is_some_and(|record|
             record.activation.operation == operation && record.stage == ManagedStage::Published
                 && record.activation.credentials.same_credentials(credentials)
@@ -377,8 +377,8 @@ pub(crate) struct ManagedRead {
     source: SourceRef,
     proof: ImportProof,
     cancelled: Arc<AtomicBool>,
-    lifecycle: plx_session::auth::ClientLifecycle,
-    expected: plx_session::auth::owner::ServerLifecycle,
+    lifecycle: ott_session::auth::ClientLifecycle,
+    expected: ott_session::auth::owner::ServerLifecycle,
     read: plex::BoundedRead,
 }
 impl ManagedRead {

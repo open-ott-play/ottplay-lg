@@ -37,20 +37,20 @@
 //! per-paragraph cull for free.
 //!
 //! **3. Nothing here animates from a clock.** The scroll is a [`Spring`], so `gfx::spring` reports
-//! it to [`plx_machine::idle`] and the present gate sees the paging motion without this module opting
+//! it to [`ott_machine::idle`] and the present gate sees the paging motion without this module opting
 //! in. That is deliberate rather than incidental — `Xfade` and `Spinner` both shipped FROZEN behind
 //! that gate because they integrate milliseconds, and a hand-rolled scroll offset here would have
 //! been the third. The discrete transitions ([`open`]/[`close`]/[`move_focus`]) still call
 //! `idle::invalidate` because a state change is not motion.
-use plx_data::person::Person;
-use plx_ui::consts::{SCR_H, SCR_W};
-use plx_ui::label::{Label, VAlign};
-use plx_ui::theme;
-use plx_ui::hstack::Item;
-use plx_ui::vstack::{AlertHead, Anchor, VStack};
-use plx_ui::widgets;
-use plx_ui::prose_scroll::{self, paging, ProseScroll};
-use plx_ui::{Painter, Rect};
+use ott_data::person::Person;
+use ott_ui::consts::{SCR_H, SCR_W};
+use ott_ui::label::{Label, VAlign};
+use ott_ui::theme;
+use ott_ui::hstack::Item;
+use ott_ui::vstack::{AlertHead, Anchor, VStack};
+use ott_ui::widgets;
+use ott_ui::prose_scroll::{self, paging, ProseScroll};
+use ott_ui::{Painter, Rect};
 use std::ffi::CString;
 use std::os::raw::c_uint;
 
@@ -61,7 +61,7 @@ use std::os::raw::c_uint;
 const PANEL_W: f32 = 1120.0;
 /// **676, and it was 700 until 2026-08-22** — the design's figure less the 24px this panel used to
 /// leave under its BACK hint, exactly as its two siblings were trimmed. See
-/// [`plx_ui::widgets::KeyHint::pad_below`] for the argument and [`content_rect`] for why the body
+/// [`ott_ui::widgets::KeyHint::pad_below`] for the argument and [`content_rect`] for why the body
 /// does not lose those 24 with it.
 const PANEL_H: f32 = 676.0;
 /// The one padding, on all four sides. Quoted with [`theme::ALERT_PANEL_RAD`] because the two constrain
@@ -96,19 +96,19 @@ pub const SHAPE: &str = "PersonBioScreen{page:usize,scroll:Spring{pos:f32,vel:f3
 
 /// **How far the sheet rises as it appears, in px** — `Popover::RISE`, the one number the whole
 /// panel family shares. The container owns the spring; this is only the distance it drives.
-const RISE: f32 = plx_ui::popover::Popover::RISE;
+const RISE: f32 = ott_ui::popover::Popover::RISE;
 
 /// The person page's biography, in full. Presented on that page's own `ModalStack`
 /// (`registry::ContentPanel::Bio`), dismissed by BACK; UP/DOWN page the prose.
 pub struct PersonBioScreen {
-    entry: plx_machine::machine::EntryId,
+    entry: ott_machine::machine::EntryId,
     /// The page cursor and the spring that chases it — the viewport both read-only prose panels
     /// share ([`prose_scroll`]).
     scroll: ProseScroll,
 }
 
 impl PersonBioScreen {
-    pub fn new(entry: plx_machine::machine::EntryId) -> Self {
+    pub fn new(entry: ott_machine::machine::EntryId) -> Self {
         Self {
             entry,
             scroll: ProseScroll::new(),
@@ -122,13 +122,13 @@ impl PersonBioScreen {
     /// [`Self::tick`] already re-clamps every frame — it has to, since the store can land a longer
     /// (or empty) biography while the panel is open — so a second clamp here would be a duplicate.
     /// It would also be an expensive one: knowing `pages` means measuring the wrapped prose, which
-    /// reaches `TextView` → `plx_gfx::text` → `TTF_SizeUTF8`.
+    /// reaches `TextView` → `ott_gfx::text` → `TTF_SizeUTF8`.
     ///
     /// **Doing that from a key handler does not fail as a skipped test. It fails as a LINK ERROR.**
     /// This screen's `step` is called by the host suite, `cargo test --lib` builds without
     /// `--features hostsim`, and nothing then supplies SDL_ttf or GL — so one `.min(pages)` on this
     /// line once stopped the whole suite from BUILDING, with an undefined `_TTF_SizeUTF8` naming
-    /// `plx_gfx::text` and nothing about this panel. It cost a bisect to find. Anything reachable
+    /// `ott_gfx::text` and nothing about this panel. It cost a bisect to find. Anything reachable
     /// from a key handler here has to stay clear of text measurement.
     ///
     /// So the index may run one past the end for a single frame and is pulled back before anything
@@ -157,13 +157,13 @@ impl PersonBioScreen {
         &mut self,
         person: &Person,
         appear: f32,
-        measure: &dyn plx_machine::machine::Measure,
-        field: Option<&plx_ui::underlay::UnderlayField>,
+        measure: &dyn ott_machine::machine::Measure,
+        field: Option<&ott_ui::underlay::UnderlayField>,
     ) {
         let slide = RISE * (1.0 - appear);
         let p = Painter::root().alpha(appear).translate(0.0, slide);
         let panel = panel_rect();
-        plx_ui::widgets::panel_ground(p, panel, theme::ALERT_PANEL_RAD, field, plx_ui::widgets::Ground::Sheet);
+        ott_ui::widgets::panel_ground(p, panel, theme::ALERT_PANEL_RAD, field, ott_ui::widgets::Ground::Sheet);
 
         let c = content_rect();
         draw_head(p, person, c, measure);
@@ -184,16 +184,16 @@ impl PersonBioScreen {
     }
 }
 
-impl<H: crate::registry::AppLike + crate::registry::PersonLike> plx_machine::machine::Machine<H> for PersonBioScreen {
-    type Ev = plx_ui::screen::ScreenEvent<H>;
+impl<H: crate::registry::AppLike + crate::registry::PersonLike> ott_machine::machine::Machine<H> for PersonBioScreen {
+    type Ev = ott_ui::screen::ScreenEvent<H>;
     fn step(
         &mut self,
         ev: &Self::Ev,
-        cx: &plx_machine::machine::Cx<'_, H>,
-        fx: &mut plx_machine::machine::Effects<'_, H>,
-    ) -> plx_machine::machine::Handled {
-        use plx_machine::machine::{Edge, Fx, Handled, InputKind, Key, NavOp};
-        use plx_ui::screen::ScreenEvent;
+        cx: &ott_machine::machine::Cx<'_, H>,
+        fx: &mut ott_machine::machine::Effects<'_, H>,
+    ) -> ott_machine::machine::Handled {
+        use ott_machine::machine::{Edge, Fx, Handled, InputKind, Key, NavOp};
+        use ott_ui::screen::ScreenEvent;
         match ev {
             ScreenEvent::Tick(t) => {
                 self.tick(t.dt(), H::person(cx).current());
@@ -211,7 +211,7 @@ impl<H: crate::registry::AppLike + crate::registry::PersonLike> plx_machine::mac
                 }
                 InputKind::Key { sym, edge: Edge::Down | Edge::Repeat, .. } => {
                     if self.step_page(sym as c_uint) {
-                        fx.invalidate(plx_machine::present::Provenance::Input);
+                        fx.invalidate(ott_machine::present::Provenance::Input);
                     }
                     Handled::Yes
                 }
@@ -238,46 +238,46 @@ impl<H: crate::registry::AppLike + crate::registry::PersonLike> plx_machine::mac
 /// the same `FocusEngine` entry points `ui/dispatch.rs` calls. The page cursor stays exactly what
 /// it always was: `Self::page`, moved by `step_page` from the screen's own `step`, sprung to by
 /// `tick` — the engine has no opinion about it, under either source.
-impl<H: crate::registry::AppLike + crate::registry::PersonLike> plx_ui::screen::Focusable<H> for PersonBioScreen {
-    fn groups(&self, _cx: &plx_machine::machine::Cx<'_, H>, _out: &mut Vec<plx_ui::screen::GroupSpec>) {}
-    fn group_of(&self, _key: &u32, _cx: &plx_machine::machine::Cx<'_, H>) -> Option<plx_machine::machine::GroupId> {
+impl<H: crate::registry::AppLike + crate::registry::PersonLike> ott_ui::screen::Focusable<H> for PersonBioScreen {
+    fn groups(&self, _cx: &ott_machine::machine::Cx<'_, H>, _out: &mut Vec<ott_ui::screen::GroupSpec>) {}
+    fn group_of(&self, _key: &u32, _cx: &ott_machine::machine::Cx<'_, H>) -> Option<ott_machine::machine::GroupId> {
         None
     }
     fn neighbour(
         &self,
-        _key: plx_machine::machine::FocusKey<u32>,
-        _dir: plx_ui::screen::Dir,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-    ) -> plx_ui::screen::Step<u32> {
-        plx_ui::screen::Step::Edge
+        _key: ott_machine::machine::FocusKey<u32>,
+        _dir: ott_ui::screen::Dir,
+        _cx: &ott_machine::machine::Cx<'_, H>,
+    ) -> ott_ui::screen::Step<u32> {
+        ott_ui::screen::Step::Edge
     }
     fn place(
         &self,
         _key: &u32,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-        _at: plx_ui::screen::At,
-    ) -> Option<plx_ui::screen::Placed> {
+        _cx: &ott_machine::machine::Cx<'_, H>,
+        _at: ott_ui::screen::At,
+    ) -> Option<ott_ui::screen::Placed> {
         None
     }
     fn reconcile(
         &self,
-        want: plx_machine::machine::FocusKey<u32>,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+        want: ott_machine::machine::FocusKey<u32>,
+        _cx: &ott_machine::machine::Cx<'_, H>,
+    ) -> ott_machine::machine::FocusKey<u32> {
         want
     }
     fn seat(
         &self,
-        _g: plx_machine::machine::GroupId,
-        _from: plx_ui::screen::Placed,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
-        plx_machine::machine::FocusKey { entry: self.entry, elem: 0 }
+        _g: ott_machine::machine::GroupId,
+        _from: ott_ui::screen::Placed,
+        _cx: &ott_machine::machine::Cx<'_, H>,
+    ) -> ott_machine::machine::FocusKey<u32> {
+        ott_machine::machine::FocusKey { entry: self.entry, elem: 0 }
     }
 }
 
-impl plx_machine::machine::LogicalState for PersonBioScreen {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for PersonBioScreen {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         self.scroll.write(c);
     }
     fn probe(&self, out: &mut String) {
@@ -285,17 +285,17 @@ impl plx_machine::machine::LogicalState for PersonBioScreen {
     }
 }
 
-impl<H: crate::registry::AppLike + crate::registry::PersonLike> plx_ui::screen::Screen<H> for PersonBioScreen {
+impl<H: crate::registry::AppLike + crate::registry::PersonLike> ott_ui::screen::Screen<H> for PersonBioScreen {
     fn name(&self) -> &'static str {
         "bio"
     }
-    fn state(&self) -> &dyn plx_machine::machine::LogicalState {
+    fn state(&self) -> &dyn ott_machine::machine::LogicalState {
         self
     }
-    fn crumb(&self, _cx: &plx_machine::machine::Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
+    fn crumb(&self, _cx: &ott_machine::machine::Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
         None
     }
-    fn prepare(&mut self, _b: &mut plx_ui::frame::Budget, _cx: &plx_machine::machine::Cx<'_, H>) {}
+    fn prepare(&mut self, _b: &mut ott_ui::frame::Budget, _cx: &ott_machine::machine::Cx<'_, H>) {}
     /// The page dim, at the PROSE role. Heavier than a menu's on purpose — see the module doc's
     /// point 1: this page draws the person's own name at `size::DISPLAY` directly behind this
     /// sheet's top corner, and the page around a panel of fine print should recede further than
@@ -303,30 +303,30 @@ impl<H: crate::registry::AppLike + crate::registry::PersonLike> plx_ui::screen::
     /// `theme::SCRIM_TEXT_A` as this role's weight.
     ///
     /// Nothing is lifted: the sheet replaces the middle of the frame and holds no control.
-    fn scrim(&self) -> plx_ui::screen::Scrim {
-        plx_ui::screen::Scrim::dim(theme::underlay::DIM_PROSE)
+    fn scrim(&self) -> ott_ui::screen::Scrim {
+        ott_ui::screen::Scrim::dim(theme::underlay::DIM_PROSE)
     }
-    fn draw(&mut self, f: &mut plx_ui::screen::DrawFrame<'_, '_, H>) {
+    fn draw(&mut self, f: &mut ott_ui::screen::DrawFrame<'_, '_, H>) {
         // **A surface is never part of a blur source.** The direct blur-source path (the chrome's
         // glass — the only glass there is) re-renders the host page into a small target; a
         // panel drawn into it would be blurred into the bar under its own frost.
-        if plx_gfx::gfx::blur_source_pass() {
+        if ott_gfx::gfx::blur_source_pass() {
             return;
         }
         let Some(person) = H::person(f.cx).current() else { return };
         let appear = f.page_alpha;
         let measure = f.measure;
         let field = f.underlay;
-        plx_ui::profile::phase("dt.bio", || self.paint(person, appear, measure, field));
+        ott_ui::profile::phase("dt.bio", || self.paint(person, appear, measure, field));
     }
-    fn render(&self) -> plx_ui::screen::RenderStrategy {
-        plx_ui::screen::RenderStrategy::Page
+    fn render(&self) -> ott_ui::screen::RenderStrategy {
+        ott_ui::screen::RenderStrategy::Page
     }
-    fn focus_source(&self) -> plx_ui::screen::FocusSource {
-        plx_ui::screen::FocusSource::Engine
+    fn focus_source(&self) -> ott_ui::screen::FocusSource {
+        ott_ui::screen::FocusSource::Engine
     }
-    fn hit_source(&self) -> plx_ui::screen::HitSource {
-        plx_ui::screen::HitSource::Engine
+    fn hit_source(&self) -> ott_ui::screen::HitSource {
+        ott_ui::screen::HitSource::Engine
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
@@ -446,8 +446,8 @@ fn head(top: f32) -> AlertHead {
     // site — going through `TtfMeasure` (spec §4.3's device/simulator impl) directly is exactly
     // the capability a draw-time caller would have handed in, and `cap_h` is a pure `f(sz)` font
     // metric no string or replay state can move.
-    use plx_machine::machine::Measure;
-    AlertHead::new(top, theme::alert::TITLE_LEAD, Some(plx_gfx::text::TtfMeasure.cap_h(theme::size::CAPTION)))
+    use ott_machine::machine::Measure;
+    AlertHead::new(top, theme::alert::TITLE_LEAD, Some(ott_gfx::text::TtfMeasure.cap_h(theme::size::CAPTION)))
 }
 
 /// The footer band's height — the keycap is the tallest thing in it, so the band is the cap.
@@ -481,8 +481,8 @@ fn page_state(person: &Person) -> (f32, usize) {
 pub fn meta_runs(roles: &str, born: &str, died: &str, birthplace: &str) -> Vec<String> {
     let mut runs = Vec::new();
     if !roles.trim().is_empty() { runs.push(roles.trim().to_owned()); }
-    if !born.trim().is_empty() { runs.push(plx_platform::i18n::msg::browse_person_born(born.trim())); }
-    if !died.trim().is_empty() { runs.push(plx_platform::i18n::msg::browse_person_died(died.trim())); }
+    if !born.trim().is_empty() { runs.push(ott_platform::i18n::msg::browse_person_born(born.trim())); }
+    if !died.trim().is_empty() { runs.push(ott_platform::i18n::msg::browse_person_died(died.trim())); }
     if !birthplace.trim().is_empty() { runs.push(birthplace.trim().to_owned()); }
     runs
 }
@@ -502,10 +502,10 @@ pub fn meta_runs(roles: &str, born: &str, died: &str, birthplace: &str) -> Vec<S
 pub fn library_line(films: usize, shows: usize) -> Option<String> {
     match (films, shows) {
         (0, 0) => None,
-        (films, 0) => Some(plx_platform::i18n::msg::browse_person_library_one(&plx_platform::i18n::msg::browse_person_films(films as i64))),
-        (0, shows) => Some(plx_platform::i18n::msg::browse_person_library_one(&plx_platform::i18n::msg::browse_person_shows(shows as i64))),
-        (films, shows) => Some(plx_platform::i18n::msg::browse_person_library_both(
-            &plx_platform::i18n::msg::browse_person_films(films as i64), &plx_platform::i18n::msg::browse_person_shows(shows as i64))),
+        (films, 0) => Some(ott_platform::i18n::msg::browse_person_library_one(&ott_platform::i18n::msg::browse_person_films(films as i64))),
+        (0, shows) => Some(ott_platform::i18n::msg::browse_person_library_one(&ott_platform::i18n::msg::browse_person_shows(shows as i64))),
+        (films, shows) => Some(ott_platform::i18n::msg::browse_person_library_both(
+            &ott_platform::i18n::msg::browse_person_films(films as i64), &ott_platform::i18n::msg::browse_person_shows(shows as i64))),
     }
 }
 
@@ -513,18 +513,18 @@ pub fn library_line(films: usize, shows: usize) -> Option<String> {
 
 /// Eyebrow, name, identity line — stacked from the content box's top edge on the alert family's
 /// head ladder ([`theme::alert`]), the same flow [`head_h`] measures.
-fn draw_head(p: Painter, person: &Person, c: Rect, measure: &dyn plx_machine::machine::Measure) {
+fn draw_head(p: Painter, person: &Person, c: Rect, measure: &dyn ott_machine::machine::Measure) {
     let head = head(c.y);
-    Label::new(plx_platform::i18n::msg::browse_person_eyebrow_c().as_ptr(), theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY))
+    Label::new(ott_platform::i18n::msg::browse_person_eyebrow_c().as_ptr(), theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY))
         .bold().h(theme::alert::TEXT_ALIGN).v(VAlign::CapTop).draw(p, Rect::new(c.x, head.eyebrow.y, c.w, 0.0));
 
     // The name is ELIDED to the content box, not wrapped: this is an identity, and a two-line name
     // would push the reading window down by a whole rung of the flow. `person::refresh_runs` budgets
     // the same name to the header's own column for the same reason.
-    if let Ok(cs) = CString::new(plx_gfx::text::elide_by(&person.name, c.w, false, |t| {
+    if let Ok(cs) = CString::new(ott_gfx::text::elide_by(&person.name, c.w, false, |t| {
         measure.width_str(t, theme::size::TITLE, true)
     })) {
-        Label::new(cs.as_ptr(), theme::size::TITLE, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY))
+        Label::new(cs.as_ptr(), theme::size::TITLE, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY))
             .h(theme::alert::TEXT_ALIGN)
             .bold()
             .v(VAlign::CapTop)
@@ -534,20 +534,20 @@ fn draw_head(p: Painter, person: &Person, c: Rect, measure: &dyn plx_machine::ma
 
     let runs = meta_runs(
         &person.roles.join(", "),
-        &plx_ui::fmt::pretty_date(&person.born, 0),
-        &plx_ui::fmt::pretty_date(&person.died, 0),
+        &ott_ui::fmt::pretty_date(&person.born, 0),
+        &ott_ui::fmt::pretty_date(&person.died, 0),
         &person.birthplace,
     );
     if !runs.is_empty() {
         let parts: Vec<&str> = runs.iter().map(|s| s.as_str()).collect();
-        let (cap_top, _) = plx_ui::typography::text_cap_band(theme::size::CAPTION, 0);
+        let (cap_top, _) = ott_ui::typography::text_cap_band(theme::size::CAPTION, 0);
         widgets::dotted_run(
             p,
             &parts,
             c.x,
             y - cap_top,
             theme::size::CAPTION,
-            plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
+            ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
             META_SEP_PAD,
         );
     }
@@ -563,19 +563,19 @@ fn draw_bio(p: Painter, person: &Person, view: Rect, scroll: f32, max_scroll: f3
 
 /// The footer: what the library holds on the left, how to leave on the right, both on one centre
 /// line so the keycap and the prose share a band.
-fn draw_foot(p: Painter, person: &Person, c: Rect, measure: &dyn plx_machine::machine::Measure) {
+fn draw_foot(p: Painter, person: &Person, c: Rect, measure: &dyn ott_machine::machine::Measure) {
     let cy = c.y + c.h - foot_h() * 0.5;
     let sz = theme::size::CAPTION;
     if let Some(line) = library_line(person.total(0), person.total(1)) {
-        if let Ok(cs) = CString::new(plx_gfx::text::elide_by(&line, c.w * 0.5, false, |t| {
+        if let Ok(cs) = CString::new(ott_gfx::text::elide_by(&line, c.w * 0.5, false, |t| {
             measure.width_str(t, sz, false)
         })) {
             p.text(
                 cs.as_ptr(),
                 c.x,
-                plx_ui::typography::text_vcenter_y(sz, 0, cy),
+                ott_ui::typography::text_vcenter_y(sz, 0, cy),
                 sz,
-                plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+                ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
                 0,
                 0,
             );
@@ -583,7 +583,7 @@ fn draw_foot(p: Painter, person: &Person, c: Rect, measure: &dyn plx_machine::ma
     }
     // …and the hint, right-anchored: the widget measures itself, so the whole run ends on the
     // content box's right edge — the same edge the rail and the hairlines end on.
-    let hint = widgets::KeyHint::translated(plx_platform::i18n::msg::widgets_hint_return("\u{fffc}"), HINT_KEY);
+    let hint = widgets::KeyHint::translated(ott_platform::i18n::msg::widgets_hint_return("\u{fffc}"), HINT_KEY);
     hint.draw(p, c.x + c.w - hint.width(measure), cy, measure);
 }
 
@@ -591,8 +591,8 @@ fn draw_foot(p: Painter, person: &Person, c: Rect, measure: &dyn plx_machine::ma
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_ui::prose_scroll::scroll_at;
-    use plx_ui::consts::{SDLK_DOWN, SDLK_UP};
+    use ott_ui::prose_scroll::scroll_at;
+    use ott_ui::consts::{SDLK_DOWN, SDLK_UP};
 
     /// **The paging arithmetic, at every boundary that has an off-by-one in it.** The rail is drawn
     /// straight from these two numbers, so a wrong `pages` is a fill of the wrong height sitting in
@@ -646,7 +646,7 @@ mod tests {
     /// track across the pages, and that the LAST page's fill ends on the track's end.
     #[test]
     fn the_rail_fill_walks_its_track_and_ends_flush() {
-        use plx_ui::widgets::rail_geom;
+        use ott_ui::widgets::rail_geom;
         // a single page is not railed at all, but the geometry still answers sanely
         assert_eq!(rail_geom(1, 1), (0.0, 1.0));
 
@@ -783,13 +783,13 @@ mod tests {
     // is the sibling dependency the layer gate exists to refuse.
 
     use crate::registry::{AppFx, AppMsg};
-    use plx_machine::machine::{
+    use ott_machine::machine::{
         Canon, Chrome, Cx, Edge, Effects, EntryId, FocusRead, Fx, Handled, Host, InputEvent,
         InputKind, InputOwner, Key, LogicalState, Machine, NavOp, PressRead, ScreenId,
         Source, Stamped, Tick,
     };
-    use plx_machine::present::Present;
-    use plx_ui::screen::{ScreenArg, ScreenEvent};
+    use ott_machine::present::Present;
+    use ott_ui::screen::{ScreenArg, ScreenEvent};
 
     #[derive(Clone, PartialEq, Eq)]
     struct TestArg;
@@ -827,19 +827,19 @@ mod tests {
         type Fx = AppFx;
         type Msg = AppMsg;
         type Elem = u32;
-        type Views<'a> = plx_data::person::PersonView<'a>;
+        type Views<'a> = ott_data::person::PersonView<'a>;
         type Init = TestInit;
         type Memory = TestInit;
     }
     impl crate::registry::PersonLike for TestHost {
-        fn person<'a>(cx: &Cx<'a, Self>) -> plx_data::person::PersonView<'a> { cx.views }
+        fn person<'a>(cx: &Cx<'a, Self>) -> ott_data::person::PersonView<'a> { cx.views }
     }
 
     const ENTRY: EntryId = EntryId(7);
 
-    fn cx(measure: &plx_ui::fixture::FixtureMeasure) -> Cx<'_, TestHost> {
+    fn cx(measure: &ott_ui::fixture::FixtureMeasure) -> Cx<'_, TestHost> {
         Cx {
-            views: plx_data::person::PersonView::default(),
+            views: ott_data::person::PersonView::default(),
             tick: Tick::default(),
             measure,
             press: PressRead::default(),
@@ -850,10 +850,10 @@ mod tests {
 
     /// What one input does to a fresh panel: the effects it emitted, and whether it was consumed.
     fn press(kind: InputKind<u32>) -> (Vec<Stamped<TestHost>>, Handled) {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let cx = cx(&measure);
         let (mut out, mut present) = (Vec::new(), Present::new());
-        let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Nav, &mut present);
+        let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Nav, &mut present);
         let mut panel = PersonBioScreen::new(ENTRY);
         let handled = panel.step(
             &ScreenEvent::Input(InputEvent {
@@ -949,11 +949,11 @@ mod tests {
     /// dispatcher itself (a sibling dependency the layer gate forbids this module from taking).
     #[test]
     fn engine_paths_are_inert_on_a_panel_with_no_focusable_element() {
-        use plx_ui::focus::{FocusEngine, Outcome};
-        use plx_machine::machine::GroupId;
-        use plx_ui::screen::FocusTarget;
+        use ott_ui::focus::{FocusEngine, Outcome};
+        use ott_machine::machine::GroupId;
+        use ott_ui::screen::FocusTarget;
 
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let cx = cx(&measure);
         let panel = PersonBioScreen::new(ENTRY);
         let owner = InputOwner::Entry(ENTRY);
@@ -975,13 +975,13 @@ mod tests {
         // The page cursor itself is unaffected — it only ever moves from `step_page`/`tick`.
         assert_eq!(panel.scroll.page, 1);
 
-        use plx_ui::screen::Screen;
+        use ott_ui::screen::Screen;
         assert_eq!(
             (
                 Screen::<TestHost>::focus_source(&panel),
                 Screen::<TestHost>::hit_source(&panel),
             ),
-            (plx_ui::screen::FocusSource::Engine, plx_ui::screen::HitSource::Engine),
+            (ott_ui::screen::FocusSource::Engine, ott_ui::screen::HitSource::Engine),
             "the conversion this test guards"
         );
     }

@@ -25,7 +25,7 @@
 //! "how long since" sum reads a long time ago on every run instead of whatever the boot took.
 //! `app.t0` and `app.prev` are set to it, so the first iteration's `dt` is 0 like every held one.
 //!
-//! **One iteration**, in the order `landgate` and `plx_gfx::dump` require: the landing takes (the
+//! **One iteration**, in the order `landgate` and `ott_gfx::dump` require: the landing takes (the
 //! loop's own, which never sleep in dump mode: see "Landings"), then [`pre_draw`] (the FULL text
 //! prewarm drain, then the debt sample), then the draw, then [`after_draw`], which decides.
 //!
@@ -49,7 +49,7 @@
 //! first (measured: a cast headshot that appears 40 frames late behind a held page image); the dump
 //! shows the settled picture of every frame.
 //!
-//! **A pushed page is filmed LIVE under the dip, never as a held image** (`plx_gfx::dump`'s one page
+//! **A pushed page is filmed LIVE under the dip, never as a held image** (`ott_gfx::dump`'s one page
 //! rule). The product paints a `PageDip` page as a captured image for the whole transition, and
 //! keeps that image up past the dip while the destination's layout moves; a dump with that image
 //! could only film a cut (the destination's springs start at its mount and run unseen under an image
@@ -57,7 +57,7 @@
 //! dump `PageImage::plan` re-captures the page on EVERY frame of the dip (`step_filmed`) and the
 //! page is simply live when the dip ends. The capture is a live draw, so its placeholders are the
 //! frame's debt like any other draw's ([`Sample::page_image`] is a recorded fact that stays false in
-//! a dump): a capture frame with debt holds, and [`plx_gfx::dump::held_repeat`] makes `plan` return
+//! a dump): a capture frame with debt holds, and [`ott_gfx::dump::held_repeat`] makes `plan` return
 //! the SAME paint on every repeat, so the page is re-captured until it is clean and only then
 //! written. A push therefore films as 70 ms out over the live source page, two consecutive alpha-0
 //! frames (the out ramp clamps to 0, then `DipPhase::Hold`, the same two the product shows), then
@@ -66,7 +66,7 @@
 //!
 //! **Why a hold cannot change a written frame, and the gate that checks it.** Settling is the
 //! guarantee; the rest keeps the fixed point the one the product reaches. Per-iteration steppers were
-//! made to count virtual frames: the ground probes are synchronous per call (`plx_gfx::dump`), the
+//! made to count virtual frames: the ground probes are synchronous per call (`ott_gfx::dump`), the
 //! page image and dip step once per virtual frame (above), card art admission never declines for
 //! motion (`card_motion::declines_request`), the upload budget admits on its quotas alone
 //! (`frame::Budget::take`), the poster store has no eviction cooldown and records a failed fetch
@@ -89,7 +89,7 @@
 //! render from a Mac is a non-canonical preview.
 //!
 //! **Landings.** The loop's landing takes (`landgate::Gate::take_owed` and `take_all_owed`) never
-//! sleep in a dump: a sleep on the frame thread is what `plx_base::task::assert_may_block` refuses,
+//! sleep in a dump: a sleep on the frame thread is what `ott_base::task::assert_may_block` refuses,
 //! and a page whose read took longer than a frame held the loop on one sleeping take, so the
 //! 2 s hang watchdog aborted the dump and the page's loading frames were never drawn. The driver arms
 //! the PACED form (`Gate::arm_dump_paced`) instead. A take whose answer is still out returns nothing
@@ -172,8 +172,8 @@ use std::os::raw::c_int;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use plx_machine::machine::{Key, Tick};
-use plx_ui::placeholder::{self, Entry, Frame, Reason};
+use ott_machine::machine::{Key, Tick};
+use ott_ui::placeholder::{self, Entry, Frame, Reason};
 
 use crate::app::App;
 
@@ -543,7 +543,7 @@ thread_local! {
     static IDLE_DT: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
 }
 
-/// The `dt` the idle gate's rest test ([`plx_machine::idle::frame_begin_judging_rest_with`]) uses this iteration.
+/// The `dt` the idle gate's rest test ([`ott_machine::idle::frame_begin_judging_rest_with`]) uses this iteration.
 ///
 /// A spring is "at rest" when its position is near its target AND `velocity * dt` is under the
 /// rest threshold (`idle::settled`), so a held repeat at `dt == 0` reads every spring that is
@@ -555,7 +555,7 @@ thread_local! {
 /// stand still (`fr.dt == 0`), only the verdict on them is repeated, so it is the same on every
 /// iteration of a virtual frame. Outside a dump this is not called.
 pub(crate) fn idle_dt(dt: f32) -> f32 {
-    if plx_gfx::dump::held_repeat() {
+    if ott_gfx::dump::held_repeat() {
         IDLE_DT.with(std::cell::Cell::get)
     } else {
         IDLE_DT.with(|c| c.set(dt));
@@ -578,7 +578,7 @@ struct Dump {
     sum: Summary,
     pre: Sample,
     /// The stores whose answer this iteration's takes held back for the lag: their claims are not
-    /// debt ([`Gate::take_lagged`](plx_machine::landgate::Gate::take_lagged)).
+    /// debt ([`Gate::take_lagged`](ott_machine::landgate::Gate::take_lagged)).
     lagged: Vec<String>,
     done: bool,
     /// Index into `cfg.keys` of the next key to press.
@@ -609,7 +609,7 @@ impl Dump {
                 std::fs::OpenOptions::new().write(true).open(p).expect("framedump: cannot open PLXNATIVE_DUMP_OUT"),
             )
         });
-        plx_gfx::dump::arm();
+        ott_gfx::dump::arm();
         install_panic_hook();
         placeholder::arm();
         // The takes never sleep: a take whose answer is out holds the iteration, and the hold
@@ -618,7 +618,7 @@ impl Dump {
         app.t0 = ORIGIN_MS;
         app.prev = ORIGIN_MS;
         ACTIVE.store(true, Ordering::Relaxed);
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "framedump: armed, {} frames after {} preroll, out={:?}, no_hold={}, allow_absent={}, land_lag={} frames",
             cfg.frames, cfg.preroll, cfg.out, cfg.no_hold, cfg.allow_absent, cfg.land_lag
         ));
@@ -657,12 +657,12 @@ impl Dump {
     /// End the process now, writing what is known. Never returns.
     fn fail(&mut self, why: String) -> ! {
         let msg = format!("framedump: FAILED at virtual frame {} (written {}): {why}", self.v, self.written);
-        plx_base::eventlog::log(&msg);
+        ott_base::eventlog::log(&msg);
         eprintln!("{msg}");
         self.sum.failed = Some(why);
         self.finish_summary(Vec::new());
         // `exit_now`, not `exit`: see the module doc.
-        plx_base::process::exit_now(3)
+        ott_base::process::exit_now(3)
     }
 }
 
@@ -711,7 +711,7 @@ pub(crate) fn iteration_begin(app: &mut App) {
             d.fail(why);
         }
         // A repeat of the same virtual frame: the per-iteration steppers stand still (`held_repeat`).
-        plx_gfx::dump::set_held_repeat(d.holds_run > 0);
+        ott_gfx::dump::set_held_repeat(d.holds_run > 0);
         crate::app::clock::set_replay(ORIGIN_MS + virtual_ms(d.v));
         // The landing clock: a landing is due on a virtual frame, never on a count of iterations.
         app.bridge.landgate().dump_frame(d.v);
@@ -726,8 +726,8 @@ pub(crate) fn iteration_begin(app: &mut App) {
             while d.keys_next < d.cfg.keys.len() && d.cfg.keys[d.keys_next].0 <= d.v {
                 let (_, key, up_after) = d.cfg.keys[d.keys_next];
                 d.keys_next += 1;
-                plx_base::eventlog::log(&format!("framedump: key {key:?} at virtual frame {}", d.v));
-                app.inputs.push(crate::app::bridge::script_edge(key, plx_machine::machine::Edge::Down, at));
+                ott_base::eventlog::log(&format!("framedump: key {key:?} at virtual frame {}", d.v));
+                app.inputs.push(crate::app::bridge::script_edge(key, ott_machine::machine::Edge::Down, at));
                 let due = d.v + up_after;
                 let at_idx = d.ups.partition_point(|&(t, _)| t <= due);
                 d.ups.insert(at_idx, (due, key));
@@ -735,7 +735,7 @@ pub(crate) fn iteration_begin(app: &mut App) {
             while let Some(&(due, key)) = d.ups.first() {
                 if due > d.v { break; }
                 d.ups.remove(0);
-                app.inputs.push(crate::app::bridge::script_edge(key, plx_machine::machine::Edge::Up, at));
+                app.inputs.push(crate::app::bridge::script_edge(key, ott_machine::machine::Edge::Up, at));
             }
         }
         placeholder::reset();
@@ -749,17 +749,17 @@ pub(crate) fn pre_draw(app: &App) {
     DUMP.with(|cell| {
         let mut g = cell.borrow_mut();
         let Some(d) = g.as_mut() else { return };
-        // The budget is ignored in dump mode (`plx_gfx::dump`); a constant clock cannot spend one.
-        plx_gfx::text::drain_prewarm(u64::MAX, || 0);
-        plx_gfx::text::drain_background_prewarm(u64::MAX, || 0);
-        plx_ui::panel_motion::PanelMotion::drain_queued_text(|| 0);
+        // The budget is ignored in dump mode (`ott_gfx::dump`); a constant clock cannot spend one.
+        ott_gfx::text::drain_prewarm(u64::MAX, || 0);
+        ott_gfx::text::drain_background_prewarm(u64::MAX, || 0);
+        ott_ui::panel_motion::PanelMotion::drain_queued_text(|| 0);
         // The takes ran before this: which of them held an answer back for the lag, and which are
         // still waiting on a worker.
         d.lagged = app.bridge.landgate().take_lagged();
         d.pre = Sample {
             placeholders: 0,
-            tex_pending: plx_ui::tex::has_pending(),
-            source_busy: !plx_ui::tex::source_idle(),
+            tex_pending: ott_ui::tex::has_pending(),
+            source_busy: !ott_ui::tex::source_idle(),
             page_image: false,
             claims: open_claims_but(app, &d.lagged),
             carried: false,
@@ -781,8 +781,8 @@ pub(crate) fn after_draw(app: &App, vx: c_int, vy: c_int, vw: c_int, vh: c_int) 
         let frame = placeholder::take();
         let after = Sample {
             placeholders: 0,
-            tex_pending: plx_ui::tex::has_pending(),
-            source_busy: !plx_ui::tex::source_idle(),
+            tex_pending: ott_ui::tex::has_pending(),
+            source_busy: !ott_ui::tex::source_idle(),
             page_image: app.pages.held_page_image().is_some(),
             claims: open_claims_but(app, &d.lagged),
             carried: app.pages.work_carried(),
@@ -890,7 +890,7 @@ pub(crate) fn after_draw(app: &App, vx: c_int, vy: c_int, vw: c_int, vh: c_int) 
                 d.fail(format!("plain (unconverted) landing takes under dump mode: {unconverted:?}"));
             }
             d.finish_summary(unconverted);
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "framedump: done, {} frames, {} holds over {} iterations in {} ms",
                 d.written, d.sum.holds, d.sum.iterations, d.sum.wall_ms
             ));

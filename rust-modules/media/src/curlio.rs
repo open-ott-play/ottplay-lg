@@ -1,6 +1,6 @@
 //! **The HTTPS media plane: a byte range of a remote file, pulled on demand.**
 //!
-//! [`plx_net::stream`] is a raw TCP socket that speaks cleartext to a host name or address of either
+//! [`ott_net::stream`] is a raw TCP socket that speaks cleartext to a host name or address of either
 //! family. It is the right transport for a plaintext PMS, but it cannot carry an HTTPS origin.
 //! LG's QA reviewers will not have a Plex Media Server on their LAN — they sign in with an account
 //! we supply and stream from a server on the public internet, over https, at a `plex.direct`
@@ -15,7 +15,7 @@
 //! enum and dispatches, and **never learns curl-multi mechanics**. Every `curl_multi_*` call, the
 //! wake pipe, the header parse and the Range validation live behind this door.
 //!
-//! It is not a general HTTP client. [`plx_net::net`] is that, for the account/login calls, and it is
+//! It is not a general HTTP client. [`ott_net::net`] is that, for the account/login calls, and it is
 //! *blocking by design* — `curl_easy_perform` runs a whole request to completion. A media stream
 //! is the opposite shape: it must deliver bytes as they arrive, be seekable by byte offset, and be
 //! **interruptible at teardown**, which is what forces the multi interface here.
@@ -23,7 +23,7 @@
 //! # The libcurl contract is FROZEN to the OLDEST supported television
 //!
 //! This module's [`dynlib!`] table is a SECOND table, separate from `net.rs`'s, and that is the
-//! whole point: [`plx_base::dynlib::load_into`] is **all-or-nothing**, so one missing symbol empties
+//! whole point: [`ott_base::dynlib::load_into`] is **all-or-nothing**, so one missing symbol empties
 //! the table it is in. If the multi symbols shared net's table, a television without them would
 //! lose **plex.tv sign-in** — the app would not merely fail to play, it would fail to log in. Two
 //! tables means a set that cannot stream over https can still sign in and browse.
@@ -141,10 +141,10 @@ use std::os::raw::{c_char, c_int, c_long, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once};
 
-use plx_base::checkpoint::{self, Checkpoint, NoCheckpoint, Pacer};
-use plx_net::net::origin::{Origin, Scheme};
-use plx_net::stream::redirect::{is_redirect, resolve_location, same_origin, Target, MAX_HOPS};
-use plx_net::stream::LOCATION_CAP;
+use ott_base::checkpoint::{self, Checkpoint, NoCheckpoint, Pacer};
+use ott_net::net::origin::{Origin, Scheme};
+use ott_net::stream::redirect::{is_redirect, resolve_location, same_origin, Target, MAX_HOPS};
+use ott_net::stream::LOCATION_CAP;
 
 pub type CURL = c_void;
 pub type CURLM = c_void;
@@ -155,7 +155,7 @@ pub type CURLM = c_void;
 // tables against the same library. The macOS name is last for the same reason it is there: the
 // host simulator and `PlxNative.app` run this code, and the host suite below drives real libcurl
 // over plain loopback HTTP.
-plx_base::dynlib! {
+ott_base::dynlib! {
     /// The seven multi-interface symbols, frozen to webOS's oldest libcurl (7.53.1). See this
     /// module's doc before adding an eighth — `curl_multi_poll`/`curl_multi_wakeup` are absent on
     /// the dev television and present on the Mac.
@@ -198,7 +198,7 @@ const CURLE_OPERATION_TIMEDOUT: c_int = 28;
 /// the same thing they always did.
 const CURLE_UNSUPPORTED_PROTOCOL: c_int = 1;
 const CURLE_TOO_MANY_REDIRECTS: c_int = 47;
-use plx_net::net::keypin::TLS_VERIFY_FAILED;
+use ott_net::net::keypin::TLS_VERIFY_FAILED;
 
 // curl.h option ids. STRINGPOINT/OBJECTPOINT/CBPOINT/SLISTPOINT = 10000, FUNCTIONPOINT = 20000,
 // LONG = 0 — read off `curl/curl.h` rather than remembered.
@@ -262,7 +262,7 @@ const REDIRECT_BODY_WAIT: std::time::Duration = std::time::Duration::from_millis
 /// retain the public three-way contract (>0 bytes, 0 EOF, -1 failure/teardown).
 pub const READ_DEADLINE: c_int = -2;
 /// Internal result of a read whose caller's [`Checkpoint`] answered
-/// [`Flow::Stop`](plx_base::checkpoint::Flow::Stop): neither a transport failure nor teardown. The
+/// [`Flow::Stop`](ott_base::checkpoint::Flow::Stop): neither a transport failure nor teardown. The
 /// transfer is left attached and unlatched, for the caller to retire.
 pub const READ_STOPPED: c_int = -3;
 
@@ -431,7 +431,7 @@ impl Drop for OpenReservation {
 }
 
 /// **Teardown's entry point** — `player::engine::teardown` calls this beside
-/// `plx_net::stream::http_shutdown`, and exactly one of the two has anything to signal.
+/// `ott_net::stream::http_shutdown`, and exactly one of the two has anything to signal.
 ///
 /// Signals under the registry lock, which is also the lock [`CurlSource::drop`] deregisters under,
 /// so this can never write to a pipe whose owner has gone. Costs one non-blocking `write(2)` on
@@ -452,15 +452,15 @@ static LOAD_ONCE: Once = Once::new();
 fn ensure_loaded() {
     LOAD_ONCE.call_once(|| {
         match curlmulti::load(None) {
-            plx_base::dynlib::Loaded::Ok(soname) => {
-                plx_base::eventlog::log(&format!("curlio: bound {soname} curl_multi_* (7 symbols)"));
+            ott_base::dynlib::Loaded::Ok(soname) => {
+                ott_base::eventlog::log(&format!("curlio: bound {soname} curl_multi_* (7 symbols)"));
                 MULTI_OK.store(true, Ordering::Release);
             }
-            plx_base::dynlib::Loaded::NoLibrary => {
-                plx_base::eventlog::log("curlio: no libcurl on this device — https streaming unavailable (sign-in is unaffected)");
+            ott_base::dynlib::Loaded::NoLibrary => {
+                ott_base::eventlog::log("curlio: no libcurl on this device — https streaming unavailable (sign-in is unaffected)");
             }
-            plx_base::dynlib::Loaded::Incomplete(soname, n) => {
-                plx_base::eventlog::log(&format!(
+            ott_base::dynlib::Loaded::Incomplete(soname, n) => {
+                ott_base::eventlog::log(&format!(
                     "curlio: {soname} is missing {n} curl_multi_* symbol(s) — https streaming unavailable \
                      (sign-in is unaffected; this table is separate from net.rs's for exactly that reason)"
                 ));
@@ -477,13 +477,13 @@ pub fn boot() {
 
 /// Is `net.rs`'s **easy** table live? Read directly rather than duplicated into this module's
 /// table: see the module doc. `curl_easy_init` stands for the whole table because
-/// [`plx_base::dynlib::load_into`] is all-or-nothing — one live cell means every cell is live.
+/// [`ott_base::dynlib::load_into`] is all-or-nothing — one live cell means every cell is live.
 ///
 /// This deliberately does NOT call `net::global_init` itself. `curl_global_init` is not
 /// thread-safe and net's doc requires it on the main thread at boot; a demux thread calling it
 /// lazily is precisely the bug that doc is warning about.
 fn easy_ready() -> bool {
-    !plx_net::net::curl::curl_easy_init
+    !ott_net::net::curl::curl_easy_init
         .load(Ordering::Relaxed)
         .is_null()
 }
@@ -492,7 +492,7 @@ fn easy_ready() -> bool {
 /// must have the process locks that make concurrent control and media curl handles safe.
 pub fn available() -> bool {
     ensure_loaded();
-    MULTI_OK.load(Ordering::Acquire) && easy_ready() && plx_net::net::threaded_tls_ready()
+    MULTI_OK.load(Ordering::Acquire) && easy_ready() && ott_net::net::threaded_tls_ready()
 }
 
 // ---- the transfer ----------------------------------------------------------------------------
@@ -697,7 +697,7 @@ pub struct CurlSource {
     /// handle has been removed and cleaned, and it is abandoned together with the handles on
     /// `stop`'s catastrophic path (freeing it under a handle libcurl may still reference would be
     /// a use-after-free, which is the one thing that path exists to avoid).
-    resolve: *mut plx_net::net::curl_slist,
+    resolve: *mut ott_net::net::curl_slist,
     xfer: Box<Xfer>,
     abort: Arc<Abort>,
     /// Byte offset of the next byte [`CurlSource::read`] will deliver.
@@ -817,11 +817,11 @@ impl CurlSource {
         }
         if self.easy.is_null() || cookies.failed { return; }
         let mut list: *const c_void = std::ptr::null();
-        let rc = unsafe { plx_net::net::curl_easy_getinfo_ptr(self.easy, CURLINFO_COOKIELIST, &mut list) };
-        let result = if rc == 0 { unsafe { collect_cookie_rows(list.cast(), plx_net::net::curl_has_psl()) } } else { Err(()) };
+        let rc = unsafe { ott_net::net::curl_easy_getinfo_ptr(self.easy, CURLINFO_COOKIELIST, &mut list) };
+        let result = if rc == 0 { unsafe { collect_cookie_rows(list.cast(), ott_net::net::curl_has_psl()) } } else { Err(()) };
         // CURLINFO_COOKIELIST returns a caller-owned list, even for an empty jar.
         if !list.is_null() {
-            unsafe { plx_net::net::curl_slist_free_all(list as *mut plx_net::net::curl_slist) };
+            unsafe { ott_net::net::curl_slist_free_all(list as *mut ott_net::net::curl_slist) };
         }
         match result {
             Ok(rows) => cookies.rows = rows,
@@ -1030,7 +1030,7 @@ impl CurlSource {
         // The resolve pin, by this URL's host and port — see `net::resolve` for why the media
         // plane consults a table rather than carrying the pin. Looked up here for the first hop; a
         // seek reuses it, and each later hop looks up its own.
-        let (origin, _) = plx_plex::plex::origin::split(url);
+        let (origin, _) = ott_plex::plex::origin::split(url);
         let resolve_entry = if owned_loopback { None } else { resolve_entry_for(&origin)? };
         let url_c = CString::new(url).map_err(|_| OpenErr::Local)?;
         let multi = unsafe { curl_multi_init() };
@@ -1087,7 +1087,7 @@ impl CurlSource {
             || (self.owned_loopback && self.url.to_str().ok() != Some(url)) {
             return Err(OpenErr::Local);
         }
-        let (origin, _) = plx_plex::plex::origin::split(url);
+        let (origin, _) = ott_plex::plex::origin::split(url);
         self.resolve_entry = if self.owned_loopback { None } else { resolve_entry_for(&origin)? };
         self.url = CString::new(url).map_err(|_| OpenErr::Local)?;
         self.off = 0;
@@ -1184,7 +1184,7 @@ impl CurlSource {
         original: &str,
         hop: &Hop,
     ) -> Result<Option<Target>, OpenErr> {
-        use plx_net::net::keypin;
+        use ott_net::net::keypin;
         let key = hop.key.as_deref();
         let mut mode = key.map_or(keypin::Mode::Strict, keypin::begin);
         // The failed attempt's log phrase, kept in case libcurl cannot be put in the mode that
@@ -1237,10 +1237,10 @@ impl CurlSource {
         checkpoint: &mut dyn Checkpoint,
         original: &str,
         hop: &Hop,
-        mode: &plx_net::net::keypin::Mode,
+        mode: &ott_net::net::keypin::Mode,
         roots_tried: bool,
     ) -> Result<Attempt, OpenErr> {
-        use plx_net::net::keypin;
+        use ott_net::net::keypin;
         // `hop.key` is the hop URL's `host:port` in `net::keypin`'s tables, or `None` when the URL can
         // never use them.
         let key = hop.key.as_deref();
@@ -1257,7 +1257,7 @@ impl CurlSource {
             return Err(OpenErr::Deadline);
         }
         // Check before attaching/performing, even when DNS and headers would be immediate.
-        if self.cookies.is_some() && matches!(checkpoint.check(), plx_base::checkpoint::Flow::Stop) { return Err(OpenErr::Stopped); }
+        if self.cookies.is_some() && matches!(checkpoint.check(), ott_base::checkpoint::Flow::Stop) { return Err(OpenErr::Stopped); }
         if self.multi_failed {
             // A CURLM error describes this multi handle, not the remote byte range. Rebuild the
             // local machinery before allowing a later seek to retry; clearing the flag while
@@ -1281,7 +1281,7 @@ impl CurlSource {
         if self.abort.is_set() {
             return Err(OpenErr::Aborted);
         }
-        let easy = unsafe { plx_net::net::curl_easy_init() };
+        let easy = unsafe { ott_net::net::curl_easy_init() };
         if easy.is_null() {
             return Err(OpenErr::Local);
         }
@@ -1305,7 +1305,7 @@ impl CurlSource {
                             "curlio: libcurl refused security option {} (rc={rc}); stream cancelled",
                             $name
                         ));
-                        plx_net::net::curl_easy_cleanup(easy);
+                        ott_net::net::curl_easy_cleanup(easy);
                         self.easy = std::ptr::null_mut();
                         self.free_resolve_list();
                         return Err(OpenErr::Local);
@@ -1313,17 +1313,17 @@ impl CurlSource {
                 }};
             }
             if let Some(cookies) = self.cookies.as_mut() {
-                let mut rc = plx_net::net::curl_easy_setopt_ptr(easy, CURLOPT_COOKIEFILE, c"".as_ptr().cast());
+                let mut rc = ott_net::net::curl_easy_setopt_ptr(easy, CURLOPT_COOKIEFILE, c"".as_ptr().cast());
                 if rc == 0 {
                     for row in &cookies.rows {
-                        rc = plx_net::net::curl_easy_setopt_ptr(easy, CURLOPT_COOKIELIST, row.as_ptr().cast());
+                        rc = ott_net::net::curl_easy_setopt_ptr(easy, CURLOPT_COOKIELIST, row.as_ptr().cast());
                         if rc != 0 { break; }
                     }
                 }
                 if rc != 0 {
                     cookies.rows.clear();
                     cookies.failed = true;
-                    plx_net::net::curl_easy_cleanup(easy);
+                    ott_net::net::curl_easy_cleanup(easy);
                     self.easy = std::ptr::null_mut();
                     return Err(OpenErr::Local);
                 }
@@ -1331,44 +1331,44 @@ impl CurlSource {
             if self.owned_loopback {
                 // CURLOPT_PROXY="" disables environment proxies; NOPROXY=* also
                 // prevents a process configuration from forwarding a local capability.
-                require_setopt!(plx_net::net::curl_easy_setopt_ptr(easy, 10004, c"".as_ptr().cast()), "CURLOPT_PROXY");
-                require_setopt!(plx_net::net::curl_easy_setopt_ptr(easy, 10177, c"*".as_ptr().cast()), "CURLOPT_NOPROXY");
+                require_setopt!(ott_net::net::curl_easy_setopt_ptr(easy, 10004, c"".as_ptr().cast()), "CURLOPT_PROXY");
+                require_setopt!(ott_net::net::curl_easy_setopt_ptr(easy, 10177, c"*".as_ptr().cast()), "CURLOPT_NOPROXY");
             }
             let xp = &mut *self.xfer as *mut Xfer as *mut c_void;
-            plx_net::net::curl_easy_setopt_ptr(easy, CURLOPT_URL, self.hop_url.as_ptr() as *const c_void);
-            plx_net::net::curl_easy_setopt_ptr(
+            ott_net::net::curl_easy_setopt_ptr(easy, CURLOPT_URL, self.hop_url.as_ptr() as *const c_void);
+            ott_net::net::curl_easy_setopt_ptr(
                 easy,
                 CURLOPT_WRITEFUNCTION,
                 write_cb as *const c_void,
             );
-            plx_net::net::curl_easy_setopt_ptr(easy, CURLOPT_WRITEDATA, xp);
-            plx_net::net::curl_easy_setopt_ptr(
+            ott_net::net::curl_easy_setopt_ptr(easy, CURLOPT_WRITEDATA, xp);
+            ott_net::net::curl_easy_setopt_ptr(
                 easy,
                 CURLOPT_HEADERFUNCTION,
                 header_cb as *const c_void,
             );
-            plx_net::net::curl_easy_setopt_ptr(easy, CURLOPT_HEADERDATA, xp);
+            ott_net::net::curl_easy_setopt_ptr(easy, CURLOPT_HEADERDATA, xp);
             // The process's one name, installed at boot; none in a host test that never booted,
             // where libcurl then sends none either.
-            plx_net::net::apply_user_agent(easy);
+            ott_net::net::apply_user_agent(easy);
             if let Some(r) = &self.range {
-                plx_net::net::curl_easy_setopt_ptr(easy, CURLOPT_RANGE, r.as_ptr() as *const c_void);
+                ott_net::net::curl_easy_setopt_ptr(easy, CURLOPT_RANGE, r.as_ptr() as *const c_void);
             }
             // The resolve pin, one list entry, owned by THIS easy handle (`stop` frees it after the
             // handle, or abandons both). It is the pin of THIS hop's host: a handle dials one URL.
             // Not `require_setopt!`: a libcurl without the option keeps resolving the name itself,
             // and that is a logged fact rather than a cancelled stream.
             if let Some(r) = &hop.resolve_entry {
-                let l = plx_net::net::curl_slist_append(std::ptr::null_mut(), r.as_ptr());
+                let l = ott_net::net::curl_slist_append(std::ptr::null_mut(), r.as_ptr());
                 if l.is_null() {
-                    plx_net::net::curl_easy_cleanup(easy);
+                    ott_net::net::curl_easy_cleanup(easy);
                     self.easy = std::ptr::null_mut();
                     return Err(OpenErr::Local);
                 }
                 self.resolve = l;
-                let rc = plx_net::net::curl_easy_setopt_ptr(easy, CURLOPT_RESOLVE, l as *const c_void);
-                if plx_net::net::resolve::note_setopt(rc).is_err() {
-                    plx_net::net::curl_easy_cleanup(easy);
+                let rc = ott_net::net::curl_easy_setopt_ptr(easy, CURLOPT_RESOLVE, l as *const c_void);
+                if ott_net::net::resolve::note_setopt(rc).is_err() {
+                    ott_net::net::curl_easy_cleanup(easy);
                     self.easy = std::ptr::null_mut();
                     self.free_resolve_list();
                     return Err(OpenErr::Local);
@@ -1381,20 +1381,20 @@ impl CurlSource {
             // may lower `VERIFYPEER`, and only behind a key pin libcurl accepted
             // (`keypin::apply`); `VERIFYHOST` is never lowered.
             require_setopt!(
-                plx_net::net::curl_easy_setopt_long(easy, CURLOPT_SSL_VERIFYPEER, 1),
+                ott_net::net::curl_easy_setopt_long(easy, CURLOPT_SSL_VERIFYPEER, 1),
                 "CURLOPT_SSL_VERIFYPEER"
             );
             require_setopt!(
-                plx_net::net::curl_easy_setopt_long(easy, CURLOPT_SSL_VERIFYHOST, 2),
+                ott_net::net::curl_easy_setopt_long(easy, CURLOPT_SSL_VERIFYHOST, 2),
                 "CURLOPT_SSL_VERIFYHOST"
             );
             // The host suite's CA override, the twin of `net::request_result_evidence`'s: a test
             // that serves a certificate through a loopback TLS double must be able to make libcurl
             // trust the test CA. Compiled out of every non-test build.
             #[cfg(any(test, feature = "test-support"))]
-            if let Some(bundle) = plx_net::net::test_ca_bundle::get() {
+            if let Some(bundle) = ott_net::net::test_ca_bundle::get() {
                 if let Ok(c) = CString::new(bundle) {
-                    plx_net::net::curl_easy_setopt_ptr(easy, plx_net::net::CURLOPT_CAINFO, c.as_ptr() as *const c_void);
+                    ott_net::net::curl_easy_setopt_ptr(easy, ott_net::net::CURLOPT_CAINFO, c.as_ptr() as *const c_void);
                 }
             }
             // **Key mode** (`net::keypin`, issue #378): the remembered key in place of the
@@ -1410,7 +1410,7 @@ impl CurlSource {
                     crate::player::log(&format!(
                         "curlio: this libcurl refuses the key-mode options (rc={rc}) — the stream stays strict"
                     ));
-                    plx_net::net::curl_easy_cleanup(easy);
+                    ott_net::net::curl_easy_cleanup(easy);
                     self.easy = std::ptr::null_mut();
                     self.free_resolve_list();
                     return Ok(Attempt::KeyRefused);
@@ -1430,7 +1430,7 @@ impl CurlSource {
                     crate::player::log(&format!(
                         "curlio: this libcurl refuses CURLOPT_CAINFO (rc={rc}) — refusing to send against an unknown trust store"
                     ));
-                    plx_net::net::curl_easy_cleanup(easy);
+                    ott_net::net::curl_easy_cleanup(easy);
                     self.easy = std::ptr::null_mut();
                     self.free_resolve_list();
                     return Ok(Attempt::KeyRefused);
@@ -1438,41 +1438,41 @@ impl CurlSource {
             }
             // We are on a worker thread; curl must not install signal handlers. This is also what
             // makes DNS uncancellable on a synchronous resolver — see the module doc.
-            plx_net::net::curl_easy_setopt_long(easy, CURLOPT_NOSIGNAL, 1);
+            ott_net::net::curl_easy_setopt_long(easy, CURLOPT_NOSIGNAL, 1);
             // libcurl does NOT follow redirects: a `3xx` is this attempt's answer, and where it goes
             // is [`next_hop`]'s decision (below), made before anything is dialled, with the next
             // host's TLS decision of its own. Explicit rather than left at the default, and
             // `require_setopt!` like the options beside it: a libcurl that followed after all would
             // verify the next host by this handle's CA file and key pin.
             require_setopt!(
-                plx_net::net::curl_easy_setopt_long(easy, CURLOPT_FOLLOWLOCATION, 0),
+                ott_net::net::curl_easy_setopt_long(easy, CURLOPT_FOLLOWLOCATION, 0),
                 "CURLOPT_FOLLOWLOCATION"
             );
             // The first request may only be http(s), and so may every later one (`next_hop`; a
             // redirect that would downgrade a TLS request is refused there, not by libcurl).
             require_setopt!(
-                plx_net::net::curl_easy_setopt_long(
+                ott_net::net::curl_easy_setopt_long(
                     easy,
                     CURLOPT_PROTOCOLS,
                     CURLPROTO_HTTP | CURLPROTO_HTTPS,
                 ),
                 "CURLOPT_PROTOCOLS"
             );
-            plx_net::net::curl_easy_setopt_long(easy, CURLOPT_CONNECTTIMEOUT, CONNECT_TIMEOUT_S);
+            ott_net::net::curl_easy_setopt_long(easy, CURLOPT_CONNECTTIMEOUT, CONNECT_TIMEOUT_S);
             if let Some(at) = deadline {
                 let left_ms = at
                     .saturating_duration_since(std::time::Instant::now())
                     .as_millis()
                     .max(1)
                     .min(c_long::MAX as u128) as c_long;
-                plx_net::net::curl_easy_setopt_long(easy, CURLOPT_TIMEOUT_MS, left_ms);
+                ott_net::net::curl_easy_setopt_long(easy, CURLOPT_TIMEOUT_MS, left_ms);
                 setup_timeout_ms = Some(left_ms as u64);
             }
-            plx_net::net::curl_easy_setopt_long(easy, CURLOPT_LOW_SPEED_LIMIT, 1);
-            plx_net::net::curl_easy_setopt_long(easy, CURLOPT_LOW_SPEED_TIME, LOW_SPEED_TIME_S);
-            plx_net::net::curl_easy_setopt_long(easy, CURLOPT_NOPROGRESS, 1);
-            plx_net::net::curl_easy_setopt_long(easy, CURLOPT_TCP_NODELAY, 1);
-            plx_net::net::curl_easy_setopt_long(easy, CURLOPT_BUFFERSIZE, 65536);
+            ott_net::net::curl_easy_setopt_long(easy, CURLOPT_LOW_SPEED_LIMIT, 1);
+            ott_net::net::curl_easy_setopt_long(easy, CURLOPT_LOW_SPEED_TIME, LOW_SPEED_TIME_S);
+            ott_net::net::curl_easy_setopt_long(easy, CURLOPT_NOPROGRESS, 1);
+            ott_net::net::curl_easy_setopt_long(easy, CURLOPT_TCP_NODELAY, 1);
+            ott_net::net::curl_easy_setopt_long(easy, CURLOPT_BUFFERSIZE, 65536);
             // NB no CURLOPT_TIMEOUT: a whole movie has no deadline. The low-speed pair above is
             // what bounds a stall, and unlike a total timeout it cannot kill a healthy transfer.
             // NB no CURLOPT_ACCEPT_ENCODING either — the demuxer wants the bytes the file has.
@@ -1550,9 +1550,9 @@ impl CurlSource {
             }
             match mode {
                 keypin::Mode::Strict if self.done && self.failed && self.rc == TLS_VERIFY_FAILED => {
-                    let verify = plx_net::net::verify_result(self.easy);
+                    let verify = ott_net::net::verify_result(self.easy);
                     if let Some(next) = keypin::after_failure(key, mode, self.rc, verify, roots_tried) {
-                        let why = plx_net::net::tls_failure_reason(self.easy, self.rc).unwrap_or_default();
+                        let why = ott_net::net::tls_failure_reason(self.easy, self.rc).unwrap_or_default();
                         self.stop();
                         return Ok(Attempt::Retry(next, why));
                     }
@@ -1576,10 +1576,10 @@ impl CurlSource {
                 // (a wrong clock behind an old trust store), and a LATCHED start the bundle now
                 // refuses goes strict once; with no rung left a date failure is published.
                 keypin::Mode::Roots { .. } if self.done && self.failed && keypin::is_roots_refusal(self.rc) => {
-                    let verify = plx_net::net::verify_result(self.easy);
+                    let verify = ott_net::net::verify_result(self.easy);
                     keypin::roots_failed(key, self.rc, verify);
                     if let Some(next) = keypin::after_failure(key, mode, self.rc, verify, roots_tried) {
-                        let why = plx_net::net::tls_failure_reason(self.easy, self.rc).unwrap_or_default();
+                        let why = ott_net::net::tls_failure_reason(self.easy, self.rc).unwrap_or_default();
                         self.stop();
                         return Ok(Attempt::Retry(next, why));
                     }
@@ -1640,7 +1640,7 @@ impl CurlSource {
             // an expired projection while the presentation clock is paused), so disarm the open
             // bound at the exact phase boundary.
             unsafe {
-                plx_net::net::curl_easy_setopt_long(self.easy, CURLOPT_TIMEOUT_MS, 0);
+                ott_net::net::curl_easy_setopt_long(self.easy, CURLOPT_TIMEOUT_MS, 0);
             }
         }
         Ok(Attempt::Done)
@@ -1662,7 +1662,7 @@ impl CurlSource {
             {
                 return Err(OpenErr::Deadline);
             }
-            let why = plx_net::net::tls_failure_reason(self.easy, self.rc)
+            let why = ott_net::net::tls_failure_reason(self.easy, self.rc)
                 .unwrap_or_else(|| curl_why(self.rc).to_owned());
             crate::player::log(&format!("curlio: transport failed rc={} — {why}", self.rc));
             return Err(OpenErr::Transport(self.rc));
@@ -1790,7 +1790,7 @@ impl CurlSource {
     /// Only ever AFTER the easy handle: libcurl holds the pointer for the handle's life.
     fn free_resolve_list(&mut self) {
         if !self.resolve.is_null() {
-            unsafe { plx_net::net::curl_slist_free_all(self.resolve) };
+            unsafe { ott_net::net::curl_slist_free_all(self.resolve) };
             self.resolve = std::ptr::null_mut();
         }
     }
@@ -1820,7 +1820,7 @@ impl CurlSource {
                     self.range = None;
                     return;
                 }
-                plx_net::net::curl_easy_cleanup(self.easy);
+                ott_net::net::curl_easy_cleanup(self.easy);
             }
             self.easy = std::ptr::null_mut();
             // After the handle, never before: the list must outlive the transfer.
@@ -2100,7 +2100,7 @@ impl CurlSource {
     /// buffered, it first takes the one non-blocking transfer step [`read_until`](Self::read_until)
     /// would take next, so bytes already in the socket count as received here exactly as they
     /// would there. `finished` is a successful DONE; a failed one is not an end.
-    pub fn body_receipt(&mut self) -> plx_net::stream::BodyReceipt {
+    pub fn body_receipt(&mut self) -> ott_net::stream::BodyReceipt {
         let stepped = self.xfer.pending() == 0
             && !self.done
             && self.readable
@@ -2109,7 +2109,7 @@ impl CurlSource {
         if stepped {
             let _ = self.perform();
         }
-        plx_net::stream::BodyReceipt {
+        ott_net::stream::BodyReceipt {
             ahead: self.xfer.pending() as i64,
             finished: self.done && !self.failed,
             stepped,
@@ -2288,8 +2288,8 @@ fn sample_throughput_with_reservation(
 /// The `CURLOPT_RESOLVE` entry for a request to `origin`: its pin in `net::resolve`, when that holds
 /// one. `Local` when the offline reproduction (`/tmp/plxnative-nowan`) refuses a name no pin covers.
 fn resolve_entry_for(origin: &Origin) -> Result<Option<CString>, OpenErr> {
-    let entry = plx_net::net::resolve::entry_for(origin.host(), origin.port());
-    if entry.is_none() && plx_net::net::refuse_name(origin.host(), plx_net::net::API.connect_s) {
+    let entry = ott_net::net::resolve::entry_for(origin.host(), origin.port());
+    if entry.is_none() && ott_net::net::refuse_name(origin.host(), ott_net::net::API.connect_s) {
         return Err(OpenErr::Local);
     }
     entry.map(CString::new).transpose().map_err(|_| OpenErr::Local)
@@ -2315,7 +2315,7 @@ impl Hop {
     fn first(url: &CString, resolve_entry: Option<CString>) -> Hop {
         Hop {
             n: 0,
-            key: plx_net::net::keypin::key_of_url(url.to_str().unwrap_or_default()),
+            key: ott_net::net::keypin::key_of_url(url.to_str().unwrap_or_default()),
             url: url.clone(),
             resolve_entry,
         }
@@ -2332,7 +2332,7 @@ impl Hop {
         let resolve_entry = resolve_entry_for(&target.origin)?;
         Ok(Hop {
             n,
-            key: plx_net::net::keypin::key_of_url(&url),
+            key: ott_net::net::keypin::key_of_url(&url),
             url: CString::new(url).map_err(|_| OpenErr::Local)?,
             resolve_entry,
         })
@@ -2415,7 +2415,7 @@ pub fn owned_http_url_allowed(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("http://127.0.0.1:") else { return false; };
     let Some((port, _path)) = rest.split_once('/') else { return false; };
     port.parse::<u16>().is_ok_and(|p| p != 0)
-        && plx_data::ott::http_url(url).as_deref() == Some(url)
+        && ott_data::ott::http_url(url).as_deref() == Some(url)
 }
 
 /// The helper emits literal loopback `/companion/` capability URLs. Recognize
@@ -2518,7 +2518,7 @@ fn companion_loopback_host(host: &str) -> bool {
         }
 }
 
-fn reserved_companion_request(origin: &plx_plex::plex::Origin, path: &str) -> bool {
+fn reserved_companion_request(origin: &ott_plex::plex::Origin, path: &str) -> bool {
     companion_loopback_host(origin.host()) && reserved_companion_path(path)
 }
 
@@ -2526,30 +2526,30 @@ fn reserved_companion_request(origin: &plx_plex::plex::Origin, path: &str) -> bo
 /// credential gate, so an initial URL, redirect, seek and HLS fetch agree.
 /// This protects issued loopback capabilities, not arbitrary DNS destinations.
 pub fn media_request_allowed(
-    origin: &plx_plex::plex::Origin,
+    origin: &ott_plex::plex::Origin,
     path: &str,
     headers: &[&str],
 ) -> bool {
     !reserved_companion_request(origin, path)
-        && plx_plex::http::credential_transport_allowed(origin, path, headers)
+        && ott_plex::http::credential_transport_allowed(origin, path, headers)
 }
 
 fn media_url_allowed(url: &str) -> bool {
-    let (origin, path) = plx_plex::plex::origin::split(url);
+    let (origin, path) = ott_plex::plex::origin::split(url);
     media_request_allowed(&origin, path, &[])
 }
 
 fn owned_media_url_allowed(url: &str) -> bool {
-    let (origin, path) = plx_plex::plex::origin::split(url);
+    let (origin, path) = ott_plex::plex::origin::split(url);
     owned_http_url_allowed(url)
-        && plx_plex::http::credential_transport_allowed(&origin, path, &[])
+        && ott_plex::http::credential_transport_allowed(&origin, path, &[])
 }
 
 #[cfg(test)]
-fn media_url_allowed_by_policy(url: &str, policy: plx_plex::plex::CredentialPolicy) -> bool {
-    let (origin, path) = plx_plex::plex::origin::split(url);
+fn media_url_allowed_by_policy(url: &str, policy: ott_plex::plex::CredentialPolicy) -> bool {
+    let (origin, path) = ott_plex::plex::origin::split(url);
     !reserved_companion_request(&origin, path)
-        && plx_plex::http::credential_transport_allowed_by_policy(&origin, path, &[], policy)
+        && ott_plex::http::credential_transport_allowed_by_policy(&origin, path, &[], policy)
 }
 
 impl Drop for CurlSource {
@@ -2813,7 +2813,7 @@ enum Attempt {
     /// disk; a latched bundle start the bundle now refuses): try again in the given mode. Carries
     /// the failed attempt's log phrase, to report with `OpenErr::Transport(TLS_VERIFY_FAILED)`
     /// should libcurl turn out not to support the mode.
-    Retry(plx_net::net::keypin::Mode, String),
+    Retry(ott_net::net::keypin::Mode, String),
     /// libcurl refused the fallback mode's options; the handle was discarded unrelaxed.
     KeyRefused,
     /// The response is a redirect to follow ([`next_hop`] chose the target), and the transfer is
@@ -2826,8 +2826,8 @@ enum Attempt {
 /// sends it to loopback.
 #[cfg(test)]
 mod test_fixtures {
-    use plx_net::net::origin::ResolvePin;
-    use plx_net::net::resolve;
+    use ott_net::net::origin::ResolvePin;
+    use ott_net::net::resolve;
 
     pub(super) fn media_body() -> Vec<u8> {
         (0..5000u32).map(|i| (i % 253) as u8).collect()
@@ -2871,15 +2871,15 @@ mod tests {
     fn lower_media_layer_refuses_plaintext_credentials_in_store_policy() {
         assert!(!media_url_allowed_by_policy(
             "http://192.0.2.1:32400/video.mkv?X-Plex-Token=secret",
-            plx_plex::plex::CredentialPolicy::HttpsOnly,
+            ott_plex::plex::CredentialPolicy::HttpsOnly,
         ));
         assert!(media_url_allowed_by_policy(
             "https://example.invalid/video.mkv?X-Plex-Token=secret",
-            plx_plex::plex::CredentialPolicy::HttpsOnly,
+            ott_plex::plex::CredentialPolicy::HttpsOnly,
         ));
         assert!(media_url_allowed_by_policy(
             "http://192.0.2.1:32400/video.mkv?X-Plex-Token=secret",
-            plx_plex::plex::CredentialPolicy::AllowPlaintext,
+            ott_plex::plex::CredentialPolicy::AllowPlaintext,
         ));
     }
 
@@ -2898,9 +2898,9 @@ mod tests {
     /// So: hold the crate-wide lock for the WHOLE test (`lib.rs`'s `testlock`, not a local mutex —
     /// `ff.rs`'s curl-backed AVIO tests contend on the same registry from another module).
     /// `None` on a host with no libcurl at all, where these tests are vacuous and skip.
-    fn curl_gate() -> Option<plx_base::testlock::Serial> {
-        let g = plx_base::testlock::serial();
-        if plx_net::net::global_init() && available() {
+    fn curl_gate() -> Option<ott_base::testlock::Serial> {
+        let g = ott_base::testlock::serial();
+        if ott_net::net::global_init() && available() {
             Some(g)
         } else {
             None
@@ -2978,7 +2978,7 @@ mod tests {
     #[test]
     fn a_pinned_host_streams_through_the_resolve_table_without_dns() {
         let Some(_g) = curl_gate() else { return };
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
         with_server(RangeMode::Honour, |port, accepts, _requests| {
             let url = format!("http://no-such-host.invalid:{port}/f.mkv");
             assert!(
@@ -2986,12 +2986,12 @@ mod tests {
                 "unpinned, the name resolves to nothing"
             );
             assert_eq!(accepts.load(Ordering::Acquire), 0);
-            let pin = plx_plex::plex::ResolvePin::for_test(
+            let pin = ott_plex::plex::ResolvePin::for_test(
                 "no-such-host.invalid",
                 port as i32,
                 "127.0.0.1".parse().unwrap(),
             );
-            assert!(plx_net::net::resolve::add(&pin));
+            assert!(ott_net::net::resolve::add(&pin));
             let mut src = CurlSource::open_gated(&url, 0, true).expect("opens through the pin");
             let mut buf = [0u8; 16];
             let n = src.read(&mut buf);
@@ -3007,7 +3007,7 @@ mod tests {
             assert_eq!(accepts.load(Ordering::Acquire), 1);
             drop(src);
         });
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
     }
 
     fn with_server(mode: RangeMode, body: impl FnOnce(u16, &AtomicUsize, &AtomicUsize)) {
@@ -3020,7 +3020,7 @@ mod tests {
         std::thread::scope(|sc| {
             sc.spawn(|| {
                 while !stop.load(Ordering::Acquire) {
-                    match plx_base::testnet::accept(&srv) {
+                    match ott_base::testnet::accept(&srv) {
                         Ok((s, _)) => {
                             // Bumped BEFORE the reply, so it is already final by the time any
                             // open against this listener can return — every assertion is causally
@@ -3368,7 +3368,7 @@ mod tests {
 
     /// Every line the event log holds, read back from this thread's private file.
     fn log_lines() -> Vec<String> {
-        std::fs::read_to_string(plx_base::eventlog::events_log())
+        std::fs::read_to_string(ott_base::eventlog::events_log())
             .unwrap_or_default()
             .lines()
             .map(str::to_owned)
@@ -3383,7 +3383,7 @@ mod tests {
     #[test]
     fn a_body_that_dies_mid_transfer_is_logged_once_with_its_rc_bytes_and_age() {
         let Some(_gate) = curl_gate() else { return };
-        plx_base::eventlog::with_private_log(|| {
+        ott_base::eventlog::with_private_log(|| {
             with_server(RangeMode::TruncateFirst, |port, _, _| {
                 let mut src =
                     CurlSource::open(&format!("http://127.0.0.1:{port}/f.mkv"), 0).expect("open");
@@ -3421,7 +3421,7 @@ mod tests {
     #[test]
     fn the_body_failure_is_retained_for_the_demuxer_and_a_successful_reopen_is_logged() {
         let Some(_gate) = curl_gate() else { return };
-        plx_base::eventlog::with_private_log(|| {
+        ott_base::eventlog::with_private_log(|| {
             with_server(RangeMode::TruncateFirst, |port, _, _| {
                 let mut src =
                     CurlSource::open(&format!("http://127.0.0.1:{port}/f.mkv"), 0).expect("open");
@@ -3458,7 +3458,7 @@ mod tests {
     #[test]
     fn a_failed_reopen_after_a_body_failure_is_logged_once_and_marks_the_record() {
         let Some(_gate) = curl_gate() else { return };
-        plx_base::eventlog::with_private_log(|| {
+        ott_base::eventlog::with_private_log(|| {
             with_server(RangeMode::TruncateFirstThen503, |port, _, _| {
                 let mut src =
                     CurlSource::open(&format!("http://127.0.0.1:{port}/f.mkv"), 0).expect("open");
@@ -3485,7 +3485,7 @@ mod tests {
     #[test]
     fn a_teardown_mid_body_is_not_logged_as_a_body_failure() {
         let Some(_gate) = curl_gate() else { return };
-        plx_base::eventlog::with_private_log(|| {
+        ott_base::eventlog::with_private_log(|| {
             with_server(RangeMode::TruncateFirst, |port, _, _| {
                 let mut src =
                     CurlSource::open(&format!("http://127.0.0.1:{port}/f.mkv"), 0).expect("open");
@@ -4279,21 +4279,21 @@ mod tests {
     /// easy table — the one sign-in runs on — untouched.
     #[test]
     fn an_unavailable_multi_table_refuses_cleanly_and_leaves_sign_in_alone() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         assert_eq!(
             CurlSource::open_gated("http://127.0.0.1:9/f.mkv", 0, false).err(),
             Some(OpenErr::Unavailable),
             "no libcurl multi must be a return value, never a panic through a null pointer"
         );
-        let net_ok = plx_net::net::global_init();
+        let net_ok = ott_net::net::global_init();
         // A load that finds nothing publishes nothing (dynlib's own contract), so this cannot
         // disturb a table that is already live — which is precisely the claim being made.
-        let v = plx_base::dynlib::load_into(
+        let v = ott_base::dynlib::load_into(
             None,
             &["libplxnative-no-such-curl.so.99"],
             &[("curl_multi_init", &curlmulti::curl_multi_init)],
         );
-        assert!(matches!(v, plx_base::dynlib::Loaded::NoLibrary));
+        assert!(matches!(v, ott_base::dynlib::Loaded::NoLibrary));
         if net_ok {
             assert!(
                 easy_ready(),
@@ -4442,7 +4442,7 @@ mod tests {
             );
             // The injected failure used an easy we KNOW was pre-detached above, so the test can
             // reclaim it. Production cannot know that and deliberately leaks this exceptional pair.
-            unsafe { plx_net::net::curl_easy_cleanup(real_easy) };
+            unsafe { ott_net::net::curl_easy_cleanup(real_easy) };
             src.multi = real_multi;
             assert!(
                 src.seek(4),
@@ -4463,9 +4463,9 @@ mod tests {
     /// to plex.tv at all. Install libcurl rather than deleting this.
     #[test]
     fn libcurl_binds_on_this_host_so_the_tests_above_are_not_vacuous() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         assert!(
-            plx_net::net::global_init(),
+            ott_net::net::global_init(),
             "net.rs could not bind any libcurl candidate on this host"
         );
         assert!(
@@ -4570,7 +4570,7 @@ mod owned_http_policy_tests {
     #[test]
     fn legacy_numeric_loopback_is_refused_by_plain_media_policy() {
         for host in NUMERIC_LOOPBACK_ALIASES {
-            let origin = plx_plex::plex::Origin::http(host, 8793);
+            let origin = ott_plex::plex::Origin::http(host, 8793);
             assert!(!media_request_allowed(&origin, "/companion/fixture-token/v1/torrent/sources", &[]),
                 "ordinary plaintext media admitted {host}");
         }
@@ -4596,7 +4596,7 @@ mod owned_http_policy_tests {
             assert!(!owned_media_url_allowed(&capability), "alias gained ownership: {host}");
             let ordinary = format!("http://{host}:8793/media/movie.mp4");
             assert!(media_url_allowed(&ordinary), "ordinary media was blocked: {host}");
-            let origin = plx_plex::plex::Origin::http(host, 8793);
+            let origin = ott_plex::plex::Origin::http(host, 8793);
             assert!(media_request_allowed(&origin, "/media/movie.mp4", &[]));
         }
         for host in ["192.168.1.2", "3232235778", "0xc0a80102", "0300.0250.1.2", "media.invalid"] {
@@ -4620,7 +4620,7 @@ mod owned_http_policy_tests {
         ] {
             let url = format!("http://127.0.0.1:8793{path}");
             assert!(!media_url_allowed(&url), "{path}");
-            let origin = plx_plex::plex::Origin::http("127.0.0.1",8793);
+            let origin = ott_plex::plex::Origin::http("127.0.0.1",8793);
             assert!(!media_request_allowed(&origin,path,&[]), "plaintext {path}");
         }
     }

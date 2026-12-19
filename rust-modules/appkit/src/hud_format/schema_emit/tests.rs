@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use plx_ui::rec::strict_json::Value;
+use ott_ui::rec::strict_json::Value;
 
 use super::{emit, emit_current, emit_text, schema_id, SCHEMA_DRAFT};
 use crate::hud_format::parse;

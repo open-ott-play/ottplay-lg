@@ -375,10 +375,10 @@ pub(super) fn begin(runtime: &mut Runtime, profile: &ProviderProfile) {
     }
 }
 
-pub(super) fn is_hls_source(source: &plx_media::ff::ExternalSource) -> bool {
+pub(super) fn is_hls_source(source: &ott_media::ff::ExternalSource) -> bool {
     match source {
-        plx_media::ff::ExternalSource::Hls(_) => true,
-        plx_media::ff::ExternalSource::Http(url) => {
+        ott_media::ff::ExternalSource::Hls(_) => true,
+        ott_media::ff::ExternalSource::Http(url) => {
             let path = url.split(['?', '#']).next().unwrap_or(url);
             path.to_ascii_lowercase().ends_with(".m3u8")
         }
@@ -437,7 +437,7 @@ impl Worker {
             if self.sender.send(Job::Preplay(Event { binding: binding.clone(), update })).is_ok() {
                 // The inspected operation can stall; expose its phase without
                 // waiting for the final playback completion to wake the loop.
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             }
         }
     }

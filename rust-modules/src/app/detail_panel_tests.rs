@@ -20,32 +20,32 @@ use super::test_support::{frame};
 /// empty modal stack — `assert_eq!(d.nav.modals.surfaces.len(), 1)` fails at 0.
 #[test]
 fn a_detail_panel_parks_across_a_push_and_returns_with_the_same_instance() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // Metadata is owned per-`Bridge` now, so `rig`'s own store drops with it — there is no
     // process-wide metadata state left for a `Cleanup` to clear. Server registration is still
     // process-global, so that reset stays.
     struct Cleanup;
     impl Drop for Cleanup {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _cleanup = Cleanup;
-    plx_plex::plex::reset_servers_for_test();
-    let here = plx_plex::plex::register_for_test("park-here", "127.0.0.1", 1, "t", "c1");
-    let other = plx_plex::plex::register_for_test("park-other", "127.0.0.2", 2, "t", "c2");
+    ott_plex::plex::reset_servers_for_test();
+    let here = ott_plex::plex::register_for_test("park-here", "127.0.0.1", 1, "t", "c1");
+    let other = ott_plex::plex::register_for_test("park-other", "127.0.0.2", 2, "t", "c2");
 
     // Naming the page IS naming the item since the fold: the argument carries the identity, so
     // a frame on `detail_arg("m1")` mounts that detail page and a frame on `person_arg("p1")`
     // stacks the person page over it — which is the shape the loop really produces.
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.stores.metadata.run(plx_data::stores::metadata::MetadataCmd::AltInstall {
+    rig.stores.metadata.run(ott_data::stores::metadata::MetadataCmd::AltInstall {
         sid: here,
         rk: "m1".into(),
         copies: vec![
-            plx_data::metadata::AltCopy { sid: here, rk: "m1".into(), library: "Movies".into(), ..Default::default() },
-            plx_data::metadata::AltCopy { sid: other, rk: "copy".into(), library: "Shared".into(), ..Default::default() },
+            ott_data::metadata::AltCopy { sid: here, rk: "m1".into(), library: "Movies".into(), ..Default::default() },
+            ott_data::metadata::AltCopy { sid: other, rk: "copy".into(), library: "Shared".into(), ..Default::default() },
         ],
     });
     let mut t = 0u32;
@@ -67,7 +67,7 @@ fn a_detail_panel_parks_across_a_push_and_returns_with_the_same_instance() {
         &mut d,
         host,
         Some((here, "m1")),
-        plx_screens::registry::ContentPanel::AltSources { anchor: [300.0f32, 800.0, 300.0, 60.0].map(f32::to_bits) },
+        ott_screens::registry::ContentPanel::AltSources { anchor: [300.0f32, 800.0, 300.0, 60.0].map(f32::to_bits) },
     );
     run(&mut d, &mut rig, &mut t, detail_arg("m1"), 40);
     let panel = d.nav.modals.surfaces.first().expect("the picker is up").entry.id;
@@ -86,7 +86,7 @@ fn a_detail_panel_parks_across_a_push_and_returns_with_the_same_instance() {
             source: Source::Script,
             kind: InputKind::Key {
                 key: Key::Down,
-                sym: plx_ui::consts::SDLK_DOWN,
+                sym: ott_ui::consts::SDLK_DOWN,
                 wcode: 0,
                 edge: Edge::Down,
                 at_edge: false,
@@ -145,7 +145,7 @@ fn panel_sel(d: &Dispatcher<AppHost>, entry: EntryId) -> i32 {
         .entry(entry)
         .and_then(|e| e.inst.as_ref())
         .and_then(|i| i.screen.as_any())
-        .and_then(|s| s.downcast_ref::<plx_screens::alt_sources::AltSourcesScreen>())
+        .and_then(|s| s.downcast_ref::<ott_screens::alt_sources::AltSourcesScreen>())
         .expect("the picker")
         .form
         .table
@@ -171,25 +171,25 @@ fn panel_sel(d: &Dispatcher<AppHost>, entry: EntryId) -> i32 {
 /// assertion fails.
 #[test]
 fn an_alt_sources_anchor_travels_on_its_arg() {
-    use plx_screens::alt_sources::{AltSourcesArg, AltSourcesScreen};
-    let _guard = plx_base::testlock::serial();
+    use ott_screens::alt_sources::{AltSourcesArg, AltSourcesScreen};
+    let _guard = ott_base::testlock::serial();
     let arg = |x: f32, y: f32| AltSourcesArg {
         host: InstanceId(1),
-        sid: plx_plex::plex::ServerId::UNSET,
+        sid: ott_plex::plex::ServerId::UNSET,
         rk: "m1".into(),
         anchor: [x, y, 300.0, 60.0].map(f32::to_bits),
     };
     let high = AltSourcesScreen::new(
         EntryId(1),
         arg(320.0, 200.0),
-        plx_data::stores::metadata::MetadataStore::default().view(),
+        ott_data::stores::metadata::MetadataStore::default().view(),
     );
     let low = AltSourcesScreen::new(
         EntryId(2),
         arg(700.0, 880.0),
-        plx_data::stores::metadata::MetadataStore::default().view(),
+        ott_data::stores::metadata::MetadataStore::default().view(),
     );
-    let (a, b) = { let m = plx_ui::fixture::FixtureMeasure; (high.frame(&m), low.frame(&m)) };
+    let (a, b) = { let m = ott_ui::fixture::FixtureMeasure; (high.frame(&m), low.frame(&m)) };
     assert_ne!(
         (a.x, a.y),
         (b.x, b.y),
@@ -201,7 +201,7 @@ fn an_alt_sources_anchor_travels_on_its_arg() {
     assert!(b.y < 880.0, "…and above the low one, which has no room below");
 
     // the canonical form carries it: two anchors, two states, no float equality anywhere
-    let canon = |arg: AltSourcesArg| plx_machine::machine::LogicalState::hash(&arg);
+    let canon = |arg: AltSourcesArg| ott_machine::machine::LogicalState::hash(&arg);
     assert_ne!(canon(arg(320.0, 200.0)), canon(arg(700.0, 880.0)));
     assert_eq!(
         canon(arg(320.0, 200.0)),

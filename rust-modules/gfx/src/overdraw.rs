@@ -141,8 +141,8 @@ const _: () = assert!(NCLASS + NPART <= u32::BITS as usize);
 #[cfg(feature = "devtriggers")]
 mod imp {
     use super::{CardPart, CardPath, Class, NAMES, NCLASS, NPATH, PART_NAMES, PATH_NAMES};
-    use plx_base::eventlog::log;
-    use plx_base::surface::{LOGICAL_H as SCR_H, LOGICAL_W as SCR_W};
+    use ott_base::eventlog::log;
+    use ott_base::surface::{LOGICAL_H as SCR_H, LOGICAL_W as SCR_W};
     use std::cell::Cell;
 
     thread_local! {

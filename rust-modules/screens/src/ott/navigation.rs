@@ -1,13 +1,13 @@
 //! A compact shared native header. Less frequently used actions remain in the
 //! Browse form; a narrow layout never drops the only path to an action.
-use plx_machine::machine::{GroupId, Measure};
-use plx_platform::i18n::msg;
-use plx_ui::page_header::{self, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, Slot};
-use plx_ui::route_screen::RouteLayout;
-use plx_ui::Rect;
-use plx_ui::table::Row;
+use ott_machine::machine::{GroupId, Measure};
+use ott_platform::i18n::msg;
+use ott_ui::page_header::{self, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, Slot};
+use ott_ui::route_screen::RouteLayout;
+use ott_ui::Rect;
+use ott_ui::table::Row;
 use super::{FormAction, OttAction, OttView};
-use plx_appkit::menu_visibility::Visibility;
+use ott_appkit::menu_visibility::Visibility;
 
 pub(super) const GROUP: GroupId = GroupId(1);
 pub(super) const FOOTER_GROUP: GroupId = GroupId(2);
@@ -150,7 +150,7 @@ fn build_header(measure: &dyn Measure, width: f32, browse: u32,
                 let trailing = title.plate.x + title.plate.w - title.text.x - title.text.w;
                 let budget = (right_start - page_header::CLUSTER_GAP - title.text.x - trailing).max(0.0);
                 let fitted = if budget > 0.0 {
-                    measure.fit_line(&left[1].label, budget, plx_ui::theme::size::BODY, false)
+                    measure.fit_line(&left[1].label, budget, ott_ui::theme::size::BODY, false)
                         .to_string_lossy().into_owned()
                 } else { String::new() };
                 if fitted != left[1].label {
@@ -167,7 +167,7 @@ fn build_header(measure: &dyn Measure, width: f32, browse: u32,
                 let budget = (right - title.text.x).max(0.0);
                 if title.text.w > budget {
                     let fitted = if budget > 0.0 {
-                        measure.fit_line(&left[1].label, budget, plx_ui::theme::size::BODY, false)
+                        measure.fit_line(&left[1].label, budget, ott_ui::theme::size::BODY, false)
                             .to_string_lossy().into_owned()
                     } else { String::new() };
                     if fitted != left[1].label { left[1].label = fitted; continue; }
@@ -343,11 +343,11 @@ pub(super) fn clip() -> Rect { Rect::FULL }
 // second cursor. Header, editor, Browse, reader and Modern retain normal focus.
 impl super::OttScreen {
     pub(super) fn classic_arrow_input<H: super::AppLike<Memory = super::PageMemory>>(&mut self,
-        input: &plx_machine::machine::InputEvent<u32>, cx: &super::Cx<'_, H>,
+        input: &ott_machine::machine::InputEvent<u32>, cx: &super::Cx<'_, H>,
         fx: &mut super::Effects<'_, H>) -> Option<super::Handled> {
         use super::{Edge, InputKind, Key};
-        use plx_machine::machine::{Delivery, FocusKey, Fx, MachineId};
-        use plx_ui::screen::{Enter, FocusTarget, ScreenEvent};
+        use ott_machine::machine::{Delivery, FocusKey, Fx, MachineId};
+        use ott_ui::screen::{Enter, FocusTarget, ScreenEvent};
         let InputKind::Key { key, edge, at_edge, .. } = input.kind else { return None; };
         let direction = match key { Key::Left => -1, Key::Right => 1, _ => return None };
         if !self.classic_mode || !self.classic_visible || self.editor.is_some() || self.reading || self.browse
@@ -412,14 +412,14 @@ impl super::OttScreen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_machine::machine::{FontScale, TypographyMeasure};
+    use ott_machine::machine::{FontScale, TypographyMeasure};
 
     #[test]
     fn compact_header_keeps_browse_and_never_overlaps_at_large_fonts() {
-        for language in plx_platform::i18n::SHIPPED {
-            let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+        for language in ott_platform::i18n::SHIPPED {
+            let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
             for scale in [50, 100, 150] {
-                let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+                let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
                 measure.set_font_scale(FontScale::from_percent(scale).unwrap());
                 for width in [1280.0, 1920.0] {
                     let row = header(&measure, width, 1, Some(2), Some((4, msg::ott_favorite_add())), Some(3), false, "");
@@ -448,13 +448,13 @@ mod tests {
     }
     #[test]
     fn classic_action_bar_uses_shared_measured_nonoverlapping_controls_in_every_locale() {
-        for language in plx_platform::i18n::SHIPPED {
-            let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+        for language in ott_platform::i18n::SHIPPED {
+            let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
             let labels = vec![(2, msg::ott_categories().to_owned()), (3, msg::browse_detail_play().to_owned()),
                 (4, msg::ott_description().to_owned()), (5, msg::ott_guide().to_owned()),
                 (6, msg::ott_order_actions().to_owned()), (7, msg::ott_favorites().to_owned())];
             for scale in [20, 100, 200] {
-                let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+                let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
                 measure.set_font_scale(FontScale::from_percent(scale).unwrap());
                 for width in [1280.0, 1920.0] {
                     let shortcuts = vec![(2, vec![page_header::FooterKey::color(page_header::FooterTone::Blue)]),

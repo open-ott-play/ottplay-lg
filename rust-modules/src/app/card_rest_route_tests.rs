@@ -7,7 +7,7 @@
 //! `ui::card_row`'s own test pins the row; these two walk a real `Dispatcher<AppHost>` along a shelf
 //! with keys, at a held remote's cadence, and read the pop of every card the page would draw.
 //! Search and Detail's Cast shelf run the same `cards::Shelf` but have no World mount: the conformance case
-//! `released_card_lands_at_rest` (`plx_ui::cards::conformance`, run over every card screen by the screens
+//! `released_card_lands_at_rest` (`ott_ui::cards::conformance`, run over every card screen by the screens
 //! crate's `cards_conformance_tests`) walks them at the screens tier.
 
 use super::*;

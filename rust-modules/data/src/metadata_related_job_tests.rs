@@ -6,14 +6,14 @@ use super::*;
 use crate::stores::metadata::{MetadataCmd, MetadataStore};
 use crate::stores::paging::{PageInfo, RowState};
 use crate::stores::StoreJob;
-use plx_machine::job::{Job, Port};
-use plx_plex::plex::ServerId;
+use ott_machine::job::{Job, Port};
+use ott_plex::plex::ServerId;
 
 /// The sid of a server registered at a port nothing listens on: a worker that did start would
 /// answer at once, with a failure, so "nothing answered" proves nothing started.
 fn dead_server() -> ServerId {
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::register_for_test("related-job", "127.0.0.1", 9, "t", "cid-related-job")
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::register_for_test("related-job", "127.0.0.1", 9, "t", "cid-related-job")
 }
 
 fn card(sid: ServerId, rk: String) -> crate::pms::PmsMovie {
@@ -55,14 +55,14 @@ fn read_is_out_and_unanswered(store: &MetadataStore) {
 /// An edge ask takes the claim and leaves one request on the outbox: it starts no worker of its own.
 #[test]
 fn a_related_edge_ask_leaves_its_request_on_the_outbox_and_starts_no_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let sid = dead_server();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, sid);
     assert!(!store.has_jobs());
 
     assert!(store.run(MetadataCmd::WantRelated { before: false, seen: (0, 24) }), "the ask is taken");
-    plx_base::task::drain_workers_for_test();
+    ott_base::task::drain_workers_for_test();
 
     assert!(store.has_jobs(), "the ask emitted its request");
     assert_eq!(store.take_jobs().len(), 1);
@@ -72,14 +72,14 @@ fn a_related_edge_ask_leaves_its_request_on_the_outbox_and_starts_no_worker() {
 /// A seek is the same read opened at a tail position: one request on the outbox, no worker.
 #[test]
 fn a_related_seek_leaves_its_request_on_the_outbox_and_starts_no_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let sid = dead_server();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, sid);
     assert!(!store.has_jobs());
 
     assert!(store.run(MetadataCmd::SeekRelated { at: 60, seen: (0, 24) }), "the seek is taken");
-    plx_base::task::drain_workers_for_test();
+    ott_base::task::drain_workers_for_test();
 
     assert!(store.has_jobs(), "the seek emitted its request");
     assert_eq!(store.take_jobs().len(), 1);
@@ -90,7 +90,7 @@ fn a_related_seek_leaves_its_request_on_the_outbox_and_starts_no_worker() {
 const FROM: (usize, usize) = (0, 24);
 
 /// An edge ask taken, and the one job it left: its address, its request and its port.
-fn related_job(store: &mut MetadataStore) -> (plx_machine::machine::Addr, MetaRelatedReq, MetaRelatedPort) {
+fn related_job(store: &mut MetadataStore) -> (ott_machine::machine::Addr, MetaRelatedReq, MetaRelatedPort) {
     let mut jobs = store.take_jobs();
     assert_eq!(jobs.len(), 1, "one ask, one request");
     let StoreJob::MetaRelated(job, port) = jobs.remove(0) else { panic!("a Related ask emits a MetaRelated job") };
@@ -117,7 +117,7 @@ fn claim(store: &MetadataStore) -> (bool, bool) {
 /// the ask was made from.
 #[test]
 fn an_edge_ask_emits_exactly_the_request_the_read_needs() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let sid = dead_server();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, sid);
@@ -126,7 +126,7 @@ fn an_edge_ask_emits_exactly_the_request_the_read_needs() {
     let stamp = store.state().ledger.stamp();
     let rows = (0..24).map(|n| (n, std::sync::Arc::new(card(sid, format!("t{n}"))))).collect();
 
-    plx_machine::assert_fx!(store.take_jobs(), [StoreJob::MetaRelated(
+    ott_machine::assert_fx!(store.take_jobs(), [StoreJob::MetaRelated(
         Job {
             addr: related_addr(1),
             req: MetaRelatedReq {
@@ -149,7 +149,7 @@ fn an_edge_ask_emits_exactly_the_request_the_read_needs() {
 /// the tail position.
 #[test]
 fn a_seek_emits_a_request_with_no_window_to_carry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let sid = dead_server();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, sid);
@@ -169,7 +169,7 @@ fn a_seek_emits_a_request_with_no_window_to_carry() {
 /// (while the job was out it would not).
 #[test]
 fn a_refused_related_job_gives_the_claim_back_and_the_next_edge_asks_again() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, dead_server());
     assert!(ask_next(&mut store));
@@ -190,7 +190,7 @@ fn a_refused_related_job_gives_the_claim_back_and_the_next_edge_asks_again() {
 /// discard, so it is cleared with the claim and the next read lands.
 #[test]
 fn a_withdrawn_then_refused_related_job_leaves_no_stale_withdrawal() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let sid = dead_server();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, sid);
@@ -204,7 +204,7 @@ fn a_withdrawn_then_refused_related_job_leaves_no_stale_withdrawal() {
     assert_eq!(claim(&store), (false, false), "the refusal took the flag with the claim");
     assert!(ask_next(&mut store));
     let (addr, req, port) = related_job(&mut store);
-    finish_related_with(&port, addr, plx_plex::plex::client_for(sid), req, |_, _| an_answer());
+    finish_related_with(&port, addr, ott_plex::plex::client_for(sid), req, |_, _| an_answer());
     let rel = store.adapter_for_test();
     let rel = rel.rel_pages.lock().unwrap();
     assert_eq!(rel.landed.len(), 1, "the next read was not discarded on a stale flag");
@@ -215,7 +215,7 @@ fn a_withdrawn_then_refused_related_job_leaves_no_stale_withdrawal() {
 /// comes back with it, and the next edge asks again.
 #[test]
 fn a_withdrawn_related_job_answers_nothing_and_the_next_edge_asks_again() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let sid = dead_server();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, sid);
@@ -223,7 +223,7 @@ fn a_withdrawn_related_job_answers_nothing_and_the_next_edge_asks_again() {
     let (addr, req, port) = related_job(&mut store);
     store.run(MetadataCmd::CancelRelated);
 
-    finish_related_with(&port, addr, plx_plex::plex::client_for(sid), req, |_, _| an_answer());
+    finish_related_with(&port, addr, ott_plex::plex::client_for(sid), req, |_, _| an_answer());
 
     assert_eq!(claim(&store), (false, false), "the answer gave the claim back and spent the flag");
     assert!(!store.pump_related(), "the withdrawn answer installs nothing");
@@ -234,7 +234,7 @@ fn a_withdrawn_related_job_answers_nothing_and_the_next_edge_asks_again() {
 /// GET, which gives the claim back and installs nothing.
 #[test]
 fn a_related_job_whose_server_has_no_client_answers_the_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, dead_server());
     assert!(ask_next(&mut store));
@@ -254,14 +254,14 @@ fn a_related_job_whose_server_has_no_client_answers_the_failure() {
 /// the claim does not stay up for a read that is gone.
 #[test]
 fn a_panicking_related_read_lands_as_a_failure_and_releases_the_claim() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let sid = dead_server();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, sid);
     assert!(ask_next(&mut store));
     let (addr, req, port) = related_job(&mut store);
 
-    finish_related_with(&port, addr, plx_plex::plex::client_for(sid), req, |_, _| panic!("a broken parser"));
+    finish_related_with(&port, addr, ott_plex::plex::client_for(sid), req, |_, _| panic!("a broken parser"));
 
     assert_eq!(claim(&store), (false, false), "the failure released the claim");
     let adapter = store.adapter_for_test();
@@ -275,7 +275,7 @@ fn a_panicking_related_read_lands_as_a_failure_and_releases_the_claim() {
 /// pumped, never into the replacement's mailbox.
 #[test]
 fn a_related_job_emitted_before_a_reset_answers_into_the_retired_adapter() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let sid = dead_server();
     let mut store = MetadataStore::default();
     page_with_tail(&mut store, sid);
@@ -284,7 +284,7 @@ fn a_related_job_emitted_before_a_reset_answers_into_the_retired_adapter() {
     let (addr, req, port) = related_job(&mut store);
     assert!(port != MetaRelatedPort::of(&store.adapter_for_test()), "the job holds the retired adapter's port");
 
-    finish_related_with(&port, addr, plx_plex::plex::client_for(sid), req, |_, _| an_answer());
+    finish_related_with(&port, addr, ott_plex::plex::client_for(sid), req, |_, _| an_answer());
 
     assert!(!store.pump_related(), "the replacement's mailbox never sees the answer");
     assert!(store.adapter_for_test().rel_pages.lock().unwrap().landed.is_empty());

@@ -5,8 +5,8 @@ use super::super::{Job, PlaybackRequest, ProviderKind, ProviderProfile, Remote};
 fn fixture() -> Runtime {
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
-    runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture(
-        &plx_base::task::OffFrame::for_test()).unwrap());
+    runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture(
+        &ott_base::task::OffFrame::for_test()).unwrap());
     runtime.loaded = true;
     let profile = ProviderProfile {
         id: "private-profile".into(), name: "private-name".into(), kind: ProviderKind::M3u,
@@ -48,7 +48,7 @@ fn fail_inspection(runtime: &mut Runtime, reason: &'static str) {
 
 #[test]
 fn opt_in_preserves_hidden_legacy_snapshot_but_exposes_closed_current_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     let before = serde_json::to_value(runtime.preplay.snapshot(0)).unwrap();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
@@ -71,7 +71,7 @@ fn opt_in_preserves_hidden_legacy_snapshot_but_exposes_closed_current_failure() 
 
 #[test]
 fn unknown_error_is_not_echoed_and_profile_generation_and_runtime_changes_hide_evidence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     fail_inspection(&mut runtime, "private raw provider error https://password@private.invalid");
     let inv = invocation(&mut runtime, json!({"version":1,"runtime":"fixture"}), 2);
@@ -96,7 +96,7 @@ fn unknown_error_is_not_echoed_and_profile_generation_and_runtime_changes_hide_e
 
 #[test]
 fn parser_and_expiry_reject_without_reflecting_caller_runtime() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     for (index, params) in [json!({}), json!({"version":1,"runtime":"fixture","extra":true}),
         json!({"version":1.0,"runtime":"fixture"}), json!({"version":true,"runtime":"fixture"}),
@@ -114,7 +114,7 @@ fn parser_and_expiry_reject_without_reflecting_caller_runtime() {
 
 #[test]
 fn read_only_inspection_is_available_under_fail_closed_kiosk() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     runtime.loaded = false; // No usable kiosk policy; source/navigation actions fail closed.
     assert!(input_policy::strict(&runtime));
@@ -139,7 +139,7 @@ fn pending_retry_projection_is_generation_fenced_bounded_and_contains_no_item_id
 
 #[test]
 fn stale_invocation_is_refused_without_inspection_or_effects() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     let inv = invocation(&mut runtime, json!({"version":1,"runtime":"fixture"}), 400);
     runtime.remote.disable().unwrap(); // Invalidates only in memory; no tick/IO runs.
@@ -149,8 +149,8 @@ fn stale_invocation_is_refused_without_inspection_or_effects() {
 
 #[test]
 fn cross_profile_favorite_keeps_pending_and_failed_diagnostics_only_for_revalidated_source() {
-    use plx_data::ott::favorites::{Favorite, Locator, Origin};
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::favorites::{Favorite, Locator, Origin};
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     let source = ProviderProfile { id:"other-profile".into(), name:"Other source".into(),
         kind:ProviderKind::VPortal, source:"https://other-private.invalid/portal".into(),

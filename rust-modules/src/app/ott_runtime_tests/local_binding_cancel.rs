@@ -5,7 +5,7 @@ use crate::app::ott_local_sources::{FolderDescriptor, LocalSourceKind, Remembere
 
 #[test]
 fn back_during_initial_binding_does_not_rearm_until_reopen_and_worker_retirement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let temp = local_integration::TempDir::new();
     let path = temp.folder("Saved");
     let mut app = app_fixture();
@@ -81,7 +81,7 @@ fn back_during_initial_binding_does_not_rearm_until_reopen_and_worker_retirement
 
 #[test]
 fn back_does_not_discard_a_completed_live_inventory() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_temp, mut app, _) = local_integration::setup();
     let mut runtime = app.ott.take().unwrap();
     let before = runtime.local_inventory.sources[0].clone();

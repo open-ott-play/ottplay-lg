@@ -1,5 +1,5 @@
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 #[test]
 fn interface_schema_accepts_both_modes_and_defaults_to_classic() {
@@ -58,7 +58,7 @@ fn interface_storage_preserves_explicit_modes_and_reports_invalid_values() {
 
 #[test]
 fn local_mode_candidates_preserve_other_saved_data_and_invalidate_remote_aba() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
     // This exercises a real Modern -> Classic -> Modern transition rather than
@@ -95,9 +95,9 @@ fn local_mode_candidates_preserve_other_saved_data_and_invalidate_remote_aba() {
 
 
 fn public_mode_snapshot(epoch: u64, revision: u64, mode: u8)
-    -> plx_platform::storage::public_preferences::Snapshot
+    -> ott_platform::storage::public_preferences::Snapshot
 {
-    use plx_platform::storage::public_preferences::{Preferences, Snapshot};
+    use ott_platform::storage::public_preferences::{Preferences, Snapshot};
     Snapshot {
         value: Preferences { interface_mode: Some(mode), ..Preferences::default() },
         revision,
@@ -107,11 +107,11 @@ fn public_mode_snapshot(epoch: u64, revision: u64, mode: u8)
 
 #[test]
 fn public_interface_reply_revision_matches_durable_ack_and_captured_context() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
-    let worker = plx_base::task::OffFrame::for_test();
-    runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture(&worker).unwrap());
+    let worker = ott_base::task::OffFrame::for_test();
+    runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture(&worker).unwrap());
     let now = runtime.now_ms();
     let context = setting_context(&runtime.saved, runtime.provider, runtime.remote.runtime(), &[1; 16]);
     let invocation = runtime.remote.request_for_test("player_settings", json!({
@@ -149,7 +149,7 @@ fn public_interface_reply_revision_matches_durable_ack_and_captured_context() {
 
 #[test]
 fn public_interface_cas_marker_rejects_aba_and_late_load_rollback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
     runtime.public_preferences.accept(Some(public_mode_snapshot(7, 1, 0)));

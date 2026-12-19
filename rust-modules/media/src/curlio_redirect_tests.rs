@@ -17,7 +17,7 @@ use crate::curlio::test_fixtures::{media_body, pin_to_loopback, PLEX_DIRECT};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use plx_net::net::{curl_ready, keypin, mint_ca_issued_cert, mint_cert, spawn_scripted, ymd_from_now, Observed, Reply, TestCaGuard, TestCert};
+use ott_net::net::{curl_ready, keypin, mint_ca_issued_cert, mint_cert, spawn_scripted, ymd_from_now, Observed, Reply, TestCaGuard, TestCert};
 
 use crate::curlio::{CurlSource, OpenErr};
 
@@ -114,7 +114,7 @@ impl Plain {
 
 #[test]
 fn a_redirect_from_https_to_plain_http_is_refused_and_the_plain_target_is_never_dialled() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "redirect-downgrade");
@@ -197,7 +197,7 @@ impl KeepAlive {
 /// mid-body would cost a second.
 #[test]
 fn the_connection_a_redirect_arrived_on_carries_the_next_hop_when_its_body_was_read() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let note = b"moved, look over there. ".repeat(25);
     let redirect = format!("HTTP/1.1 302 Found\r\nLocation: /video.mkv\r\nContent-Length: {}\r\n\r\n", note.len()).into_bytes();
@@ -212,7 +212,7 @@ fn the_connection_a_redirect_arrived_on_carries_the_next_hop_when_its_body_was_r
 
 #[test]
 fn a_chain_of_five_redirects_ends_in_the_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "redirect-five");
@@ -227,7 +227,7 @@ fn a_chain_of_five_redirects_ends_in_the_media() {
 
 #[test]
 fn a_chain_of_six_redirects_fails_as_too_many_after_exactly_six_requests() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "redirect-six");
@@ -244,7 +244,7 @@ fn a_chain_of_six_redirects_fails_as_too_many_after_exactly_six_requests() {
 
 #[test]
 fn an_open_at_an_offset_and_a_seek_send_the_same_range_on_both_hops_of_a_redirect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "redirect-range");
@@ -269,7 +269,7 @@ fn an_open_at_an_offset_and_a_seek_send_the_same_range_on_both_hops_of_a_redirec
 
 #[test]
 fn a_relative_location_resolves_against_the_hop_that_sent_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "redirect-relative");
@@ -297,7 +297,7 @@ fn a_relative_location_resolves_against_the_hop_that_sent_it() {
 
 #[test]
 fn a_303_a_307_and_a_308_are_each_followed_with_a_get() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "redirect-statuses");
@@ -319,7 +319,7 @@ fn a_303_a_307_and_a_308_are_each_followed_with_a_get() {
 /// response, and the open refuses it as the status it is.
 #[test]
 fn a_302_with_no_location_fails_the_open_as_status_302() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "redirect-no-location");
@@ -337,7 +337,7 @@ fn a_302_with_no_location_fails_the_open_as_status_302() {
 /// open failure, not a transport one.
 #[test]
 fn a_redirect_to_a_path_the_server_does_not_have_fails_the_open_as_status_404() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "redirect-missing");
@@ -353,7 +353,7 @@ fn a_redirect_to_a_path_the_server_does_not_have_fails_the_open_as_status_404() 
 
 #[test]
 fn the_body_of_a_redirect_is_not_the_body_the_open_returns() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "redirect-body");
@@ -374,10 +374,10 @@ fn the_body_of_a_redirect_is_not_the_body_the_open_returns() {
 
 #[test]
 fn the_token_in_the_original_url_never_reaches_a_cross_host_redirect_target_but_the_user_agent_does() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     // Boot's install, which the player reads rather than naming the client itself.
-    plx_net::net::set_user_agent(plx_plex::plex::identity::user_agent())
+    ott_net::net::set_user_agent(ott_plex::plex::identity::user_agent())
         .expect("the client's own name");
     // One CA for both hosts: the household's `*.plex.direct` name and the CDN's address.
     let cert = leaf(&[PLEX_DIRECT, "127.0.0.1"]);
@@ -399,7 +399,7 @@ fn the_token_in_the_original_url_never_reaches_a_cross_host_redirect_target_but_
     assert_eq!(arrived.len(), 1);
     assert_eq!(arrived[0].lines().next().unwrap_or_default(), "GET /cdn/video.mkv?sig=abc HTTP/1.1", "the hop is the Location, and only the Location");
     assert!(!arrived[0].to_ascii_lowercase().contains("x-plex-token") && !arrived[0].contains(TOKEN), "no trace of the token on the hop: {:?}", arrived[0]);
-    let agent = plx_net::net::user_agent().expect("installed before the open");
+    let agent = ott_net::net::user_agent().expect("installed before the open");
     assert!(!agent.is_empty());
     assert_eq!(header(&asked[0], "user-agent").as_deref(), Some(agent), "the player sends the installed User-Agent");
     assert_eq!(header(&arrived[0], "user-agent").as_deref(), Some(agent), "the User-Agent follows the request to the next host");
@@ -411,12 +411,12 @@ fn the_token_in_the_original_url_never_reaches_a_cross_host_redirect_target_but_
 /// Runs in a child process: the value is a `OnceLock` and another test of this binary installs it.
 #[test]
 fn a_media_open_sends_the_installed_user_agent_on_every_hop_and_none_before_one_is_installed() {
-    if !plx_base::testlock::fresh_process(module_path!(), "a_media_open_sends_the_installed_user_agent_on_every_hop_and_none_before_one_is_installed") {
+    if !ott_base::testlock::fresh_process(module_path!(), "a_media_open_sends_the_installed_user_agent_on_every_hop_and_none_before_one_is_installed") {
         return;
     }
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
-    assert_eq!(plx_net::net::user_agent(), None, "the child must start with nothing installed");
+    assert_eq!(ott_net::net::user_agent(), None, "the child must start with nothing installed");
     let cert = leaf(&["127.0.0.1"]);
     let _ca = TestCaGuard::install(&cert.pem, "ua-wire-media");
     let served = spawn_scripted(
@@ -436,8 +436,8 @@ fn a_media_open_sends_the_installed_user_agent_on_every_hop_and_none_before_one_
         served.requests.lock().unwrap_or_else(|e| e.into_inner()).clear();
     }
 
-    plx_net::net::set_user_agent(plx_plex::plex::identity::user_agent()).expect("the client's own name");
-    let agent = plx_net::net::user_agent().expect("installed");
+    ott_net::net::set_user_agent(ott_plex::plex::identity::user_agent()).expect("the client's own name");
+    let agent = ott_net::net::user_agent().expect("installed");
     for (path, hops) in [("/video.mkv", 1), ("/start", 2)] {
         let mut src = CurlSource::open(&url_of("127.0.0.1", served.port, path), 0).expect("opens");
         assert_eq!(read_to_end(&mut src), media_body());
@@ -453,7 +453,7 @@ fn a_media_open_sends_the_installed_user_agent_on_every_hop_and_none_before_one_
 
 #[test]
 fn a_roots_mode_host_redirected_to_a_relative_path_on_itself_reads_the_body_through_the_bundle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&[PLEX_DIRECT]);
     let served = spawn_scripted(
@@ -484,7 +484,7 @@ fn a_roots_mode_host_redirected_to_a_relative_path_on_itself_reads_the_body_thro
 /// needs no DNS.
 #[test]
 fn a_roots_mode_open_redirected_to_a_second_plex_direct_host_ends_in_the_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&[PLEX_DIRECT, SECOND_PLEX_DIRECT]);
     let second = spawn_scripted(Arc::clone(&cert), [("/video.mkv", Reply::ok(media_body()))]);
@@ -512,7 +512,7 @@ fn a_roots_mode_open_redirected_to_a_second_plex_direct_host_ends_in_the_media()
 /// that latch, in roots mode, with no doomed strict handshake of its own: three connections, not four.
 #[test]
 fn a_redirect_back_to_the_same_plex_direct_host_starts_its_second_hop_from_the_latch_the_first_set() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&[PLEX_DIRECT]);
     let served = spawn_scripted(

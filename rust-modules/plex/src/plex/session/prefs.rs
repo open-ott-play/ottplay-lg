@@ -176,7 +176,7 @@ pub struct Preferences {
     #[serde(default, deserialize_with = "de_soft_ui_resolution", skip_serializing_if = "is_default_ui_resolution")]
     pub ui_resolution: UiResolution,
     /// **Which "Hold [OK] for options" hints this install has been taught** ([`HoldHintTaught`],
-    /// `plx_ui::hold_hint`): the self-appearing hint stands once per install per surface, so the
+    /// `ott_ui::hold_hint`): the self-appearing hint stands once per install per surface, so the
     /// flags survive relaunches. Install-wide, kept across sign-out, shared by every profile (it is
     /// about the viewer's thumb, not an account). No Settings row: the application seeds the hint's
     /// latches from it at boot and writes it on the first read showing. Absence is "not taught";
@@ -944,7 +944,7 @@ fn adopt_unstamped<E: MemoryEntry>(list: &mut Vec<ProfileList<E>>, account: &str
 /// The logical size (platform's counting rule) of anything serializable: the unit every byte
 /// figure in this section is in.
 fn logical<T: Serialize + ?Sized>(value: &T) -> usize {
-    serde_json::to_value(value).map(|v| plx_platform::storage::state::logical_size(&v)).unwrap_or(0)
+    serde_json::to_value(value).map(|v| ott_platform::storage::state::logical_size(&v)).unwrap_or(0)
 }
 
 /// The logical size of a whole memory list as it serializes into the preferences.

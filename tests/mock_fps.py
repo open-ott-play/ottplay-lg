@@ -262,7 +262,7 @@ def configured_endpoint(config_path):
 
 def _mock_guest_module():
     spec = importlib.util.spec_from_file_location(
-        "plx_mock_guest", os.path.join(REPO_ROOT, "tools", "mock-guest.py"))
+        "ott_mock_guest", os.path.join(REPO_ROOT, "tools", "mock-guest.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -585,13 +585,13 @@ def describe_paging(window, forward_keys, min_forward):
 
 FOCUS_CD_RE = re.compile(r"\bcdx=(-?\d+) cdy=(-?\d+) cdw=(\d+).*?\bcdg=(\d+)")
 FOCUS_CDK_RE = re.compile(r"\bcdk=(\S+)")
-CANVAS_W = 1920  # plx_base::surface::LOGICAL_W: every drawn x in the fingerprint is in these pixels
+CANVAS_W = 1920  # ott_base::surface::LOGICAL_W: every drawn x in the fingerprint is in these pixels
 
 
 def describe_reach(window, route, reach):
     """`(failure_or_None, detail)` for a row walk over a surface that logs no `hubs: landed` line
     per page (`walk.reach`): the deepest source index the focused card had (`cdg=`, the
-    `plxnative-focusx` read-out of `plx_ui::card_probe`) on `focus route=<route>` lines of the
+    `plxnative-focusx` read-out of `ott_ui::card_probe`) on `focus route=<route>` lines of the
     walk's window. A walk that never got past the first window measured nothing, so it fails below
     `min_global`. Also counts the frames the focused card was drawn partly outside the canvas: a
     finding in the detail, never a failure. The detail and the failure also name how many DISTINCT

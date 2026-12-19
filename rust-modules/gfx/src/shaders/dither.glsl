@@ -90,11 +90,11 @@ varying highp vec2 v_dither_nc;
 
 // One noise sample for this fragment, in the ±u_dither/2 range. Screen-space 1:1 under GL_NEAREST,
 // so the pattern is fixed to the panel and does not swim when a surface slides.
-float plx_noise(){
+float ott_noise(){
   return texture2D(u_dither_tex, v_dither_nc).r - 0.5;
 }
 
 // Dither a COLOUR. The common case: a ramp between two rgb values, or a graded texture sample.
-vec3 plx_dither(vec3 c){
-  return c + plx_noise() * u_dither;
+vec3 ott_dither(vec3 c){
+  return c + ott_noise() * u_dither;
 }

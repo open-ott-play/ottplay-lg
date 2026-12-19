@@ -4,7 +4,7 @@
 //! The owner authorizes preparation and resolved completion through the ordinary policy stack.
 //! Plex requires a server broker; device-local media requires a relay. Neither is a URL grant.
 use super::*;
-use plx_data::ott::multiview::{MediaRef, ResolveTicket, SourceRef};
+use ott_data::ott::multiview::{MediaRef, ResolveTicket, SourceRef};
 use std::num::NonZeroU64;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Mutex, Weak};
@@ -156,7 +156,7 @@ impl Binding {
         {
             return None;
         }
-        use plx_data::ott::favorites::Locator;
+        use ott_data::ott::favorites::Locator;
         let kind = if let Some(entry) = &self.entry {
             if entry.live.is_some() {
                 "live"
@@ -185,7 +185,7 @@ impl Binding {
         if self.profile.kind == ProviderKind::Plex {
             Support::PlexBrokerRequired
         } else if self.profile.kind == ProviderKind::Local
-            && plx_data::ott::http_url(&self.profile.source).is_none()
+            && ott_data::ott::http_url(&self.profile.source).is_none()
         {
             Support::LocalRelayRequired
         } else {
@@ -231,7 +231,7 @@ impl Snapshot {
                     title: favorite.title.clone(),
                     support,
                     descriptor: binding.as_ref().and_then(Binding::descriptor),
-                    identity_digest: plx_data::ott::favorites_wire::hash(
+                    identity_digest: ott_data::ott::favorites_wire::hash(
                         favorite.identity().as_bytes(),
                     ),
                 },
@@ -285,7 +285,7 @@ impl Snapshot {
                 attachment: None,
             };
             let token = next_id(&NEXT_SOURCE)?;
-            let digest = plx_data::ott::favorites_wire::hash(
+            let digest = ott_data::ott::favorites_wire::hash(
                 serde_json::to_string(&(&binding.profile, entry))
                     .map_err(|_| Error::Stale)?
                     .as_bytes(),
@@ -459,7 +459,7 @@ impl Snapshot {
         let plex = if binding.profile.kind == ProviderKind::Plex {
             let session = format!(
                 "mv-{}-{}",
-                plx_data::ott::favorites_wire::hash(self.runtime.as_bytes()),
+                ott_data::ott::favorites_wire::hash(self.runtime.as_bytes()),
                 next_id(&NEXT_SOURCE)?.get()
             );
             Some(
@@ -555,7 +555,7 @@ pub(super) struct SourceWork {
 impl SourceWork {
     pub fn prepare_local_metadata(
         mut self,
-        worker: &plx_base::task::OffFrame,
+        worker: &ott_base::task::OffFrame,
     ) -> Result<PreparedMetadata, Error> {
         self.local = true;
         self.prepare_metadata(worker)
@@ -570,7 +570,7 @@ impl SourceWork {
     /// Invoke on the caller-owned bounded off-frame worker, never the render thread.
     pub fn prepare_metadata(
         mut self,
-        worker: &plx_base::task::OffFrame,
+        worker: &ott_base::task::OffFrame,
     ) -> Result<PreparedMetadata, Error> {
         if self.cancelled() {
             return Err(Error::Cancelled);
@@ -679,7 +679,7 @@ impl PreparedMetadata {
         {
             return Err(Error::Stale);
         }
-        let digest = plx_data::ott::favorites_wire::hash(
+        let digest = ott_data::ott::favorites_wire::hash(
             work.binding
                 .favorite
                 .as_ref()
@@ -748,11 +748,11 @@ impl AuthorizedInput {
         if let (Some(read), MediaLocator::Local { relative_path }) =
             (&self.work.local_read, &self.entry.media)
         {
-            if plx_data::ott::valid_local_relative_path(relative_path) && !relative_path.contains('/')
+            if ott_data::ott::valid_local_relative_path(relative_path) && !relative_path.contains('/')
             {
                 if let Some(root) = runtime.current_local_root(&read.selection).filter(|root| {
                     root.canonical_path.as_deref() == Some(self.profile().source.as_str())
-                        && plx_data::ott::valid_local_source_label(&root.name)
+                        && ott_data::ott::valid_local_source_label(&root.name)
                 }) {
                     return &root.name;
                 }

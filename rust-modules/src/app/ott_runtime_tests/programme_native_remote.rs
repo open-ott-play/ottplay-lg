@@ -1,7 +1,7 @@
 //! Native Plex input shares the existing Player owner and native transport.
 //! Route/engine fixtures are inert; no resolver, store write or decoder is run.
 use super::*;
-use plx_screens::registry::{OttPlayerAction as Action, OttPlayerRequest, PlayerReq};
+use ott_screens::registry::{OttPlayerAction as Action, OttPlayerRequest, PlayerReq};
 
 fn app() -> App {
     let (mut app, _) = native_catalog_app();
@@ -37,7 +37,7 @@ fn native_key(app: &mut App, sym: u32, code: u32) {
 
 #[test]
 fn native_plex_blue_opens_bound_categories_without_adopting_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app();
@@ -67,7 +67,7 @@ fn native_plex_blue_opens_bound_categories_without_adopting_playback() {
 
 #[test]
 fn native_plex_fullscreen_catalog_binds_current_row_without_restart() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app();
@@ -88,7 +88,7 @@ fn native_plex_fullscreen_catalog_binds_current_row_without_restart() {
 
 #[test]
 fn native_plex_seek_and_pause_use_existing_transport_requests() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app();
@@ -103,7 +103,7 @@ fn native_plex_seek_and_pause_use_existing_transport_requests() {
 
 #[test]
 fn native_plex_remote_rejects_replacement_or_new_surface_before_effect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for changed in [false, true] {
@@ -123,7 +123,7 @@ fn native_plex_remote_rejects_replacement_or_new_surface_before_effect() {
 
 #[test]
 fn native_plex_step_requires_a_bound_list_without_borrowing_saved_or_loading_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app();
@@ -190,7 +190,7 @@ fn list_app(order: &[u32], current: u32) -> App {
 
 #[test]
 fn native_plex_step_uses_visible_category_order_and_wrap_not_highlight_or_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for (current, action, expected) in [(42, Action::Next, 44), (42, Action::Previous, 43),
@@ -222,7 +222,7 @@ fn native_plex_step_uses_visible_category_order_and_wrap_not_highlight_or_queue(
 
 #[test]
 fn native_plex_step_can_enter_a_mixed_favorite_through_its_own_source_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = list_app(&[42,43], 42);
@@ -257,7 +257,7 @@ fn native_plex_step_can_enter_a_mixed_favorite_through_its_own_source_admission(
 
 #[test]
 fn native_plex_list_step_refuses_missing_ambiguous_or_stale_current_binding() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for changed in ["category", "removed", "duplicate", "generation"] {
@@ -285,7 +285,7 @@ fn native_plex_list_step_refuses_missing_ambiguous_or_stale_current_binding() {
 
 #[test]
 fn native_plex_single_visible_item_never_restarts_on_either_direction() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = list_app(&[42], 42);
@@ -315,7 +315,7 @@ fn native_plex_single_visible_item_never_restarts_on_either_direction() {
 
 #[test]
 fn native_plex_list_step_never_skips_an_unavailable_or_pin_protected_target() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for protected in [false, true] {

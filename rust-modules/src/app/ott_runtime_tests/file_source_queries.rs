@@ -4,7 +4,7 @@ use super::*;
 use crate::app::ott_local_root::LocalSource;
 use crate::app::ott_local_session::{AuthorityRef, BoundSource, LocalError, SourceKind};
 use crate::app::ott_local_sources::{FolderDescriptor, LocalSourceKind, RememberedFolders};
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use std::path::PathBuf;
 
 struct Files(PathBuf);
@@ -39,7 +39,7 @@ impl Files {
             path: source.descriptor().canonical_path.clone().unwrap(), kind: LocalSourceKind::File, usb: None,
         }).unwrap().put_into(&mut runtime.saved.settings).unwrap();
         let profile = transient::source_profile(source.descriptor()).unwrap();
-        let row = plx_data::ott::catalog_from_local_files(&[plx_data::ott::LocalFile {
+        let row = ott_data::ott::catalog_from_local_files(&[ott_data::ott::LocalFile {
             relative_path: "movie.mp4".into(), size: 0, duration_ms: None,
         }], &profile).unwrap().entries.remove(0);
         let profiles = ProviderProfiles::default();
@@ -54,7 +54,7 @@ impl Files {
         source.withdraw();
     }
 }
-impl Drop for Files { fn drop(&mut self) { plx_base::testscratch::remove_tree(&self.0); } }
+impl Drop for Files { fn drop(&mut self) { ott_base::testscratch::remove_tree(&self.0); } }
 fn setup(files: &Files) -> App {
     let mut app = app_fixture();
     let runtime = app.ott.as_mut().unwrap();
@@ -90,7 +90,7 @@ fn binding_request(runtime: &mut Runtime) -> ott_catalog::LocalBindingRequest {
 
 #[test]
 fn sources_then_play_or_shuffle_reacquires_saved_file_intent_without_publishing_query_loss() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for op in ["play", "shuffle"] {
         let files = Files::new(); let mut app = setup(&files);
         let mut runtime = app.ott.take().unwrap();
@@ -137,7 +137,7 @@ fn sources_then_play_or_shuffle_reacquires_saved_file_intent_without_publishing_
 
 #[test]
 fn failed_or_cancelled_sources_still_applies_true_known_loss_without_installing_new_intent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for cancelled in [false, true] {
         let files = Files::new(); let mut app = setup(&files);
         let mut runtime = app.ott.take().unwrap();

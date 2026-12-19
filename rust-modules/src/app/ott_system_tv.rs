@@ -167,8 +167,8 @@ pub(super) fn action(
             return Err("Pair this player with a command server first");
         }
         runtime.stop_catalog(app);
-        plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-        plx_media::route::cancel_play(&mut app.player.session);
+        ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+        ott_media::route::cancel_play(&mut app.player.session);
         runtime.system_tv.release = Some(Release {
             id,
             deadline: runtime.now_ms().saturating_add(10000),
@@ -202,7 +202,7 @@ fn select_status(value: &Value, id: &str) -> &'static str {
         _ => "System TV channel was not confirmed; inspect the TV before retrying",
     }
 }
-fn decoder_released(player: &plx_media::player::adapter::PlayerAdapter) -> bool {
+fn decoder_released(player: &ott_media::player::adapter::PlayerAdapter) -> bool {
     // A timed-out Load can outlive both the visible engine and the Unload machine.
     // System TV must wait for its native object to be reaped too.
     !player.release_busy() && !player.is_live() && !player.has_abandoned_load()
@@ -332,9 +332,9 @@ mod tests {
     }
     #[test]
     fn abandoned_load_keeps_decoder_owned_until_the_worker_returns() {
-        use plx_media::player::{engine, SHARED};
+        use ott_media::player::{engine, SHARED};
         use std::sync::{mpsc, atomic::Ordering};
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         SHARED.reset_session();
         SHARED.test_force_native_idle();
@@ -349,7 +349,7 @@ mod tests {
         }));
         app.adapters.player.install(eng);
         SHARED.load_timed_out.store(true, Ordering::Release);
-        plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+        ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
         assert!(!app.adapters.player.release_busy());
         assert!(!app.adapters.player.is_live());
         assert!(app.adapters.player.has_abandoned_load(), "precondition: teardown parked the worker");
@@ -379,7 +379,7 @@ mod tests {
     }
     #[test]
     fn leaving_or_expired_handoff_never_late_tunes() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         let mut r = fixture();
         for page in ["providers", "system-tv"] {
@@ -398,7 +398,7 @@ mod tests {
     }
     #[test]
     fn old_catalogue_rows_and_connection_change_cannot_tune() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         let mut r = fixture();
         r.system_tv.generation = 8;

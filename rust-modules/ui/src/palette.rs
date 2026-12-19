@@ -88,7 +88,7 @@ thread_local! { static PROJECTED: Cell<Config> = const { Cell::new(Config([None;
 pub fn current() -> Config { PROJECTED.with(Cell::get) }
 pub fn project(config: Config) -> bool {
     let changed = PROJECTED.with(|value| value.replace(config) != config);
-    if changed { plx_machine::idle::invalidate(); }
+    if changed { ott_machine::idle::invalidate(); }
     changed
 }
 pub fn color(role: Role, fallback: [f32; 4]) -> [f32; 4] { current().resolve(role, fallback) }

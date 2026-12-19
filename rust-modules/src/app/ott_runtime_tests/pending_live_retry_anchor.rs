@@ -6,9 +6,9 @@ use super::*;
 struct ResetMedia;
 impl Drop for ResetMedia {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -17,8 +17,8 @@ fn fixture(finite: bool) -> (Box<App>, u64) {
 }
 
 fn fixture_with_categories(finite: bool, separate_outgoing: bool) -> (Box<App>, u64) {
-    plx_media::player::SHARED.reset_session();
-    plx_media::player::TX.reset();
+    ott_media::player::SHARED.reset_session();
+    ott_media::player::TX.reset();
     let mut app = Box::new(crate::app::run::lifecycle_regression_tests::app());
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
@@ -26,7 +26,7 @@ fn fixture_with_categories(finite: bool, separate_outgoing: bool) -> (Box<App>, 
     runtime.tx.send(Job::Loaded(Ok((Saved::default(), [1; 16]))))
         .unwrap_or_else(|_| panic!("fixture receiver disappeared"));
     app.ott = Some(Box::new(runtime));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     super::super::tick(&mut app, clock);
     let mut runtime = app.ott.take().unwrap();
     assert!(runtime.loaded && playback_allowed(&app));
@@ -67,16 +67,16 @@ fn fixture_with_categories(finite: bool, separate_outgoing: bool) -> (Box<App>, 
 #[derive(Default)]
 struct AcceptedResources { starts: usize }
 impl crate::app::playback::PlaybackResources for AcceptedResources {
-    fn request_movie(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &plx_data::pms::PmsMovie,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external fixture only") }
-    fn request_episode(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &str,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external fixture only") }
-    fn describe_movie(&mut self, _: &mut plx_data::stores::metadata::MetadataStore,
-        _: plx_plex::plex::ServerId, _: &str) { panic!("external fixture only") }
-    fn prepare_start(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_media::player::adapter::PlayerAdapter, _: i64) -> bool {
+    fn request_movie(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &ott_data::pms::PmsMovie,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external fixture only") }
+    fn request_episode(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &str,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external fixture only") }
+    fn describe_movie(&mut self, _: &mut ott_data::stores::metadata::MetadataStore,
+        _: ott_plex::plex::ServerId, _: &str) { panic!("external fixture only") }
+    fn prepare_start(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_media::player::adapter::PlayerAdapter, _: i64) -> bool {
         self.starts += 1;
         true
     }
@@ -87,8 +87,8 @@ fn admit_first_without_decoder(app: &mut App, generation: u64) {
     let profile = runtime.effective_profile().unwrap().clone();
     let entry = runtime.catalog.entries.iter().find(|entry| entry.id == "first").unwrap().clone();
     let MediaLocator::Http { url } = &entry.media else { panic!("HTTP fixture") };
-    let source = ReadySource::External(plx_media::ff::ExternalSource::Hls(url.clone()),
-        plx_media::ff::inspect::MediaInfo {
+    let source = ReadySource::External(ott_media::ff::ExternalSource::Hls(url.clone()),
+        ott_media::ff::inspect::MediaInfo {
             tracks: Default::default(), resolved_source: None, hls_playback: None,
             video_codec: "h264".into(), audio_codec: "aac".into(), width: 1280, height: 720,
             fps: 24.0, duration_ns: 0, audio_channels: 2, audio_sample_rate: 48_000,
@@ -96,7 +96,7 @@ fn admit_first_without_decoder(app: &mut App, generation: u64) {
         }, None);
     runtime.tx.send(Job::Play(generation, profile, Ok((entry, source))))
         .unwrap_or_else(|_| panic!("fixture receiver disappeared"));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     let mut resources = AcceptedResources::default();
     super::super::tick_with_start(app, clock, |runtime, app, profile, entry, source|
         super::super::start_resolved_with(runtime, app, profile, entry, source, &mut resources));
@@ -144,7 +144,7 @@ fn held_retry(app: &mut App, generation: u64) {
 
 #[test]
 fn exact_pending_live_request_has_a_same_source_retry_proof_without_finite_advance_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (app, generation) = fixture(false);
     let runtime = app.ott.as_ref().unwrap();
@@ -159,7 +159,7 @@ fn exact_pending_live_request_has_a_same_source_retry_proof_without_finite_advan
 
 #[test]
 fn retained_pending_live_retry_queues_only_its_exact_original_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (mut app, generation) = fixture(false);
     held_retry(&mut app, generation);
@@ -176,7 +176,7 @@ fn retained_pending_live_retry_queues_only_its_exact_original_request() {
 
 #[test]
 fn pending_live_retry_cannot_capture_a_stale_source_request_or_ticket() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for changed in ["navigation", "playback", "generation", "request", "profile", "entry", "order", "cancel", "ticket"] {
         let (mut app, generation) = fixture(false);
@@ -190,7 +190,7 @@ fn pending_live_retry_cannot_capture_a_stale_source_request_or_ticket() {
             "entry" => runtime.catalog.entries[0].media = MediaLocator::Http { url: "https://fixture.invalid/replaced.m3u8".into() },
             "order" => { runtime.catalog.entries.swap(0, 1); runtime.catalog_revision += 1; }
             "cancel" => runtime.play_cancel.store(true, Ordering::Release),
-            "ticket" => plx_media::route::cancel_play(&mut app.player.session),
+            "ticket" => ott_media::route::cancel_play(&mut app.player.session),
             _ => unreachable!(),
         }
         assert!(capture_pending_live_retry(&runtime, &app, generation).is_none(), "{changed}");
@@ -202,7 +202,7 @@ fn pending_live_retry_cannot_capture_a_stale_source_request_or_ticket() {
 
 #[test]
 fn pending_live_retry_proof_does_not_change_finite_request_failure_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (app, generation) = fixture(true);
     let runtime = app.ott.as_ref().unwrap();
@@ -213,7 +213,7 @@ fn pending_live_retry_proof_does_not_change_finite_request_failure_policy() {
 
 #[test]
 fn retained_pending_live_retry_fails_closed_when_the_original_binding_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (mut app, generation) = fixture(false);
     held_retry(&mut app, generation);
@@ -228,7 +228,7 @@ fn retained_pending_live_retry_fails_closed_when_the_original_binding_changes() 
 
 #[test]
 fn newer_explicit_selection_cannot_be_replaced_by_an_older_live_retry_proof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (mut app, generation) = fixture(false);
     let mut runtime = app.ott.take().unwrap();
@@ -251,12 +251,12 @@ fn newer_explicit_selection_cannot_be_replaced_by_an_older_live_retry_proof() {
 
 #[test]
 fn outgoing_admitted_source_cannot_replace_the_retained_exact_retry_destination() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (mut app, first_generation) = fixture_with_categories(false, true);
     admit_first_without_decoder(&mut app, first_generation);
     let mut runtime = app.ott.take().unwrap();
-    let outgoing = plx_media::route::playback_identity(&app.player.session).unwrap();
+    let outgoing = ott_media::route::playback_identity(&app.player.session).unwrap();
     assert_eq!(runtime.explicit_step.admitted.as_ref().unwrap().list.ids, ["first"]);
     // Accept the same category Saved image used by the UI, without invoking a
     // protected writer. The outgoing source keeps its own one-item list.
@@ -290,7 +290,7 @@ fn outgoing_admitted_source_cannot_replace_the_retained_exact_retry_destination(
     assert_eq!(runtime.resolver_next.as_ref().unwrap().entry.as_ref().unwrap().id, "second");
     assert!(!runtime.play_target.as_ref().unwrap().advance_on_failure);
     assert_eq!(runtime.playing.as_ref().unwrap().selection_id, "first");
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), Some(outgoing));
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), Some(outgoing));
     assert_eq!(runtime.resolver_launches_for_test, 0);
     assert!(!app.adapters.player.is_live());
     app.ott = Some(runtime);

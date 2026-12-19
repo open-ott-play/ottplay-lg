@@ -1,30 +1,30 @@
 //! Complete private payloads for the first executable domain. Unsupported is an error, not
 //! a payload-free tag that could accidentally compare equal.
-use plx_screens::registry::{AppFx, AppMsg};
-use plx_machine::machine::{Delivery, Fx};
-use plx_ui::screen::ScreenEvent;
+use ott_screens::registry::{AppFx, AppMsg};
+use ott_machine::machine::{Delivery, Fx};
+use ott_ui::screen::ScreenEvent;
 use serde_json::{json, Value};
 
-fn focus(key: plx_machine::machine::FocusKey<u32>) -> Value { json!([key.entry.0,key.elem]) }
-fn content(arg: &plx_screens::registry::ContentArg) -> Value {
-    use plx_screens::registry::ContentArg;
+fn focus(key: ott_machine::machine::FocusKey<u32>) -> Value { json!([key.entry.0,key.elem]) }
+fn content(arg: &ott_screens::registry::ContentArg) -> Value {
+    use ott_screens::registry::ContentArg;
     match arg {
         ContentArg::Detail { sid, rk } => json!({"detail":[sid.raw(),rk]}),
         ContentArg::Person { sid, key, guid, name, thumb } => json!({"person":[sid.raw(),key,guid,name,thumb]}),
         ContentArg::Filmography { sid, key } => json!({"filmography":[sid.raw(),key]}),
         ContentArg::Collection(id) => json!({"collection":[id.sid.raw(),id.rk,id.sec,id.tag,id.name]}),
-        ContentArg::Catalog { hex } => json!({"catalog":plx_data::watchlist::encode_hex(hex)}),
+        ContentArg::Catalog { hex } => json!({"catalog":ott_data::watchlist::encode_hex(hex)}),
     }
 }
-fn argument(arg: &plx_screens::registry::AppArg) -> Result<Value, &'static str> {
+fn argument(arg: &ott_screens::registry::AppArg) -> Result<Value, &'static str> {
     match arg {
-        plx_screens::registry::AppArg::Home => Ok(json!("home")),
-        plx_screens::registry::AppArg::Content(arg) => Ok(content(arg)),
+        ott_screens::registry::AppArg::Home => Ok(json!("home")),
+        ott_screens::registry::AppArg::Content(arg) => Ok(content(arg)),
         _ => Err("unsupported controlled navigation argument"),
     }
 }
-fn home_command(command: &plx_screens::registry::HomeCmd) -> Value {
-    use plx_screens::registry::{HomeCmd,HomeTab};
+fn home_command(command: &ott_screens::registry::HomeCmd) -> Value {
+    use ott_screens::registry::{HomeCmd,HomeTab};
     match command {
         HomeCmd::FocusGrid { row,col } => json!({"focus_grid":[row,col]}),
         HomeCmd::Hero => json!("hero"),
@@ -38,8 +38,8 @@ fn home_command(command: &plx_screens::registry::HomeCmd) -> Value {
     }
 }
 
-fn home_hub(identity: &plx_screens::registry::HomeHubIdentity) -> Value {
-    use plx_screens::registry::HomeHubIdentity;
+fn home_hub(identity: &ott_screens::registry::HomeHubIdentity) -> Value {
+    use ott_screens::registry::HomeHubIdentity;
     match identity {
         HomeHubIdentity::ContinueWatching => json!([0]),
         HomeHubIdentity::Identifier { sid, id, key } => json!([1, sid.raw(), id, key]),
@@ -48,8 +48,8 @@ fn home_hub(identity: &plx_screens::registry::HomeHubIdentity) -> Value {
     }
 }
 
-fn home_item(identity: &plx_screens::registry::HomeItemIdentity) -> Value {
-    use plx_screens::registry::HomeItemIdentity;
+fn home_item(identity: &ott_screens::registry::HomeItemIdentity) -> Value {
+    use ott_screens::registry::HomeItemIdentity;
     match identity {
         HomeItemIdentity::Item { hub, sid, rk } => json!([0, home_hub(hub), sid.raw(), rk]),
         HomeItemIdentity::Slot { hub, generation, ordinal } =>
@@ -57,18 +57,18 @@ fn home_item(identity: &plx_screens::registry::HomeItemIdentity) -> Value {
     }
 }
 
-fn card_keys(cards: &plx_screens::registry::CardKeys) -> Value {
+fn card_keys(cards: &ott_screens::registry::CardKeys) -> Value {
     cards.keys.iter().map(|k| json!([k.sid.raw(),k.rk,k.elem])).collect()
 }
-fn page_memory(memory: &plx_screens::registry::PageMemory) -> Result<Value, &'static str> {
-    use plx_screens::registry::PageMemory;
+fn page_memory(memory: &ott_screens::registry::PageMemory) -> Result<Value, &'static str> {
+    use ott_screens::registry::PageMemory;
     Ok(match memory {
         PageMemory::None => Value::Null,
         PageMemory::Detail(m) => json!({"detail":{
             "spot":[json!(m.spot.section), json!(m.spot.col), json!(m.spot.ep_text),
                 json!(m.spot.saved_col), json!(m.spot.season)],
             "next_elem":m.next_elem, "keys":m.keys.iter().map(|k| {
-                use plx_screens::registry::DetailIdentity::*;
+                use ott_screens::registry::DetailIdentity::*;
                 json!([k.elem, match &k.identity {
                     Slot(n) => json!({"slot":n}),
                     Season { sid, show, rk } => json!({"season":[sid.raw(),show,rk]}),
@@ -105,8 +105,8 @@ fn page_memory(memory: &plx_screens::registry::PageMemory) -> Result<Value, &'st
     })
 }
 
-pub(crate) fn input(event: &plx_machine::machine::InputEvent<u32>) -> Result<Value, &'static str> {
-    use plx_machine::machine::{InputKind,Key,Edge,Source};
+pub(crate) fn input(event: &ott_machine::machine::InputEvent<u32>) -> Result<Value, &'static str> {
+    use ott_machine::machine::{InputKind,Key,Edge,Source};
     let body = match &event.kind {
         InputKind::Key { key, sym, wcode, edge, at_edge } => json!({"key":match key {
             Key::Up => "Up", Key::Down => "Down", Key::Left => "Left", Key::Right => "Right",
@@ -125,8 +125,8 @@ pub(crate) fn input(event: &plx_machine::machine::InputEvent<u32>) -> Result<Val
         "source":match event.source { Source::Sdl => "Sdl", Source::RemoteFifo => "RemoteFifo", Source::Script => "Script", Source::Replay => "Replay" },"body":body}))
 }
 
-pub(crate) fn decode_input(value: &Value) -> Result<plx_machine::machine::InputEvent<u32>, &'static str> {
-    use plx_machine::machine::{InputEvent, InputKind, Key, Edge, Source, Tick};
+pub(crate) fn decode_input(value: &Value) -> Result<ott_machine::machine::InputEvent<u32>, &'static str> {
+    use ott_machine::machine::{InputEvent, InputKind, Key, Edge, Source, Tick};
     let number = |value: &Value| value.as_u64().and_then(|n| u32::try_from(n).ok()).ok_or("invalid input integer");
     if value["kind"] != "owned" { return Err("unsupported controlled input"); }
     let body = &value["body"];
@@ -169,8 +169,8 @@ fn wire(value: &impl serde::Serialize) -> Result<Value, &'static str> {
 /// Effects are regenerated by replay, then compared as complete canonical JSON; they are never
 /// decoded into executable requests. Keep these matches exhaustive so a new request/panel cannot
 /// silently inherit a payload-free tag or an unrelated domain's refusal.
-fn content_request(request: &plx_screens::registry::ContentReq) -> Result<Value, &'static str> {
-    use plx_screens::registry::{ContentPanel, ContentReq};
+fn content_request(request: &ott_screens::registry::ContentReq) -> Result<Value, &'static str> {
+    use ott_screens::registry::{ContentPanel, ContentReq};
     Ok(match request {
         ContentReq::Push(arg) => json!({"push":content(arg)}),
         ContentReq::Present(arg) => json!({"present":content(arg)}),
@@ -195,21 +195,21 @@ fn content_request(request: &plx_screens::registry::ContentReq) -> Result<Value,
     })
 }
 
-fn session_command(command: &plx_session::auth::owner::Command) -> Result<Value, &'static str> {
-    if matches!(command, plx_session::auth::owner::Command::ActivateManaged(_)) {
+fn session_command(command: &ott_session::auth::owner::Command) -> Result<Value, &'static str> {
+    if matches!(command, ott_session::auth::owner::Command::ActivateManaged(_)) {
         return Err("unsupported controlled managed activation");
     }
     wire(command)
 }
-fn session_effect(effect: &plx_session::auth::owner::SessionFx) -> Result<Value, &'static str> {
-    use plx_session::auth::owner::{RegistryPlan, SessionFx, SessionOp};
+fn session_effect(effect: &ott_session::auth::owner::SessionFx) -> Result<Value, &'static str> {
+    use ott_session::auth::owner::{RegistryPlan, SessionFx, SessionOp};
     let managed = match effect {
         SessionFx::ManagedPublished { .. } | SessionFx::ManagedRefused { .. }
             | SessionFx::ManagedAdmissionRefused { .. } => true,
         SessionFx::Commit { plan, .. } => plan.registry.iter().any(|p| matches!(p, RegistryPlan::Managed { .. })),
         SessionFx::Work { key, .. } => key.op == SessionOp::Managed,
         SessionFx::PublishProfile(publication) => publication.profile.as_ref().is_some_and(|user|
-            user.account_scope == plx_plex::plex::session::AccountScope::PmsOnly),
+            user.account_scope == ott_plex::plex::session::AccountScope::PmsOnly),
         _ => false,
     };
     if managed { return Err("unsupported controlled managed effect"); }
@@ -224,21 +224,21 @@ pub(crate) fn app(effect: &AppFx) -> Result<Value, &'static str> {
         AppFx::Store(id, command) => json!({"store":id.ord().0,"command":store(command)?}),
         AppFx::StoreWork(work) => json!({"work":work_value(work)?}),
         AppFx::Content(req) => json!({"content":content_request(req)?}),
-        AppFx::Home(plx_screens::registry::HomeReq::FoldToHero) => json!({"home":"fold"}),
+        AppFx::Home(ott_screens::registry::HomeReq::FoldToHero) => json!({"home":"fold"}),
         _ => return Err("unsupported Home application effect"),
     })
 }
 
-fn work_value(work: &plx_data::stores::StoreWork) -> Result<Value, &'static str> {
+fn work_value(work: &ott_data::stores::StoreWork) -> Result<Value, &'static str> {
     Ok(match work {
-        plx_data::stores::StoreWork::Hubs => json!("hubs"),
-        plx_data::stores::StoreWork::BrowseDiscovery => json!("discovery"),
+        ott_data::stores::StoreWork::Hubs => json!("hubs"),
+        ott_data::stores::StoreWork::BrowseDiscovery => json!("discovery"),
         _ => return Err("unsupported Home store work"),
     })
 }
 
-fn store(command: &plx_data::stores::StoreCmd) -> Result<Value, &'static str> {
-    use plx_data::stores::{StoreCmd, hubs::HubsCmd, browse::BrowseCmd};
+fn store(command: &ott_data::stores::StoreCmd) -> Result<Value, &'static str> {
+    use ott_data::stores::{StoreCmd, hubs::HubsCmd, browse::BrowseCmd};
     Ok(match command {
         StoreCmd::Hubs(HubsCmd::Reset) => json!({"hubs":"reset"}),
         StoreCmd::Hubs(HubsCmd::RefetchHubs) => json!({"hubs":"refetch"}),
@@ -251,9 +251,9 @@ fn store(command: &plx_data::stores::StoreCmd) -> Result<Value, &'static str> {
         StoreCmd::Hubs(HubsCmd::Retry) => json!({"hubs":"retry"}),
         StoreCmd::Hubs(HubsCmd::RefetchSourceQuiet { sid }) => json!({"hubs":{"refetch_source_quiet":sid.raw()}}),
         StoreCmd::Browse(BrowseCmd::Reset) => json!({"browse":"reset"}),
-        StoreCmd::Browse(BrowseCmd::Discovery(result)) => plx_data::browse::record::encode(result),
+        StoreCmd::Browse(BrowseCmd::Discovery(result)) => ott_data::browse::record::encode(result),
         StoreCmd::Metadata(cmd) => {
-            use plx_data::stores::metadata::MetadataCmd;
+            use ott_data::stores::metadata::MetadataCmd;
             json!({"metadata":match cmd {
                 MetadataCmd::RequestDetail { sid, rk } => json!({"request_detail":[sid.raw(),rk]}),
                 MetadataCmd::Clear => json!("clear"),
@@ -263,7 +263,7 @@ fn store(command: &plx_data::stores::StoreCmd) -> Result<Value, &'static str> {
             }})
         }
         StoreCmd::Person(cmd) => {
-            use plx_data::stores::person::PersonCmd;
+            use ott_data::stores::person::PersonCmd;
             json!({"person":match cmd {
                 PersonCmd::Open { sid,key,guid,name,thumb } => json!({"open":[sid.raw(),key,guid,name,thumb]}),
                 PersonCmd::Close => json!("close"),
@@ -272,7 +272,7 @@ fn store(command: &plx_data::stores::StoreCmd) -> Result<Value, &'static str> {
             }})
         }
         StoreCmd::Collection(cmd) => {
-            use plx_data::stores::collection::CollectionCmd;
+            use ott_data::stores::collection::CollectionCmd;
             json!({"collection":match cmd {
                 CollectionCmd::Open { target } => json!({"open":[target.id.sid.raw(),target.id.rk,target.id.sec,target.id.tag,target.id.name,target.want]}),
                 CollectionCmd::Window { wanted, focus, restore } =>
@@ -288,7 +288,7 @@ fn store(command: &plx_data::stores::StoreCmd) -> Result<Value, &'static str> {
 }
 
 pub(crate) fn message(message: &AppMsg) -> Result<Value, &'static str> {
-    use plx_session::auth::owner::SessionEvent;
+    use ott_session::auth::owner::SessionEvent;
     Ok(match message {
         AppMsg::Session(event) => match event {
             SessionEvent::Command(command) => json!({"command":session_command(command)?}),
@@ -298,7 +298,7 @@ pub(crate) fn message(message: &AppMsg) -> Result<Value, &'static str> {
         },
         AppMsg::Store(command) => store(command)?,
         AppMsg::StoreWork(work) => work_value(work)?,
-        AppMsg::HubsResult(result) => plx_data::pms::record::encode(result),
+        AppMsg::HubsResult(result) => ott_data::pms::record::encode(result),
         AppMsg::Home(command) => json!({"home_command":home_command(command)}),
         _ => return Err("unsupported Home message"),
     })
@@ -309,9 +309,9 @@ pub(crate) fn encode(effect: &Fx<super::super::bridge::AppHost>) -> Result<Value
         Fx::App(effect) => app(effect)?,
         Fx::Mount(id) => json!({"mount":id.0}),
         Fx::Unmount(id) => json!({"unmount":id.0}),
-        Fx::Nav(plx_machine::machine::NavOp::Root(plx_screens::registry::AppArg::Home)) => json!({"root":"home"}),
+        Fx::Nav(ott_machine::machine::NavOp::Root(ott_screens::registry::AppArg::Home)) => json!({"root":"home"}),
         Fx::Nav(op) => {
-            use plx_machine::machine::NavOp;
+            use ott_machine::machine::NavOp;
             match op {
                 NavOp::Root(a) => json!({"root":argument(a)?}),
                 NavOp::Push(a) => json!({"push":argument(a)?}),
@@ -328,7 +328,7 @@ pub(crate) fn encode(effect: &Fx<super::super::bridge::AppHost>) -> Result<Value
         Fx::CancelTimer(id) => json!({"cancel_timer":id.0}),
         Fx::Remember { group, elem } => json!({"group":group.0,"elem":elem}),
         Fx::Press(arm) => json!({"press":{"key":focus(arm.key),"from":match arm.from {
-            plx_machine::machine::PressFrom::Key => "key", plx_machine::machine::PressFrom::Pointer => "pointer" },"holdable":arm.holdable}}),
+            ott_machine::machine::PressFrom::Key => "key", ott_machine::machine::PressFrom::Pointer => "pointer" },"holdable":arm.holdable}}),
         Fx::Log(line) => json!({"log":line.0}),
         Fx::Deliver(to, delivery) => {
             let body = match delivery {
@@ -341,28 +341,28 @@ pub(crate) fn encode(effect: &Fx<super::super::bridge::AppHost>) -> Result<Value
                         ScreenEvent::Unmount | ScreenEvent::Suspend | ScreenEvent::Resume => Value::Null,
                         ScreenEvent::RestoreMemory(memory) => page_memory(memory)?,
                         ScreenEvent::Enter(enter) => match enter {
-                            plx_ui::screen::Enter::Restored => json!("restored"),
-                            plx_ui::screen::Enter::Fresh { focus:target } => json!({"fresh":match target {
-                                plx_ui::screen::FocusTarget::Elem(key) => json!({"elem":focus(*key)}),
-                                plx_ui::screen::FocusTarget::ContainerGroup(group) => json!({"group":group.0}),
+                            ott_ui::screen::Enter::Restored => json!("restored"),
+                            ott_ui::screen::Enter::Fresh { focus:target } => json!({"fresh":match target {
+                                ott_ui::screen::FocusTarget::Elem(key) => json!({"elem":focus(*key)}),
+                                ott_ui::screen::FocusTarget::ContainerGroup(group) => json!({"group":group.0}),
                                 // Distinct from `ContainerGroup`'s encoding on purpose: the two
                                 // resolve differently against the SAME remembered cursor (a
                                 // never-seen page vs. a plain re-entry), so a replay that could
                                 // not tell them apart from the recording would silently grade the
                                 // wrong seat — `FocusTarget`'s doc on `machine.rs` has the incident.
-                                plx_ui::screen::FocusTarget::FirstInGroup(group) => json!({"first_in_group":group.0}),
+                                ott_ui::screen::FocusTarget::FirstInGroup(group) => json!({"first_in_group":group.0}),
                                 // A strip pill's cover-and-mint (`stack.rs`'s `SelectTab` arm) —
                                 // same seat as `FirstInGroup`, distinct only in the `By` it
                                 // reports (`machine.rs`'s doc on the variant), so it gets its own
                                 // tag for the same reason `FirstInGroup` does: a replay that
                                 // could not tell the two apart from the recording would grade the
                                 // wrong arrival animation.
-                                plx_ui::screen::FocusTarget::FirstInGroupAnimated(group) => json!({"first_in_group_animated":group.0}),
+                                ott_ui::screen::FocusTarget::FirstInGroupAnimated(group) => json!({"first_in_group_animated":group.0}),
                             }}),
                         },
                         ScreenEvent::WillLeave(leave) => json!(match leave {
-                            plx_machine::machine::Leave::ForGood => "for_good",
-                            plx_machine::machine::Leave::Deeper => "deeper",
+                            ott_machine::machine::Leave::ForGood => "for_good",
+                            ott_machine::machine::Leave::Deeper => "deeper",
                         }),
                         ScreenEvent::Tick(tick) => json!({"ms":tick.ms,"dt_us":tick.dt_us}),
                         ScreenEvent::Timer(id) => json!(id.0),
@@ -371,9 +371,9 @@ pub(crate) fn encode(effect: &Fx<super::super::bridge::AppHost>) -> Result<Value
                         ScreenEvent::Input(event) => input(event)?,
                         ScreenEvent::StoreChanged(store, generation) => json!([store.0,generation]),
                         ScreenEvent::FocusMoved { from, to, by } => json!({"from":from.map(focus),
-                            "to":focus(*to),"by":match by { plx_ui::screen::By::Dir => "dir",
-                                plx_ui::screen::By::Pointer => "pointer", plx_ui::screen::By::Restore => "restore",
-                                plx_ui::screen::By::Reconcile => "reconcile" }}),
+                            "to":focus(*to),"by":match by { ott_ui::screen::By::Dir => "dir",
+                                ott_ui::screen::By::Pointer => "pointer", ott_ui::screen::By::Restore => "restore",
+                                ott_ui::screen::By::Reconcile => "reconcile" }}),
                         ScreenEvent::App(msg) => message(msg)?,
                         ScreenEvent::Async(req, msg) => json!({"req":req.0,"message":message(msg)?}),
                     };
@@ -388,14 +388,14 @@ pub(crate) fn encode(effect: &Fx<super::super::bridge::AppHost>) -> Result<Value
 #[cfg(test)]
 mod tests {
     use super::encode;
-    use plx_screens::registry::AppArg;
-    use plx_machine::machine::{Fx, NavOp};
+    use ott_screens::registry::AppArg;
+    use ott_machine::machine::{Fx, NavOp};
 
     #[test]
     fn controlled_content_records_preview_and_panel_payloads() {
-        use plx_screens::registry::{AppFx, ContentPanel, ContentReq};
+        use ott_screens::registry::{AppFx, ContentPanel, ContentReq};
         use serde_json::json;
-        let sid = plx_plex::plex::ServerId::from_raw(7);
+        let sid = ott_plex::plex::ServerId::from_raw(7);
         let cases = [
             (ContentReq::PreviewStart { sid, rk: "1001".into(), part: "/part".into(),
                 vcodec: "h264".into(), acodec: "aac".into(), title: "s12345678".into() },
@@ -428,11 +428,11 @@ mod tests {
     /// effect: it encodes to its source and nothing else, distinct per source.
     #[test]
     fn the_quiet_home_refetch_encodes_its_source() {
-        use plx_screens::registry::AppFx;
-        use plx_data::stores::{hubs::HubsCmd, StoreCmd, StoreId};
+        use ott_screens::registry::AppFx;
+        use ott_data::stores::{hubs::HubsCmd, StoreCmd, StoreId};
         use serde_json::json;
         let quiet = |raw| encode(&Fx::App(AppFx::Store(StoreId::Hubs,
-            StoreCmd::Hubs(HubsCmd::RefetchSourceQuiet { sid: plx_plex::plex::ServerId::from_raw(raw) }))));
+            StoreCmd::Hubs(HubsCmd::RefetchSourceQuiet { sid: ott_plex::plex::ServerId::from_raw(raw) }))));
         let (a, b) = (quiet(2).unwrap(), quiet(3).unwrap());
         assert_eq!(a["command"], json!({"hubs":{"refetch_source_quiet":2}}));
         assert_ne!(a, b, "one effect per source");
@@ -447,8 +447,8 @@ mod tests {
     /// effect). A stamp that names an account still appears, and the old form still reads back.
     #[test]
     fn profile_publication_without_a_stamp_keeps_the_recorded_wire_form() {
-        use plx_screens::registry::AppFx;
-        use plx_session::auth::owner::{ProfilePublication, ProfileScope, SessionFx};
+        use ott_screens::registry::AppFx;
+        use ott_session::auth::owner::{ProfilePublication, ProfileScope, SessionFx};
         use serde_json::json;
         let publish = |stamp: &str| encode(&Fx::App(AppFx::SessionEffect(SessionFx::PublishProfile(
             ProfilePublication { epoch: 1, profile: None, scope: ProfileScope(1), stamp: stamp.into() }))))
@@ -488,10 +488,10 @@ mod tests {
 #[cfg(test)]
 mod managed_refusal_tests {
     use super::*;
-    use plx_session::auth::owner::{self, SessionFx};
+    use ott_session::auth::owner::{self, SessionFx};
     #[test]
     fn controlled_codec_does_not_project_managed_authority_into_generic_serde() {
-        let session = plx_plex::plex::session::Session::default();
+        let session = ott_plex::plex::session::Session::default();
         let activation = owner::ManagedActivation { operation: 7, expected_epoch: 3,
             expected_runtime: owner::CredentialPatch::of(&session), expected_disk: owner::Identity::of(&session),
             credentials: owner::CredentialPatch::of(&session) };
@@ -503,14 +503,14 @@ mod managed_refusal_tests {
             SessionFx::ManagedRefused { operation: 7, req: 1, epoch: 3, arrival: 0 },
             SessionFx::ManagedAdmissionRefused { operation: 7, expected_epoch: 3 },
             SessionFx::PublishProfile(owner::ProfilePublication { epoch: 3, scope: owner::ProfileScope(1),
-                stamp: String::new(), profile: Some(plx_plex::plex::session::UserRef {
-                    account_scope: plx_plex::plex::session::AccountScope::PmsOnly, ..Default::default() }) }),
+                stamp: String::new(), profile: Some(ott_plex::plex::session::UserRef {
+                    account_scope: ott_plex::plex::session::AccountScope::PmsOnly, ..Default::default() }) }),
             SessionFx::Commit { req: 1, epoch: 3, arrival: 0, plan: owner::CommitPlan {
                 registry: vec![owner::RegistryPlan::Managed { operation: 7 }],
                 registry_client_id: String::new(), expected_disk: owner::Identity::of(&session),
                 credentials: None, lifecycle: None, writes_durable: false,
-                purpose: plx_plex::plex::session::async_persistence::PersistencePurpose::Background,
-                authority: plx_plex::plex::session::SaveAuthority::Routine,
+                purpose: ott_plex::plex::session::async_persistence::PersistencePurpose::Background,
+                authority: ott_plex::plex::session::SaveAuthority::Routine,
             } },
         ] { assert!(app(&AppFx::SessionEffect(effect)).is_err()); }
         assert!(app(&AppFx::Session(owner::Command::TakeReady)).is_ok());
@@ -520,9 +520,9 @@ mod managed_refusal_tests {
 #[cfg(test)]
 mod origin_wire_tests {
     use super::*;
-    use plx_machine::machine::{InstanceId, MachineId, NavOp};
-    use plx_screens::registry::{AppArg, LoopReq};
-    use plx_session::auth::owner::{
+    use ott_machine::machine::{InstanceId, MachineId, NavOp};
+    use ott_screens::registry::{AppArg, LoopReq};
+    use ott_session::auth::owner::{
         Command, LoginCancelDisposition, LoginOrigin, ProfileScope, ReplyTo, SessionEvent, SessionFx,
     };
 

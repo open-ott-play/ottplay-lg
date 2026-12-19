@@ -48,7 +48,7 @@ pub(super) fn read_status(app: &mut App, action: &str, serial: u64) -> Value {
 
 #[test]
 fn provider_context_distinguishes_saved_m3u_from_effective_plex() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(app_fixture());
     let runtime = app.ott.as_mut().unwrap();
     runtime.loaded = true;
@@ -69,7 +69,7 @@ fn provider_context_distinguishes_saved_m3u_from_effective_plex() {
 
 #[test]
 fn provider_context_distinguishes_absent_from_unresolved_saved_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(app_fixture());
     let mut expected = json!({
         "loaded":false, "write_permit_valid":true, "state_load":"idle",
@@ -87,7 +87,7 @@ fn provider_context_distinguishes_absent_from_unresolved_saved_profile() {
 
 #[test]
 fn provider_context_resolves_saved_profile_kind_without_private_values() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(app_fixture());
     let runtime = app.ott.as_mut().unwrap();
     runtime.loaded = true;
@@ -107,7 +107,7 @@ fn provider_context_resolves_saved_profile_kind_without_private_values() {
 
 #[test]
 fn provider_context_normalizes_only_known_provider_ids() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(app_fixture());
     let mut expected = json!({
         "loaded":false, "write_permit_valid":true, "state_load":"idle",
@@ -134,7 +134,7 @@ fn provider_context_normalizes_only_known_provider_ids() {
 
 #[test]
 fn provider_context_reports_load_and_permit_without_error_details() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(app_fixture());
     let mut expected = json!({
         "loaded":false, "write_permit_valid":true, "state_load":"idle",
@@ -157,7 +157,7 @@ fn provider_context_reports_load_and_permit_without_error_details() {
 
 #[test]
 fn command_activity_status_reports_rejected_ingress_without_playback_or_private_arguments() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(app_fixture());
     let mut runtime = app.ott.take().unwrap();
     let saved = serde_json::to_value(&runtime.saved).unwrap();

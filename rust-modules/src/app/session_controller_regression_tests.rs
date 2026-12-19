@@ -5,9 +5,9 @@
 #[cfg(test)]
 mod tests {
     use super::super::*;
-    use plx_session::auth::{Phase, Picker, SessionCmd, SessionInit, LoginProgress};
-    use plx_session::auth::owner::{ReplyTo, SessionEnvelope, SessionEvent, SessionOp, SessionWork};
-    use plx_plex::plex::session::{Session, ServerRef, UserRef, HomeUserRef};
+    use ott_session::auth::{Phase, Picker, SessionCmd, SessionInit, LoginProgress};
+    use ott_session::auth::owner::{ReplyTo, SessionEnvelope, SessionEvent, SessionOp, SessionWork};
+    use ott_plex::plex::session::{Session, ServerRef, UserRef, HomeUserRef};
 
     const INITIAL_EPOCH: u64 = u32::MAX as u64 + 40;
 
@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn a_cancel_mid_flight_cannot_be_overtaken_by_an_in_flight_success() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = rig(stored(false));
         let mut d = Dispatcher::<AppHost>::new();
         let mut records = waiting(&mut rig, &mut d);
@@ -245,20 +245,20 @@ mod tests {
 
     // Endpoint lifetimes: completion guards own physical reservations, the Session owner owns
     // logical pending entries, and transferred envelopes retain receipts until main ACKs them.
-    fn endpoint_rig() -> (Bridge, plx_plex::plex::ServerId) {
+    fn endpoint_rig() -> (Bridge, ott_plex::plex::ServerId) {
         let mut saved = stored(false);
-        saved.sources.push(plx_plex::plex::session::SourceRef {
+        saved.sources.push(ott_plex::plex::session::SourceRef {
             machine_id: "stored-server".into(), address: "127.0.0.1".into(), port: 32400,
             origin_url: "http://127.0.0.1:32400".into(), token: "synthetic-server-token".into(),
             owned: true, ..Default::default()
         });
         let mut rig = rig(saved);
         // Legacy admission used 32 slots; the registry has no slot-count ceiling any more.
-        let sid = plx_plex::plex::ServerId::from_raw(15);
+        let sid = ott_plex::plex::ServerId::from_raw(15);
         rig.session_adapter.fixture_resources().endpoints.insert(
             sid.raw(),
-            plx_session::auth::owner::EndpointCapture {
-                lifecycle: plx_session::auth::owner::ServerLifecycle {
+            ott_session::auth::owner::EndpointCapture {
+                lifecycle: ott_session::auth::owner::ServerLifecycle {
                     sid: sid.raw(), instance_gen: 17, token_gen: 23,
                 },
                 machine_id: "stored-server".into(),
@@ -267,7 +267,7 @@ mod tests {
         (rig, sid)
     }
 
-    fn endpoint_drop(rig: &mut Bridge, d: &mut Dispatcher<AppHost>, sid: plx_plex::plex::ServerId) -> u32 {
+    fn endpoint_drop(rig: &mut Bridge, d: &mut Dispatcher<AppHost>, sid: ott_plex::plex::ServerId) -> u32 {
         let req = rig.session.snapshot_init().next_req.checked_add(1).unwrap();
         rig.session_adapter.inject_fixture_work(req, move |output, input| {
             let SessionWork::Endpoint { lifecycle, machine_id, .. } = input else {
@@ -292,18 +292,18 @@ mod tests {
         let mut records = rig.session_adapter.take_results();
         assert_eq!(records.len(), 1);
         let record = records.pop().unwrap();
-        assert_eq!(record.addr, plx_machine::machine::Addr {
-            to: MachineId::Session, req: plx_machine::machine::RequestId(req),
+        assert_eq!(record.addr, ott_machine::machine::Addr {
+            to: MachineId::Session, req: ott_machine::machine::RequestId(req),
         });
         assert_eq!(record.key.epoch, epoch);
         assert!(record.key.op == SessionOp::Endpoint(15));
         assert!(record.terminal);
-        assert!(matches!(record.outcome, plx_session::auth::owner::SessionArrival::Dropped));
+        assert!(matches!(record.outcome, ott_session::auth::owner::SessionArrival::Dropped));
         assert!(rig.session_adapter.admitted(&record));
         record
     }
 
-    fn endpoint_still_pending(rig: &mut Bridge, d: &mut Dispatcher<AppHost>, sid: plx_plex::plex::ServerId, req: u32) {
+    fn endpoint_still_pending(rig: &mut Bridge, d: &mut Dispatcher<AppHost>, sid: ott_plex::plex::ServerId, req: u32) {
         let before = rig.session.subhash();
         let next = rig.session.snapshot_init().next_req;
         command(rig, d, SessionCmd::RequestEndpoint { sid });
@@ -389,9 +389,9 @@ mod tests {
     // pending/receipt tests. No network is performed by the real host thread below.
     mod active_worker_reservation {
         use crate::app::adapters::session::SessionAdapter;
-        use plx_session::auth::owner::{SessionOp, SessionWorkKey, SESSION_TOTAL_RESERVATIONS};
-        use plx_machine::landing::AdmissionError;
-        use plx_machine::machine::RequestId;
+        use ott_session::auth::owner::{SessionOp, SessionWorkKey, SESSION_TOTAL_RESERVATIONS};
+        use ott_machine::landing::AdmissionError;
+        use ott_machine::machine::RequestId;
         use std::sync::mpsc::{sync_channel, SyncSender};
         use std::time::Duration;
 
@@ -455,15 +455,15 @@ mod tests {
                     entered_tx.send(()).unwrap(); // actual body entered, guard is already on stack
                     observe_rx.recv_timeout(WAIT).expect("main must cancel then release observation");
                     assert!(output.cancelled());
-                    let progress = plx_session::auth::LoginProgress::CodeReady {
+                    let progress = ott_session::auth::LoginProgress::CodeReady {
                         epoch: EPOCH, code: "ABCD".into(), qr_png: Vec::new(),
                     }.into();
-                    assert!(!plx_session::auth::owner::ObservationSink::progress(&output, progress),
+                    assert!(!ott_session::auth::owner::ObservationSink::progress(&output, progress),
                         "the production worker sink must refuse late progress");
-                    let terminal = plx_session::auth::LoginProgress::Failed {
-                        epoch: EPOCH, message: "Synthetic late failure".into(), incident: plx_session::auth::synthetic_incident(), plaintext: None, account: None
+                    let terminal = ott_session::auth::LoginProgress::Failed {
+                        epoch: EPOCH, message: "Synthetic late failure".into(), incident: ott_session::auth::synthetic_incident(), plaintext: None, account: None
                     }.into();
-                    assert!(!plx_session::auth::owner::ObservationSink::terminal(&output, terminal),
+                    assert!(!ott_session::auth::owner::ObservationSink::terminal(&output, terminal),
                         "the production worker sink must refuse a late terminal");
                     observed_tx.send(()).unwrap();
                     finish_rx.recv_timeout(WAIT).expect("main must finish its capacity assertions");
@@ -530,9 +530,9 @@ mod tests {
                     "candidate":{"machine_id":"generation-server", "token":"synthetic-token",
                         "name":"Generation", "credit":"", "owned":true,
                         "origin":"https://192-0-2-10.h.plex.direct:32400", "address":"192.0.2.10",
-                        "location":plx_plex::plex::probe::Location::Local, "ipv6":false}
+                        "location":ott_plex::plex::probe::Location::Local, "ipv6":false}
                 }})).unwrap();
-                output.progress(plx_session::auth::AuthProgress::Registry(activation)).unwrap();
+                output.progress(ott_session::auth::AuthProgress::Registry(activation)).unwrap();
                 // Synthetic valid activation-contract observation, then real producer Drop.
                 // No claim about a completed network discovery or successful sign-in policy.
             });
@@ -542,8 +542,8 @@ mod tests {
             let records = rig.session_adapter.take_results();
             assert_eq!(records.len(), 4);
             for record in &records {
-                assert_eq!(record.addr, plx_machine::machine::Addr {
-                    to: MachineId::Session, req: plx_machine::machine::RequestId(req),
+                assert_eq!(record.addr, ott_machine::machine::Addr {
+                    to: MachineId::Session, req: ott_machine::machine::RequestId(req),
                 });
                 assert_eq!(record.key.epoch, epoch);
                 assert!(epoch > u64::from(u32::MAX));
@@ -551,7 +551,7 @@ mod tests {
                 assert!(rig.session_adapter.admitted(record));
             }
             assert!(records[..3].iter().all(|record| !record.terminal) && records[3].terminal);
-            assert!(matches!(records[3].outcome, plx_session::auth::owner::SessionArrival::Dropped));
+            assert!(matches!(records[3].outcome, ott_session::auth::owner::SessionArrival::Dropped));
             records
         }
 
@@ -574,7 +574,7 @@ mod tests {
             step(rig, d, fresh.clone());
             assert_eq!(rig.auth_read().0.phase, Phase::Discovering, "fresh authorization precedes activation");
             let resources = rig.session_adapter.fixture_resources();
-            let [plx_session::auth::owner::RegistryPlan::Activate { source, .. }] = resources.registry_writes.as_slice()
+            let [ott_session::auth::owner::RegistryPlan::Activate { source, .. }] = resources.registry_writes.as_slice()
                 else { panic!("fresh activation must execute exactly one registry effect") };
             assert_eq!(source.machine_id, "generation-server");
             assert_eq!(source.origin_url, "https://192-0-2-10.h.plex.direct:32400");

@@ -26,8 +26,8 @@ mod managed_plex;
 
 use super::*;
 use crate::app::{bridge, content, playback, run};
-use plx_machine::machine::{Fx, MachineId, Tick};
-use plx_screens::registry::{AppArg, AppFx, PlayerReq};
+use ott_machine::machine::{Fx, MachineId, Tick};
+use ott_screens::registry::{AppArg, AppFx, PlayerReq};
 use std::time::Duration;
 
 /// Callers hold the process-wide test lock before constructing an App.
@@ -68,7 +68,7 @@ fn ready_app_fixture() -> App {
 }
 
 fn runtime_tick(app: &mut App) {
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
         .expect("host fixture clock");
     super::tick(app, sample);
 }
@@ -115,7 +115,7 @@ fn exit_through_content(app: &mut App) {
     let tick = next_tick(app);
     bridge::frame(&mut app.pages, &mut app.bridge, tick, Vec::new());
     let frame = run::Frame {
-        ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+        ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: tick.ms,
         dt: 0.016,
         underlay_moving: false,
@@ -157,8 +157,8 @@ fn synthetic_entry() -> CatalogEntry {
     }
 }
 
-fn unsupported_info() -> plx_media::ff::inspect::MediaInfo {
-    plx_media::ff::inspect::MediaInfo {
+fn unsupported_info() -> ott_media::ff::inspect::MediaInfo {
+    ott_media::ff::inspect::MediaInfo {
         tracks: Default::default(),
         resolved_source: None,
         hls_playback: None,
@@ -178,7 +178,7 @@ fn unsupported_info() -> plx_media::ff::inspect::MediaInfo {
 
 #[test]
 fn explicit_player_exit_releases_an_active_nas_lease() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     mount_player(&mut app);
     let (lease, release, _finished) = crate::app::ott_vportal_lease::Lease::pending_for_test();
@@ -192,7 +192,7 @@ fn explicit_player_exit_releases_an_active_nas_lease() {
         "Exit leaves the native player, not a mini-player transition"
     );
     assert!(
-        !plx_media::route::has_url(&app.player.session),
+        !ott_media::route::has_url(&app.player.session),
         "Exit cancels the native route"
     );
     assert_eq!(
@@ -206,7 +206,7 @@ fn explicit_player_exit_releases_an_active_nas_lease() {
 
 #[test]
 fn delayed_ready_after_player_exit_cannot_reinstall_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     mount_player(&mut app);
     let entry = synthetic_entry();
@@ -232,7 +232,7 @@ fn delayed_ready_after_player_exit_cannot_reinstall_media() {
         Ok((
             entry,
             ReadySource::External(
-                plx_media::ff::ExternalSource::Http("https://media.invalid/video".into()),
+                ott_media::ff::ExternalSource::Http("https://media.invalid/video".into()),
                 unsupported_info(),
                 Some(lease),
             ),
@@ -280,7 +280,7 @@ mod erasure;
 
 #[test]
 fn native_cancel_invalidates_a_pending_ott_ready_without_an_ott_exit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     let profile = synthetic_profile();
     let entry = synthetic_entry();
@@ -300,7 +300,7 @@ fn native_cancel_invalidates_a_pending_ott_ready_without_an_ott_exit() {
             .expect("play queued the source request");
         (requested.generation, runtime.tx.clone())
     };
-    plx_media::route::cancel_play(&mut app.player.session);
+    ott_media::route::cancel_play(&mut app.player.session);
     assert_eq!(
         app.ott.as_ref().unwrap().play_generation,
         generation,
@@ -313,7 +313,7 @@ fn native_cancel_invalidates_a_pending_ott_ready_without_an_ott_exit() {
         Ok((
             entry,
             ReadySource::External(
-                plx_media::ff::ExternalSource::Http("https://media.invalid/video".into()),
+                ott_media::ff::ExternalSource::Http("https://media.invalid/video".into()),
                 unsupported_info(),
                 Some(lease),
             ),

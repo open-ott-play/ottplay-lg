@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn notifications_before_first_runtime_clock_sample_do_not_draw_or_request_frames() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = run::lifecycle_regression_tests::app();
     app.ott = Some(Box::new(runtime_fixture()));
     assert!(app.ott.as_ref().unwrap().clock_sample.is_none());
@@ -28,7 +28,7 @@ fn invocation(runtime: &mut Runtime, id: u8, operation: &str, enabled: Option<bo
 
 #[test]
 fn notifications_setting_get_and_rejected_set_work_without_waking_or_changing_kiosk_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     app.ott_standby = true;
     let mut runtime = app.ott.take().unwrap();
@@ -65,7 +65,7 @@ fn notifications_setting_get_and_rejected_set_work_without_waking_or_changing_ki
 
 #[test]
 fn notifications_setting_publishes_only_durable_readback_and_failure_keeps_previous_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for success in [true, false] {
         let mut app = ready_app_fixture();
         let runtime = app.ott.as_mut().unwrap();
@@ -83,7 +83,7 @@ fn notifications_setting_publishes_only_durable_readback_and_failure_keeps_previ
         );
         let result = if success {
             Ok(public_preferences::Snapshot {
-                value: plx_platform::storage::public_preferences::Preferences {
+                value: ott_platform::storage::public_preferences::Preferences {
                     notifications_enabled: Some(false),
                     ..Default::default()
                 },

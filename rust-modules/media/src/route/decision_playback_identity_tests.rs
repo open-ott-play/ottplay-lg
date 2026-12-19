@@ -47,7 +47,7 @@ fn source(name: &str) -> crate::ff::ExternalSource {
 }
 fn admit(ps: &mut PlaybackSession, name: &str) -> PlaybackIdentity {
     request_external_source(ps, &media(), source(name), "Synthetic", "Local",
-        plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_platform::devcaps::assumed_shared()).unwrap();
     playback_identity(ps).expect("successful admission installs a logical owner")
 }
 fn stopped(ps: &mut PlaybackSession) {
@@ -80,7 +80,7 @@ fn logical_admission_rotates_fresh_but_preserves_retries() {
 
 #[test]
 fn external_same_source_fresh_admission_invalidates_old_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut ps = PlaybackSession::IDLE;
     let old = admit(&mut ps, "same");
@@ -94,13 +94,13 @@ fn external_same_source_fresh_admission_invalidates_old_identity() {
 
 #[test]
 fn external_managed_continuation_preserves_identity_and_rejects_stale_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut ps = PlaybackSession::IDLE;
     let old = admit(&mut ps, "expired");
     stopped(&mut ps);
     continue_external_source(&mut ps, &media(), source("renewed"), "Synthetic", "Local",
-        plx_platform::devcaps::assumed_shared(), &old).unwrap();
+        ott_platform::devcaps::assumed_shared(), &old).unwrap();
     assert!(playback_identity_matches(&ps, &old));
     assert_eq!(external_source(&ps), Some(source("renewed")));
     stopped(&mut ps);
@@ -108,47 +108,47 @@ fn external_managed_continuation_preserves_identity_and_rejects_stale_owner() {
     stopped(&mut ps);
     let before_source = external_source(&ps);
     assert_eq!(continue_external_source(&mut ps, &media(), source("late-old-result"), "Old", "Local",
-        plx_platform::devcaps::assumed_shared(), &old), Err(ExternalError::StalePlayback));
+        ott_platform::devcaps::assumed_shared(), &old), Err(ExternalError::StalePlayback));
     assert_eq!(external_source(&ps), before_source);
     assert!(playback_identity_matches(&ps, &newer));
 }
 
 #[test]
 fn rejected_external_admission_does_not_rotate_logical_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut ps = PlaybackSession::IDLE;
     let old = admit(&mut ps, "old");
     let url = ps.url.clone();
     assert_eq!(request_external_source(&mut ps, &media(), source("new"), "New", "Local",
-        plx_platform::devcaps::assumed_shared()), Err(ExternalError::Busy));
+        ott_platform::devcaps::assumed_shared()), Err(ExternalError::Busy));
     assert!(playback_identity_matches(&ps, &old));
     assert_eq!(ps.url, url);
     stopped(&mut ps);
     let mut invalid = media();
     invalid.width = 0;
     assert_eq!(request_external_source(&mut ps, &invalid, source("invalid"), "Invalid", "Local",
-        plx_platform::devcaps::assumed_shared()), Err(ExternalError::UnsupportedVideo));
+        ott_platform::devcaps::assumed_shared()), Err(ExternalError::UnsupportedVideo));
     assert!(playback_identity_matches(&ps, &old));
     assert_eq!(external_source(&ps), Some(source("old")));
     forget_external_source(&mut ps);
     assert_eq!(playback_identity(&ps), None);
     assert_eq!(continue_external_source(&mut ps, &media(), source("renewed"), "Synthetic", "Local",
-        plx_platform::devcaps::assumed_shared(), &old), Err(ExternalError::StalePlayback));
+        ott_platform::devcaps::assumed_shared(), &old), Err(ExternalError::StalePlayback));
 }
 
 #[test]
 fn rejected_plex_request_does_not_rotate_logical_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut ps = PlaybackSession::IDLE;
     let old = admit(&mut ps, "old");
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
-    assert!(!request_play(&mut ps, &mut meta, plx_platform::devcaps::assumed_shared(),
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
+    assert!(!request_play(&mut ps, &mut meta, ott_platform::devcaps::assumed_shared(),
         ServerId::UNSET, "", "", "", "", "Invalid", "", None));
     assert!(playback_identity_matches(&ps, &old));
     force_applying_for_test(42);
-    assert!(!request_play(&mut ps, &mut meta, plx_platform::devcaps::assumed_shared(),
+    assert!(!request_play(&mut ps, &mut meta, ott_platform::devcaps::assumed_shared(),
         ServerId::UNSET, "42", "", "", "", "Busy", "", None));
     assert!(playback_identity_matches(&ps, &old));
     assert_eq!(external_source(&ps), Some(source("old")));
@@ -156,12 +156,12 @@ fn rejected_plex_request_does_not_rotate_logical_identity() {
 
 #[test]
 fn refused_plex_plan_and_route_rollback_preserve_logical_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut ps = PlaybackSession::IDLE;
     ps.playback_identity = PlaybackIdentity::for_admission(None, false);
     let id = playback_identity(&ps).unwrap();
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
     assert!(begin_playback_request());
     assert!(apply_plan(&mut ps, &mut meta, Plan::default(), "42").is_none());
     assert!(playback_identity_matches(&ps, &id));

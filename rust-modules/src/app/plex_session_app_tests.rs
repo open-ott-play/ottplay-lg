@@ -10,7 +10,7 @@
 //! application's (the frame step's refill, the adapter slot, the bridge landing).
 
 use crate::app::bridge::Bridge;
-use plx_plex::plex::session::{self, Session};
+use ott_plex::plex::session::{self, Session};
 
 fn signed_in() -> Session {
     Session {
@@ -25,27 +25,27 @@ fn signed_in() -> Session {
 /// for a save that serves the same content.
 #[test]
 fn a_visible_session_change_invalidates_the_frame_once_per_landing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = session::TempSession::new("bridge-session-landing");
     struct ResetIdle;
     impl Drop for ResetIdle {
-        fn drop(&mut self) { plx_machine::idle::reset_for_test(); }
+        fn drop(&mut self) { ott_machine::idle::reset_for_test(); }
     }
     let _idle = ResetIdle;
     let mut bridge = Bridge::for_test(|| 0);
-    let mut pages = plx_ui::dispatch::Dispatcher::new();
+    let mut pages = ott_ui::dispatch::Dispatcher::new();
     session::save(&signed_in());
-    plx_machine::idle::reset_for_test();
-    let _frame = plx_base::task::FrameScope::enter();
+    ott_machine::idle::reset_for_test();
+    let _frame = ott_base::task::FrameScope::enter();
     bridge.land_session_cache(&mut pages);
-    assert_eq!(plx_machine::idle::take_local_damage(), 1, "a changed session lands on the frame step");
+    assert_eq!(ott_machine::idle::take_local_damage(), 1, "a changed session lands on the frame step");
     bridge.land_session_cache(&mut pages);
-    assert_eq!(plx_machine::idle::take_local_damage(), 0, "one invalidation per landing");
+    assert_eq!(ott_machine::idle::take_local_damage(), 0, "one invalidation per landing");
     drop(_frame);
     session::save(&signed_in());
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     bridge.land_session_cache(&mut pages);
-    assert_eq!(plx_machine::idle::take_local_damage(), 0, "a save that serves the same content lands nothing");
+    assert_eq!(ott_machine::idle::take_local_damage(), 0, "a save that serves the same content lands nothing");
 }
 
 /// This thread holds the session's IO lock for the whole run, so a frame that took it — or made any
@@ -55,7 +55,7 @@ fn a_visible_session_change_invalidates_the_frame_once_per_landing() {
 /// are the assertion here.
 #[test]
 fn login_frames_never_wait_for_the_session_io_lock() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = session::TempSession::new("login-frame-storage-blocked");
     // The scratch session's own save primed the cache; start from the unloaded one a first frame
     // finds, so the owner asks for a refresh while the lock is held (the fixture adapter parks it:
@@ -65,18 +65,18 @@ fn login_frames_never_wait_for_the_session_io_lock() {
     session::invalidate_for_test();
     session::reset_reads_for_test();
     session::with_io_for_test(|| {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         let mut bridge = Bridge::for_test(|| 0);
-        let mut pages = plx_ui::dispatch::Dispatcher::new();
-        crate::app::bridge::nav_root(&mut pages, plx_screens::registry::AppArg::Login);
+        let mut pages = ott_ui::dispatch::Dispatcher::new();
+        crate::app::bridge::nav_root(&mut pages, ott_screens::registry::AppArg::Login);
         for ms in 0..30 {
             crate::app::bridge::frame(&mut pages, &mut bridge,
-                plx_machine::machine::Tick { ms: ms * 16, dt_us: 16_000 }, Vec::new());
+                ott_machine::machine::Tick { ms: ms * 16, dt_us: 16_000 }, Vec::new());
         }
-        assert!(matches!(pages.top_arg(), Some(plx_screens::registry::AppArg::Login)));
+        assert!(matches!(pages.top_arg(), Some(ott_screens::registry::AppArg::Login)));
         assert_eq!(session::reads_for_test(), 0, "login's Browse/Search captures may only peek");
     });
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 }
 
 /// Issue #266: the audio-DSP preference round-trips through the player's one write door
@@ -86,43 +86,43 @@ fn login_frames_never_wait_for_the_session_io_lock() {
 /// own top-level key is never written, and a record saved before the field existed loads as NONE.
 #[test]
 fn audio_enhancements_persist_and_restore() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let temp = session::TempSession::new("audio-enhancements");
     session::save(&signed_in());
     let stamp = temp.seated("u-audio", &signed_in().account_token);
     let seat = session::Seat::Seated { user: "u-audio".into(), stamp };
     let stored = |s: &Session| session::stored_effective::<session::AudioEnhancementsPref>(s, &seat);
-    assert_eq!(stored(&session::load()), plx_plex::plex::AudioEnhancements::NONE, "absent field = NONE");
+    assert_eq!(stored(&session::load()), ott_plex::plex::AudioEnhancements::NONE, "absent field = NONE");
 
-    let enh = plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false };
-    plx_media::player::set_audio_enhancements(enh);
-    plx_base::storage_worker::drain_for_test();
+    let enh = ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false };
+    ott_media::player::set_audio_enhancements(enh);
+    ott_base::storage_worker::drain_for_test();
     let saved = session::load();
     assert_eq!(stored(&saved), enh);
-    assert_eq!(saved.audio_enhancements(), plx_plex::plex::AudioEnhancements::NONE, "the TV's own key is not written");
+    assert_eq!(saved.audio_enhancements(), ott_plex::plex::AudioEnhancements::NONE, "the TV's own key is not written");
     assert_eq!(saved.client_id, signed_in().client_id, "merged, not replaced");
 
-    plx_media::player::restore_audio_enhancements(plx_plex::plex::AudioEnhancements::NONE);
-    plx_media::route::seed_profile_prefs_for_test(&saved);
-    plx_media::route::restore_profile_rows(&saved, &seat, plx_media::route::Overrides::default());
-    assert_eq!(plx_media::player::audio_enhancements(), enh, "the seat restores what the profile saved");
+    ott_media::player::restore_audio_enhancements(ott_plex::plex::AudioEnhancements::NONE);
+    ott_media::route::seed_profile_prefs_for_test(&saved);
+    ott_media::route::restore_profile_rows(&saved, &seat, ott_media::route::Overrides::default());
+    assert_eq!(ott_media::player::audio_enhancements(), enh, "the seat restores what the profile saved");
     session::reset_last_write_authority_for_test();
     let write = session::ProfileWrite::capture().expect("the profile is seated");
     assert!(session::persist_profile_pref::<session::AudioEnhancementsPref>(&write, enh), "an unchanged preference is saved...");
     assert!(session::last_write_authority_for_test().is_none(), "...without being rewritten");
-    plx_media::player::restore_audio_enhancements(plx_plex::plex::AudioEnhancements::NONE);
-    plx_media::route::unseed_profile_prefs_for_test();
+    ott_media::player::restore_audio_enhancements(ott_plex::plex::AudioEnhancements::NONE);
+    ott_media::route::unseed_profile_prefs_for_test();
 }
 
 /// Frames of 16 ms from `*ms`, running the refresh the fixture adapter parked and letting the
 /// storage worker finish between them, so a refresh's answer is collected by the very next frame.
 /// Every refresh the frames start is awaited before returning.
-fn frames(pages: &mut plx_ui::dispatch::Dispatcher<crate::app::bridge::AppHost>, bridge: &mut Bridge,
+fn frames(pages: &mut ott_ui::dispatch::Dispatcher<crate::app::bridge::AppHost>, bridge: &mut Bridge,
     ms: &mut u32, count: u32) {
     for _ in 0..count {
-        crate::app::bridge::frame(pages, bridge, plx_machine::machine::Tick { ms: *ms, dt_us: 16_000 }, Vec::new());
+        crate::app::bridge::frame(pages, bridge, ott_machine::machine::Tick { ms: *ms, dt_us: 16_000 }, Vec::new());
         bridge.run_held_cache_refresh_for_test();
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         *ms += 16;
     }
 }
@@ -133,18 +133,18 @@ fn frames(pages: &mut plx_ui::dispatch::Dispatcher<crate::app::bridge::AppHost>,
 /// the account menu wait for), the visible generation moved ONCE, and nothing is left in flight.
 #[test]
 fn an_unloaded_cache_is_refilled_by_the_owner_within_a_few_frames() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = session::TempSession::new("bridge-cache-refill");
     struct ResetIdle;
     impl Drop for ResetIdle {
-        fn drop(&mut self) { plx_machine::idle::reset_for_test(); }
+        fn drop(&mut self) { ott_machine::idle::reset_for_test(); }
     }
     let _idle = ResetIdle;
     session::save(&signed_in());
     session::invalidate_for_test();
     let mut bridge = Bridge::for_test(|| 0);
-    let mut pages = plx_ui::dispatch::Dispatcher::new();
-    crate::app::bridge::nav_root(&mut pages, plx_screens::registry::AppArg::Login);
+    let mut pages = ott_ui::dispatch::Dispatcher::new();
+    crate::app::bridge::nav_root(&mut pages, ott_screens::registry::AppArg::Login);
     assert!(session::peek_settled().is_none(), "the cache starts unloaded");
     assert!(session::peek().client_id.is_empty(), "and peek alone fills nothing");
     let generation = session::visible_generation();
@@ -164,18 +164,18 @@ fn an_unloaded_cache_is_refilled_by_the_owner_within_a_few_frames() {
 /// then asks again.
 #[test]
 fn a_replaced_adapter_cannot_strand_an_in_flight_refresh() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = session::TempSession::new("bridge-cache-adapter-replaced");
     session::save(&signed_in());
     session::invalidate_for_test();
     let mut bridge = Bridge::for_test(|| 0);
-    let mut pages = plx_ui::dispatch::Dispatcher::new();
-    crate::app::bridge::nav_root(&mut pages, plx_screens::registry::AppArg::Login);
+    let mut pages = ott_ui::dispatch::Dispatcher::new();
+    crate::app::bridge::nav_root(&mut pages, ott_screens::registry::AppArg::Login);
     let mut ms = 0;
-    crate::app::bridge::frame(&mut pages, &mut bridge, plx_machine::machine::Tick { ms, dt_us: 16_000 }, Vec::new());
+    crate::app::bridge::frame(&mut pages, &mut bridge, ott_machine::machine::Tick { ms, dt_us: 16_000 }, Vec::new());
     ms += 16;
     assert!(bridge.session.cache_refresh_in_flight().is_some(), "the first frame asked for a refresh");
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     bridge.session_adapter = crate::app::adapters::session::SessionAdapter::live_resources_for_test(&mt, false);
     assert!(session::refresh_need().is_some(), "the dropped adapter's parked job never ran: the need still stands");
     frames(&mut pages, &mut bridge, &mut ms, 1);
@@ -196,20 +196,20 @@ fn a_replaced_adapter_cannot_strand_an_in_flight_refresh() {
 /// off, and the job the carried effect then starts would be answered into a stale `req`.
 #[test]
 fn a_refresh_effect_still_queued_is_not_reconciled_as_lost() {
-    use plx_machine::machine::{Effects, MachineId};
-    use plx_session::auth::owner::{scenarios::step_at, SessionEvent, SessionFx};
-    let _serial = plx_base::testlock::serial();
+    use ott_machine::machine::{Effects, MachineId};
+    use ott_session::auth::owner::{scenarios::step_at, SessionEvent, SessionFx};
+    let _serial = ott_base::testlock::serial();
     let _session = session::TempSession::new("bridge-cache-effect-queued");
     struct ResetIdle;
     impl Drop for ResetIdle {
-        fn drop(&mut self) { plx_machine::idle::reset_for_test(); }
+        fn drop(&mut self) { ott_machine::idle::reset_for_test(); }
     }
     let _idle = ResetIdle;
     session::save(&signed_in());
     session::invalidate_for_test();
     let mut bridge = Bridge::for_test(|| 0);
-    let mut pages = plx_ui::dispatch::Dispatcher::new();
-    crate::app::bridge::nav_root(&mut pages, plx_screens::registry::AppArg::Login);
+    let mut pages = ott_ui::dispatch::Dispatcher::new();
+    crate::app::bridge::nav_root(&mut pages, ott_screens::registry::AppArg::Login);
     let need = session::refresh_need().expect("an unloaded cache needs a read");
     // The owner asked on the previous frame; its effect is still waiting in the queue.
     let mut asked = step_at(&mut bridge.session, SessionEvent::CacheObserved(need), 0);
@@ -219,13 +219,13 @@ fn a_refresh_effect_still_queued_is_not_reconciled_as_lost() {
     // This frame's reconcile must leave it alone.
     let queued = pages.queued();
     {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         bridge.land_session_cache(&mut pages);
     }
     assert_eq!(pages.queued(), queued, "no answer was made up for a job that has not begun");
     assert_eq!(bridge.session.cache_refresh_in_flight(), Some(req));
     // The carried effect reaches the adapter and the job's own answer is the one the owner takes.
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut effects = Vec::new();
     bridge.session_effect(SessionFx::RefreshCache { req, generation },
         &mut Effects::new(&mut effects, MachineId::Session, &mut present));
@@ -247,17 +247,17 @@ fn a_refresh_effect_still_queued_is_not_reconciled_as_lost() {
 /// the Bridge fails the run loudly instead of executing it (the same refusal as `Capture`/`Work`).
 #[test]
 fn a_controlled_run_refuses_a_cache_refresh_loudly() {
-    use plx_machine::machine::{Effects, MachineId};
-    let _serial = plx_base::testlock::serial();
+    use ott_machine::machine::{Effects, MachineId};
+    let _serial = ott_base::testlock::serial();
     let mut bridge = Bridge::for_test(|| 0);
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     bridge.home_io = Some(crate::app::bootstrap::HomeIo { replay: false, preferences: Default::default(),
         requests: Vec::new(), admissions: Default::default(), failure: None, profile: publisher.snapshot() });
     assert_eq!(bridge.controlled_failure(), None);
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut effects = Vec::new();
-    bridge.session_effect(plx_session::auth::owner::SessionFx::RefreshCache { req: 1, generation: 0 },
+    bridge.session_effect(ott_session::auth::owner::SessionFx::RefreshCache { req: 1, generation: 0 },
         &mut Effects::new(&mut effects, MachineId::Session, &mut present));
     assert_eq!(bridge.controlled_failure(), Some("unsupported controlled Home Session operation"));
     assert!(effects.is_empty(), "nothing was started or answered");

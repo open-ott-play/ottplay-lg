@@ -19,7 +19,7 @@ pub(super) struct Startup {
     policy: Stored,
     navigation: u64,
     playback: u64,
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
     retry_at: Option<u64>,
 }
 /// A single synchronous Saved-install handoff, never a new retry owner.
@@ -58,7 +58,7 @@ impl Runtime {
         self.continuity.suppress_unrequested_start();
         self.source_lifecycle.recovery = Some(Recovery::Preparation(Preparation::Startup(Startup {
             policy, navigation: self.navigation_epoch, playback: self.playback_epoch,
-            ticket: plx_media::route::play_request_ticket(), retry_at: None,
+            ticket: ott_media::route::play_request_ticket(), retry_at: None,
         })));
         true
     }
@@ -113,7 +113,7 @@ impl Runtime {
         };
         self.source_lifecycle.recovery = Some(Recovery::Preparation(Preparation::Startup(Startup {
             policy, navigation: self.navigation_epoch, playback: self.playback_epoch,
-            ticket: plx_media::route::play_request_ticket(), retry_at: None,
+            ticket: ott_media::route::play_request_ticket(), retry_at: None,
         })));
         true
     }
@@ -145,7 +145,7 @@ impl Runtime {
         self.loaded && !self.persistence_uncertain
             && self.navigation_epoch == startup.navigation
             && self.playback_epoch == startup.playback
-            && plx_media::route::play_request_is_current(startup.ticket)
+            && ott_media::route::play_request_is_current(startup.ticket)
             && !lifecycle::viewer_paused() && app.player.pending_exit.is_none()
             && self.playing.is_none() && self.play_target.is_none() && self.resume_pending.is_none()
             && stored::read(&self.saved.settings).ok().flatten()

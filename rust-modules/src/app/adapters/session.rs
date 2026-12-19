@@ -1,10 +1,10 @@
 //! Per-application Session resources. Landing capacity bounds records, not payload bytes.
 //! Neither a worker nor a fixture adapter can obtain a mutable SessionMachine through this API.
 
-use plx_session::auth::owner::{SessionArrival, SessionEnvelope, SessionWorkKey};
-use plx_session::auth::AuthProgress;
-use plx_machine::landing::{AdmissionError, Landing, Lane, PublishError};
-use plx_machine::machine::{Addr, MachineId, RequestId};
+use ott_session::auth::owner::{SessionArrival, SessionEnvelope, SessionWorkKey};
+use ott_session::auth::AuthProgress;
+use ott_machine::landing::{AdmissionError, Landing, Lane, PublishError};
+use ott_machine::machine::{Addr, MachineId, RequestId};
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -13,7 +13,7 @@ use std::sync::Arc;
 #[path = "session_managed.rs"]
 mod managed;
 pub(crate) use managed::{ManagedAdmissionRefusal, ManagedCompletion, ManagedError, ManagedRead, ManagedStage};
-use plx_session::auth::owner::{CommitPermit, CommitPlan, CommitReply, EndpointCapture,
+use ott_session::auth::owner::{CommitPermit, CommitPlan, CommitReply, EndpointCapture,
     AdmissionId, AdmissionReply, Receipt, ServerLifecycle, SessionReadReply, SessionReadRequest, SessionReadValue,
     SESSION_DATA_RECORDS, SESSION_OWNER_RESERVATIONS, SESSION_TOTAL_RESERVATIONS, SESSION_TRANSFER_RECORDS};
 
@@ -23,11 +23,11 @@ pub(crate) enum SessionIngressError { BatchTooLarge, AddressMismatch, Unadmitted
 /// The revision of the last ordinary asynchronous persistence admission, used to give the live
 /// adapter's typed reply a real revision without inventing one. Zero before any bootstrap.
 fn ordinary_revision() -> u64 {
-    plx_plex::plex::session::async_persistence::ordinary_revision()
+    ott_plex::plex::session::async_persistence::ordinary_revision()
 }
 
 enum NativeEndpoint {
-    Live(plx_session::auth::ClientLifecycle),
+    Live(ott_session::auth::ClientLifecycle),
     #[cfg(test)]
     Fixture(EndpointCapture),
 }
@@ -43,7 +43,7 @@ impl NativeEndpoint {
 }
 
 enum Resources {
-    Live { publisher: plx_plex::plex::session::ProfilePublisher },
+    Live { publisher: ott_plex::plex::session::ProfilePublisher },
     #[cfg(test)]
     Fixture(FixtureResources),
 }
@@ -53,15 +53,15 @@ enum Resources {
 /// slots execute the shared registry implementation (using its non-network test constructor).
 #[cfg(test)]
 pub(crate) struct FixtureResources {
-    pub disk: plx_plex::plex::session::Session,
+    pub disk: ott_plex::plex::session::Session,
     pub endpoints: BTreeMap<u16, EndpointCapture>,
     /// Explicit native registry fixtures only; absence never falls back to a global client.
-    pub native_endpoints: BTreeMap<u16, &'static plx_plex::plex::Client>,
-    pub registry_writes: Vec<plx_session::auth::owner::RegistryPlan>,
-    pub profile: Option<plx_session::auth::owner::ProfilePublication>,
+    pub native_endpoints: BTreeMap<u16, &'static ott_plex::plex::Client>,
+    pub registry_writes: Vec<ott_session::auth::owner::RegistryPlan>,
+    pub profile: Option<ott_session::auth::owner::ProfilePublication>,
     pub recently_unreachable: bool,
     pub minted_client_id: String,
-    pub coordinator_events: Vec<plx_session::auth::owner::CoordinatorAction>,
+    pub coordinator_events: Vec<ott_session::auth::owner::CoordinatorAction>,
     pub root_press_available: bool,
     pub back_results: Vec<bool>,
     pub sweep_leftovers: usize,
@@ -69,10 +69,10 @@ pub(crate) struct FixtureResources {
     /// `Failed`/`Uncertain` verdict) — drained by `commit` the same way a real disk failure would
     /// be, so an app-level test can drive `PersistenceWarning` routing without a real filesystem
     /// fault. `None` keeps the default `Durable(PersistedPlaintext)` outcome.
-    pub next_completion_outcome: Option<plx_plex::plex::session::async_persistence::CompletionOutcome>,
+    pub next_completion_outcome: Option<ott_plex::plex::session::async_persistence::CompletionOutcome>,
     /// Every onboarding report the owner asked for, in order. The fixture answers a standing
     /// report as queued and a one-off with [`FIXTURE_RECEIPT`].
-    pub incident_reports: Vec<(plx_session::auth::owner::IncidentLane, plx_session::auth::owner::IncidentReport)>,
+    pub incident_reports: Vec<(ott_session::auth::owner::IncidentLane, ott_session::auth::owner::IncidentReport)>,
     /// The session cache refresh the owner asked for. A fixture adapter starts no storage-worker
     /// job for it (`SessionAdapter::begin_cache_refresh`), so its answer cannot depend on which
     /// frame a worker happened to beat: the refresh is parked here and a test runs it when it
@@ -86,9 +86,9 @@ pub(crate) enum FixtureRefresh {
     /// Nothing was asked for, or the answer has been taken.
     Idle,
     /// The owner's request `.0`, parked: the production job, not yet run.
-    Held(u32, Box<dyn FnOnce() -> plx_plex::plex::session::CacheRefreshOutcome + Send>),
+    Held(u32, Box<dyn FnOnce() -> ott_plex::plex::session::CacheRefreshOutcome + Send>),
     /// The request `.0` ran on the test thread and ended as `.1`; `take_cache_refresh` hands it back.
-    Ran(u32, plx_plex::plex::session::CacheRefreshOutcome),
+    Ran(u32, ott_plex::plex::session::CacheRefreshOutcome),
 }
 
 /// The Report ID a fixture adapter answers a one-off with.
@@ -117,10 +117,10 @@ impl IncidentWatch {
 /// delivered and failed end it; an id no longer watched (forgotten, evicted) ends it silently.
 fn settle_incident_watch(
     watch: &mut Option<IncidentWatch>,
-    state: impl Fn(&str) -> Option<plx_telemetry::telemetry::delivery::DeliveryState>,
-) -> Option<(u32, plx_session::auth::owner::IncidentDelivery)> {
-    use plx_session::auth::owner::IncidentDelivery;
-    use plx_telemetry::telemetry::delivery::DeliveryState;
+    state: impl Fn(&str) -> Option<ott_telemetry::telemetry::delivery::DeliveryState>,
+) -> Option<(u32, ott_session::auth::owner::IncidentDelivery)> {
+    use ott_session::auth::owner::IncidentDelivery;
+    use ott_telemetry::telemetry::delivery::DeliveryState;
     let w = watch.as_mut()?;
     match state(&w.receipt) {
         Some(DeliveryState::Queued | DeliveryState::Sending) => None,
@@ -150,7 +150,7 @@ fn settle_incident_watch(
 struct ResourceTestIo {
     recording_root: Option<std::path::PathBuf>,
     recently_unreachable: bool,
-    coordinator_events: Vec<plx_session::auth::owner::CoordinatorAction>,
+    coordinator_events: Vec<ott_session::auth::owner::CoordinatorAction>,
     erase_sweeps: Vec<bool>,
 }
 
@@ -174,7 +174,7 @@ impl WorkerOutput {
     }
 }
 
-impl plx_session::auth::owner::ObservationSink for WorkerOutput {
+impl ott_session::auth::owner::ObservationSink for WorkerOutput {
     fn live(&self) -> bool { !self.cancelled() && !self.closed.get() }
     fn progress(&self, value: AuthProgress) -> bool {
         if !self.live() { return false; }
@@ -200,7 +200,7 @@ struct TransferMetadata {
     admission: AdmissionId,
 }
 
-type DiskCommit = Result<Option<plx_plex::plex::session::async_persistence::LiveWrite>, ()>;
+type DiskCommit = Result<Option<ott_plex::plex::session::async_persistence::LiveWrite>, ()>;
 
 /// Disk fencing and mutation execute together under session::IO on the persistence worker.
 #[cfg(test)]
@@ -210,13 +210,13 @@ fn write_credentials(plan: &CommitPlan, cancelled: &AtomicBool) -> DiskCommit {
     #[cfg(test)]
     if let Some(started) = CREDENTIAL_IO_STARTED.lock().unwrap().take() { let _ = started.send(()); }
     let Some(patch) = &plan.credentials else { return Ok(None); };
-    if plan.authority == plx_plex::plex::session::SaveAuthority::FreshReauthentication {
-        plx_plex::plex::session::replace_after_reauthentication_guarded_with_outcome(
+    if plan.authority == ott_plex::plex::session::SaveAuthority::FreshReauthentication {
+        ott_plex::plex::session::replace_after_reauthentication_guarded_with_outcome(
             |disk| plan.expected_disk.matches(disk), |disk| patch.merge_into(disk),
             || !cancelled.load(Ordering::Acquire))
     } else {
         let mut stale = false;
-        let write = plx_plex::plex::session::update_guarded_with_outcome(|disk| {
+        let write = ott_plex::plex::session::update_guarded_with_outcome(|disk| {
             stale = !plan.expected_disk.matches(disk);
             (!stale).then(|| patch.merge_into(disk))
         }, || !cancelled.load(Ordering::Acquire));
@@ -247,7 +247,7 @@ struct PendingCommit {
     arrival: u64,
     plan: CommitPlan,
     cancelled: Arc<AtomicBool>,
-    ticket: Option<plx_base::storage_worker::TypedTicket<DiskCommit>>,
+    ticket: Option<ott_base::storage_worker::TypedTicket<DiskCommit>>,
     retry_at: u32,
 }
 
@@ -260,10 +260,10 @@ pub(crate) struct CompletedCommit {
 }
 
 impl CompletedCommit {
-    pub(crate) fn disk_event(&self) -> Option<plx_session::auth::owner::SessionEvent> {
+    pub(crate) fn disk_event(&self) -> Option<ott_session::auth::owner::SessionEvent> {
         let write = self.disk.as_ref().ok()?.as_ref()?;
         let patch = self.plan.credentials.as_ref()?;
-        Some(plx_session::auth::owner::SessionEvent::DiskWrite {
+        Some(ott_session::auth::owner::SessionEvent::DiskWrite {
             before: self.plan.expected_disk.clone(), after: patch.identity(), outcome: write.classify(),
         })
     }
@@ -273,21 +273,21 @@ struct PendingErase {
     epoch: u64,
     all_local: bool,
     diagnostics: bool,
-    ticket: Option<plx_base::storage_worker::TypedTicket<EraseWorkerOutcome>>,
+    ticket: Option<ott_base::storage_worker::TypedTicket<EraseWorkerOutcome>>,
     retry_at: u32,
     /// Consecutive clears that reported a surviving credential; drives [`erase_retry_delay`].
     incomplete: u32,
     /// The install language and Interface resolution the first attempt read before clearing. A
     /// retry carries them, because once the credential file is gone a re-read can no longer see
     /// what to retain.
-    kept: Option<plx_plex::plex::session::Retained>,
+    kept: Option<ott_plex::plex::session::Retained>,
 }
 
 struct EraseWorkerOutcome {
     complete: bool,
     failures: Vec<String>,
     /// The next-launch choices after this erase: retained by sign-out; delete-all resets the language.
-    kept: Option<plx_plex::plex::session::Retained>,
+    kept: Option<ott_plex::plex::session::Retained>,
 }
 
 pub(crate) struct SessionAdapter {
@@ -306,15 +306,15 @@ pub(crate) struct SessionAdapter {
     /// it belongs to. The worker has finished by the time the deferred
     /// typed admission is returned; the bridge drains it as a typed completion rather than
     /// letting the owner infer durability from `accepted`.
-    live_completion: Option<plx_plex::plex::session::async_persistence::PersistenceCompletion>,
-    captures: std::collections::VecDeque<(u32, u64, plx_base::storage_worker::TypedTicket<String>)>,
+    live_completion: Option<ott_plex::plex::session::async_persistence::PersistenceCompletion>,
+    captures: std::collections::VecDeque<(u32, u64, ott_base::storage_worker::TypedTicket<String>)>,
     /// The one cache refresh in flight, `(owner's request, ticket)`. Its own slot, not `captures`:
     /// `cancel`/`cancel_all` clear captures by request id and the owner's refresh ids come from
     /// its own counter, so a login `Cancel` must never reach it. Dropped with the adapter, which is
     /// why the bridge reconciles an owner still waiting on a slot that holds nothing
     /// ([`Self::cache_refresh_req`]). A fixture adapter keeps its refresh in `FixtureResources`
     /// instead and never submits one.
-    cache_refresh: Option<(u32, plx_base::storage_worker::TypedTicket<plx_plex::plex::session::CacheRefreshOutcome>)>,
+    cache_refresh: Option<(u32, ott_base::storage_worker::TypedTicket<ott_plex::plex::session::CacheRefreshOutcome>)>,
     erasures: std::collections::VecDeque<PendingErase>,
     ott_erasure: Option<Arc<std::sync::Mutex<super::super::ott_runtime::Erasure>>>,
     ott_erasure_awaiting: bool,
@@ -327,7 +327,7 @@ pub(crate) struct SessionAdapter {
     incident_watch: Option<IncidentWatch>,
     spawn: fn(&'static str, Box<dyn FnOnce() + Send>) -> bool,
     #[cfg(test)]
-    fixture_work: BTreeMap<u32, Box<dyn FnOnce(WorkerOutput, plx_session::auth::owner::SessionWork) + Send>>,
+    fixture_work: BTreeMap<u32, Box<dyn FnOnce(WorkerOutput, ott_session::auth::owner::SessionWork) + Send>>,
     #[cfg(test)]
     resource_test_io: Option<ResourceTestIo>,
     // Construction proves the live adapter originated on main without duplicating or moving the
@@ -366,7 +366,7 @@ impl SessionAdapter {
         self.recording_leftovers += usize::from(failed);
         if self.controlled_home && !self.replay_resources {
             self.controlled_home = false;
-            self.spawn = |name, job| plx_base::task::spawn_small(name, job);
+            self.spawn = |name, job| ott_base::task::spawn_small(name, job);
             match &mut self.resources {
                 Resources::Live { publisher } => publisher.resume_live(),
                 #[cfg(test)] Resources::Fixture(_) => {}
@@ -375,43 +375,43 @@ impl SessionAdapter {
     }
     /// Controlled Home executes only its captured DevInstall resource operation. It cannot
     /// launch account workers, mint identity, write credentials, or invoke platform coordination.
-    pub(crate) fn controlled_home(mt: &plx_base::task::MainThread, replay: bool) -> Self {
+    pub(crate) fn controlled_home(mt: &ott_base::task::MainThread, replay: bool) -> Self {
         let mut adapter = Self::empty(|_, _| false, Resources::Live {
-            publisher: plx_plex::plex::session::ProfilePublisher::scoped(mt),
+            publisher: ott_plex::plex::session::ProfilePublisher::scoped(mt),
         });
         adapter.controlled_home = true;
         adapter.replay_resources = replay;
         adapter
     }
     #[cfg(test)]
-    pub(crate) fn live_resources_for_test(mt: &plx_base::task::MainThread,
+    pub(crate) fn live_resources_for_test(mt: &ott_base::task::MainThread,
         recently_unreachable: bool) -> Self {
-        plx_base::testlock::assert_held("live Session resource test");
+        ott_base::testlock::assert_held("live Session resource test");
         let mut adapter = Self::empty(|_, _| false, Resources::Live {
-            publisher: plx_plex::plex::session::ProfilePublisher::new(mt),
+            publisher: ott_plex::plex::session::ProfilePublisher::new(mt),
         });
         adapter.resource_test_io = Some(ResourceTestIo { recently_unreachable, recording_root: None,
             coordinator_events: Vec::new(), erase_sweeps: Vec::new() });
         adapter
     }
 
-    pub(crate) fn live(_mt: &plx_base::task::MainThread) -> Self {
-        Self::empty(|name, job| plx_base::task::spawn_small(name, job), Resources::Live {
-            publisher: plx_plex::plex::session::ProfilePublisher::new(_mt),
+    pub(crate) fn live(_mt: &ott_base::task::MainThread) -> Self {
+        Self::empty(|name, job| ott_base::task::spawn_small(name, job), Resources::Live {
+            publisher: ott_plex::plex::session::ProfilePublisher::new(_mt),
         })
     }
     #[cfg(test)]
-    pub(crate) fn live_recording_resources_for_test(mt: &plx_base::task::MainThread, root: std::path::PathBuf) -> Self {
+    pub(crate) fn live_recording_resources_for_test(mt: &ott_base::task::MainThread, root: std::path::PathBuf) -> Self {
         assert!(root.is_absolute() && root.is_dir());
         let mut adapter = Self::live_resources_for_test(mt, false);
         adapter.resource_test_io.as_mut().unwrap().recording_root = Some(root);
         adapter
     }
     #[cfg(test)]
-    pub(crate) fn fixture() -> Self { Self::fixture_with(plx_plex::plex::session::Session::default()) }
+    pub(crate) fn fixture() -> Self { Self::fixture_with(ott_plex::plex::session::Session::default()) }
 
     #[cfg(test)]
-    pub(crate) fn fixture_with(disk: plx_plex::plex::session::Session) -> Self {
+    pub(crate) fn fixture_with(disk: ott_plex::plex::session::Session) -> Self {
         Self::empty(|_, _| false, Resources::Fixture(FixtureResources {
             disk, endpoints: BTreeMap::new(), native_endpoints: BTreeMap::new(), registry_writes: Vec::new(), profile: None,
             recently_unreachable: false, minted_client_id: "synthetic-client".into(),
@@ -428,7 +428,7 @@ impl SessionAdapter {
 
     #[cfg(test)]
     pub(crate) fn inject_fixture_work(&mut self, req: u32,
-        run: impl FnOnce(WorkerOutput, plx_session::auth::owner::SessionWork) + Send + 'static) {
+        run: impl FnOnce(WorkerOutput, ott_session::auth::owner::SessionWork) + Send + 'static) {
         assert!(matches!(self.resources, Resources::Fixture(_)) || self.resource_test_io.is_some());
         assert!(self.fixture_work.insert(req, Box::new(run)).is_none());
     }
@@ -446,9 +446,9 @@ impl SessionAdapter {
         -> Option<SessionReadReply> {
         if !self.controlled_home && matches!(self.resources, Resources::Live { .. })
             && matches!(request, SessionReadRequest::LoginClientId)
-            && plx_plex::plex::session::peek().client_id.is_empty() {
+            && ott_plex::plex::session::peek().client_id.is_empty() {
             self.captures.push_back((req, epoch,
-                plx_base::storage_worker::submit_retained(plx_plex::plex::session::load_login_client_id)));
+                ott_base::storage_worker::submit_retained(ott_plex::plex::session::load_login_client_id)));
             None
         } else { Some(self.capture(req, epoch, request)) }
     }
@@ -473,25 +473,25 @@ impl SessionAdapter {
     /// only when a test calls `run_held_cache_refresh`, the way `StoreRunner::Held` parks the
     /// store jobs.
     pub(crate) fn begin_cache_refresh(&mut self, req: u32, generation: u64)
-        -> Option<plx_plex::plex::session::CacheRefreshOutcome> {
+        -> Option<ott_plex::plex::session::CacheRefreshOutcome> {
         #[cfg(test)]
         if let Resources::Fixture(fixture) = &mut self.resources {
             debug_assert!(matches!(fixture.cache_refresh, FixtureRefresh::Idle), "one refresh in flight");
             fixture.cache_refresh = FixtureRefresh::Held(req,
-                Box::new(plx_plex::plex::session::refresh_cache_job(generation)));
+                Box::new(ott_plex::plex::session::refresh_cache_job(generation)));
             return None;
         }
-        match plx_base::storage_worker::submit(plx_plex::plex::session::refresh_cache_job(generation)) {
+        match ott_base::storage_worker::submit(ott_plex::plex::session::refresh_cache_job(generation)) {
             Ok(ticket) => { self.cache_refresh = Some((req, ticket)); None }
-            Err(_) => Some(plx_plex::plex::session::CacheRefreshOutcome::Refused),
+            Err(_) => Some(ott_plex::plex::session::CacheRefreshOutcome::Refused),
         }
     }
 
     /// A finished cache refresh: its request and how it ended. A job that panicked or was dropped
     /// unrun disconnects its ticket and reads as `Refused`.
     pub(crate) fn take_cache_refresh(&mut self)
-        -> Option<(u32, plx_plex::plex::session::CacheRefreshOutcome)> {
-        use plx_plex::plex::session::CacheRefreshOutcome;
+        -> Option<(u32, ott_plex::plex::session::CacheRefreshOutcome)> {
+        use ott_plex::plex::session::CacheRefreshOutcome;
         #[cfg(test)]
         if let Resources::Fixture(fixture) = &mut self.resources {
             return match std::mem::replace(&mut fixture.cache_refresh, FixtureRefresh::Idle) {
@@ -553,14 +553,14 @@ impl SessionAdapter {
         }
         let value = match &mut self.resources {
             Resources::Live { .. } => match request {
-                SessionReadRequest::LoginClientId => SessionReadValue::LoginClientId(plx_plex::plex::session::peek().client_id.clone()),
+                SessionReadRequest::LoginClientId => SessionReadValue::LoginClientId(ott_plex::plex::session::peek().client_id.clone()),
                 SessionReadRequest::ProfilePolicy => SessionReadValue::ProfilePolicy {
-                    recently_unreachable: plx_plex::plex::account::plex_tv_recently_unreachable(),
+                    recently_unreachable: ott_plex::plex::account::plex_tv_recently_unreachable(),
                 },
                 SessionReadRequest::Endpoint { sid } => {
-                    let endpoint = plx_plex::plex::client_for(plx_plex::plex::ServerId::from_raw(sid))
+                    let endpoint = ott_plex::plex::client_for(ott_plex::plex::ServerId::from_raw(sid))
                         .filter(|client| !client.machine_id().is_empty()).map(|client| {
-                            let native = plx_session::auth::ClientLifecycle::capture(client);
+                            let native = ott_session::auth::ClientLifecycle::capture(client);
                             let captured = EndpointCapture { lifecycle: native.logical(sid), machine_id: client.machine_id().into() };
                             self.native.insert(req, NativeEndpoint::Live(native));
                             captured
@@ -579,7 +579,7 @@ impl SessionAdapter {
                 },
                 SessionReadRequest::Endpoint { sid } => {
                     if let Some(&client) = resources.native_endpoints.get(&sid) {
-                        let native = plx_session::auth::ClientLifecycle::capture(client);
+                        let native = ott_session::auth::ClientLifecycle::capture(client);
                         let captured = EndpointCapture { lifecycle: native.logical(sid), machine_id: client.machine_id().into() };
                         self.native.insert(req, NativeEndpoint::Live(native));
                         return SessionReadReply { addr: Addr { to: MachineId::Session, req: RequestId(req) }, epoch,
@@ -621,7 +621,7 @@ impl SessionAdapter {
     /// registry-only commit is `RegistryOnly`; a credential write is `Admitted` with the revision
     /// storage enqueued, which is still NOT durable until the worker answers.
     fn commit_current(&self, req: u32, plan: &CommitPlan) -> bool {
-        use plx_session::auth::owner::RegistryPlan;
+        use ott_session::auth::owner::RegistryPlan;
         if plan.lifecycle.is_some_and(|expected| !self.lifecycle_current(req, expected)) {
             return false;
         }
@@ -638,7 +638,7 @@ impl SessionAdapter {
     pub(crate) fn begin_commit(&mut self, permit: CommitPermit<'_>, plan: &CommitPlan) -> Option<CommitReply> {
         if !self.controlled_home && matches!(self.resources, Resources::Live { .. }) && plan.credentials.is_some() {
             if !self.commit_current(permit.request(), plan) {
-                return Some(permit.reply(plx_session::auth::owner::CommitAdmission::StaleAuthority));
+                return Some(permit.reply(ott_session::auth::owner::CommitAdmission::StaleAuthority));
             }
             self.commits.push_back(PendingCommit {
                 req: permit.request(), epoch: permit.epoch(), arrival: permit.arrival(),
@@ -658,10 +658,10 @@ impl SessionAdapter {
         if pending.ticket.is_some() || now.wrapping_sub(pending.retry_at) >= u32::MAX / 2 { return; }
         let plan = pending.plan.clone();
         let cancelled = Arc::clone(&pending.cancelled);
-        pending.ticket = plx_base::storage_worker::submit(move || {
+        pending.ticket = ott_base::storage_worker::submit(move || {
             let result = if cancelled.load(Ordering::Acquire) { Err(()) } else { write_credentials(&plan, &cancelled) };
-            plx_machine::idle::wake();
-            plx_machine::present::wake_from_worker();
+            ott_machine::idle::wake();
+            ott_machine::present::wake_from_worker();
             result
         }).ok();
         pending.retry_at = now.wrapping_add(STORAGE_RETRY_MS);
@@ -703,7 +703,7 @@ impl SessionAdapter {
     fn commit_with_disk(&mut self, permit: CommitPermit<'_>, plan: &CommitPlan,
         disk: Option<DiskCommit>) -> CommitReply {
 
-        use plx_session::auth::owner::{CommitAdmission, RegistryPlan};
+        use ott_session::auth::owner::{CommitAdmission, RegistryPlan};
         if self.controlled_home {
             if plan.credentials.is_some() || plan.lifecycle.is_some() || plan.registry.len() != 1 {
                 return permit.reply(CommitAdmission::StaleAuthority);
@@ -717,16 +717,16 @@ impl SessionAdapter {
             // (`ConnectionFacts::default()` is a no-op when `primary.tier` is unknown), deriving
             // the IP family from the stored ADDRESS rather than `origin.host()` — a `plex.direct`
             // origin's host is a certificate NAME, which `IpVersion::of_host` cannot parse.
-            let connection = plx_plex::plex::ConnectionFacts::new(
+            let connection = ott_plex::plex::ConnectionFacts::new(
                 primary.tier,
-                plx_plex::plex::IpVersion::of_host(&primary.address),
+                ott_plex::plex::IpVersion::of_host(&primary.address),
             );
-            let id = plx_plex::plex::register_pinned_with_client_id("", &origin,
+            let id = ott_plex::plex::register_pinned_with_client_id("", &origin,
                 &primary.token, primary.resolve_pin().as_ref(), client_id, connection);
             if self.replay_resources {
-                if let Some(client) = plx_plex::plex::client_for(id) { client.disable_data_io(); }
+                if let Some(client) = ott_plex::plex::client_for(id) { client.disable_data_io(); }
             }
-            plx_plex::plex::set_current(id);
+            ott_plex::plex::set_current(id);
             return permit.reply(CommitAdmission::RegistryOnly);
         }
         if !self.commit_current(permit.request(), plan) {
@@ -743,12 +743,12 @@ impl SessionAdapter {
                         Err(()) => return permit.reply(CommitAdmission::StaleAuthority),
                     };
                     if plan.writes_durable && write.is_none()
-                        && plan.authority == plx_plex::plex::session::SaveAuthority::FreshReauthentication {
+                        && plan.authority == ott_plex::plex::session::SaveAuthority::FreshReauthentication {
                         // The edit produced nothing to write (no account token to persist) —
                         // never admit a write that never happened.
                         return permit.reply(CommitAdmission::Rejected {
                             revision: None,
-                            rejection: plx_plex::plex::session::async_persistence::RejectionKind::Uninitialized,
+                            rejection: ott_plex::plex::session::async_persistence::RejectionKind::Uninitialized,
                         });
                     }
                     if plan.writes_durable {
@@ -764,7 +764,7 @@ impl SessionAdapter {
                         // `ProtectionFailed` commit reports `ProtectionUncertain` or
                         // `Failed(Failure::Protection(..))` by its own preservation evidence.
                         pending_completion = write.map(|write| {
-                            plx_plex::plex::session::async_persistence::PersistenceCompletion {
+                            ott_plex::plex::session::async_persistence::PersistenceCompletion {
                                 req: permit.request(), epoch: permit.epoch(),
                                 arrival: permit.arrival(), revision,
                                 purpose: plan.purpose,
@@ -774,7 +774,7 @@ impl SessionAdapter {
                     }
                 }
                 for operation in &plan.registry {
-                    if !plx_session::auth::execute_session_registry(operation, &plan.registry_client_id) {
+                    if !ott_session::auth::execute_session_registry(operation, &plan.registry_client_id) {
                         return permit.reply(CommitAdmission::StaleAuthority);
                     }
                 }
@@ -795,7 +795,7 @@ impl SessionAdapter {
                     // since Fresh's whole point is surviving exactly that case. A Routine write
                     // over an unreadable disk stays a no-op, matching the live
                     // `update_with_outcome`'s own `client_id.is_empty()` early return.
-                    let fresh = plan.authority == plx_plex::plex::session::SaveAuthority::FreshReauthentication;
+                    let fresh = plan.authority == ott_plex::plex::session::SaveAuthority::FreshReauthentication;
                     let readable = !resources.disk.client_id.is_empty();
                     if readable && !plan.expected_disk.matches(&resources.disk) {
                         return permit.reply(CommitAdmission::StaleAuthority);
@@ -810,7 +810,7 @@ impl SessionAdapter {
                 for operation in &plan.registry {
                     if matches!(operation, RegistryPlan::Endpoint { expected, .. }
                         if resources.native_endpoints.contains_key(&expected.sid))
-                        && !plx_session::auth::execute_session_registry(operation, &plan.registry_client_id) {
+                        && !ott_session::auth::execute_session_registry(operation, &plan.registry_client_id) {
                         return permit.reply(CommitAdmission::StaleAuthority);
                     }
                 }
@@ -822,13 +822,13 @@ impl SessionAdapter {
                             // handoff (AUTH-03/04) would otherwise stay held forever in a fixture
                             // test, since nothing else produces one for this path.
                             let outcome = resources.next_completion_outcome.take().unwrap_or(
-                                plx_plex::plex::session::async_persistence::CompletionOutcome::Durable(
-                                    plx_plex::plex::session::async_persistence::Operation::Write {
-                                        outcome: plx_plex::plex::session::async_persistence::PersistOutcome::PersistedPlaintext,
+                                ott_plex::plex::session::async_persistence::CompletionOutcome::Durable(
+                                    ott_plex::plex::session::async_persistence::Operation::Write {
+                                        outcome: ott_plex::plex::session::async_persistence::PersistOutcome::PersistedPlaintext,
                                         verified: true, protection: None,
                                     }));
                             self.live_completion = Some(
-                                plx_plex::plex::session::async_persistence::PersistenceCompletion {
+                                ott_plex::plex::session::async_persistence::PersistenceCompletion {
                                     req: permit.request(), epoch: permit.epoch(),
                                     arrival: permit.arrival(), revision, purpose, outcome,
                                 });
@@ -845,24 +845,24 @@ impl SessionAdapter {
     /// Draining exactly once is what keeps a verdict from being delivered twice.
     pub(crate) fn take_live_completion(
         &mut self,
-    ) -> Option<plx_plex::plex::session::async_persistence::PersistenceCompletion> {
+    ) -> Option<ott_plex::plex::session::async_persistence::PersistenceCompletion> {
         self.live_completion.take()
     }
 
     /// Publish the owner's profile, and say which seat the PROCESS occupies because of it: `None` for a
     /// publication a controlled replay keeps to itself (it seats nobody in the process).
-    pub(crate) fn publish_profile(&mut self, publication: plx_session::auth::owner::ProfilePublication)
-        -> Option<plx_plex::plex::session::Seat> {
+    pub(crate) fn publish_profile(&mut self, publication: ott_session::auth::owner::ProfilePublication)
+        -> Option<ott_plex::plex::session::Seat> {
         self.publish_profile_with_scope(publication, false)
     }
-    pub(crate) fn publish_managed_profile(&mut self, mut publication: plx_session::auth::owner::ProfilePublication)
-        -> Option<plx_plex::plex::session::Seat> {
-        if let Some(user) = &mut publication.profile { user.account_scope = plx_plex::plex::session::AccountScope::PmsOnly; }
+    pub(crate) fn publish_managed_profile(&mut self, mut publication: ott_session::auth::owner::ProfilePublication)
+        -> Option<ott_plex::plex::session::Seat> {
+        if let Some(user) = &mut publication.profile { user.account_scope = ott_plex::plex::session::AccountScope::PmsOnly; }
         self.publish_profile_with_scope(publication, true)
     }
-    fn publish_profile_with_scope(&mut self, publication: plx_session::auth::owner::ProfilePublication, pms_only: bool)
-        -> Option<plx_plex::plex::session::Seat> {
-        let seat = plx_plex::plex::session::Seat::of(publication.profile.as_ref(), &publication.stamp);
+    fn publish_profile_with_scope(&mut self, publication: ott_session::auth::owner::ProfilePublication, pms_only: bool)
+        -> Option<ott_plex::plex::session::Seat> {
+        let seat = ott_plex::plex::session::Seat::of(publication.profile.as_ref(), &publication.stamp);
         let (epoch, scope) = (publication.epoch, publication.scope);
         let result = match &mut self.resources {
             Resources::Live { publisher } => {
@@ -883,19 +883,19 @@ impl SessionAdapter {
 
     /// Credential revocation is immediate; the physical clear runs on the persistence FIFO.
     pub(crate) fn begin_erase(&mut self, epoch: u64, all_local: bool,
-        meta: &mut plx_data::stores::metadata::MetadataStore) -> Option<usize> {
+        meta: &mut ott_data::stores::metadata::MetadataStore) -> Option<usize> {
         if let Some(operation) = self.managed_operation() { self.cancel_managed(operation); }
         if all_local && self.ott_erasure.is_some() { self.ott_erasure_awaiting = true; }
         if matches!(self.resources, Resources::Live { .. }) {
             for commit in &self.commits { commit.cancelled.store(true, Ordering::Release); }
-            plx_plex::plex::revoke_all();
-            plx_plex::plex::session::revoke_cached_session();
+            ott_plex::plex::revoke_all();
+            ott_plex::plex::session::revoke_cached_session();
             let diagnostics = all_local;
             #[cfg(test)]
             let diagnostics = diagnostics && self.resource_test_io.is_none();
             if diagnostics {
-                plx_base::eventlog::close_admission();
-                plx_platform::storage::diagnostics::disable();
+                ott_base::eventlog::close_admission();
+                ott_platform::storage::diagnostics::disable();
             }
             self.erasures.push_back(PendingErase {
                 epoch, all_local, diagnostics, ticket: None, retry_at: crate::app::clock::now(), incomplete: 0,
@@ -913,38 +913,38 @@ impl SessionAdapter {
         if pending.ticket.is_some() || now.wrapping_sub(pending.retry_at) >= u32::MAX / 2 { return; }
         let (diagnostics, all_local, kept) = (pending.diagnostics, pending.all_local, pending.kept);
         let ott_erasure = if all_local { self.ott_erasure.clone() } else { None };
-        pending.ticket = plx_base::storage_worker::submit(move || {
+        pending.ticket = ott_base::storage_worker::submit(move || {
             // Admit the durable reset before clearing any subsystem. A crash
             // after this point cannot import surviving managed credentials.
-            if ott_erasure.is_some() && plx_platform::storage::private::begin_erasure().is_err() {
-                plx_base::eventlog::log("session: OTT erase admission incomplete; retaining revocation and retrying");
-                plx_machine::idle::wake();
-                plx_machine::present::wake_from_worker();
+            if ott_erasure.is_some() && ott_platform::storage::private::begin_erasure().is_err() {
+                ott_base::eventlog::log("session: OTT erase admission incomplete; retaining revocation and retrying");
+                ott_machine::idle::wake();
+                ott_machine::present::wake_from_worker();
                 return EraseWorkerOutcome { complete: false,
                     failures: vec!["OTT erase admission could not be persisted".into()],
                     kept };
             }
-            let erasure = plx_plex::plex::session::clear_for_erase(all_local, kept);
+            let erasure = ott_plex::plex::session::clear_for_erase(all_local, kept);
             let cleared = matches!(erasure.outcome,
-                plx_plex::plex::session::ClearOutcome::Durable { legacy_swept: true });
+                ott_plex::plex::session::ClearOutcome::Durable { legacy_swept: true });
             // A sign-out that could not retain the language retries, carrying it; delete-all
             // reports a language it could not reset among its leftovers instead.
             let complete = cleared && (all_local || erasure.preference_failures.is_empty());
             if !complete {
-                plx_base::eventlog::log("session: queued clear incomplete; retaining revocation and retrying");
+                ott_base::eventlog::log("session: queued clear incomplete; retaining revocation and retrying");
             }
-            plx_plex::plex::session::revoke_cached_session();
+            ott_plex::plex::session::revoke_cached_session();
             // Credential reset above must not wait for diagnostic output. Fence only the
             // upcoming diagnostic/runtime-log sweep, carrying the completed reset into retry.
-            if diagnostics && !plx_base::eventlog::finish_close().quiescent {
-                plx_machine::idle::wake();
-                plx_machine::present::wake_from_worker();
+            if diagnostics && !ott_base::eventlog::finish_close().quiescent {
+                ott_machine::idle::wake();
+                ott_machine::present::wake_from_worker();
                 return EraseWorkerOutcome { complete: false,
                     failures: vec!["Event log output is still closing; erasure will retry".into()],
                     kept: Some(erasure.retained) };
             }
             let mut failures: Vec<String> = if diagnostics {
-                plx_platform::storage::diagnostics::finish_disable(plx_base::paths::runtime_dir())
+                ott_platform::storage::diagnostics::finish_disable(ott_base::paths::runtime_dir())
                     .err()
                     .into_iter()
                     .collect()
@@ -958,15 +958,15 @@ impl SessionAdapter {
                     Err(_) => failures.push("OTT erasure coordinator is unavailable".into()),
                 }
             }
-            plx_machine::idle::wake();
-            plx_machine::present::wake_from_worker();
+            ott_machine::idle::wake();
+            ott_machine::present::wake_from_worker();
             EraseWorkerOutcome { complete, failures, kept: Some(erasure.retained) }
         }).ok();
         pending.retry_at = now.wrapping_add(STORAGE_RETRY_MS);
     }
 
-    pub(crate) fn take_erased(&mut self, meta: &mut plx_data::stores::metadata::MetadataStore)
-        -> Option<plx_session::auth::owner::SessionEvent> {
+    pub(crate) fn take_erased(&mut self, meta: &mut ott_data::stores::metadata::MetadataStore)
+        -> Option<ott_session::auth::owner::SessionEvent> {
         self.submit_erase();
         let pending = self.erasures.front()?;
         let worker_failures = match pending.ticket.as_ref()?.try_recv() {
@@ -986,17 +986,17 @@ impl SessionAdapter {
             }
             Ok(outcome) => {
                 if let Some(kept) = outcome.kept {
-                    plx_platform::i18n::set_saved_preference(kept.language);
+                    ott_platform::i18n::set_saved_preference(kept.language);
                 }
                 outcome.failures
             }
         };
         let pending = self.erasures.pop_front().expect("pending clear");
         let leftovers = self.finish_erase(pending.all_local, meta, worker_failures);
-        Some(plx_session::auth::owner::SessionEvent::Erased { epoch: pending.epoch, leftovers })
+        Some(ott_session::auth::owner::SessionEvent::Erased { epoch: pending.epoch, leftovers })
     }
 
-    fn finish_erase(&mut self, all_local: bool, meta: &mut plx_data::stores::metadata::MetadataStore,
+    fn finish_erase(&mut self, all_local: bool, meta: &mut ott_data::stores::metadata::MetadataStore,
         worker_failures: Vec<String>) -> usize {
         let recording_leftovers = if all_local { std::mem::take(&mut self.recording_leftovers) } else { 0 };
         recording_leftovers + match &mut self.resources {
@@ -1005,15 +1005,15 @@ impl SessionAdapter {
                 if let Some(io) = &mut self.resource_test_io {
                     io.erase_sweeps.push(all_local);
                     return recording_leftovers + if all_local {
-                        io.recording_root.as_ref().map_or(0, |root| plx_ui::rec::erase_owned_artifacts(root,
+                        io.recording_root.as_ref().map_or(0, |root| ott_ui::rec::erase_owned_artifacts(root,
                         super::super::input::remove_or_prove_absent).len())
                     } else { 0 }; // Other host cache/runtime sweeps remain disabled in resource tests.
                 }
-                plx_platform::imgcache::clear();
+                ott_platform::imgcache::clear();
                 if all_local {
                     let leftovers = super::super::input::delete_all_local_data(meta, worker_failures);
                     if super::super::input::delete_outcome(leftovers.len()).report_leftovers {
-                        plx_base::eventlog::log(&format!("privacy: local data erased; {} file(s) could not be removed: {}",
+                        ott_base::eventlog::log(&format!("privacy: local data erased; {} file(s) could not be removed: {}",
                             leftovers.len(), leftovers.join("; ")));
                     }
                     leftovers.len()
@@ -1023,14 +1023,14 @@ impl SessionAdapter {
             Resources::Fixture(resources) => {
                 resources.disk = Default::default();
                 resources.endpoints.clear();
-                resources.registry_writes.push(plx_session::auth::owner::RegistryPlan::Revoke);
+                resources.registry_writes.push(ott_session::auth::owner::RegistryPlan::Revoke);
                 if all_local { resources.sweep_leftovers } else { 0 }
             }
         }
     }
 
-    pub(crate) fn coordinator(&mut self, action: plx_session::auth::owner::CoordinatorAction) {
-        use plx_session::auth::owner::CoordinatorAction;
+    pub(crate) fn coordinator(&mut self, action: ott_session::auth::owner::CoordinatorAction) {
+        use ott_session::auth::owner::CoordinatorAction;
         #[cfg(test)]
         if let Some(io) = &mut self.resource_test_io {
             io.coordinator_events.push(action);
@@ -1041,20 +1041,20 @@ impl SessionAdapter {
             resources.coordinator_events.push(action);
             return;
         }
-        use plx_telemetry::diag::schema::{DiagEvent, SignInFailure};
+        use ott_telemetry::diag::schema::{DiagEvent, SignInFailure};
         match action {
             CoordinatorAction::LocalDataErased => {}
             // Bridge routes this coordinator effect through the physical Consent owner first.
             // Fixture adapters record it above; the live Session resource must not execute a
             // second telemetry owner behind that machine.
             CoordinatorAction::CloseTelemetry => {}
-            CoordinatorAction::SignInStarted => plx_telemetry::diag::event(DiagEvent::SignInStarted),
-            CoordinatorAction::SignInCompleted => plx_telemetry::diag::event(DiagEvent::SignInCompleted),
-            CoordinatorAction::SignInCancelled => plx_telemetry::diag::event(DiagEvent::SignInCancelled),
-            CoordinatorAction::SignInFailed { phase } => plx_telemetry::diag::event(DiagEvent::SignInFailed { kind: match phase {
-                plx_session::auth::Phase::Creating => SignInFailure::PinCreate,
-                plx_session::auth::Phase::Waiting => SignInFailure::Authorization,
-                plx_session::auth::Phase::Discovering => SignInFailure::Discovery,
+            CoordinatorAction::SignInStarted => ott_telemetry::diag::event(DiagEvent::SignInStarted),
+            CoordinatorAction::SignInCompleted => ott_telemetry::diag::event(DiagEvent::SignInCompleted),
+            CoordinatorAction::SignInCancelled => ott_telemetry::diag::event(DiagEvent::SignInCancelled),
+            CoordinatorAction::SignInFailed { phase } => ott_telemetry::diag::event(DiagEvent::SignInFailed { kind: match phase {
+                ott_session::auth::Phase::Creating => SignInFailure::PinCreate,
+                ott_session::auth::Phase::Waiting => SignInFailure::Authorization,
+                ott_session::auth::Phase::Discovering => SignInFailure::Discovery,
                 _ => SignInFailure::Other,
             } }),
         }
@@ -1066,23 +1066,23 @@ impl SessionAdapter {
     ///
     /// `AtPress` is a Declined person's Details press: nothing was retained, so the context is
     /// built now from the key alone — its kind and link class, with no counters.
-    pub(crate) fn report_incident(&mut self, id: u32, lane: plx_session::auth::owner::IncidentLane,
-        report: plx_session::auth::owner::IncidentReport) -> plx_session::auth::owner::IncidentDelivery {
+    pub(crate) fn report_incident(&mut self, id: u32, lane: ott_session::auth::owner::IncidentLane,
+        report: ott_session::auth::owner::IncidentReport) -> ott_session::auth::owner::IncidentDelivery {
         let delivery = self.execute_incident(lane, report);
         // Either lane's report is followed to its delivery. A newer report replaces the watch:
         // the owner holds one offer, and fences the old id anyway.
-        if let plx_session::auth::owner::IncidentDelivery::OneOff { receipt: Some(receipt) }
-        | plx_session::auth::owner::IncidentDelivery::Standing { receipt: Some(receipt) } = &delivery
+        if let ott_session::auth::owner::IncidentDelivery::OneOff { receipt: Some(receipt) }
+        | ott_session::auth::owner::IncidentDelivery::Standing { receipt: Some(receipt) } = &delivery
         {
             self.incident_watch = Some(IncidentWatch::new(id, receipt.clone()));
         }
         delivery
     }
 
-    fn execute_incident(&mut self, lane: plx_session::auth::owner::IncidentLane,
-        report: plx_session::auth::owner::IncidentReport) -> plx_session::auth::owner::IncidentDelivery {
-        use plx_session::auth::owner::{IncidentDelivery, IncidentLane, IncidentReport};
-        use plx_telemetry::telemetry::incident::{self, IncidentContext};
+    fn execute_incident(&mut self, lane: ott_session::auth::owner::IncidentLane,
+        report: ott_session::auth::owner::IncidentReport) -> ott_session::auth::owner::IncidentDelivery {
+        use ott_session::auth::owner::{IncidentDelivery, IncidentLane, IncidentReport};
+        use ott_telemetry::telemetry::incident::{self, IncidentContext};
         #[cfg(test)]
         if let Resources::Fixture(resources) = &mut self.resources {
             resources.incident_reports.push((lane, report));
@@ -1112,14 +1112,14 @@ impl SessionAdapter {
     /// The next change in what became of the watched report — see `incident_watch`. `None` while
     /// nothing new is known, and for good once it is delivered, dropped or forgotten (sign-out
     /// clears `telemetry::delivery`).
-    pub(crate) fn take_incident_delivery(&mut self) -> Option<(u32, plx_session::auth::owner::IncidentDelivery)> {
-        settle_incident_watch(&mut self.incident_watch, plx_telemetry::telemetry::delivery::state)
+    pub(crate) fn take_incident_delivery(&mut self) -> Option<(u32, ott_session::auth::owner::IncidentDelivery)> {
+        settle_incident_watch(&mut self.incident_watch, ott_telemetry::telemetry::delivery::state)
     }
 
     pub(crate) fn claim_root_press(&mut self) -> bool {
         if self.controlled_home { return false; }
         match &mut self.resources {
-            Resources::Live { .. } => plx_platform::tv::home::take_root_press(),
+            Resources::Live { .. } => ott_platform::tv::home::take_root_press(),
             #[cfg(test)]
             Resources::Fixture(resources) => std::mem::replace(&mut resources.root_press_available, false),
         }
@@ -1130,8 +1130,8 @@ impl SessionAdapter {
         match &mut self.resources {
             Resources::Live { .. } => {
                 match super::super::input::after_cancel(resumed) {
-                    super::super::input::AfterCancel::BackedOut => plx_platform::tv::home::release_root_press(),
-                    super::super::input::AfterCancel::Home => plx_platform::tv::home::go_home(),
+                    super::super::input::AfterCancel::BackedOut => ott_platform::tv::home::release_root_press(),
+                    super::super::input::AfterCancel::Home => ott_platform::tv::home::go_home(),
                 }
             }
             #[cfg(test)]
@@ -1142,7 +1142,7 @@ impl SessionAdapter {
         }
     }
 
-    pub(crate) fn profile_resource_view(&self) -> Option<std::sync::Arc<plx_plex::plex::session::CurrentProfile>> {
+    pub(crate) fn profile_resource_view(&self) -> Option<std::sync::Arc<ott_plex::plex::session::CurrentProfile>> {
         match &self.resources {
             Resources::Live { publisher } => Some(publisher.snapshot()),
             #[cfg(test)]
@@ -1152,8 +1152,8 @@ impl SessionAdapter {
 
     /// Capacity refusal is synchronous and unsequenced, not appended to a second refusal queue.
     pub(crate) fn start_work(&mut self, req: RequestId, key: SessionWorkKey, admission: AdmissionId,
-        input: plx_session::auth::owner::SessionWork) -> Result<(), AdmissionReply> {
-        use plx_session::auth::owner::SessionOp;
+        input: ott_session::auth::owner::SessionWork) -> Result<(), AdmissionReply> {
+        use ott_session::auth::owner::SessionOp;
         let (name, stream) = match key.op {
             SessionOp::Login => ("login", true),
             SessionOp::Rediscover => ("rediscover", true),
@@ -1175,20 +1175,20 @@ impl SessionAdapter {
         // belongs to the LIVE resources: a fixture adapter (a test rig, which runs without the
         // serial lock) never reaches into it.
         if key.op == SessionOp::Login && matches!(self.resources, Resources::Live { .. }) {
-            plx_plex::plex::grant::identity_changed();
+            ott_plex::plex::grant::identity_changed();
         }
-        let ask = plx_plex::plex::grant::PlaintextAsk::capture(input.account_token());
+        let ask = ott_plex::plex::grant::PlaintextAsk::capture(input.account_token());
         #[cfg(test)]
         let launched = if let Some(run) = self.fixture_work.remove(&req.0) {
             self.launch_correlated(req, key, admission, stream, |job| { job(); true },
                 move |output| run(output, input))
         } else {
             self.launch_correlated(req, key, admission, stream, |job| spawn(name, job),
-                move |output| plx_session::auth::run_session_work(key, input, ask, &output))
+                move |output| ott_session::auth::run_session_work(key, input, ask, &output))
         };
         #[cfg(not(test))]
         let launched = self.launch_correlated(req, key, admission, stream, |job| spawn(name, job),
-            move |output| plx_session::auth::run_session_work(key, input, ask, &output));
+            move |output| ott_session::auth::run_session_work(key, input, ask, &output));
         match launched {
             Ok(()) | Err(AdmissionError::Duplicate) => Ok(()),
             Err(AdmissionError::Capacity) => Err(AdmissionReply {
@@ -1306,7 +1306,7 @@ impl SessionAdapter {
                     // The same launch builds both addresses/keys; reject malformed fixture input
                     // before it can be confused with a different operation's data.
                     if data_key != key { continue; }
-                    let (value, native) = plx_session::auth::observation::Observation::from_transport(value);
+                    let (value, native) = ott_session::auth::observation::Observation::from_transport(value);
                     if let Some(native) = native {
                         self.native.entry(record.addr.req.0).or_insert(NativeEndpoint::Live(native));
                     }
@@ -1322,7 +1322,7 @@ impl SessionAdapter {
                 }
             };
             let lifecycle = match key.op {
-                plx_session::auth::owner::SessionOp::Endpoint(sid) =>
+                ott_session::auth::owner::SessionOp::Endpoint(sid) =>
                     self.native.get(&record.addr.req.0).map(|native| native.logical(sid)),
                 _ => None,
             };
@@ -1345,7 +1345,7 @@ mod tests {
 
     #[test]
     fn erasure_without_ott_runtime_stages_cleanup_and_preserves_retry_owner() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut adapter = SessionAdapter::fixture();
         adapter.stage_ott_erasure(None);
         let first = adapter.ott_erasure.as_ref().expect("cold boot still needs owned cleanup").clone();
@@ -1354,7 +1354,7 @@ mod tests {
             "a retry must retain the original helper-stop acknowledgement");
         assert!(!adapter.finish_ott_erasure(true), "an unrelated completion cannot reset OTT");
         assert!(adapter.ott_erasure.is_some());
-        let mut metadata = plx_data::stores::metadata::MetadataStore::default();
+        let mut metadata = ott_data::stores::metadata::MetadataStore::default();
         adapter.begin_erase(1, true, &mut metadata);
         assert!(adapter.finish_ott_erasure(false));
         assert!(Arc::ptr_eq(&first, adapter.ott_erasure.as_ref().unwrap()));
@@ -1368,13 +1368,13 @@ mod tests {
     /// still gets exactly one answer, `Refused`, so its in-flight marker cannot stick.
     #[test]
     fn a_cache_refresh_job_that_panics_is_answered_refused() {
-        use plx_plex::plex::session::CacheRefreshOutcome;
-        let _serial = plx_base::testlock::serial();
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        use ott_plex::plex::session::CacheRefreshOutcome;
+        let _serial = ott_base::testlock::serial();
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert_eq!(adapter.cache_refresh_req(), None);
         assert_eq!(adapter.take_cache_refresh(), None);
-        let ticket = plx_base::storage_worker::submit(|| -> CacheRefreshOutcome {
+        let ticket = ott_base::storage_worker::submit(|| -> CacheRefreshOutcome {
             panic!("injected cache refresh failure")
         }).expect("the queue admits the job");
         adapter.cache_refresh = Some((7, ticket));
@@ -1396,8 +1396,8 @@ mod tests {
     /// only when the test asks.
     #[test]
     fn a_fixture_adapter_submits_no_storage_worker_job_for_a_cache_refresh() {
-        use plx_plex::plex::session::{self, CacheRefreshOutcome};
-        let _serial = plx_base::testlock::serial();
+        use ott_plex::plex::session::{self, CacheRefreshOutcome};
+        let _serial = ott_base::testlock::serial();
         let _session = session::TempSession::new("fixture-cache-refresh");
         session::save(&session::Session {
             client_id: "cid-1".into(), account_token: "acct".into(), ..Default::default()
@@ -1407,7 +1407,7 @@ mod tests {
         let mut adapter = SessionAdapter::fixture();
         assert_eq!(adapter.begin_cache_refresh(7, need.generation), None, "a parked refresh answers nothing at once");
         assert_eq!(adapter.cache_refresh_req(), Some(7), "the adapter holds the owner's request");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(session::peek_settled().is_none(), "no worker ran the read");
         assert_eq!(adapter.take_cache_refresh(), None, "and nothing answers until the test runs it");
         assert!(adapter.run_held_cache_refresh(), "the test runs the parked job, on its own thread");
@@ -1426,51 +1426,51 @@ mod tests {
     /// behind the held lock on the storage worker and runs once the lock is released.
     #[test]
     fn a_live_adapter_begins_a_cache_refresh_without_taking_the_session_io_lock() {
-        use plx_plex::plex::session::{self, CacheRefreshOutcome};
-        let _serial = plx_base::testlock::serial();
+        use ott_plex::plex::session::{self, CacheRefreshOutcome};
+        let _serial = ott_base::testlock::serial();
         let _session = session::TempSession::new("live-cache-refresh-lock-held");
         session::save(&session::Session {
             client_id: "cid-1".into(), account_token: "acct".into(), ..Default::default()
         });
         session::invalidate_for_test();
         let need = session::refresh_need().expect("an unloaded cache needs a read");
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         session::reset_reads_for_test();
         session::with_io_for_test(|| {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             assert_eq!(adapter.begin_cache_refresh(7, need.generation), None, "the queue admitted the job");
             assert_eq!(adapter.cache_refresh_req(), Some(7), "and the adapter holds its ticket");
             assert_eq!(adapter.take_cache_refresh(), None, "the job cannot have run behind the held lock");
             assert_eq!(session::reads_for_test(), 0, "beginning a refresh reads nothing on this thread");
         });
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(adapter.take_cache_refresh(), Some((7, CacheRefreshOutcome::Settled)),
             "released, the production job ran on the worker and settled the cache");
         assert!(session::peek_settled().is_some());
         assert_eq!(adapter.cache_refresh_req(), None, "answered once");
     }
 
-    use plx_session::auth::{LoginProgress, owner::SessionOp};
-    use plx_session::auth::owner::ObservationSink;
+    use ott_session::auth::{LoginProgress, owner::SessionOp};
+    use ott_session::auth::owner::ObservationSink;
 
     fn key(epoch: u64) -> SessionWorkKey { SessionWorkKey { epoch, op: SessionOp::Login } }
     fn failed(epoch: u64) -> AuthProgress {
-        LoginProgress::Failed { epoch, message: "Synthetic failure".into(), incident: plx_session::auth::synthetic_incident(), plaintext: None, account: None }.into()
+        LoginProgress::Failed { epoch, message: "Synthetic failure".into(), incident: ott_session::auth::synthetic_incident(), plaintext: None, account: None }.into()
     }
 
     /// Stage B bridge wiring, exercised against the REAL disk writer (not the fixture arm, which
     /// is not a durability authority). The adapter must hand the bridge the verdict the write
     /// actually produced so the owner can receive it as a typed completion, and the drain must
     /// hand it over exactly once.
-    fn queued_plan(disk: &plx_plex::plex::session::Session) -> CommitPlan {
+    fn queued_plan(disk: &ott_plex::plex::session::Session) -> CommitPlan {
         let mut next = disk.clone();
         next.account_token = "new-credential".into();
-        CommitPlan { registry_client_id: disk.client_id.clone(), expected_disk: plx_session::auth::owner::Identity::of(disk),
-            credentials: Some(plx_session::auth::owner::CredentialPatch::of(&next)),
+        CommitPlan { registry_client_id: disk.client_id.clone(), expected_disk: ott_session::auth::owner::Identity::of(disk),
+            credentials: Some(ott_session::auth::owner::CredentialPatch::of(&next)),
             lifecycle: None, registry: Vec::new(), writes_durable: true,
-            purpose: plx_plex::plex::session::async_persistence::PersistencePurpose::Final,
-            authority: plx_plex::plex::session::SaveAuthority::Routine }
+            purpose: ott_plex::plex::session::async_persistence::PersistencePurpose::Final,
+            authority: ott_plex::plex::session::SaveAuthority::Routine }
     }
 
     fn enqueue_test_commit(adapter: &mut SessionAdapter, plan: CommitPlan) {
@@ -1479,34 +1479,34 @@ mod tests {
     }
 
     fn check_retry_uses_frame_time(erase: bool, start: u32) {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("logical-storage-retry");
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("logical-storage-retry");
         struct ResetClock;
         impl Drop for ResetClock {
             fn drop(&mut self) { crate::app::clock::set_replay(0); }
         }
         let _clock = ResetClock;
         crate::app::clock::set_replay(start);
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         if erase {
             adapter.erasures.push_back(PendingErase { epoch: 1, all_local: false, diagnostics: false, ticket: None,
                 retry_at: crate::app::clock::now(), incomplete: 0, kept: None });
         } else {
-            enqueue_test_commit(&mut adapter, queued_plan(&plx_plex::plex::session::Session::default()));
+            enqueue_test_commit(&mut adapter, queued_plan(&ott_plex::plex::session::Session::default()));
         }
         let (release, held) = std::sync::mpsc::channel();
         let (started, entered) = std::sync::mpsc::channel();
-        let _block = plx_base::storage_worker::submit(move || {
+        let _block = ott_base::storage_worker::submit(move || {
             started.send(()).unwrap();
             let _ = held.recv();
         }).unwrap();
         entered.recv().unwrap();
-        for _ in 0..plx_base::storage_worker::CAPACITY {
-            let _ = plx_base::storage_worker::submit(|| ()).unwrap();
+        for _ in 0..ott_base::storage_worker::CAPACITY {
+            let _ = ott_base::storage_worker::submit(|| ()).unwrap();
         }
         let submit = |adapter: &mut SessionAdapter| {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             if erase { adapter.submit_erase(); } else { adapter.submit_commit(); }
         };
         let admitted = |adapter: &SessionAdapter| {
@@ -1516,7 +1516,7 @@ mod tests {
         submit(&mut adapter);
         let initially_admitted = admitted(&adapter);
         release.send(()).unwrap();
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(!initially_admitted, "the full queue must arm backoff");
         crate::app::clock::set_replay(start.wrapping_add(999));
         submit(&mut adapter);
@@ -1538,45 +1538,45 @@ mod tests {
 
     #[test]
     fn cancellation_while_waiting_for_session_io_prevents_the_credential_write() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("cancel-before-io");
-        let disk = plx_plex::plex::session::Session { client_id: "install".into(), account_token: "old".into(), ..Default::default() };
-        plx_plex::plex::session::save(&disk);
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("cancel-before-io");
+        let disk = ott_plex::plex::session::Session { client_id: "install".into(), account_token: "old".into(), ..Default::default() };
+        ott_plex::plex::session::save(&disk);
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         enqueue_test_commit(&mut adapter, queued_plan(&disk));
         let (started, entered) = std::sync::mpsc::channel();
         *CREDENTIAL_IO_STARTED.lock().unwrap() = Some(started);
-        plx_plex::plex::session::with_io_for_test(|| {
+        ott_plex::plex::session::with_io_for_test(|| {
             adapter.submit_commit();
             entered.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
             adapter.cancel(RequestId(1));
         });
-        plx_base::storage_worker::drain_for_test();
-        assert_eq!(plx_plex::plex::session::load().account_token, "old");
+        ott_base::storage_worker::drain_for_test();
+        assert_eq!(ott_plex::plex::session::load().account_token, "old");
     }
 
     #[test]
     fn a_refused_erase_keeps_later_credentials_out_of_the_worker_queue() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("erase-before-commit");
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("erase-before-commit");
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         adapter.erasures.push_back(PendingErase { epoch: 1, all_local: false, diagnostics: false, ticket: None,
             retry_at: crate::app::clock::now().wrapping_add(STORAGE_RETRY_MS), incomplete: 0, kept: None });
-        enqueue_test_commit(&mut adapter, queued_plan(&plx_plex::plex::session::Session::default()));
+        enqueue_test_commit(&mut adapter, queued_plan(&ott_plex::plex::session::Session::default()));
         adapter.submit_commit();
         assert!(adapter.commits.front().unwrap().ticket.is_none(), "erase retains its FIFO position");
     }
 
     /// The webOS 4.10.2 mount: the session candidate does not exist and every unlink in its
     /// directory answers EROFS. Returns the fault guard and the adapter.
-    fn erase_behind_a_read_only_mount(session: &plx_plex::plex::session::TempSession,
-        mt: &plx_base::task::MainThread) -> (plx_platform::storage::UnlinkFaultForTest, SessionAdapter) {
-        plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+    fn erase_behind_a_read_only_mount(session: &ott_plex::plex::session::TempSession,
+        mt: &ott_base::task::MainThread) -> (ott_platform::storage::UnlinkFaultForTest, SessionAdapter) {
+        ott_plex::plex::session::save(&ott_plex::plex::session::Session {
             client_id: "install".into(), account_token: "old".into(), ..Default::default() });
         std::fs::remove_file(session.path()).unwrap();
-        let erofs = plx_platform::storage::UnlinkFaultForTest::install(session.path().parent().unwrap(), libc::EROFS);
+        let erofs = ott_platform::storage::UnlinkFaultForTest::install(session.path().parent().unwrap(), libc::EROFS);
         (erofs, SessionAdapter::live_resources_for_test(mt, false))
     }
 
@@ -1584,38 +1584,38 @@ mod tests {
     /// behind a pending erase — so a sign-in after that sign-out was never persisted at all.
     #[test]
     fn a_signin_after_signout_behind_a_read_only_mount_is_written() {
-        let _serial = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("signin-after-erofs-signout");
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let _serial = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("signin-after-erofs-signout");
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let (_erofs, mut adapter) = erase_behind_a_read_only_mount(&session, &mt);
-        let mut meta = plx_data::stores::metadata::MetadataStore::default();
+        let mut meta = ott_data::stores::metadata::MetadataStore::default();
         assert!(adapter.begin_erase(1, false, &mut meta).is_none());
-        plx_base::storage_worker::drain_for_test();
-        assert!(matches!(adapter.take_erased(&mut meta), Some(plx_session::auth::owner::SessionEvent::Erased { epoch: 1, .. })),
+        ott_base::storage_worker::drain_for_test();
+        assert!(matches!(adapter.take_erased(&mut meta), Some(ott_session::auth::owner::SessionEvent::Erased { epoch: 1, .. })),
             "an absent candidate behind EROFS must not hold the sign-out open");
         // A QR sign-in persists under the fresh-reauthentication authority.
-        let plan = CommitPlan { authority: plx_plex::plex::session::SaveAuthority::FreshReauthentication,
-            ..queued_plan(&plx_plex::plex::session::load()) };
+        let plan = CommitPlan { authority: ott_plex::plex::session::SaveAuthority::FreshReauthentication,
+            ..queued_plan(&ott_plex::plex::session::load()) };
         enqueue_test_commit(&mut adapter, plan);
         assert!(adapter.take_committed().is_none(), "admitted, not yet run");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let completed = adapter.take_committed().expect("the new sign-in's commit runs");
         assert!(matches!(completed.disk, Ok(Some(_))), "the new credential is written");
-        assert_eq!(plx_plex::plex::session::load().account_token, "new-credential");
+        assert_eq!(ott_plex::plex::session::load().account_token, "new-credential");
     }
 
     /// "Delete all local data" rides the same erase queue; its sweep and the route to sign-in only
     /// run from `finish_erase`, which the stuck clear never reached on the television.
     #[test]
     fn delete_all_local_data_behind_a_read_only_mount_reaches_its_sweep() {
-        let _serial = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("erase-local-erofs");
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let _serial = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("erase-local-erofs");
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let (_erofs, mut adapter) = erase_behind_a_read_only_mount(&session, &mt);
-        let mut meta = plx_data::stores::metadata::MetadataStore::default();
+        let mut meta = ott_data::stores::metadata::MetadataStore::default();
         assert!(adapter.begin_erase(7, true, &mut meta).is_none());
-        plx_base::storage_worker::drain_for_test();
-        assert!(matches!(adapter.take_erased(&mut meta), Some(plx_session::auth::owner::SessionEvent::Erased { epoch: 7, .. })),
+        ott_base::storage_worker::drain_for_test();
+        assert!(matches!(adapter.take_erased(&mut meta), Some(ott_session::auth::owner::SessionEvent::Erased { epoch: 7, .. })),
             "the all-local erase completes");
         assert_eq!(adapter.resource_test_io.as_ref().unwrap().erase_sweeps, [true],
             "finish_erase ran the all-local sweep");
@@ -1627,33 +1627,33 @@ mod tests {
     /// next-launch preference the Language screen shows.
     #[test]
     fn signout_keeps_the_install_language_and_only_delete_all_resets_it() {
-        use plx_platform::i18n::Preference;
-        use plx_plex::plex::session::UiResolution;
-        let _serial = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("erase-language");
+        use ott_platform::i18n::Preference;
+        use ott_plex::plex::session::UiResolution;
+        let _serial = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("erase-language");
         struct Restore(Preference);
         impl Drop for Restore {
-            fn drop(&mut self) { plx_platform::i18n::set_saved_preference(self.0); }
+            fn drop(&mut self) { ott_platform::i18n::set_saved_preference(self.0); }
         }
-        let _restore = Restore(plx_platform::i18n::saved_preference());
-        plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+        let _restore = Restore(ott_platform::i18n::saved_preference());
+        ott_plex::plex::session::save(&ott_plex::plex::session::Session {
             client_id: "install".into(), account_token: "old".into(), ..Default::default() }
             .with_ui_resolution(UiResolution::Hd720));
-        assert!(plx_plex::plex::session::set_language(Preference::Be), "setup: a durable language");
+        assert!(ott_plex::plex::session::set_language(Preference::Be), "setup: a durable language");
         let relaunch = || {
-            plx_plex::plex::session::redirect_for_test(Some(session.path()));
-            plx_platform::i18n::set_saved_preference(Preference::System);
-            plx_plex::plex::session::load()
+            ott_plex::plex::session::redirect_for_test(Some(session.path()));
+            ott_platform::i18n::set_saved_preference(Preference::System);
+            ott_plex::plex::session::load()
         };
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
-        let mut meta = plx_data::stores::metadata::MetadataStore::default();
+        let mut meta = ott_data::stores::metadata::MetadataStore::default();
 
         assert!(adapter.begin_erase(1, false, &mut meta).is_none());
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(matches!(adapter.take_erased(&mut meta),
-            Some(plx_session::auth::owner::SessionEvent::Erased { epoch: 1, .. })));
-        assert_eq!(plx_platform::i18n::saved_preference(), Preference::Be,
+            Some(ott_session::auth::owner::SessionEvent::Erased { epoch: 1, .. })));
+        assert_eq!(ott_platform::i18n::saved_preference(), Preference::Be,
             "sign-out must not change the confirmed next-launch language");
         let signed_out = relaunch();
         assert!(signed_out.account_token.is_empty(), "sign-out still revokes the credential");
@@ -1662,12 +1662,12 @@ mod tests {
         assert_eq!(signed_out.ui_resolution(), UiResolution::Hd720,
             "and the install-wide Interface resolution");
 
-        plx_platform::i18n::set_saved_preference(Preference::Be);
+        ott_platform::i18n::set_saved_preference(Preference::Be);
         assert!(adapter.begin_erase(2, true, &mut meta).is_none());
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(matches!(adapter.take_erased(&mut meta),
-            Some(plx_session::auth::owner::SessionEvent::Erased { epoch: 2, .. })));
-        assert_eq!(plx_platform::i18n::saved_preference(), Preference::System,
+            Some(ott_session::auth::owner::SessionEvent::Erased { epoch: 2, .. })));
+        assert_eq!(ott_platform::i18n::saved_preference(), Preference::System,
             "Delete all local data resets the confirmed next-launch language");
         assert_eq!(relaunch().language, Preference::System,
             "Delete all local data must not leave the language behind on disk");
@@ -1689,9 +1689,9 @@ mod tests {
     #[test]
     fn a_clear_that_leaves_a_credential_retries_with_capped_backoff_and_never_gives_up() {
         use std::os::unix::fs::PermissionsExt;
-        let _serial = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("erase-capped-backoff");
-        plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+        let _serial = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("erase-capped-backoff");
+        ott_plex::plex::session::save(&ott_plex::plex::session::Session {
             client_id: "install".into(), account_token: "old".into(), ..Default::default() });
         let file = session.path();
         let dir = file.parent().unwrap().to_path_buf();
@@ -1708,13 +1708,13 @@ mod tests {
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o500)).unwrap();
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o400)).unwrap();
         crate::app::clock::set_replay(100);
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
-        let mut meta = plx_data::stores::metadata::MetadataStore::default();
+        let mut meta = ott_data::stores::metadata::MetadataStore::default();
         assert!(adapter.begin_erase(1, false, &mut meta).is_none());
         let mut waits = Vec::new();
         for _ in 0..7 {
-            plx_base::storage_worker::drain_for_test();
+            ott_base::storage_worker::drain_for_test();
             assert!(adapter.take_erased(&mut meta).is_none(), "the revocation is retained");
             let due = adapter.erasures.front().expect("the erase stays queued").retry_at;
             waits.push(due.wrapping_sub(crate::app::clock::now()));
@@ -1726,74 +1726,74 @@ mod tests {
             assert!(adapter.erasures.front().unwrap().ticket.is_some(), "the due retry runs");
         }
         assert_eq!(waits, [1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000]);
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(adapter.take_erased(&mut meta).is_none(), "the eighth attempt fails too");
         assert!(file.exists(), "the credential really survived every attempt");
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
         crate::app::clock::set_replay(adapter.erasures.front().unwrap().retry_at);
         let completed = adapter.take_erased(&mut meta);
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let completed = completed.or_else(|| adapter.take_erased(&mut meta));
-        assert!(matches!(completed, Some(plx_session::auth::owner::SessionEvent::Erased { epoch: 1, .. })),
+        assert!(matches!(completed, Some(ott_session::auth::owner::SessionEvent::Erased { epoch: 1, .. })),
             "the next due retry retires the file once it can go");
         assert!(!file.exists());
     }
 
     #[test]
     fn session_refresh_login_capture_recovers_identity_without_unrevoking() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("revoked-login-capture");
-        let id = plx_plex::plex::session::load().client_id;
-        plx_plex::plex::session::revoke_cached_session();
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("revoked-login-capture");
+        let id = ott_plex::plex::session::load().client_id;
+        ott_plex::plex::session::revoke_cached_session();
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             assert!(adapter.begin_capture(1, 1, SessionReadRequest::LoginClientId).is_none());
         }
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(matches!(adapter.take_capture().unwrap().value,
             SessionReadValue::LoginClientId(captured) if captured == id));
-        assert!(plx_plex::plex::session::peek().client_id.is_empty());
+        assert!(ott_plex::plex::session::peek().client_id.is_empty());
     }
 
     #[test]
     fn a_cold_login_capture_persists_its_id_off_thread_and_reuses_it() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("cold-login-stable-id");
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("cold-login-stable-id");
         std::fs::remove_file(_session.path()).unwrap();
-        plx_plex::plex::session::invalidate_for_test();
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        ott_plex::plex::session::invalidate_for_test();
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             assert!(adapter.begin_capture(1, 1, SessionReadRequest::LoginClientId).is_none());
         }
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let reply = adapter.take_capture().unwrap();
         let SessionReadValue::LoginClientId(id) = reply.value else { panic!("login capture"); };
         assert!(!id.is_empty());
-        assert_eq!(plx_plex::plex::session::load().client_id, id);
-        plx_plex::plex::session::invalidate_for_test();
+        assert_eq!(ott_plex::plex::session::load().client_id, id);
+        ott_plex::plex::session::invalidate_for_test();
         let mut restarted = SessionAdapter::live_resources_for_test(&mt, false);
         {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             assert!(restarted.begin_capture(2, 2, SessionReadRequest::LoginClientId).is_none());
         }
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(matches!(restarted.take_capture().unwrap().value, SessionReadValue::LoginClientId(next) if next == id));
     }
 
     #[test]
     fn login_capture_reuses_the_persisted_install_identifier() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("login-stable-id");
-        plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("login-stable-id");
+        ott_plex::plex::session::save(&ott_plex::plex::session::Session {
             client_id: "stable-install".into(), ..Default::default()
         });
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         for req in [1, 2] {
             let reply = adapter.capture(req, 1, SessionReadRequest::LoginClientId);
             assert!(matches!(reply.value, SessionReadValue::LoginClientId(ref id) if id == "stable-install"));
@@ -1802,58 +1802,58 @@ mod tests {
 
     #[test]
     fn post_sign_out_registration_uses_login_capture_not_disk_validation_identity() {
-        use plx_session::auth::owner::{CommitDelta, Identity, Pending, PendingCommit,
+        use ott_session::auth::owner::{CommitDelta, Identity, Pending, PendingCommit,
             RegistryPlan, SessionInit, SessionMachine, StreamPhase};
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("registry-capture-vs-validation");
-        plx_plex::plex::reset_servers_for_test();
-        let disk = plx_plex::plex::session::peek();
-        plx_plex::plex::session::revoke_cached_session();
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("registry-capture-vs-validation");
+        ott_plex::plex::reset_servers_for_test();
+        let disk = ott_plex::plex::session::peek();
+        ott_plex::plex::session::revoke_cached_session();
         let mut init = SessionInit::captured((*disk).clone());
         init.epoch = 1;
         init.pending.insert(1, Pending { key: SessionWorkKey { epoch: 1, op: SessionOp::Ready },
             expected: Identity::of(&disk), lifecycle: None, last_arrival: Some(0),
             phase: StreamPhase::Running, capture: None,
-            admission: plx_session::auth::owner::AdmissionState::NotRequested });
+            admission: ott_session::auth::owner::AdmissionState::NotRequested });
         init.pending_commit = Some(PendingCommit { req: 1, epoch: 1, arrival: 0, terminal: true,
             writes_credentials: false, receipt: None, delta: CommitDelta::default(),
             admitted_revision: None, purpose: None, fresh: false });
         let owner = SessionMachine::from_init(init);
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         let plan = CommitPlan { registry_client_id: "captured-login-id".into(),
             expected_disk: Identity::of(&disk), credentials: None, lifecycle: None,
-            registry: vec![RegistryPlan::Activate { source: plx_plex::plex::session::SourceRef {
+            registry: vec![RegistryPlan::Activate { source: ott_plex::plex::session::SourceRef {
                 machine_id: "synthetic-machine".into(), origin_url: "https://server.example.test:32400".into(),
                 address: "192.0.2.1".into(), port: 32400, token: "synthetic-token".into(),
-                tier: Some(plx_plex::plex::probe::Location::Local), ..Default::default()
+                tier: Some(ott_plex::plex::probe::Location::Local), ..Default::default()
             }, ipv6: false, same_identity: true }], writes_durable: false,
-            purpose: plx_plex::plex::session::async_persistence::PersistencePurpose::Background,
-            authority: plx_plex::plex::session::SaveAuthority::Routine };
+            purpose: ott_plex::plex::session::async_persistence::PersistencePurpose::Background,
+            authority: ott_plex::plex::session::SaveAuthority::Routine };
         assert!(adapter.commit(owner.commit_permit(1, 1, 0).unwrap(), &plan).admission.accepted());
-        assert_eq!(plx_plex::plex::client_opt().unwrap().client_id_for_test(), "captured-login-id",
+        assert_eq!(ott_plex::plex::client_opt().unwrap().client_id_for_test(), "captured-login-id",
             "registration must use the login identity, not the OCC disk fence");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn the_bridge_takes_the_live_durability_verdict_exactly_once() {
-        use plx_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
+        use ott_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
             SessionInit, SessionMachine, StreamPhase};
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("live-durability-verdict");
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("live-durability-verdict");
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert!(adapter.take_live_completion().is_none(),
             "nothing is outstanding before a durable commit");
 
-        let disk = plx_plex::plex::session::peek();
+        let disk = ott_plex::plex::session::peek();
         let mut init = SessionInit::captured((*disk).clone());
         init.epoch = 1;
         init.pending.insert(1, Pending { key: SessionWorkKey { epoch: 1, op: SessionOp::Ready },
             expected: Identity::of(&disk), lifecycle: None, last_arrival: Some(0),
             phase: StreamPhase::Running, capture: None,
-            admission: plx_session::auth::owner::AdmissionState::NotRequested });
+            admission: ott_session::auth::owner::AdmissionState::NotRequested });
         init.pending_commit = Some(PendingCommit { req: 1, epoch: 1, arrival: 0, terminal: true,
             writes_credentials: true, receipt: None, delta: CommitDelta::default(),
             admitted_revision: None, purpose: None, fresh: false });
@@ -1863,8 +1863,8 @@ mod tests {
         next.account_token = "synthetic-new-token".into();
         let plan = CommitPlan { registry_client_id: disk.client_id.clone(), expected_disk: Identity::of(&disk),
             credentials: Some(CredentialPatch::of(&next)), lifecycle: None, registry: Vec::new(),
-            purpose: plx_plex::plex::session::async_persistence::PersistencePurpose::Final,
-            writes_durable: true, authority: plx_plex::plex::session::SaveAuthority::Routine };
+            purpose: ott_plex::plex::session::async_persistence::PersistencePurpose::Final,
+            writes_durable: true, authority: ott_plex::plex::session::SaveAuthority::Routine };
         let reply = adapter.commit(owner.commit_permit(1, 1, 0).unwrap(), &plan);
         let admitted = reply.admission.admitted_revision()
             .expect("a durable write must be admitted, not merely accepted");
@@ -1874,7 +1874,7 @@ mod tests {
         assert_eq!((completion.req, completion.epoch, completion.arrival), (1, 1, 0),
             "the verdict must carry the correlation of the operation that produced it");
         assert_eq!(completion.purpose,
-            plx_plex::plex::session::async_persistence::PersistencePurpose::Final);
+            ott_plex::plex::session::async_persistence::PersistencePurpose::Final);
         assert_eq!(completion.revision, admitted,
             "the verdict must name the revision that was admitted");
         assert!(adapter.take_live_completion().is_none(),
@@ -1903,26 +1903,26 @@ mod tests {
     /// absent-commit-detail arm the old inline branch imitated.
     #[test]
     fn the_bridge_reports_a_failed_write_as_failed_not_durable() {
-        use plx_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
+        use ott_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
             SessionInit, SessionMachine, StreamPhase};
         use std::os::unix::fs::PermissionsExt;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         // Declared FIRST so it is dropped LAST (Rust drops locals in reverse declaration order):
         // the RAII permission-restore guard below must run before `TempSession::drop` tries to
         // remove this same now-read-only directory.
-        let session = plx_plex::plex::session::TempSession::new("live-write-failure");
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let session = ott_plex::plex::session::TempSession::new("live-write-failure");
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert!(adapter.take_live_completion().is_none(),
             "nothing is outstanding before any commit");
 
-        let disk = plx_plex::plex::session::peek();
+        let disk = ott_plex::plex::session::peek();
         let mut init = SessionInit::captured((*disk).clone());
         init.epoch = 1;
         init.pending.insert(1, Pending { key: SessionWorkKey { epoch: 1, op: SessionOp::Ready },
             expected: Identity::of(&disk), lifecycle: None, last_arrival: Some(0),
             phase: StreamPhase::Running, capture: None,
-            admission: plx_session::auth::owner::AdmissionState::NotRequested });
+            admission: ott_session::auth::owner::AdmissionState::NotRequested });
         init.pending_commit = Some(PendingCommit { req: 1, epoch: 1, arrival: 0, terminal: true,
             writes_credentials: true, receipt: None, delta: CommitDelta::default(),
             admitted_revision: None, purpose: None, fresh: false });
@@ -1932,8 +1932,8 @@ mod tests {
         next.account_token = "synthetic-new-token".into();
         let plan = CommitPlan { registry_client_id: disk.client_id.clone(), expected_disk: Identity::of(&disk),
             credentials: Some(CredentialPatch::of(&next)), lifecycle: None, registry: Vec::new(),
-            purpose: plx_plex::plex::session::async_persistence::PersistencePurpose::Final,
-            writes_durable: true, authority: plx_plex::plex::session::SaveAuthority::Routine };
+            purpose: ott_plex::plex::session::async_persistence::PersistencePurpose::Final,
+            writes_durable: true, authority: ott_plex::plex::session::SaveAuthority::Routine };
 
         // Make the underlying disk write genuinely fail: strip write permission on the scratch
         // session's own directory, so `write_atomic`'s temp-file create fails with EACCES and
@@ -1962,9 +1962,9 @@ mod tests {
             .expect("a verdict is still delivered even when the write failed");
         assert!(
             matches!(completion.outcome,
-                plx_plex::plex::session::async_persistence::CompletionOutcome::Failed(
-                    plx_plex::plex::session::async_persistence::Failure::Persistence(
-                        plx_plex::plex::session::async_persistence::PersistOutcome::WriteFailed))),
+                ott_plex::plex::session::async_persistence::CompletionOutcome::Failed(
+                    ott_plex::plex::session::async_persistence::Failure::Persistence(
+                        ott_plex::plex::session::async_persistence::PersistOutcome::WriteFailed))),
             "a failed disk write must surface as Failed, not be silently upgraded to Durable: {:?}",
             completion.outcome);
     }
@@ -2017,9 +2017,9 @@ mod tests {
     /// again yielding `Durable(..)`.
     #[test]
     fn the_bridge_reports_an_uncertain_canonical_commit_as_uncertain_not_durable() {
-        use plx_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
+        use ott_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
             SessionInit, SessionMachine, StreamPhase};
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
 
         // Point the canonical persistence root at a directory of this test's own, and take it
         // back on drop — same shape as `plex::session`'s private `TempCanonicalRoot`.
@@ -2029,13 +2029,13 @@ mod tests {
                 let dir = std::env::temp_dir().join(format!(
                     "plxnative-adapter-canonical-{}-{tag}", std::process::id()));
                 let _ = std::fs::remove_dir_all(&dir);
-                plx_base::paths::redirect_persistent_state_root_for_test(Some(dir.clone()));
+                ott_base::paths::redirect_persistent_state_root_for_test(Some(dir.clone()));
                 TempCanonicalRoot { dir }
             }
         }
         impl Drop for TempCanonicalRoot {
             fn drop(&mut self) {
-                plx_base::paths::redirect_persistent_state_root_for_test(None);
+                ott_base::paths::redirect_persistent_state_root_for_test(None);
                 let _ = std::fs::remove_dir_all(&self.dir);
             }
         }
@@ -2048,15 +2048,15 @@ mod tests {
 
         // Snapshot whatever `TEST_FILE` held before this test touched it (normally `None`, but a
         // guard, not an assumption) and restore it on drop.
-        let test_file_original = plx_plex::plex::session::redirect_snapshot_for_test();
+        let test_file_original = ott_plex::plex::session::redirect_snapshot_for_test();
         struct RestoreTestFile { original: Option<std::path::PathBuf> }
         impl Drop for RestoreTestFile {
             fn drop(&mut self) {
-                plx_plex::plex::session::redirect_for_test(self.original.clone());
+                ott_plex::plex::session::redirect_for_test(self.original.clone());
             }
         }
         let _restore_test_file = RestoreTestFile { original: test_file_original };
-        plx_plex::plex::session::redirect_for_test(None);
+        ott_plex::plex::session::redirect_for_test(None);
 
         // The legacy fall-through write (once the injected canonical failure makes the commit
         // non-durable) lands in the process-global `fallback_file()` — this test CANNOT redirect
@@ -2070,7 +2070,7 @@ mod tests {
         // more permissive, which is precisely the hazard Finding 3 was filed to remove at
         // `persistence.rs`'s own legacy-candidate sweep.
         use std::os::unix::fs::PermissionsExt;
-        let fallback_path = plx_plex::plex::session::fallback_file_for_test();
+        let fallback_path = ott_plex::plex::session::fallback_file_for_test();
         let fallback_original = std::fs::read(&fallback_path).ok();
         let fallback_original_mode = std::fs::metadata(&fallback_path)
             .ok()
@@ -2109,12 +2109,12 @@ mod tests {
         struct ClearInjectedFailure;
         impl Drop for ClearInjectedFailure {
             fn drop(&mut self) {
-                plx_platform::storage::clear_injected_commit_failure_for_test();
+                ott_platform::storage::clear_injected_commit_failure_for_test();
             }
         }
         let _clear_injected_failure = ClearInjectedFailure;
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert!(adapter.take_live_completion().is_none(),
             "nothing is outstanding before any commit");
@@ -2122,25 +2122,25 @@ mod tests {
         // Seed the canonical authority with a real signed-in record BEFORE injecting any
         // failure, so the seed commit lands genuinely Durable and `disk` below reads back for
         // real.
-        let seed = plx_plex::plex::session::Session {
+        let seed = ott_plex::plex::session::Session {
             client_id: "cid-uncertain-verdict".into(), account_token: "seed-token".into(),
             ..Default::default()
         };
-        plx_plex::plex::session::save(&seed);
+        ott_plex::plex::session::save(&seed);
         assert!(
-            matches!(plx_plex::plex::session::persistence::load(),
-                plx_plex::plex::session::persistence::CanonicalRead::Data { .. }
-                | plx_plex::plex::session::persistence::CanonicalRead::Opened { .. }),
+            matches!(ott_plex::plex::session::persistence::load(),
+                ott_plex::plex::session::persistence::CanonicalRead::Data { .. }
+                | ott_plex::plex::session::persistence::CanonicalRead::Opened { .. }),
             "setup: the seed save must reach the canonical authority"
         );
 
-        let disk = plx_plex::plex::session::peek();
+        let disk = ott_plex::plex::session::peek();
         let mut init = SessionInit::captured((*disk).clone());
         init.epoch = 1;
         init.pending.insert(1, Pending { key: SessionWorkKey { epoch: 1, op: SessionOp::Ready },
             expected: Identity::of(&disk), lifecycle: None, last_arrival: Some(0),
             phase: StreamPhase::Running, capture: None,
-            admission: plx_session::auth::owner::AdmissionState::NotRequested });
+            admission: ott_session::auth::owner::AdmissionState::NotRequested });
         init.pending_commit = Some(PendingCommit { req: 1, epoch: 1, arrival: 0, terminal: true,
             writes_credentials: true, receipt: None, delta: CommitDelta::default(),
             admitted_revision: None, purpose: None, fresh: false });
@@ -2150,14 +2150,14 @@ mod tests {
         next.account_token = "synthetic-uncertain-token".into();
         let plan = CommitPlan { registry_client_id: disk.client_id.clone(), expected_disk: Identity::of(&disk),
             credentials: Some(CredentialPatch::of(&next)), lifecycle: None, registry: Vec::new(),
-            purpose: plx_plex::plex::session::async_persistence::PersistencePurpose::Final,
-            writes_durable: true, authority: plx_plex::plex::session::SaveAuthority::Routine };
+            purpose: ott_plex::plex::session::async_persistence::PersistencePurpose::Final,
+            writes_durable: true, authority: ott_plex::plex::session::SaveAuthority::Routine };
 
         // Force the canonical commit under test to come back `Uncertain` at `ParentSync` — after
         // the record has actually been renamed into place (the real production seam; see
         // `storage::JsonStore::commit`), so `save_locked_with_authority` takes the `!durable`
         // branch and falls through to the legacy write, which succeeds.
-        plx_platform::storage::inject_next_commit_failure_for_test(plx_platform::storage::CommitStage::ParentSync);
+        ott_platform::storage::inject_next_commit_failure_for_test(ott_platform::storage::CommitStage::ParentSync);
 
         let reply = adapter.commit(owner.commit_permit(1, 1, 0).unwrap(), &plan);
         // The registry/admission bookkeeping is unrelated to this finding; only the completion's
@@ -2168,8 +2168,8 @@ mod tests {
             .expect("a verdict is still delivered even though the canonical commit was uncertain");
         assert!(
             matches!(completion.outcome,
-                plx_plex::plex::session::async_persistence::CompletionOutcome::Uncertain {
-                    stage: plx_platform::storage::CommitStage::ParentSync, ..
+                ott_plex::plex::session::async_persistence::CompletionOutcome::Uncertain {
+                    stage: ott_platform::storage::CommitStage::ParentSync, ..
                 }),
             "an Uncertain canonical commit must surface as Uncertain even though the legacy \
              fall-through write succeeded — it must NEVER be reported as Durable: {:?}",
@@ -2177,7 +2177,7 @@ mod tests {
         );
         assert!(
             !matches!(completion.outcome,
-                plx_plex::plex::session::async_persistence::CompletionOutcome::Durable(..)),
+                ott_plex::plex::session::async_persistence::CompletionOutcome::Durable(..)),
             "the exact regression this test pins: an uncertain canonical commit reported as a \
              durable saved login"
         );
@@ -2204,10 +2204,10 @@ mod tests {
     /// `client_id` makes `update_with_outcome` refuse before `edit` ever runs.
     #[test]
     fn a_fresh_sign_in_over_an_unopenable_envelope_is_persisted_for_the_next_launch() {
-        use plx_session::auth::owner::{CommitAdmission, CommitDelta, CredentialPatch, Identity, Pending,
+        use ott_session::auth::owner::{CommitAdmission, CommitDelta, CredentialPatch, Identity, Pending,
             PendingCommit, SessionInit, SessionMachine, StreamPhase};
-        use plx_plex::plex::session::async_persistence::PersistencePurpose;
-        let _serial = plx_base::testlock::serial();
+        use ott_plex::plex::session::async_persistence::PersistencePurpose;
+        let _serial = ott_base::testlock::serial();
 
         struct TempCanonicalRoot { dir: std::path::PathBuf }
         impl TempCanonicalRoot {
@@ -2215,13 +2215,13 @@ mod tests {
                 let dir = std::env::temp_dir().join(format!(
                     "plxnative-adapter-canonical-{}-{tag}", std::process::id()));
                 let _ = std::fs::remove_dir_all(&dir);
-                plx_base::paths::redirect_persistent_state_root_for_test(Some(dir.clone()));
+                ott_base::paths::redirect_persistent_state_root_for_test(Some(dir.clone()));
                 TempCanonicalRoot { dir }
             }
         }
         impl Drop for TempCanonicalRoot {
             fn drop(&mut self) {
-                plx_base::paths::redirect_persistent_state_root_for_test(None);
+                ott_base::paths::redirect_persistent_state_root_for_test(None);
                 let _ = std::fs::remove_dir_all(&self.dir);
             }
         }
@@ -2229,16 +2229,16 @@ mod tests {
         // hazard the uncertain-verdict test above documents.
         let _root = TempCanonicalRoot::new("unopenable-envelope");
 
-        let test_file_original = plx_plex::plex::session::redirect_snapshot_for_test();
+        let test_file_original = ott_plex::plex::session::redirect_snapshot_for_test();
         struct RestoreTestFile { original: Option<std::path::PathBuf> }
         impl Drop for RestoreTestFile {
-            fn drop(&mut self) { plx_plex::plex::session::redirect_for_test(self.original.clone()); }
+            fn drop(&mut self) { ott_plex::plex::session::redirect_for_test(self.original.clone()); }
         }
         let _restore_test_file = RestoreTestFile { original: test_file_original };
-        plx_plex::plex::session::redirect_for_test(None);
+        ott_plex::plex::session::redirect_for_test(None);
 
         use std::os::unix::fs::PermissionsExt;
-        let fallback_path = plx_plex::plex::session::fallback_file_for_test();
+        let fallback_path = ott_plex::plex::session::fallback_file_for_test();
         let fallback_original = std::fs::read(&fallback_path).ok();
         let fallback_original_mode = std::fs::metadata(&fallback_path).ok()
             .map(|m| m.permissions().mode());
@@ -2268,20 +2268,20 @@ mod tests {
 
         // Launch 1: the legacy read is Locked (unopenable) and the canonical authority is Missing
         // (a fresh `TempCanonicalRoot`), so there is nothing a launch could have used.
-        assert!(plx_plex::plex::session::peek().account_token.is_empty(),
+        assert!(ott_plex::plex::session::peek().account_token.is_empty(),
             "setup: launch 1 has nothing usable — the legacy envelope cannot be opened");
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert!(adapter.take_live_completion().is_none());
 
-        let disk = plx_plex::plex::session::peek();
+        let disk = ott_plex::plex::session::peek();
         let mut init = SessionInit::captured((*disk).clone());
         init.epoch = 1;
         init.pending.insert(1, Pending { key: SessionWorkKey { epoch: 1, op: SessionOp::Login },
             expected: Identity::of(&disk), lifecycle: None, last_arrival: Some(0),
             phase: StreamPhase::Running, capture: None,
-            admission: plx_session::auth::owner::AdmissionState::NotRequested });
+            admission: ott_session::auth::owner::AdmissionState::NotRequested });
         init.pending_commit = Some(PendingCommit { req: 1, epoch: 1, arrival: 0, terminal: true,
             writes_credentials: true, receipt: None, delta: CommitDelta::default(),
             admitted_revision: None, purpose: Some(PersistencePurpose::Final), fresh: true });
@@ -2293,29 +2293,29 @@ mod tests {
         let plan = CommitPlan { registry_client_id: disk.client_id.clone(), expected_disk: Identity::of(&disk),
             credentials: Some(CredentialPatch::of(&next)), lifecycle: None, registry: Vec::new(),
             purpose: PersistencePurpose::Final, writes_durable: true,
-            authority: plx_plex::plex::session::SaveAuthority::FreshReauthentication };
+            authority: ott_plex::plex::session::SaveAuthority::FreshReauthentication };
 
-        plx_plex::plex::session::reset_last_write_authority_for_test();
+        ott_plex::plex::session::reset_last_write_authority_for_test();
         let reply = adapter.commit(owner.commit_permit(1, 1, 0).unwrap(), &plan);
         assert!(matches!(reply.admission, CommitAdmission::Admitted { .. }),
             "MUTATION M2 TARGET: a fresh write over a Locked/empty-client_id disk must still be \
              admitted, not refused as StaleAuthority");
-        assert_eq!(plx_plex::plex::session::last_write_authority_for_test(),
-            Some(plx_plex::plex::session::SaveAuthority::FreshReauthentication));
+        assert_eq!(ott_plex::plex::session::last_write_authority_for_test(),
+            Some(ott_plex::plex::session::SaveAuthority::FreshReauthentication));
 
         let completion = adapter.take_live_completion()
             .expect("a fresh admitted write must deliver a completion");
         assert!(matches!(completion.outcome,
-            plx_plex::plex::session::async_persistence::CompletionOutcome::Durable(..)),
+            ott_plex::plex::session::async_persistence::CompletionOutcome::Durable(..)),
             "the fresh write must actually reach the canonical authority: {:?}", completion.outcome);
 
         // Launch 2: the canonical authority now has a real record, and it is read back — this is
         // the AUTH-03 claim itself, distinct from whether a warning was shown.
-        assert_eq!(plx_plex::plex::session::load().account_token, "acct",
+        assert_eq!(ott_plex::plex::session::load().account_token, "acct",
             "MUTATION M2 TARGET: the sign-in must survive the next launch");
-        assert!(matches!(plx_plex::plex::session::persistence::load(),
-            plx_plex::plex::session::persistence::CanonicalRead::Data { .. }
-            | plx_plex::plex::session::persistence::CanonicalRead::Opened { .. }),
+        assert!(matches!(ott_plex::plex::session::persistence::load(),
+            ott_plex::plex::session::persistence::CanonicalRead::Data { .. }
+            | ott_plex::plex::session::persistence::CanonicalRead::Opened { .. }),
             "the write must have reached the canonical authority, not only the legacy floor");
     }
 
@@ -2336,30 +2336,30 @@ mod tests {
     /// write was silently admitted over the external replacement instead.
     #[test]
     fn the_live_adapter_refuses_a_write_over_a_readable_disk_whose_identity_moved() {
-        use plx_session::auth::owner::{CommitAdmission, CommitDelta, CredentialPatch, Identity, Pending,
+        use ott_session::auth::owner::{CommitAdmission, CommitDelta, CredentialPatch, Identity, Pending,
             PendingCommit, SessionInit, SessionMachine, StreamPhase};
-        let _serial = plx_base::testlock::serial();
-        for authority in [plx_plex::plex::session::SaveAuthority::Routine,
-                          plx_plex::plex::session::SaveAuthority::FreshReauthentication] {
-            let _session = plx_plex::plex::session::TempSession::new("stale-write-readable-disk");
-            let mt = unsafe { plx_base::task::MainThread::assume() };
+        let _serial = ott_base::testlock::serial();
+        for authority in [ott_plex::plex::session::SaveAuthority::Routine,
+                          ott_plex::plex::session::SaveAuthority::FreshReauthentication] {
+            let _session = ott_plex::plex::session::TempSession::new("stale-write-readable-disk");
+            let mt = unsafe { ott_base::task::MainThread::assume() };
             let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
 
-            let disk = plx_plex::plex::session::peek();
+            let disk = ott_plex::plex::session::peek();
             let expected = Identity::of(&disk);
             let mut init = SessionInit::captured((*disk).clone());
             init.epoch = 1;
             init.pending.insert(1, Pending { key: SessionWorkKey { epoch: 1, op: SessionOp::Ready },
                 expected: expected.clone(), lifecycle: None, last_arrival: Some(0),
                 phase: StreamPhase::Running, capture: None,
-                admission: plx_session::auth::owner::AdmissionState::NotRequested });
+                admission: ott_session::auth::owner::AdmissionState::NotRequested });
             init.pending_commit = Some(PendingCommit { req: 1, epoch: 1, arrival: 0, terminal: true,
                 writes_credentials: true, receipt: None, delta: CommitDelta::default(),
                 admitted_revision: None, purpose: None, fresh: false });
             let owner = SessionMachine::from_init(init);
 
             // A concurrent external actor replaces the readable record out from under this plan.
-            assert!(plx_plex::plex::session::update(|d| Some(plx_plex::plex::session::Session {
+            assert!(ott_plex::plex::session::update(|d| Some(ott_plex::plex::session::Session {
                 account_token: "synthetic-external-change".into(), ..d.clone() })),
                 "setup: the seeded session must be updatable");
 
@@ -2367,42 +2367,42 @@ mod tests {
             next.account_token = "synthetic-new-token".into();
             let plan = CommitPlan { registry_client_id: disk.client_id.clone(), expected_disk: expected,
                 credentials: Some(CredentialPatch::of(&next)), lifecycle: None, registry: Vec::new(),
-                purpose: plx_plex::plex::session::async_persistence::PersistencePurpose::Final,
+                purpose: ott_plex::plex::session::async_persistence::PersistencePurpose::Final,
                 writes_durable: true, authority };
             let reply = adapter.commit(owner.commit_permit(1, 1, 0).unwrap(), &plan);
             assert!(matches!(reply.admission, CommitAdmission::StaleAuthority),
                 "a write over a READABLE disk whose identity moved must be refused for {authority:?}, got {:?}",
                 reply.admission);
-            assert_eq!(plx_plex::plex::session::peek().account_token, "synthetic-external-change",
+            assert_eq!(ott_plex::plex::session::peek().account_token, "synthetic-external-change",
                 "a refused write must not have touched disk, for {authority:?}");
         }
     }
 
     #[test]
     fn fixture_commit_uses_latest_preferences_and_never_writes_another_adapter() {
-        use plx_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
+        use ott_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
             SessionInit, SessionMachine, StreamPhase};
-        let disk = plx_plex::plex::session::Session { client_id: "synthetic-client".into(), ..Default::default() };
+        let disk = ott_plex::plex::session::Session { client_id: "synthetic-client".into(), ..Default::default() };
         let mut init = SessionInit::captured(disk.clone());
         init.pending.insert(1, Pending { key: SessionWorkKey { epoch: 1, op: SessionOp::Ready },
             expected: Identity::of(&disk), lifecycle: None, last_arrival: Some(0),
-            phase: StreamPhase::Running, capture: None, admission: plx_session::auth::owner::AdmissionState::NotRequested });
+            phase: StreamPhase::Running, capture: None, admission: ott_session::auth::owner::AdmissionState::NotRequested });
         init.pending_commit = Some(PendingCommit { req: 1, epoch: 1, arrival: 0, terminal: true,
             writes_credentials: true, receipt: None, delta: CommitDelta::default(),
             admitted_revision: None, purpose: None, fresh: false });
         let owner = SessionMachine::from_init(init);
         let mut a = SessionAdapter::fixture_with(disk.clone());
         let mut b = SessionAdapter::fixture_with(disk.clone());
-        a.fixture_resources().disk.prefs.playback_quality = Some(plx_plex::plex::session::PlaybackQuality::Original);
+        a.fixture_resources().disk.prefs.playback_quality = Some(ott_plex::plex::session::PlaybackQuality::Original);
         let mut next = disk.clone();
         next.account_token = "synthetic-new-token".into();
         let plan = CommitPlan { registry_client_id: disk.client_id.clone(), expected_disk: Identity::of(&disk),
             credentials: Some(CredentialPatch::of(&next)), registry: Vec::new(), lifecycle: None,
-            purpose: plx_plex::plex::session::async_persistence::PersistencePurpose::Final,
-            writes_durable: true, authority: plx_plex::plex::session::SaveAuthority::Routine };
+            purpose: ott_plex::plex::session::async_persistence::PersistencePurpose::Final,
+            writes_durable: true, authority: ott_plex::plex::session::SaveAuthority::Routine };
         assert!(a.commit(owner.commit_permit(1, 1, 0).unwrap(), &plan).admission.accepted());
         assert_eq!(a.fixture_resources().disk.account_token, "synthetic-new-token");
-        assert_eq!(a.fixture_resources().disk.prefs.playback_quality, Some(plx_plex::plex::session::PlaybackQuality::Original));
+        assert_eq!(a.fixture_resources().disk.prefs.playback_quality, Some(ott_plex::plex::session::PlaybackQuality::Original));
         assert!(b.fixture_resources().disk.account_token.is_empty());
         assert!(a.fixture_resources().profile.is_none());
         assert!(a.fixture_resources().registry_writes.is_empty());
@@ -2412,14 +2412,14 @@ mod tests {
 
     #[test]
     fn endpoint_commit_rejects_another_machine_before_patching_disk() {
-        use plx_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
+        use ott_session::auth::owner::{CommitDelta, CredentialPatch, Identity, Pending, PendingCommit,
             RegistryPlan, SessionInit, SessionMachine, StreamPhase};
-        let disk = plx_plex::plex::session::Session { client_id: "synthetic-client".into(), ..Default::default() };
+        let disk = ott_plex::plex::session::Session { client_id: "synthetic-client".into(), ..Default::default() };
         let lifecycle = ServerLifecycle { sid: 0, instance_gen: 11, token_gen: 12 };
         let mut init = SessionInit::captured(disk.clone());
         init.pending.insert(1, Pending { key: SessionWorkKey { epoch: 1, op: SessionOp::Endpoint(0) },
             expected: Identity::of(&disk), lifecycle: Some(lifecycle), last_arrival: Some(1),
-            phase: StreamPhase::Running, capture: None, admission: plx_session::auth::owner::AdmissionState::Accepted(AdmissionId(1)) });
+            phase: StreamPhase::Running, capture: None, admission: ott_session::auth::owner::AdmissionState::Accepted(AdmissionId(1)) });
         init.pending_commit = Some(PendingCommit { req: 1, epoch: 1, arrival: 1, terminal: true,
             writes_credentials: true, receipt: None, delta: CommitDelta::default(),
             admitted_revision: None, purpose: None, fresh: false });
@@ -2433,10 +2433,10 @@ mod tests {
         changed.account_token = "synthetic-new-token".into();
         let plan = CommitPlan { registry_client_id: disk.client_id.clone(), expected_disk: Identity::of(&disk),
             credentials: Some(CredentialPatch::of(&changed)), lifecycle: Some(lifecycle),
-            purpose: plx_plex::plex::session::async_persistence::PersistencePurpose::Final,
-            writes_durable: true, authority: plx_plex::plex::session::SaveAuthority::Routine,
+            purpose: ott_plex::plex::session::async_persistence::PersistencePurpose::Final,
+            writes_durable: true, authority: ott_plex::plex::session::SaveAuthority::Routine,
             registry: vec![RegistryPlan::Endpoint { expected: lifecycle,
-                source: plx_plex::plex::session::SourceRef { machine_id: "machine-b".into(),
+                source: ott_plex::plex::session::SourceRef { machine_id: "machine-b".into(),
                     origin_url: "http://192.0.2.2:32400".into(), ..Default::default() } }],
         };
         assert!(!adapter.commit(owner.commit_permit(1, 1, 1).unwrap(), &plan).admission.accepted(),
@@ -2504,7 +2504,7 @@ mod tests {
             out.complete(failed(1)).unwrap();
         }).unwrap();
         assert!(b.start_work(RequestId(1), key(0x1_0000_0001), AdmissionId(1),
-            plx_session::auth::owner::SessionWork::Login { client_id: "synthetic".into() }).is_ok());
+            ott_session::auth::owner::SessionWork::Login { client_id: "synthetic".into() }).is_ok());
         let a = a.take_results();
         assert_eq!(a.len(), 2);
         assert!(!a[0].terminal && a[1].terminal);
@@ -2520,10 +2520,10 @@ mod tests {
         let mut adapter = SessionAdapter::fixture();
         for req in 1..=32 {
             assert!(adapter.start_work(RequestId(req), key(1), AdmissionId(req),
-                plx_session::auth::owner::SessionWork::Login { client_id: "synthetic".into() }).is_ok());
+                ott_session::auth::owner::SessionWork::Login { client_id: "synthetic".into() }).is_ok());
         }
         let refused = adapter.start_work(RequestId(33), key(1), AdmissionId(33),
-            plx_session::auth::owner::SessionWork::Login { client_id: "synthetic".into() });
+            ott_session::auth::owner::SessionWork::Login { client_id: "synthetic".into() });
         let Err(refused) = refused else { panic!("capacity should refuse synchronously") };
         assert_eq!(refused.addr.req, RequestId(33));
         assert!(!refused.accepted);
@@ -2543,7 +2543,7 @@ mod tests {
             |output| { assert!(output.terminal(failed(1))); }).unwrap();
         let cancelled = Arc::clone(&adapter.launches[&1].cancelled);
         assert!(adapter.start_work(RequestId(1), key(1), AdmissionId(1),
-            plx_session::auth::owner::SessionWork::Login { client_id: "synthetic".into() }).is_ok(),
+            ott_session::auth::owner::SessionWork::Login { client_id: "synthetic".into() }).is_ok(),
             "a duplicate is not a refusal of the original admitted worker");
         assert_eq!(adapter.landing.inflight(MachineId::Session), 1);
         assert!(Arc::ptr_eq(&cancelled, &adapter.launches[&1].cancelled));
@@ -2637,11 +2637,11 @@ mod tests {
         let begin = source.split("pub(crate) fn begin_erase(").nth(1).unwrap()
             .split("fn submit_erase(").next().unwrap();
         let submitted = begin.find("self.submit_erase()").unwrap();
-        assert!(begin.find("plx_plex::plex::revoke_all()").unwrap() < submitted);
-        assert!(begin.find("plx_plex::plex::session::revoke_cached_session()").unwrap() < submitted);
+        assert!(begin.find("ott_plex::plex::revoke_all()").unwrap() < submitted);
+        assert!(begin.find("ott_plex::plex::session::revoke_cached_session()").unwrap() < submitted);
         let worker = source.split("fn submit_erase(").nth(1).unwrap()
             .split("pub(crate) fn take_erased(").next().unwrap();
-        assert!(worker.contains("plx_plex::plex::session::clear_for_erase(all_local, kept)"));
+        assert!(worker.contains("ott_plex::plex::session::clear_for_erase(all_local, kept)"));
     }
 
     /// The adapter half of a watched report: while it is queued or on the network nothing is
@@ -2650,8 +2650,8 @@ mod tests {
     /// silently.
     #[test]
     fn a_watched_report_says_each_change_of_its_delivery_once() {
-        use plx_session::auth::owner::IncidentDelivery;
-        use plx_telemetry::telemetry::delivery::DeliveryState as D;
+        use ott_session::auth::owner::IncidentDelivery;
+        use ott_telemetry::telemetry::delivery::DeliveryState as D;
         let mut watch = Some(IncidentWatch::new(7, "receipt-1".into()));
         for quiet in [D::Queued, D::Sending] {
             assert_eq!(super::settle_incident_watch(&mut watch, |_| Some(quiet)), None);
@@ -2684,8 +2684,8 @@ mod tests {
     /// so its delivery is followed exactly as a one-off's is.
     #[test]
     fn both_lanes_hand_their_receipt_to_the_watch() {
-        use plx_session::auth::owner::{IncidentLane, IncidentReport};
-        let ctx = plx_session::auth::synthetic_incident();
+        use ott_session::auth::owner::{IncidentLane, IncidentReport};
+        let ctx = ott_session::auth::synthetic_incident();
         for lane in [IncidentLane::Standing, IncidentLane::OneOff] {
             let mut adapter = SessionAdapter::fixture();
             adapter.report_incident(3, lane, IncidentReport::Retained(ctx));
@@ -2698,15 +2698,15 @@ mod tests {
     }
 }
 
-/// **Record the person's plaintext answer for one server** — [`plx_session::auth::owner::SessionFx::PlaintextAnswer`]'s
+/// **Record the person's plaintext answer for one server** — [`ott_session::auth::owner::SessionFx::PlaintextAnswer`]'s
 /// executor. This launch's authority first (`plex::grant::answer`: anything but *Allowed* withdraws
 /// the server's grant at once, and the retry a *Connect* starts captures the answer even before
 /// the write lands), then the persisted choice through the session's one read-modify-write door.
 /// An *Allowed* whose write fails costs only its memory across a restart — the person is asked
 /// again, the closed direction; a refusal is written again until it lands (`plex::grant::record`).
 pub(crate) fn record_plaintext_answer(account: &str, machine_id: &str,
-    choice: plx_plex::plex::session::PlaintextChoice) {
-    if plx_plex::plex::grant::record(account, machine_id, choice).is_err() {
-        plx_base::eventlog::log("session: plaintext answer not saved (storage worker unavailable)");
+    choice: ott_plex::plex::session::PlaintextChoice) {
+    if ott_plex::plex::grant::record(account, machine_id, choice).is_err() {
+        ott_base::eventlog::log("session: plaintext answer not saved (storage worker unavailable)");
     }
 }

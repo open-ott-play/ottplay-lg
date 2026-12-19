@@ -1,7 +1,7 @@
 //! Exact candidate migration and the existing writer's terminal event contract.
 //! Fake completions below prove settlement, not storage durability or TV behavior.
 use super::*;
-use plx_data::ott::favorites::Locator;
+use ott_data::ott::favorites::Locator;
 
 fn profile() -> ProviderProfile {
     ProviderProfile { id: "m3u:1".into(), name: "Old label".into(), kind: ProviderKind::M3u,
@@ -11,7 +11,7 @@ fn profile() -> ProviderProfile {
 fn ids(saved: &mut Saved) {
     saved.favorite_items = Some(serde_json::from_value(json!({"version":1,"rows":
         saved.favorites.entries().iter().enumerate().map(|(index, favorite)| json!({
-            "identity":plx_data::ott::favorites_wire::hash(favorite.identity().as_bytes()),
+            "identity":ott_data::ott::favorites_wire::hash(favorite.identity().as_bytes()),
             "id":format!("00000000-0000-4000-8000-{:012}",index + 1)
         })).collect::<Vec<_>>()
     })).unwrap());
@@ -19,7 +19,7 @@ fn ids(saved: &mut Saved) {
 
 fn fixture(runtime: &mut Runtime) -> (Saved, Favorite) {
     let profile = profile();
-    let catalog = plx_data::ott::parse_m3u(
+    let catalog = ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1 tvg-id=\"fixture-one\" group-title=\"Family\",Fixture channel\nhttps://media.invalid/one.m3u8\n", &profile)
         .unwrap();
     let favorite = selection::capture(&profile, &catalog.entries[0]).unwrap();
@@ -46,7 +46,7 @@ fn fixture(runtime: &mut Runtime) -> (Saved, Favorite) {
 
 #[test]
 fn rename_candidate_preserves_uuid_resume_portability_and_exact_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let (mut candidate, old) = fixture(&mut runtime);
     let before = serde_json::to_value(&runtime.saved).unwrap();
@@ -80,7 +80,7 @@ fn rename_candidate_preserves_uuid_resume_portability_and_exact_owner() {
 
 #[test]
 fn rename_keeps_local_root_alias_and_only_rebinds_existing_private_proof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let old = ProviderProfile { id: "local:1".into(), name: "Old label".into(), kind: ProviderKind::Local,
         source: "/fixture/Old label".into(), source_alias: "Old label".into(), enabled: true };
@@ -111,7 +111,7 @@ fn rename_keeps_local_root_alias_and_only_rebinds_existing_private_proof() {
 
 #[test]
 fn rename_configured_local_profile_named_local_videos_uses_actual_profile_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let old = ProviderProfile { id: "local:1".into(), name: "Local videos".into(), kind: ProviderKind::Local,
         source: "/fixture/Movies".into(), source_alias: "Movies".into(), enabled: true };
@@ -144,10 +144,10 @@ fn rename_configured_local_profile_named_local_videos_uses_actual_profile_owner(
 
 #[test]
 fn rename_retains_actual_canonical_local_root_favorite_unchanged() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     fixture(&mut runtime);
-    let directory = plx_base::testscratch::process_dir("rename-canonical-local-root")
+    let directory = ott_base::testscratch::process_dir("rename-canonical-local-root")
         .canonicalize().expect("owned Local root fixture");
     let root = crate::app::ott_local_session::BoundSource {
         id: "receiving-root".into(), name: "Movies".into(),
@@ -156,7 +156,7 @@ fn rename_retains_actual_canonical_local_root_favorite_unchanged() {
         canonical_path: Some(directory.to_str().unwrap().into()),
     };
     let source = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(), root.clone(), &mut || true).unwrap();
+        &ott_base::task::OffFrame::for_test(), root.clone(), &mut || true).unwrap();
     runtime.local_inventory.install(vec![source], 7);
     let bindings = runtime.selection_bindings().unwrap();
     let mut entry = synthetic_entry();
@@ -183,7 +183,7 @@ fn rename_retains_actual_canonical_local_root_favorite_unchanged() {
 
 #[test]
 fn rename_refuses_collateral_binding_or_document_change_atomically() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for collision in [false, true] {
         let mut runtime = runtime_fixture();
         let (_, mut missing) = fixture(&mut runtime);
@@ -206,7 +206,7 @@ fn rename_refuses_collateral_binding_or_document_change_atomically() {
 
 #[test]
 fn rename_retains_unrelated_missing_favorite_and_explicit_alias() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let (_, mut favorite) = fixture(&mut runtime);
     runtime.saved.favorites = Document::default();
@@ -223,7 +223,7 @@ fn rename_retains_unrelated_missing_favorite_and_explicit_alias() {
 
 #[test]
 fn rename_checks_attachment_bindings_and_kiosk_origin_outside_document() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let (_, mut attachment) = fixture(&mut runtime);
     attachment.origin.profile = "Home".into();
@@ -246,7 +246,7 @@ fn rename_checks_attachment_bindings_and_kiosk_origin_outside_document() {
 
 #[test]
 fn rename_keeps_canonical_plex_identity_and_uuid() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let mut old = profile(); old.kind = ProviderKind::Plex; old.source = "fixture-server".into();
     let mut entry = synthetic_entry();
@@ -263,7 +263,7 @@ fn rename_keeps_canonical_plex_identity_and_uuid() {
 
 #[test]
 fn rename_refuses_active_profile_before_starting_writer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let (mut candidate, _) = fixture(&mut runtime);
     runtime.saved.profiles.active_profile = Some(profile().id.clone());
@@ -276,7 +276,7 @@ fn rename_refuses_active_profile_before_starting_writer() {
 
 #[test]
 fn rename_reservation_blocks_only_affected_play_without_mutating_request_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let (mut candidate, old) = fixture(&mut runtime);
     runtime.pending_profile_rename = profile_rename::prepare(&runtime, &mut candidate).unwrap();
@@ -295,7 +295,7 @@ fn rename_reservation_blocks_only_affected_play_without_mutating_request_owner()
 
 #[test]
 fn rename_terminal_settlement_prevents_shutdown_final_merge_restoring_old_references() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let (mut candidate, old) = fixture(&mut runtime);
     runtime.pending_profile_rename = profile_rename::prepare(&runtime, &mut candidate).unwrap();
@@ -312,14 +312,14 @@ fn rename_terminal_settlement_prevents_shutdown_final_merge_restoring_old_refere
     assert_eq!(reloaded.resume["favorites"].entry_id, new_id);
     assert_eq!(reloaded.resume["favorites"].position_ms, 45_600);
     assert_eq!(reloaded.settings["nativeBrowseFocusV1"]["favorite"],
-        plx_data::ott::favorites_wire::hash(new_id.as_bytes()));
+        ott_data::ott::favorites_wire::hash(new_id.as_bytes()));
     assert_eq!(runtime.selected.as_deref(), Some(new_id.as_str()));
     assert!(runtime.pending_profile_rename.is_none());
 }
 
 #[test]
 fn rename_saved_and_rejected_events_use_actual_terminal_handler() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for success in [false, true] {
         let mut app = ready_app_fixture();
         let runtime = app.ott.as_mut().unwrap();
@@ -345,7 +345,7 @@ fn rename_saved_and_rejected_events_use_actual_terminal_handler() {
 
 #[test]
 fn rename_uncertain_event_never_publishes_usable_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for visible in [false, true] {
         let mut app = ready_app_fixture();
         let runtime = app.ott.as_mut().unwrap();
@@ -365,7 +365,7 @@ fn rename_uncertain_event_never_publishes_usable_authority() {
 
 #[test]
 fn rename_does_not_acquire_favorite_with_display_name_instead_of_explicit_alias() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     let (mut candidate, mut foreign) = fixture(&mut runtime);
     foreign.origin.profile = "Home".into();

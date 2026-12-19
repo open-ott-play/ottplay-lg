@@ -1,5 +1,5 @@
 use super::classify;
-use plx_telemetry::telemetry::classes::DemuxExitClass::*;
+use ott_telemetry::telemetry::classes::DemuxExitClass::*;
 
 #[test]
 fn a_probed_source_still_distinguishes_segment_discovery_codec_and_empty_output() {
@@ -97,6 +97,6 @@ fn checked_short_body_retains_positive_transport_evidence() {
     assert!(matches!(super::super::hls_short_body_failure(),
         super::super::HlsExit::OpenFailed {
             reason: "segment body ended before Content-Length",
-            outcome: plx_telemetry::telemetry::classes::TraceOutcome::Transport,
+            outcome: ott_telemetry::telemetry::classes::TraceOutcome::Transport,
         }));
 }

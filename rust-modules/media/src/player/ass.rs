@@ -13,7 +13,7 @@ use super::ass_timing::{self, Validity};
 const MAX_SCRIPT_BYTES: usize = super::ass_script::WINDOW_BYTES;
 const MAX_EVENT_BYTES: usize = 256 * 1024;
 // No event-count bound here: `ass_source` holds an embedded track, and `ass_script` a long sidecar
-// script, to a window far under the native library's own guard (`plx_ass_chunk` refuses past
+// script, to a window far under the native library's own guard (`ott_ass_chunk` refuses past
 // 20 000), so a second count would only be a way to hide a track that is otherwise showable.
 pub const MAX_FONT_BYTES: usize = 32 * 1024 * 1024;
 /// Bookkeeping charged per font on top of its bytes, so a file of countless tiny attachments is
@@ -149,7 +149,7 @@ pub enum Fault {
 
 impl Fault {
     pub fn message(self) -> &'static str {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         match self {
             Fault::StartFailed => msg::widgets_ass_start_failed(),
             Fault::InvalidFile => msg::widgets_ass_invalid_file(),
@@ -273,7 +273,7 @@ pub fn request(
     };
     let started = *runtime()
         .started
-        .get_or_init(|| plx_base::task::spawn("ass-render", worker).is_some());
+        .get_or_init(|| ott_base::task::spawn("ass-render", worker).is_some());
     let mut mailbox = runtime().mailbox.try_lock().ok()?;
     if !started {
         return Some(mailbox.publish_error(key, error_frame(key, Fault::StartFailed)));
@@ -394,7 +394,7 @@ fn worker() {
         let Some(finished) = finished else { continue };
         super::ass_perf::finish_call(finished.changed, finished.pub_bytes);
         if finished.wake {
-            plx_machine::present::wake_from_worker();
+            ott_machine::present::wake_from_worker();
         }
     }
 }
@@ -489,7 +489,7 @@ fn prune_deadline(events: &[Event]) -> i64 {
 
 /// Two embedded sources the same renderer can show one after the other: equal header bytes and
 /// equal fonts, whichever timeline (`id`) each belongs to. A seek, a demux reopen of the same file
-/// and a switch between tracks that share a header all qualify; `plx_ass_flush_events` plus a
+/// and a switch between tracks that share a header all qualify; `ott_ass_flush_events` plus a
 /// re-append then replaces the events and keeps the parsed header, the fonts and their caches.
 fn same_embedded_resources(old: &Source, new: &Source) -> bool {
     matches!((&old.content, &new.content), (
@@ -704,7 +704,7 @@ impl Engine {
                     let Content::Embedded { events, .. } = &request.source.content else {
                         unreachable!()
                     };
-                    unsafe { plx_ass_prune_before(native.0, prune_deadline(events)) };
+                    unsafe { ott_ass_prune_before(native.0, prune_deadline(events)) };
                     native.append(&request.source, from)
                 } else if self
                     .source
@@ -716,7 +716,7 @@ impl Engine {
                     // as expiry + append, and a seek or a track switch brings a different
                     // timeline. Reset events only, retaining parsed header, fonts and caches.
                     let native = self.native.as_mut().unwrap();
-                    unsafe { plx_ass_flush_events(native.0) };
+                    unsafe { ott_ass_flush_events(native.0) };
                     native.append(&request.source, 0)
                 } else if self.source.as_ref().is_some_and(|old| restyles(old, &request.source)) {
                     self.restyle(&request.source, request.now_ms)
@@ -728,14 +728,14 @@ impl Engine {
             self.source = Some(request.source.clone());
             if let Some(error) = self.error {
                 self.native = None;
-                plx_base::eventlog::log(&format!("subtitle: ASS refused: {error:?}"));
+                ott_base::eventlog::log(&format!("subtitle: ASS refused: {error:?}"));
             }
         }
         if self.error.is_none() {
             if let Err(error) = self.slide(&request.source, request.now_ms) {
                 self.error = Some(error);
                 self.native = None;
-                plx_base::eventlog::log(&format!("subtitle: ASS refused: {error:?}"));
+                ott_base::eventlog::log(&format!("subtitle: ASS refused: {error:?}"));
             }
         }
         if let Some(error) = self.error {
@@ -815,7 +815,7 @@ impl Engine {
                 // later reuse with "unchanged" and hand back this error frame for a new source.
                 self.native = None;
                 self.error = Some(error);
-                plx_base::eventlog::log(&format!("subtitle: ASS render failed: {error:?}"));
+                ott_base::eventlog::log(&format!("subtitle: ASS render failed: {error:?}"));
                 error_frame(key, error)
             }
         };
@@ -853,29 +853,29 @@ pub struct NativeStats {
 
 /// The facade ABI this file is written against (`PLX_ASS_ABI_VERSION` in `include/ass.h`); a
 /// library reporting any other number is not loaded. ABI 4 added only the UI text surface
-/// (`plx_ass_text_*`, bound by `plx_gfx::rtl`); every function this file calls is unchanged.
+/// (`ott_ass_text_*`, bound by `ott_gfx::rtl`); every function this file calls is unchanged.
 const NATIVE_ABI: u32 = 4;
 
 /// libass's glyph-count and bitmap-MiB cache bounds for every renderer.
 const CACHE_GLYPHS: i32 = 1000;
 const CACHE_BITMAP_MIB: i32 = 24;
 
-plx_base::dynlib! {
+ott_base::dynlib! {
     native_ass: ["libass-plx-host.so.0", "libass-plx.so.0", "libass-plx.0.dylib"] {
-        fn plx_ass_abi_version() -> u32;
-        fn plx_ass_create(default_font: *const c_char) -> *mut c_void;
-        fn plx_ass_destroy(ctx: *mut c_void);
-        fn plx_ass_add_font(ctx: *mut c_void, name: *const c_char, data: *const u8, len: usize) -> i32;
-        fn plx_ass_load(ctx: *mut c_void, data: *const u8, len: usize, script: i32) -> i32;
-        fn plx_ass_chunk(ctx: *mut c_void, data: *const u8, len: usize, start_ms: i64, duration_ms: i64) -> i32;
-        fn plx_ass_prune_before(ctx: *mut c_void, deadline_ms: i64);
-        fn plx_ass_flush_events(ctx: *mut c_void);
-        fn plx_ass_replace_track(ctx: *mut c_void, data: *const u8, len: usize, script: i32) -> i32;
-        fn plx_ass_set_features(ctx: *mut c_void, wrap_unicode: i32) -> i32;
-        fn plx_ass_set_cache_limits(ctx: *mut c_void, glyph_max: i32, bitmap_mib: i32) -> i32;
-        fn plx_ass_set_line_spacing(ctx: *mut c_void, spacing: f64) -> i32;
-        fn plx_ass_stats(ctx: *const c_void, out: *mut NativeStats) -> i32;
-        fn plx_ass_render(ctx: *mut c_void, now_ms: i64, width: i32, height: i32, storage_width: i32, storage_height: i32, frame: *mut NativeFrame) -> i32;
+        fn ott_ass_abi_version() -> u32;
+        fn ott_ass_create(default_font: *const c_char) -> *mut c_void;
+        fn ott_ass_destroy(ctx: *mut c_void);
+        fn ott_ass_add_font(ctx: *mut c_void, name: *const c_char, data: *const u8, len: usize) -> i32;
+        fn ott_ass_load(ctx: *mut c_void, data: *const u8, len: usize, script: i32) -> i32;
+        fn ott_ass_chunk(ctx: *mut c_void, data: *const u8, len: usize, start_ms: i64, duration_ms: i64) -> i32;
+        fn ott_ass_prune_before(ctx: *mut c_void, deadline_ms: i64);
+        fn ott_ass_flush_events(ctx: *mut c_void);
+        fn ott_ass_replace_track(ctx: *mut c_void, data: *const u8, len: usize, script: i32) -> i32;
+        fn ott_ass_set_features(ctx: *mut c_void, wrap_unicode: i32) -> i32;
+        fn ott_ass_set_cache_limits(ctx: *mut c_void, glyph_max: i32, bitmap_mib: i32) -> i32;
+        fn ott_ass_set_line_spacing(ctx: *mut c_void, spacing: f64) -> i32;
+        fn ott_ass_stats(ctx: *const c_void, out: *mut NativeStats) -> i32;
+        fn ott_ass_render(ctx: *mut c_void, now_ms: i64, width: i32, height: i32, storage_width: i32, storage_height: i32, frame: *mut NativeFrame) -> i32;
     }
 }
 
@@ -902,13 +902,13 @@ fn asset_dir() -> &'static std::path::Path {
     }
     #[cfg(not(any(test, feature = "test-support")))]
     {
-        plx_base::paths::app_dir()
+        ott_base::paths::app_dir()
     }
 }
 
 impl Drop for Native {
     fn drop(&mut self) {
-        unsafe { plx_ass_destroy(self.0) };
+        unsafe { ott_ass_destroy(self.0) };
     }
 }
 
@@ -931,7 +931,7 @@ impl Native {
         OPEN_DATA_CALLS.with(|c| c.set(c.get() + 1));
         static LOADED: OnceLock<bool> = OnceLock::new();
         let loaded = *LOADED.get_or_init(|| {
-            native_ass::load(Some(asset_dir())).ok() && unsafe { plx_ass_abi_version() } == NATIVE_ABI
+            native_ass::load(Some(asset_dir())).ok() && unsafe { ott_ass_abi_version() } == NATIVE_ABI
         });
         if !loaded {
             return Err(Fault::Unavailable);
@@ -939,7 +939,7 @@ impl Native {
         let fallback = asset_dir().join("appfont-cjk.ttf");
         let fallback = CString::new(fallback.to_string_lossy().as_bytes())
             .map_err(|_| Fault::FontsUnavailable)?;
-        let ptr = unsafe { plx_ass_create(fallback.as_ptr()) };
+        let ptr = unsafe { ott_ass_create(fallback.as_ptr()) };
         if ptr.is_null() {
             return Err(Fault::InitFailed);
         }
@@ -947,7 +947,7 @@ impl Native {
         native.configure()?;
         // Inter, Inter Bold, then the per-script Noto faces (`fonts.rs`: the order is load-bearing,
         // and the files are read here, per renderer, never kept). The CJK face is libass's DEFAULT
-        // path (`plx_ass_create`), which maps the file instead of copying it; as a memory font it
+        // path (`ott_ass_create`), which maps the file instead of copying it; as a memory font it
         // would cost a ~13 MB malloc+copy per renderer, reachable only by the family name
         // "Noto Sans CJK KR", while glyph fallback never goes through it.
         for path in fonts::bundled(asset_dir())? {
@@ -969,7 +969,7 @@ impl Native {
             }
             let _ = native.font(&font.name, &font.data);
         }
-        if unsafe { plx_ass_load(native.0, data.as_ptr(), data.len(), script) } < 0 {
+        if unsafe { ott_ass_load(native.0, data.as_ptr(), data.len(), script) } < 0 {
             return Err(Fault::Unreadable);
         }
         Ok(native)
@@ -979,28 +979,28 @@ impl Native {
     /// they always have (at spaces and `\N`), with no extra line spacing.
     fn configure(&mut self) -> Result<(), Fault> {
         let applied = unsafe {
-            plx_ass_set_cache_limits(self.0, CACHE_GLYPHS, CACHE_BITMAP_MIB) >= 0
-                && plx_ass_set_features(self.0, 0) >= 0
-                && plx_ass_set_line_spacing(self.0, 0.0) >= 0
+            ott_ass_set_cache_limits(self.0, CACHE_GLYPHS, CACHE_BITMAP_MIB) >= 0
+                && ott_ass_set_features(self.0, 0) >= 0
+                && ott_ass_set_line_spacing(self.0, 0.0) >= 0
         };
         applied.then_some(()).ok_or(Fault::InitFailed)
     }
 
     /// Break lines by the Unicode rules (libunibreak) in the loaded track and every later one.
     fn set_wrap_unicode(&mut self, on: bool) -> bool {
-        unsafe { plx_ass_set_features(self.0, i32::from(on)) >= 0 }
+        unsafe { ott_ass_set_features(self.0, i32::from(on)) >= 0 }
     }
 
     /// Extra pixels between lines at the render size; negative tightens.
     fn set_line_spacing(&mut self, spacing: f64) -> bool {
-        unsafe { plx_ass_set_line_spacing(self.0, spacing) >= 0 }
+        unsafe { ott_ass_set_line_spacing(self.0, spacing) >= 0 }
     }
 
     /// Swap the loaded track for `data` on the same library and renderer, keeping every opened
     /// face. Only for a track whose `[Fonts]` section is the first one's (a window of the same
     /// script, or a header without one): the new track's fonts are not extracted.
     fn replace_track(&mut self, data: &[u8], script: i32) -> Result<(), Fault> {
-        if unsafe { plx_ass_replace_track(self.0, data.as_ptr(), data.len(), script) } < 0 {
+        if unsafe { ott_ass_replace_track(self.0, data.as_ptr(), data.len(), script) } < 0 {
             return Err(Fault::Unreadable);
         }
         Ok(())
@@ -1009,13 +1009,13 @@ impl Native {
     #[cfg(test)]
     fn stats(&self) -> NativeStats {
         let mut stats = NativeStats::default();
-        assert!(unsafe { plx_ass_stats(self.0, &mut stats) } >= 0);
+        assert!(unsafe { ott_ass_stats(self.0, &mut stats) } >= 0);
         stats
     }
 
     fn font(&mut self, name: &str, bytes: &[u8]) -> Result<(), Fault> {
         let name = CString::new(name).map_err(|_| Fault::FontName)?;
-        if unsafe { plx_ass_add_font(self.0, name.as_ptr(), bytes.as_ptr(), bytes.len()) } < 0 {
+        if unsafe { ott_ass_add_font(self.0, name.as_ptr(), bytes.as_ptr(), bytes.len()) } < 0 {
             return Err(Fault::TrackFonts);
         }
         Ok(())
@@ -1025,7 +1025,7 @@ impl Native {
         if let Content::Embedded { events, .. } = &source.content {
             for event in &events[from..] {
                 if unsafe {
-                    plx_ass_chunk(
+                    ott_ass_chunk(
                         self.0,
                         event.payload.as_ptr(),
                         event.payload.len(),
@@ -1045,7 +1045,7 @@ impl Native {
         let mut frame = NativeFrame::default();
         let started = std::time::Instant::now();
         let result = unsafe {
-            plx_ass_render(
+            ott_ass_render(
                 self.0,
                 now_ms,
                 key.width,

@@ -65,7 +65,7 @@ fn members<'a>(projection: &'a Projection, id: &str) -> Option<&'a Vec<String>> 
     else { projection.category(id).map(|category| &category.members) }
 }
 fn category_rows(projection: &Projection) -> Vec<Row> {
-    std::iter::once(Row { id: catalog_organization::ALL_ID.into(), title: plx_platform::i18n::msg::browse_library_all().into() })
+    std::iter::once(Row { id: catalog_organization::ALL_ID.into(), title: ott_platform::i18n::msg::browse_library_all().into() })
         .chain(projection.categories.iter().map(|category| Row { id: category.id.clone(), title: category.label.clone() })).collect()
 }
 #[derive(Clone, Copy)]
@@ -130,7 +130,7 @@ impl Runtime {
         let document = Organization::read(&self.saved.settings).ok()?;
         let alphabetical = document.alphabetical(&source);
         self.catalog_diagnostics.organization_rebuilt(self.generation);
-        let projection = Arc::new(plx_base::diag::spans::span("ott_organization", || document.project(&source, &self.catalog)).ok()?);
+        let projection = Arc::new(ott_base::diag::spans::span("ott_organization", || document.project(&source, &self.catalog)).ok()?);
         *cache = Some(Cached { generation: self.generation, catalog_revision: self.catalog_revision,
             profile: profile.clone(), overlay: overlay.cloned(), projection: projection.clone(), alphabetical,
             positions: self.catalog.entries.iter().enumerate().map(|(index, entry)| (entry.id.clone(), index)).collect() });
@@ -343,8 +343,8 @@ impl Runtime {
         self.organization.draft = Some(Draft { session: session.revision, editor: editor.clone(), operation });
         self.organization.rebase = true;
         app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(editor.owner), Delivery::Screen(
-            plx_ui::screen::ScreenEvent::App(AppMsg::OttEditor(Arc::new(OttEditor {
-                kind: plx_screens::ott::OttEditorKind::Setting, session: id, key: key.into(),
+            ott_ui::screen::ScreenEvent::App(AppMsg::OttEditor(Arc::new(OttEditor {
+                kind: ott_screens::ott::OttEditorKind::Setting, session: id, key: key.into(),
                 title: title.into(), value, secret: false, limit: 512,
                 text_policy: OttTextPolicy::Predictive,
             }))))));

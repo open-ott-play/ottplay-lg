@@ -51,5 +51,19 @@
   "ott.favorite_removed": "Выдалена з абранага",
   "ott.favorite_update_failed": "Не ўдалося абнавіць абранае",
   "ott.input_keyboard_hint": "OK · Увод",
-  "ott.input_hidden_hint": "Схавана · OK"
+  "ott.input_hidden_hint": "Схавана · OK",
+  "ott.menu_row_audio": "Пераключыць гукавую дарожку",
+  "ott.menu_row_subtitles": "Пераключыць субтытры",
+  "ott.menu_row_pause": "Пауза або працяг прайгравання",
+  "ott.menu_row_live": "Перазапусціць паток або вярнуцца да жывога эфіру",
+  "ott.menu_row_categories": "Выбар катэгорыі",
+  "ott.menu_row_guide": "Паказаць EPG і архіў канала",
+  "ott.menu_row_records": "Паказаць запісы архіва канала",
+  "ott.menu_row_description": "Паказаць апісанне бягучай перадачы",
+  "ott.menu_row_favorites": "Спісы абранага",
+  "ott.menu_row_catalog": "Вярнуцца да спісу каналаў",
+  "ott.menu_row_settings": "Налады прайгравальніка",
+  "ott.menu_row_previous_channel": "Вярнуцца на папярэдні канал",
+  "ott.menu_row_exit_player": "Выйсці з прайгравальніка",
+  "ott.menu_row_full_screen": "Поўны экран"
 }

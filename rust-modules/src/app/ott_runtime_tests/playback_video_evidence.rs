@@ -8,7 +8,7 @@ fn evidence(reply: &Value) -> &Value {
 
 #[test]
 fn video_evidence_reports_permission_without_claiming_visibility() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     assert_eq!(evidence(&read(&mut app, "status", 1)), &json!({
@@ -25,8 +25,8 @@ fn video_evidence_reports_permission_without_claiming_visibility() {
 
 #[test]
 fn video_evidence_keeps_position_callbacks_and_raw_sink_reports_distinct() {
-    use plx_media::player;
-    let _serial = plx_base::testlock::serial();
+    use ott_media::player;
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     admit(&mut app, "first");
@@ -36,7 +36,7 @@ fn video_evidence_keeps_position_callbacks_and_raw_sink_reports_distinct() {
     assert_eq!(evidence(&read(&mut app, "status", 1))["native"], json!({
         "position_callbacks":1, "sink_report":null,
     }));
-    let major = plx_platform::tv::device::info().major;
+    let major = ott_platform::tv::device::info().major;
     let ty = if major < 5 { 47 } else { 49 };
     // Negative and zero values must survive verbatim, not become absence or a
     // manufactured count of decoded/displayed frames.
@@ -67,12 +67,12 @@ fn video_evidence_keeps_position_callbacks_and_raw_sink_reports_distinct() {
 
 #[test]
 fn video_evidence_does_not_attribute_outgoing_engine_to_pending_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     admit(&mut app, "first");
     install_owned_engine(&mut app);
-    plx_media::player::swap_state_for_test(PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(PlaybackState::Playing);
     assert!(evidence(&read(&mut app, "status", 1))["native"].is_object());
     let outgoing = app.ott.as_ref().unwrap().playing.as_ref().unwrap().identity.clone();
     queue(&mut app, "second");

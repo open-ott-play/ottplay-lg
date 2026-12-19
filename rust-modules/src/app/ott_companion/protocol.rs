@@ -952,7 +952,7 @@ fn valid_indexer(source: &IndexerSource) -> bool {
 fn valid_source(value: &str) -> bool {
     clean(value, 8192)
         && (value.starts_with("magnet:?") && value.contains("xt=urn:")
-            || plx_data::ott::http_url(value).is_some())
+            || ott_data::ott::http_url(value).is_some())
 }
 // A plugin result is a source proposal, never a way to export this launch's
 // private helper credential. Check URL-encoded spellings as well as plain text.
@@ -984,11 +984,11 @@ fn contains_capability(value: &str, token: &str) -> bool {
         .any(|part| part == token.as_bytes())
 }
 fn valid_indexer_url(value: &str) -> bool {
-    if !clean(value, 4096) || value.contains(['?', '#']) || plx_data::ott::http_url(value).is_none()
+    if !clean(value, 4096) || value.contains(['?', '#']) || ott_data::ott::http_url(value).is_none()
     {
         return false;
     }
-    let Some(origin) = plx_net::net::origin::Origin::parse(value) else {
+    let Some(origin) = ott_net::net::origin::Origin::parse(value) else {
         return false;
     };
     // DNS names are resolved and pinned by the helper. Literal public addresses fail here too.

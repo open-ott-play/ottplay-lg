@@ -1,8 +1,8 @@
 //! Semantic deferred transactions for the page and grid fade scopes.
 
-use plx_data::browse::SecKind;
+use ott_data::browse::SecKind;
 use crate::registry::LibrarySectionIdentity;
-use plx_data::stores::browse::ListingView;
+use ott_data::stores::browse::ListingView;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct SectionTarget {
@@ -15,7 +15,7 @@ pub(super) struct SectionTarget {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct GridTarget {
     pub epoch: u32,
-    pub sid: plx_plex::plex::ServerId,
+    pub sid: ott_plex::plex::ServerId,
     pub section: i64,
     pub query: u32,
 }
@@ -36,7 +36,7 @@ pub(super) enum GridAction {
     Sort { key: String, desc: bool },
     Unwatched { desired: bool },
     Genre { id: Option<String> },
-    LibraryType(plx_data::browse::LibraryType),
+    LibraryType(ott_data::browse::LibraryType),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -80,8 +80,8 @@ impl PendingTransactions {
 
 pub(super) const SHAPE: &str = "PendingTransactions{section:Option<{epoch:u32,index:u32,identity:{sid:u32,key:u64},kind:u32}>,grid:Option<{target:{epoch:u32,sid:u32,section:u64,query:u32},action:Sort{key:str,desc:bool}|Unwatched{desired:bool}|Genre{id:Option<str>}|LibraryType{code:u32}}>}";
 
-impl plx_machine::machine::LogicalState for PendingTransactions {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for PendingTransactions {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         let Self { section, grid } = self;
         c.option(section.as_ref(), |c, target| {
             let SectionTarget { epoch, index, identity, kind } = target;
@@ -112,7 +112,7 @@ mod tests {
             epoch: 7,
             index,
             identity: LibrarySectionIdentity {
-                sid: plx_plex::plex::ServerId::from_raw(2),
+                sid: ott_plex::plex::ServerId::from_raw(2),
                 key: 40 + index as i64,
             },
             kind: SecKind::Movie,
@@ -122,7 +122,7 @@ mod tests {
     fn grid(query: u32) -> GridTarget {
         GridTarget {
             epoch: 7,
-            sid: plx_plex::plex::ServerId::from_raw(2),
+            sid: ott_plex::plex::ServerId::from_raw(2),
             section: 42,
             query,
         }

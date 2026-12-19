@@ -51,10 +51,10 @@ impl CredentialPatch {
 fn write_patch(w: &mut Canon, patch: &CredentialPatch) {
     // Unlike the ordinary replay digest, this binding includes opaque fields.
     w.str(&serde_json::to_string(patch).expect("credential patch serialization"));
-    w.bool(patch.user.account_scope == plx_plex::plex::session::AccountScope::PmsOnly);
+    w.bool(patch.user.account_scope == ott_plex::plex::session::AccountScope::PmsOnly);
     w.seq(patch.profiles.len());
     for profile in &patch.profiles {
-        w.bool(profile.user.account_scope == plx_plex::plex::session::AccountScope::PmsOnly);
+        w.bool(profile.user.account_scope == ott_plex::plex::session::AccountScope::PmsOnly);
     }
 }
 
@@ -147,14 +147,14 @@ impl SessionMachine {
             || self.state.managed.as_ref().is_some_and(|m| m.operation == value.operation)
             || patch.client_id.is_empty() || patch.client_id != value.expected_runtime.client_id
             || !patch.account_token.is_empty() || patch.user.plex_tv_token.is_some()
-            || patch.user.account_scope != plx_plex::plex::session::AccountScope::PmsOnly
+            || patch.user.account_scope != ott_plex::plex::session::AccountScope::PmsOnly
             || !patch.home_users.is_empty() || !patch.profiles.is_empty()
             || patch.sources.len() != 1 || patch.server.machine_id.is_empty()
             || patch.server.token.is_empty() || patch.user.token != patch.server.token
             || patch.sources[0].machine_id != patch.server.machine_id
             || patch.sources[0].token != patch.server.token
             || patch.sources[0].origin().is_none()
-            || patch.sources[0].origin() != plx_plex::plex::Origin::parse(&patch.server.origin_url)
+            || patch.sources[0].origin() != ott_plex::plex::Origin::parse(&patch.server.origin_url)
             || !patch.merge_into(&PersistedSession::default()).can_go_local()
             || self.state.next_req.checked_add(1).is_none())
     }
@@ -171,7 +171,7 @@ impl SessionMachine {
             registry_client_id: patch.client_id.clone(), expected_disk: value.expected_disk.clone(),
             credentials: None, lifecycle: None, registry: vec![RegistryPlan::Managed { operation: value.operation }],
             purpose: PersistencePurpose::Background, writes_durable: false,
-            authority: plx_plex::plex::session::SaveAuthority::Routine,
+            authority: ott_plex::plex::session::SaveAuthority::Routine,
         };
         self.begin_commit(req, 0, true, plan, CommitDelta {
             managed: Some(ManagedCommit::Activate(value.clone())), ..Default::default()
@@ -189,7 +189,7 @@ impl SessionMachine {
             registry_client_id: self.state.persisted.client_id.clone(), expected_disk: self.state.disk_identity.clone(),
             credentials: None, lifecycle: None, registry: Vec::new(),
             purpose: PersistencePurpose::Background, writes_durable: false,
-            authority: plx_plex::plex::session::SaveAuthority::Routine,
+            authority: ott_plex::plex::session::SaveAuthority::Routine,
         };
         self.begin_commit(req, 0, true, plan, CommitDelta {
             managed: Some(ManagedCommit::Resume { operation }), ..Default::default()
@@ -266,16 +266,16 @@ mod tests {
         };
         let mut init = SessionInit::captured(prior);
         init.phase = Phase::Ready;
-        let source = plx_plex::plex::session::SourceRef {
+        let source = ott_plex::plex::session::SourceRef {
             machine_id: "managed-machine".into(), name: "Managed server".into(),
             origin_url: "https://managed.invalid:32400".into(), address: "managed.invalid".into(),
             port: 32400, token: "managed-pms".into(),
-            tier: Some(plx_plex::plex::probe::Location::Local), ..Default::default()
+            tier: Some(ott_plex::plex::probe::Location::Local), ..Default::default()
         };
         let managed = PersistedSession {
             client_id: init.persisted.client_id.clone(), server: crate::auth::server_ref(&source),
             user: UserRef { title: "Managed server".into(), token: source.token.clone(),
-                account_scope: plx_plex::plex::session::AccountScope::PmsOnly, ..Default::default() },
+                account_scope: ott_plex::plex::session::AccountScope::PmsOnly, ..Default::default() },
             sources: vec![source], ..Default::default()
         };
         let activation = ManagedActivation {
@@ -341,8 +341,8 @@ mod tests {
                 2 => activation.expected_runtime.server.token = "another-pms".into(),
                 3 => activation.expected_runtime.server.origin_url = "https://other.invalid".into(),
                 4 => activation.credentials.account_token = "not-a-managed-pms-token".into(),
-                5 => activation.expected_runtime.user.account_scope = plx_plex::plex::session::AccountScope::PmsOnly,
-                _ => activation.credentials.user.account_scope = plx_plex::plex::session::AccountScope::Account,
+                5 => activation.expected_runtime.user.account_scope = ott_plex::plex::session::AccountScope::PmsOnly,
+                _ => activation.credentials.user.account_scope = ott_plex::plex::session::AccountScope::Account,
             }
             let before = owner.subhash();
             assert!(!owner.managed_activation_admissible(&activation));
@@ -423,13 +423,13 @@ mod tests {
     fn managed_start_login_restores_genuine_fallback_and_preserves_preferences() {
         let (mut owner, activation) = fixture();
         activate(&mut owner, activation.clone());
-        owner.state.persisted.language = plx_platform::i18n::Preference::Be;
+        owner.state.persisted.language = ott_platform::i18n::Preference::Be;
         step(&mut owner, SessionEvent::Command(Command::StartLogin));
         assert!(owner.state.managed.is_none());
         assert!(activation.expected_runtime.matches_session(&owner.state.persisted));
         assert!(activation.expected_runtime.same_credentials(&owner.state.committed_credentials));
         assert!(owner.state.disk_identity == activation.expected_disk);
-        assert!(owner.state.persisted.language == plx_platform::i18n::Preference::Be);
+        assert!(owner.state.persisted.language == ott_platform::i18n::Preference::Be);
     }
 
     #[test]

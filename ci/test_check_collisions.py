@@ -75,7 +75,7 @@ class ConcurrentSteps(unittest.TestCase):
         # so a test that writes `plxnative-<trigger>` there is visible to every other test process
         # on the machine. Two of them did, and a second checkout's player test read the armed
         # `plxnative-failtest` ("left: []  right: [Transport(None)]", 119 of 150 side-by-side runs).
-        # Tests arm triggers through `plx_base::devtrig::with_private_triggers` instead. The one
+        # Tests arm triggers through `ott_base::devtrig::with_private_triggers` instead. The one
         # production use below is the remote FIFO's path, which is not a test.
         allowed = {'rust-modules/src/remote.rs'}
         hits = []

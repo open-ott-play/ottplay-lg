@@ -7,59 +7,59 @@ Scenarios (each a named row; `--only ID,ID` selects, `--quick` is `noop,leaf,siz
   noop      host test build with nothing changed (`cargo test --lib --no-run`); reports whether the
             app crate was rebuilt, read from cargo's own `--message-format=json` `fresh` flag.
   leaf      the same build after appending a comment to a leaf file of the BASE layer crate
-            (rust-modules/base/src/cbuf.rs, in `plx_base`): the crate every other layer depends on,
+            (rust-modules/base/src/cbuf.rs, in `ott_base`): the crate every other layer depends on,
             so the app crate rebuilds behind it. This was the one-crate leaf edit before the split.
   machine   ...after appending one to a leaf file of the MACHINE layer crate
-            (rust-modules/machine/src/landgate.rs, in `plx_machine`): `plx_base` stays fresh, the
+            (rust-modules/machine/src/landgate.rs, in `ott_machine`): `ott_base` stays fresh, the
             machine crate and the app crate behind it recompile.
   platform  ...after appending one to a leaf file of the PLATFORM layer crate
-            (rust-modules/platform/src/devcaps.rs, in `plx_platform`): `plx_base` and `plx_machine`
+            (rust-modules/platform/src/devcaps.rs, in `ott_platform`): `ott_base` and `ott_machine`
             stay fresh, the platform crate and the app crate behind it recompile.
   gfx       ...after appending one to a leaf file of the GFX layer crate
-            (rust-modules/gfx/src/overdraw.rs, in `plx_gfx`): `plx_base` and `plx_machine` stay
+            (rust-modules/gfx/src/overdraw.rs, in `ott_gfx`): `ott_base` and `ott_machine` stay
             fresh, the gfx crate and the app crate behind it recompile.
   net       ...after appending one to a leaf file of the NET layer crate
-            (rust-modules/net/src/stream_redirect.rs, in `plx_net`): `plx_base` stays fresh, the net
+            (rust-modules/net/src/stream_redirect.rs, in `ott_net`): `ott_base` stays fresh, the net
             crate and the app crate behind it recompile.
   ui        ...after appending one to a leaf file of the UI layer crate
-            (rust-modules/ui/src/dwell.rs, in `plx_ui`): `plx_base`, `plx_machine`, `plx_platform`
-            and `plx_gfx` stay fresh, the ui crate and the app crate behind it recompile.
+            (rust-modules/ui/src/dwell.rs, in `ott_ui`): `ott_base`, `ott_machine`, `ott_platform`
+            and `ott_gfx` stay fresh, the ui crate and the app crate behind it recompile.
   plex      ...after appending one to a leaf file of the PLEX layer crate
-            (rust-modules/plex/src/plex/retry.rs, in `plx_plex`): `plx_base`, `plx_machine`,
-            `plx_platform` and `plx_net` stay fresh, the plex crate and the app crate behind it
+            (rust-modules/plex/src/plex/retry.rs, in `ott_plex`): `ott_base`, `ott_machine`,
+            `ott_platform` and `ott_net` stay fresh, the plex crate and the app crate behind it
             recompile.
   telemetry ...after appending one to a leaf file of the TELEMETRY layer crate
-            (rust-modules/telemetry/src/telemetry/window.rs, in `plx_telemetry`): `plx_base`,
-            `plx_platform`, `plx_net` and `plx_plex` stay fresh, the telemetry crate and the app
+            (rust-modules/telemetry/src/telemetry/window.rs, in `ott_telemetry`): `ott_base`,
+            `ott_platform`, `ott_net` and `ott_plex` stay fresh, the telemetry crate and the app
             crate behind it recompile.
   data      ...after appending one to a leaf file of the DATA layer crate
-            (rust-modules/data/src/stores/tape.rs, in `plx_data`): `plx_base`, `plx_machine`,
-            `plx_platform`, `plx_plex` and `plx_telemetry` stay fresh, the data crate and the app
+            (rust-modules/data/src/stores/tape.rs, in `ott_data`): `ott_base`, `ott_machine`,
+            `ott_platform`, `ott_plex` and `ott_telemetry` stay fresh, the data crate and the app
             crate behind it recompile.
   session   ...after appending one to a leaf file of the SESSION layer crate
-            (rust-modules/session/src/auth/scripted.rs, in `plx_session`): `plx_base`,
-            `plx_platform`, `plx_net`, `plx_plex` and `plx_telemetry` stay fresh, the session
+            (rust-modules/session/src/auth/scripted.rs, in `ott_session`): `ott_base`,
+            `ott_platform`, `ott_net`, `ott_plex` and `ott_telemetry` stay fresh, the session
             crate and the app crate behind it recompile.
   media     ...after appending one to a leaf file of the MEDIA layer crate
-            (rust-modules/media/src/abr/units.rs, in `plx_media`): `plx_base`,
-            `plx_platform`, `plx_net`, `plx_plex`, `plx_telemetry` and `plx_data` stay fresh, the
+            (rust-modules/media/src/abr/units.rs, in `ott_media`): `ott_base`,
+            `ott_platform`, `ott_net`, `ott_plex`, `ott_telemetry` and `ott_data` stay fresh, the
             media crate and the app crate behind it recompile.
   appkit    ...after appending one to a leaf file of the APPKIT layer crate
-            (rust-modules/appkit/src/skip_pill.rs, in `plx_appkit`): `plx_base`, `plx_platform`,
-            `plx_gfx`, `plx_ui`, `plx_plex`, `plx_telemetry`, `plx_data` and `plx_media` stay
+            (rust-modules/appkit/src/skip_pill.rs, in `ott_appkit`): `ott_base`, `ott_platform`,
+            `ott_gfx`, `ott_ui`, `ott_plex`, `ott_telemetry`, `ott_data` and `ott_media` stay
             fresh, the appkit crate and the app crate behind it recompile.
   screens   ...after appending one to a leaf file of the SCREENS layer crate
-            (rust-modules/screens/src/clock_readout.rs, in `plx_screens`): `plx_base`, `plx_platform`,
-            `plx_gfx`, `plx_ui`, `plx_plex`, `plx_telemetry`, `plx_data`, `plx_media` and `plx_appkit`
+            (rust-modules/screens/src/clock_readout.rs, in `ott_screens`): `ott_base`, `ott_platform`,
+            `ott_gfx`, `ott_ui`, `ott_plex`, `ott_telemetry`, `ott_data`, `ott_media` and `ott_appkit`
             stay fresh, the screens crate and the app crate behind it recompile.
   app       ...after appending one to a leaf file of the app crate (rust-modules/src/coldstart.rs):
-            `plx_base` stays fresh and only the app crate recompiles.
-  hub       ...after appending one to a hub file (rust-modules/ui/src/lib.rs, the root of `plx_ui`,
-            which every widget and screen (in `plx_appkit`, `plx_screens` and the app crate) names).
+            `ott_base` stays fresh and only the app crate recompiles.
+  hub       ...after appending one to a hub file (rust-modules/ui/src/lib.rs, the root of `ott_ui`,
+            which every widget and screen (in `ott_appkit`, `ott_screens` and the app crate) names).
   leaf-inc  `leaf` with CARGO_INCREMENTAL=1 in rust-modules/target-fast (the `make test-fast` tree).
   hub-inc   `hub`, incremental. The two -inc rows are skipped with a note when target-fast is
             absent, unless `--cold` (which builds it, untimed, first).
-  tests     the default-feature unit suite (`cargo test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens`, run through
+  tests     the default-feature unit suite (`cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens`, run through
             tools/cargo-test-parallel.py exactly as the Makefile's recipes do) on a warm tree;
             the `test result:` counts of every crate are summed.
   arm       the ARM staticlib line (`cargo rustc ... --crate-type staticlib`) after touching lib.rs,
@@ -144,24 +144,24 @@ APP_LEAF_FILE = "rust-modules/src/coldstart.rs"
 HUB_FILE = "rust-modules/ui/src/lib.rs"
 TOUCH_FILE = "rust-modules/src/lib.rs"
 APP_PACKAGE = "plxnative-modules"
-BASE_PACKAGE = "plx_base"
-MACHINE_PACKAGE = "plx_machine"
-PLATFORM_PACKAGE = "plx_platform"
-GFX_PACKAGE = "plx_gfx"
-NET_PACKAGE = "plx_net"
-UI_PACKAGE = "plx_ui"
-PLEX_PACKAGE = "plx_plex"
-TELEMETRY_PACKAGE = "plx_telemetry"
-DATA_PACKAGE = "plx_data"
-SESSION_PACKAGE = "plx_session"
-MEDIA_PACKAGE = "plx_media"
-APPKIT_PACKAGE = "plx_appkit"
-SCREENS_PACKAGE = "plx_screens"
+BASE_PACKAGE = "ott_base"
+MACHINE_PACKAGE = "ott_machine"
+PLATFORM_PACKAGE = "ott_platform"
+GFX_PACKAGE = "ott_gfx"
+NET_PACKAGE = "ott_net"
+UI_PACKAGE = "ott_ui"
+PLEX_PACKAGE = "ott_plex"
+TELEMETRY_PACKAGE = "ott_telemetry"
+DATA_PACKAGE = "ott_data"
+SESSION_PACKAGE = "ott_session"
+MEDIA_PACKAGE = "ott_media"
+APPKIT_PACKAGE = "ott_appkit"
+SCREENS_PACKAGE = "ott_screens"
 
 # The cargo subcommand skeletons the Makefile's recipes use. Everything else (toolchain, dirs,
 # feature flags, RUSTFLAGS) comes from `make -s print-bench-config`. ci/test_build_bench.py compares
 # these to the recipes in the Makefile.
-HOST_TEST_ARGS = ("test", "--lib", "-p", "plxnative-modules", "-p", "plx_base", "-p", "plx_machine", "-p", "plx_platform", "-p", "plx_gfx", "-p", "plx_net", "-p", "plx_ui", "-p", "plx_plex", "-p", "plx_telemetry", "-p", "plx_data", "-p", "plx_session", "-p", "plx_media", "-p", "plx_appkit", "-p", "plx_screens")
+HOST_TEST_ARGS = ("test", "--lib", "-p", "plxnative-modules", "-p", "ott_base", "-p", "ott_machine", "-p", "ott_platform", "-p", "ott_gfx", "-p", "ott_net", "-p", "ott_ui", "-p", "ott_plex", "-p", "ott_telemetry", "-p", "ott_data", "-p", "ott_session", "-p", "ott_media", "-p", "ott_appkit", "-p", "ott_screens")
 HOST_TEST_BUILD_ARGS = HOST_TEST_ARGS + ("--no-run", "--message-format=json")
 ARM_ARGS_HEAD = ("rustc",)  # then the Makefile's ARM_PROFILE_FLAG (`--release` / `--profile tvdev`)
 ARM_ARGS_TARGET = ("--target",)  # then the target triple
@@ -175,23 +175,23 @@ OPTIONAL_SCENARIOS = ("check",)
 CHECK_BRANCHES = ("cargo", "python")
 TITLES = {
     "noop": "No-op host test build",
-    "leaf": "Edit leaf (plx_base cbuf.rs), non-incremental",
-    "machine": "Edit leaf (plx_machine landgate.rs), non-incremental",
-    "platform": "Edit leaf (plx_platform devcaps.rs), non-incremental",
-    "gfx": "Edit leaf (plx_gfx overdraw.rs), non-incremental",
-    "net": "Edit leaf (plx_net stream_redirect.rs), non-incremental",
-    "ui": "Edit leaf (plx_ui dwell.rs), non-incremental",
-    "plex": "Edit leaf (plx_plex retry.rs), non-incremental",
-    "telemetry": "Edit leaf (plx_telemetry window.rs), non-incremental",
-    "data": "Edit leaf (plx_data tape.rs), non-incremental",
-    "session": "Edit leaf (plx_session scripted.rs), non-incremental",
-    "media": "Edit leaf (plx_media units.rs), non-incremental",
-    "appkit": "Edit leaf (plx_appkit skip_pill.rs), non-incremental",
-    "screens": "Edit leaf (plx_screens clock_readout.rs), non-incremental",
+    "leaf": "Edit leaf (ott_base cbuf.rs), non-incremental",
+    "machine": "Edit leaf (ott_machine landgate.rs), non-incremental",
+    "platform": "Edit leaf (ott_platform devcaps.rs), non-incremental",
+    "gfx": "Edit leaf (ott_gfx overdraw.rs), non-incremental",
+    "net": "Edit leaf (ott_net stream_redirect.rs), non-incremental",
+    "ui": "Edit leaf (ott_ui dwell.rs), non-incremental",
+    "plex": "Edit leaf (ott_plex retry.rs), non-incremental",
+    "telemetry": "Edit leaf (ott_telemetry window.rs), non-incremental",
+    "data": "Edit leaf (ott_data tape.rs), non-incremental",
+    "session": "Edit leaf (ott_session scripted.rs), non-incremental",
+    "media": "Edit leaf (ott_media units.rs), non-incremental",
+    "appkit": "Edit leaf (ott_appkit skip_pill.rs), non-incremental",
+    "screens": "Edit leaf (ott_screens clock_readout.rs), non-incremental",
     "app": "Edit leaf (app coldstart.rs), non-incremental",
-    "hub": "Edit hub (plx_ui lib.rs), non-incremental",
-    "leaf-inc": "Edit leaf (plx_base cbuf.rs), incremental",
-    "hub-inc": "Edit hub (plx_ui lib.rs), incremental",
+    "hub": "Edit hub (ott_ui lib.rs), non-incremental",
+    "leaf-inc": "Edit leaf (ott_base cbuf.rs), incremental",
+    "hub-inc": "Edit hub (ott_ui lib.rs), incremental",
     "tests": "Unit suite run (default features)",
     "arm": "ARM staticlib rebuild (touch lib.rs)",
     "sizes": "Target dir sizes",
@@ -736,8 +736,8 @@ def row_info(sid: str, res: dict) -> str:
         kwhich = "yes" if kflags == {True} else "no" if kflags == {False} else "mixed"
         rflags = {s.get("screens_rebuilt", False) for s in samples}
         rwhich = "yes" if rflags == {True} else "no" if rflags == {False} else "mixed"
-        text = (f"app crate rebuilt: {which}, plx_base rebuilt: {bwhich}, plx_machine rebuilt: {mwhich}, "
-                f"plx_platform rebuilt: {pwhich}, plx_gfx rebuilt: {gwhich}, plx_net rebuilt: {nwhich}, plx_ui rebuilt: {uwhich}, plx_plex rebuilt: {xwhich}, plx_telemetry rebuilt: {twhich}, plx_data rebuilt: {dwhich}, plx_session rebuilt: {swhich}, plx_media rebuilt: {ewhich}, plx_appkit rebuilt: {kwhich}, plx_screens rebuilt: {rwhich} "
+        text = (f"app crate rebuilt: {which}, ott_base rebuilt: {bwhich}, ott_machine rebuilt: {mwhich}, "
+                f"ott_platform rebuilt: {pwhich}, ott_gfx rebuilt: {gwhich}, ott_net rebuilt: {nwhich}, ott_ui rebuilt: {uwhich}, ott_plex rebuilt: {xwhich}, ott_telemetry rebuilt: {twhich}, ott_data rebuilt: {dwhich}, ott_session rebuilt: {swhich}, ott_media rebuilt: {ewhich}, ott_appkit rebuilt: {kwhich}, ott_screens rebuilt: {rwhich} "
                 f"({last['rebuilt']}/{last['units']} units)")
         if sid == "noop" and True in flags:
             text += " **UNEXPECTED: a no-op build recompiled the app crate**"

@@ -11,7 +11,7 @@ pub(super) struct Receipt {
     original: Option<ProviderProfile>,
     remembered: RememberedFolders,
     prepared_folders: Option<RememberedFolders>,
-    admission_ticket: plx_media::route::PlayRequestTicket,
+    admission_ticket: ott_media::route::PlayRequestTicket,
     runtime: String,
     owner: OwnerToken,
     navigation: Option<u64>,
@@ -34,7 +34,7 @@ pub(super) fn pending(runtime: &Runtime, owner: InstanceId, session: u64) -> boo
 fn current(runtime: &Runtime, app: &App, receipt: &Receipt) -> bool {
     runtime.loaded && !runtime.persistence_uncertain && runtime.source_work_allowed()
         && playback_allowed(app) && app.player.pending_exit.is_none()
-        && plx_media::route::play_request_is_current(receipt.admission_ticket) && runtime.reply == Some(receipt.editor.owner)
+        && ott_media::route::play_request_is_current(receipt.admission_ticket) && runtime.reply == Some(receipt.editor.owner)
         && current_ui_owner(app) == Some(receipt.editor.owner)
         && runtime.edit_session.as_ref() == Some(&receipt.editor)
         && receipt.owner == OwnerToken(runtime.generation)
@@ -60,7 +60,7 @@ pub(super) fn begin(runtime: &mut Runtime, app: &mut App, editor: EditorSession,
         || runtime.edit_session.as_ref() != Some(&editor)
         || !matches!(super::super::ott_kiosk_stored::read(&runtime.saved.settings), Ok(None))
     { return Err("Local folder connection is not available now"); }
-    if profile.kind != ProviderKind::Local || plx_data::ott::http_url(&profile.source).is_some() {
+    if profile.kind != ProviderKind::Local || ott_data::ott::http_url(&profile.source).is_some() {
         return Err("Expected a Local filesystem source");
     }
     if runtime.local_inventory.proof_cleanup != transient::ProofCleanup::Clean {
@@ -102,7 +102,7 @@ pub(super) fn begin(runtime: &mut Runtime, app: &mut App, editor: EditorSession,
         remembered: remembered.folders().to_vec(), lookup: Some(profile.source.clone()),
         allow_new: true, allow_reconnect: true, restore_remembered: true,
         new_id, generation: runtime.generation };
-    let admission_ticket = plx_media::route::play_request_ticket();
+    let admission_ticket = ott_media::route::play_request_ticket();
     let receipt = Receipt { editor, profile, original, remembered, prepared_folders: None,
         admission_ticket, runtime: request.runtime.clone(),
         owner, navigation: None, playback: runtime.playback_epoch };
@@ -146,7 +146,7 @@ pub(super) fn drain(runtime: &mut Runtime, app: &mut App) {
 pub(super) fn restore(runtime: &mut Runtime, candidate: &transient::LocalCandidate) {
     let transient::LocalPurpose::Profile(receipt) = &candidate.purpose else { return; };
     if receipt.playback == runtime.playback_epoch
-        && plx_media::route::play_request_is_current(receipt.admission_ticket)
+        && ott_media::route::play_request_is_current(receipt.admission_ticket)
         && candidate.owner == OwnerToken(runtime.generation)
         && runtime.effective_profile() == candidate.interrupted.profile.as_ref()
         && runtime.transient.accepted.as_ref().map(transient::TransientMedia::owner) == candidate.interrupted.owner {

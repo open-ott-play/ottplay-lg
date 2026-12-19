@@ -1,7 +1,7 @@
 //! Reversible Classic catalogue presentation over the existing navigation owner.
 //! Authentication, consent, modal and playback routes retain their lifetimes.
 use super::*;
-use plx_machine::machine::{EntryId, InputOwner, NavOp, UiMode};
+use ott_machine::machine::{EntryId, InputOwner, NavOp, UiMode};
 
 #[derive(Default)]
 pub(super) struct State {
@@ -14,7 +14,7 @@ struct Origin {
     native: EntryId,
     ott: Option<EntryId>,
     epoch: u64,
-    server: plx_plex::plex::ServerId,
+    server: ott_plex::plex::ServerId,
 }
 
 pub(super) fn active(runtime: &Runtime, app: &App) -> bool {
@@ -33,7 +33,7 @@ pub(super) fn observe(runtime: &mut Runtime, app: &App) {
     let Some(mut origin) = runtime.classic_navigation.origin else { return; };
     if !app.bridge.session_ready_current()
         || app.bridge.auth_read().0.flow_epoch != origin.epoch
-        || plx_plex::plex::current_server() != origin.server
+        || ott_plex::plex::current_server() != origin.server
     {
         runtime.classic_navigation.origin = None;
         return;
@@ -209,7 +209,7 @@ pub(super) fn reconcile(runtime: &mut Runtime, app: &mut App) -> bool {
     runtime.reply = None;
     runtime.changed();
     runtime.classic_navigation.origin = Some(Origin { native, ott: None,
-        epoch: app.bridge.auth_read().0.flow_epoch, server: plx_plex::plex::current_server() });
+        epoch: app.bridge.auth_read().0.flow_epoch, server: ott_plex::plex::current_server() });
     app.pages.request(MachineId::Instance(owner), NavOp::Push(AppArg::Ott));
     true
 }

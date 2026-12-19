@@ -3,11 +3,11 @@ use super::*;
 
 #[test]
 fn classic_more_categories_row_opens_existing_player_panel() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     app.ott.as_mut().unwrap().saved.settings.insert("interfaceMode".into(), json!(0));
-    app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Classic);
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
     super::super::super::super::publish_remote_player_offer(&mut app);
     let identity = route::playback_identity(&app.player.session);
     open_more(&mut app);

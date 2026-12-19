@@ -11,9 +11,9 @@
 //! it does not replace entered endpoint/MAC bytes with the codec's normalized
 //! representation. In particular, editing basic fields preserves all optional
 //! provider fields. Omitted advanced fields keep the codecs' serde defaults.
-use plx_data::ott::{stalker, xtream, ProviderKind, ProviderProfile};
+use ott_data::ott::{stalker, xtream, ProviderKind, ProviderProfile};
 use serde_json::{Map, Value};
-use plx_screens::ott::OttTextPolicy;
+use ott_screens::ott::OttTextPolicy;
 
 const PREFIX: &str = "profile.setup.";
 const UNKNOWN_FIELD: &str = "This field is not available for this provider";
@@ -110,7 +110,7 @@ const SHURA_FIELDS: &[Field] = &[NAME,SHURA_SERVER,OPERATOR_ACCESS_KEY,OPERATOR_
 const OTTCLUB_FIELDS: &[Field] = &[NAME,OTTCLUB_SERVER,OPERATOR_ACCESS_KEY,OPERATOR_MODE_BINARY];
 const ANTIFRIZ_FIELDS: &[Field] = &[NAME,OPERATOR_ACCESS_KEY,OPERATOR_MODE_BINARY];
 const OPERATOR_GENERIC_FIELDS: &[Field] = &[NAME,XTREAM_FIELDS[1],XTREAM_FIELDS[2],XTREAM_FIELDS[3],OPERATOR_PLAYLIST];
-fn operator_fields(id:plx_data::ott::OperatorId)->&'static [Field] {
+fn operator_fields(id:ott_data::ott::OperatorId)->&'static [Field] {
     match id.canonical_id() {
         "tvteam"=>OPERATOR_URL_FIELDS,
         "1ott"|"shara-tv"=>OPERATOR_LOGIN_FIELDS,
@@ -162,11 +162,11 @@ impl Draft {
             validate_source(profile.kind, &profile.source)?;
             let normalized;
             let source = if profile.kind == ProviderKind::Edem {
-                normalized = serde_json::to_string(&plx_data::ott::edem::Config::parse(&profile.source)
+                normalized = serde_json::to_string(&ott_data::ott::edem::Config::parse(&profile.source)
                     .map_err(|_| INVALID_SOURCE)?).map_err(|_| INVALID_SOURCE)?;
                 &normalized
             } else if let ProviderKind::Operator(id)=profile.kind {
-                normalized=serde_json::to_string(&plx_data::ott::operators::Config::parse(id,&profile.source).map_err(|_|INVALID_SOURCE)?).map_err(|_|INVALID_SOURCE)?;
+                normalized=serde_json::to_string(&ott_data::ott::operators::Config::parse(id,&profile.source).map_err(|_|INVALID_SOURCE)?).map_err(|_|INVALID_SOURCE)?;
                 &normalized
             } else { &profile.source };
             serde_json::from_str::<Value>(source)
@@ -288,8 +288,8 @@ fn validate_source(kind: ProviderKind, source: &str) -> Result<(), &'static str>
     }
     let valid = match kind {
         ProviderKind::Xtream => xtream::Config::parse(source).is_ok(),
-        ProviderKind::Edem => plx_data::ott::edem::Config::parse(source).is_ok(),
-        ProviderKind::Operator(id) => plx_data::ott::operators::Config::parse(id,source).is_ok(),
+        ProviderKind::Edem => ott_data::ott::edem::Config::parse(source).is_ok(),
+        ProviderKind::Operator(id) => ott_data::ott::operators::Config::parse(id,source).is_ok(),
         ProviderKind::Stalker => stalker::Config::parse(source).is_ok(),
         _ => false,
     };
@@ -638,11 +638,11 @@ mod tests {
         let edem = Draft::new(&profile(ProviderKind::Edem, "")).unwrap();
         assert!(edem.field("profile.setup.key").unwrap().secret);
         assert!(!edem.field("profile.setup.portal").unwrap().secret);
-        let tvteam = ProviderKind::Operator(plx_data::ott::OperatorId::from_id("tvteam").unwrap());
+        let tvteam = ProviderKind::Operator(ott_data::ott::OperatorId::from_id("tvteam").unwrap());
         let playlist = Draft::new(&profile(tvteam, "")).unwrap();
         assert!(!playlist.field("profile.setup.playlist").unwrap().secret);
         for id in ["only4", "itv", "shura", "ottclub", "antifriz"] {
-            let kind = ProviderKind::Operator(plx_data::ott::OperatorId::from_id(id).unwrap());
+            let kind = ProviderKind::Operator(ott_data::ott::OperatorId::from_id(id).unwrap());
             let draft = Draft::new(&profile(kind, "")).unwrap();
             let key = draft.field("profile.setup.username").unwrap();
             assert!(key.secret);
@@ -651,7 +651,7 @@ mod tests {
     }
     #[test]
     fn every_setup_field_declares_its_text_semantics() {
-        use plx_screens::ott::OttTextPolicy::{Literal, Predictive};
+        use ott_screens::ott::OttTextPolicy::{Literal, Predictive};
         let fields = |kind| {
             Draft::new(&profile(kind, "")).unwrap().fields().iter()
                 .map(|field| (field.key, field.text_policy)).collect::<Vec<_>>()
@@ -682,7 +682,7 @@ mod edem_setup_tests {
         assert_eq!(draft.value("profile.setup.list").unwrap(),"3");
         draft.stage("profile.setup.key","new_key").unwrap();
         let saved=draft.prepare().unwrap();
-        let config=plx_data::ott::edem::Config::parse(&saved.source).unwrap();
+        let config=ott_data::ott::edem::Config::parse(&saved.source).unwrap();
         assert_eq!(config.key,"new_key");assert_eq!(config.list,3);
         assert_eq!(config.portal,"portal::[key:vod]https://portal.invalid/api");
         assert!(!saved.source.contains("old.invalid"));
@@ -695,7 +695,7 @@ mod edem_setup_tests {
         draft.stage("profile.setup.key","test_key").unwrap();
         draft.stage("profile.setup.list","3").unwrap();
         let saved=draft.prepare().unwrap();
-        let config=plx_data::ott::edem::Config::parse(&saved.source).unwrap();
+        let config=ott_data::ott::edem::Config::parse(&saved.source).unwrap();
         assert_eq!(config.list,3);
         assert!(Draft::new(&saved).unwrap().prepare().is_ok());
         assert!(!draft.fields().iter().any(|field|field.key.contains("cdn")));

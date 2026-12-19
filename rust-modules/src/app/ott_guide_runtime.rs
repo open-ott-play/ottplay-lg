@@ -2,13 +2,13 @@
 //! A row is an intent for a retained programme, never an arbitrary media URL.
 use super::*;
 use super::ui_projection::row;
-use plx_data::ott::{
+use ott_data::ott::{
     epg::Programme,
     guide::{Query, ResultSet},
     reminders::{Key, Record},
 };
-use plx_platform::i18n::{self, msg};
-use plx_screens::ott::OttGuideOrder;
+use ott_platform::i18n::{self, msg};
+use ott_screens::ott::OttGuideOrder;
 
 #[path = "ott_records_runtime.rs"]
 mod records;
@@ -62,7 +62,7 @@ fn supports_day(profile: &ProviderProfile, entry: &CatalogEntry) -> bool {
 fn programme_id(programme: &Programme) -> String {
     // Length framing prevents ambiguous channel/time concatenations. The
     // provider's editable title is deliberately not programme identity.
-    plx_data::ott::favorites_wire::hash(
+    ott_data::ott::favorites_wire::hash(
         format!(
             "{}:{}:{}:{}",
             programme.channel.len(),
@@ -453,7 +453,7 @@ pub(super) fn action(
             }
             let state = checked(runtime, *generation)?;
             let programme = selected(state, programme_id)?;
-            let interval = plx_data::ott::archive::ArchiveInterval {
+            let interval = ott_data::ott::archive::ArchiveInterval {
                 start: programme.start,
                 end: programme.end,
             };
@@ -603,7 +603,7 @@ pub(super) fn view(runtime: &Runtime) -> Option<OttView> {
             let id = programme_id(programme);
             rows.push(programme_row(runtime, state, programme, reminder_source.as_deref()));
             let now = (runtime.wall_clock_ms / 1000) as i64;
-            let interval = plx_data::ott::archive::ArchiveInterval {
+            let interval = ott_data::ott::archive::ArchiveInterval {
                 start: programme.start,
                 end: programme.end,
             };
@@ -788,8 +788,8 @@ mod edem_guide_admission_tests {
     #[test]
     fn edem_direct_portal_movie_without_duration_has_no_live_guide() {
         let profile=ProviderProfile{id:"edem-1".into(),name:"Edem".into(),kind:ProviderKind::Edem,source:r#"{"key":"test_key"}"#.into(),source_alias:String::new(),enabled:true};
-        let template=plx_data::ott::edem::Config::parse(&profile.source).unwrap().template_profile(&profile);
-        let mut row=plx_data::ott::parse_m3u("#EXTM3U\n#EXTINF:-1,Movie\nhttps://movies.invalid/video.mp4\n",&template).unwrap().entries.remove(0);
+        let template=ott_data::ott::edem::Config::parse(&profile.source).unwrap().template_profile(&profile);
+        let mut row=ott_data::ott::parse_m3u("#EXTM3U\n#EXTINF:-1,Movie\nhttps://movies.invalid/video.mp4\n",&template).unwrap().entries.remove(0);
         assert!(is_live(&profile,&row));
         row.live=None;row.duration_ms=None;row.provider_id_field=Some("id".into());
         assert!(!is_live(&profile,&row));

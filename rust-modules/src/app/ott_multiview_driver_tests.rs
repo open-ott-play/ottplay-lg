@@ -1,6 +1,6 @@
 use super::*;
 use std::time::Instant;
-use plx_data::ott::favorites::{Favorite, Locator, Origin as FavoriteOrigin};
+use ott_data::ott::favorites::{Favorite, Locator, Origin as FavoriteOrigin};
 use std::sync::{Mutex, OnceLock};
 
 #[derive(Default)]
@@ -427,7 +427,7 @@ fn setup_with_capabilities(advertised_capabilities: service::Capabilities) -> Dr
         item_ref: "server_item".into(),
         item_revision: "item_revision".into(),
         identity_version: 1,
-        favorite_sha256: plx_data::ott::favorites_wire::hash(favorite.identity().as_bytes()),
+        favorite_sha256: ott_data::ott::favorites_wire::hash(favorite.identity().as_bytes()),
         kind: "live".into(),
         input_adapter: "http_checked".into(),
         protection: service::Protection {
@@ -551,7 +551,7 @@ fn occupy_driver_worker_slot(driver: &mut Driver, runtime: &Runtime) {
 
 #[test]
 fn invalid_odd_geometry_rolls_back_before_scene_or_audio_then_valid_layout_and_off_work() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut advertised = capabilities();
     advertised.output_profiles[0].canvas.width = 321;
     let (mut driver, mut app, mut runtime, state) = setup_with_capabilities(advertised);
@@ -578,7 +578,7 @@ fn invalid_odd_geometry_rolls_back_before_scene_or_audio_then_valid_layout_and_o
 
 #[test]
 fn incompatible_output_profile_rolls_back_and_a_supported_layout_can_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut advertised = capabilities();
     advertised.output_profiles[0].geometry_modes = vec![service::GeometryMode::Pip];
     let (mut driver, mut app, mut runtime, _) = setup_with_capabilities(advertised);
@@ -598,7 +598,7 @@ fn incompatible_output_profile_rolls_back_and_a_supported_layout_can_retry() {
 
 #[test]
 fn exhausted_layout_nonce_leaves_no_scene_or_pending_audio() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, app, mut runtime, state) = setup();
     driver.serial = u64::MAX;
     let mut p = parameters(&runtime, "layout");
@@ -629,7 +629,7 @@ fn exhausted_layout_nonce_leaves_no_scene_or_pending_audio() {
 
 #[test]
 fn layout_spawn_busy_rolls_back_its_new_scene_and_audio_bootstrap() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = setup();
     let mut p = parameters(&runtime, "layout");
     p["layout"] = json!("grid4");
@@ -653,7 +653,7 @@ fn layout_spawn_busy_rolls_back_its_new_scene_and_audio_bootstrap() {
 
 #[test]
 fn metadata_worker_spawn_busy_clears_attempt_and_allows_play_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = setup();
     driver.metadata_fixture = Some(metadata_fixture);
     layout(&mut driver, &mut runtime, &mut app, 262, "grid4");
@@ -698,7 +698,7 @@ fn metadata_worker_spawn_busy_clears_attempt_and_allows_play_retry() {
 
 #[test]
 fn failed_initial_activation_does_not_close_a_preexisting_scene() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, app, mut runtime, _) = setup();
     let mut coordinator = std::mem::take(&mut runtime.multiview);
     coordinator.activate(&runtime, &app, Layout::Grid4).unwrap();
@@ -719,7 +719,7 @@ fn failed_initial_activation_does_not_close_a_preexisting_scene() {
 
 #[test]
 fn actual_raw_command_and_tick_create_validated_service_scene_without_native_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     let before = serde_json::to_value(&runtime.saved).unwrap();
     let inv = layout(&mut driver, &mut runtime, &mut app, 1, "grid9");
@@ -753,7 +753,7 @@ fn actual_raw_command_and_tick_create_validated_service_scene_without_native_adm
 }
 #[test]
 fn original_projection_expiry_and_context_are_checked_before_any_service_effect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, app, mut runtime, state) = setup();
     // Setup performed the real capabilities qualification. Neither rejected operation may
     // add another service request after this independently captured baseline.
@@ -775,7 +775,7 @@ fn original_projection_expiry_and_context_are_checked_before_any_service_effect(
 }
 #[test]
 fn actual_sources_read_joins_only_exact_digest_and_ambiguous_page_is_not_ticketed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     layout(&mut driver, &mut runtime, &mut app, 3, "grid4");
     let row = runtime
@@ -813,7 +813,7 @@ fn actual_sources_read_joins_only_exact_digest_and_ambiguous_page_is_not_tickete
 }
 #[test]
 fn late_create_cleanup_uses_originating_client_after_authority_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     let mut p = parameters(&runtime, "layout");
     p["layout"] = json!("grid4");
@@ -837,7 +837,7 @@ fn late_create_cleanup_uses_originating_client_after_authority_changes() {
 
 #[test]
 fn observed_server_off_closed_applies_once_and_releases_scene_for_new_layout() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = setup();
     layout(&mut driver, &mut runtime, &mut app, 7, "grid4");
     let mut p = parameters(&runtime, "off");
@@ -921,7 +921,7 @@ fn source_parameters(runtime: &Runtime, operation: &str) -> Value {
 
 #[test]
 fn metadata_failure_clears_only_its_attempt_and_allows_a_real_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = setup();
     driver.metadata_fixture = Some(metadata_error_fixture);
     layout(&mut driver, &mut runtime, &mut app, 230, "grid4");
@@ -956,7 +956,7 @@ fn metadata_failure_clears_only_its_attempt_and_allows_a_real_retry() {
 
 #[test]
 fn late_metadata_failure_cannot_clear_a_successor_ticket() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let gate: MetadataErrorGate = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
     *METADATA_ERROR_GATE
         .get_or_init(|| Mutex::new(None))
@@ -1057,7 +1057,7 @@ fn play_fixture(driver: &mut Driver, runtime: &mut Runtime, app: &mut App, id: u
 }
 #[test]
 fn actual_play_keeps_prior_server_binding_and_redeems_exact_committed_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     driver.metadata_fixture = Some(metadata_fixture);
     layout(&mut driver, &mut runtime, &mut app, 20, "grid4");
@@ -1117,7 +1117,7 @@ fn actual_play_keeps_prior_server_binding_and_redeems_exact_committed_grant() {
 }
 #[test]
 fn actual_status_recovers_authoritative_binding_without_applying_stale_native_revisions() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     layout(&mut driver, &mut runtime, &mut app, 30, "grid4");
     let session = driver.session.as_ref().unwrap();
@@ -1148,7 +1148,7 @@ fn actual_status_recovers_authoritative_binding_without_applying_stale_native_re
 }
 #[test]
 fn playing_backend_without_retained_input_proof_never_admits_output() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = setup();
     layout(&mut driver, &mut runtime, &mut app, 40, "grid4");
     let slot = &mut driver.session.as_mut().unwrap().status.slots[0];
@@ -1161,7 +1161,7 @@ fn playing_backend_without_retained_input_proof_never_admits_output() {
 }
 #[test]
 fn lost_play_reply_retains_input_authority_and_blocks_unconfirmed_output() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     driver.metadata_fixture = Some(metadata_fixture);
     layout(&mut driver, &mut runtime, &mut app, 50, "grid4");
@@ -1199,7 +1199,7 @@ fn lost_play_reply_retains_input_authority_and_blocks_unconfirmed_output() {
 
 #[test]
 fn actual_focus_enrolls_untouched_empty_slot_before_any_sources_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     layout(&mut driver, &mut runtime, &mut app, 60, "grid4");
     {
@@ -1273,7 +1273,7 @@ fn actual_focus_enrolls_untouched_empty_slot_before_any_sources_request() {
 
 #[test]
 fn delayed_create_shutdown_drains_origin_off_without_accepting_new_source_work() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     let hold = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
     state.lock().unwrap().hold_create = Some(hold.clone());
@@ -1347,7 +1347,7 @@ fn taskless_uncertain_shutdown_is_not_confirmed_closed() {
 
 #[test]
 fn client_play_preserves_committed_receipt_separately_from_newer_owner_status() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     layout(&mut driver, &mut runtime, &mut app, 80, "grid4");
     state.lock().unwrap().post_play_status = Some(|status| {
@@ -1407,7 +1407,7 @@ fn client_play_preserves_committed_receipt_separately_from_newer_owner_status() 
 
 #[test]
 fn owner_status_cannot_retarget_play_committed_source_or_slot_revision() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let cases: [fn(&mut service::StatusResponse); 3] = [
         |status| status.native_expected.source_revision = "later_foreign_source".into(),
         |status| status.native_expected.slot_generation = "later_foreign_generation".into(),
@@ -1458,7 +1458,7 @@ fn owner_status_cannot_retarget_play_committed_source_or_slot_revision() {
 
 #[test]
 fn rejected_model_admission_after_actual_attachment_cannot_publish_session_or_input() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     driver.metadata_fixture = Some(metadata_fixture);
     layout(&mut driver, &mut runtime, &mut app, 110, "grid4");
@@ -1491,7 +1491,7 @@ fn rejected_model_admission_after_actual_attachment_cannot_publish_session_or_in
         .unwrap();
     assert!(matches!(
         runtime.multiview.slot_status(SlotId::SLOT_0),
-        Ok(plx_data::ott::multiview::SlotStatus::Failed { .. })
+        Ok(ott_data::ott::multiview::SlotStatus::Failed { .. })
     ));
     while driver.pending.is_some() {
         assert!(Instant::now() < end);
@@ -1519,7 +1519,7 @@ fn rejected_model_admission_after_actual_attachment_cannot_publish_session_or_in
 
 #[test]
 fn rejected_play_ack_never_becomes_success_via_status_read() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     driver.metadata_fixture = Some(metadata_fixture);
     layout(&mut driver, &mut runtime, &mut app, 120, "grid4");
@@ -1540,7 +1540,7 @@ fn rejected_play_ack_never_becomes_success_via_status_read() {
 
 #[test]
 fn whole_status_staging_rejects_incomparable_bundles_and_invalidates_changed_foreign_slot_pair() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = setup();
     layout(&mut driver, &mut runtime, &mut app, 130, "grid4");
     let row = runtime
@@ -1621,7 +1621,7 @@ fn preparing_play_fixture(id: u64) -> DriverFixture {
     assert!(driver.inputs[0].is_some());
     assert!(matches!(
         runtime.multiview.slot_status(SlotId::SLOT_0),
-        Ok(plx_data::ott::multiview::SlotStatus::Resolved { .. })
+        Ok(ott_data::ott::multiview::SlotStatus::Resolved { .. })
     ));
     assert_eq!(runtime.multiview.admitted_pipeline_slots(), 0);
     (driver, app, runtime, state)
@@ -1637,7 +1637,7 @@ fn begin_poll(driver: &mut Driver, runtime: &mut Runtime, app: &mut App) {
 }
 #[test]
 fn pure_poll_cannot_advance_response_target_source_pair_even_with_identical_refs() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = preparing_play_fixture(140);
     state.lock().unwrap().post_play_status = Some(|status| status.slots[0].source_revision += 1);
     begin_poll(&mut driver, &mut runtime, &mut app);
@@ -1649,7 +1649,7 @@ fn pure_poll_cannot_advance_response_target_source_pair_even_with_identical_refs
     );
     assert!(matches!(
         runtime.multiview.slot_status(SlotId::SLOT_0),
-        Ok(plx_data::ott::multiview::SlotStatus::Resolved { .. })
+        Ok(ott_data::ott::multiview::SlotStatus::Resolved { .. })
     ));
     assert!(driver.session.is_none());
     assert!(
@@ -1664,7 +1664,7 @@ fn pure_poll_cannot_advance_response_target_source_pair_even_with_identical_refs
 }
 #[test]
 fn pure_poll_cannot_admit_unwitnessed_sibling_revision_even_with_identical_refs() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = preparing_play_fixture(150);
     // This regression isolates source-pair publication. Explicitly synchronize
     // the operator's audio policy before Focus through the real command lane.
@@ -1716,28 +1716,28 @@ fn pure_poll_cannot_admit_unwitnessed_sibling_revision_even_with_identical_refs(
     );
     assert!(matches!(
         runtime.multiview.slot_status(SlotId::SLOT_0),
-        Ok(plx_data::ott::multiview::SlotStatus::Resolved { .. })
+        Ok(ott_data::ott::multiview::SlotStatus::Resolved { .. })
     ));
     assert!(driver.inputs[0].is_some());
     drive(&mut driver, &mut runtime, &mut app);
 }
 #[test]
 fn pure_poll_matching_witnessed_source_pair_can_confirm_first_frames() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = preparing_play_fixture(160);
     begin_poll(&mut driver, &mut runtime, &mut app);
     finish_current_worker(&mut driver, &mut runtime, &mut app);
     assert_eq!(runtime.multiview.admitted_pipeline_slots(), 1);
     assert!(matches!(
         runtime.multiview.slot_status(SlotId::SLOT_0),
-        Ok(plx_data::ott::multiview::SlotStatus::Playing { .. })
+        Ok(ott_data::ott::multiview::SlotStatus::Playing { .. })
     ));
     assert!(driver.session.is_some());
     assert!(!driver.retiring);
 }
 #[test]
 fn played_unknown_active_sibling_blocks_target_ack_before_any_model_publication() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     driver.metadata_fixture = Some(metadata_fixture);
     layout(&mut driver, &mut runtime, &mut app, 170, "grid4");
@@ -1757,7 +1757,7 @@ fn played_unknown_active_sibling_blocks_target_ack_before_any_model_publication(
     assert_eq!(runtime.multiview.admitted_pipeline_slots(), 0);
     assert!(matches!(
         runtime.multiview.slot_status(SlotId::SLOT_0),
-        Ok(plx_data::ott::multiview::SlotStatus::Resolved { .. })
+        Ok(ott_data::ott::multiview::SlotStatus::Resolved { .. })
     ));
     assert!(driver.session.is_none());
     assert!(driver.inputs[0].is_some());
@@ -1765,7 +1765,7 @@ fn played_unknown_active_sibling_blocks_target_ack_before_any_model_publication(
 }
 #[test]
 fn shutdown_replaces_whole_queued_cleanup_with_late_committed_play_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     driver.metadata_fixture = Some(metadata_fixture);
     layout(&mut driver, &mut runtime, &mut app, 180, "grid4");
@@ -1827,7 +1827,7 @@ fn shutdown_replaces_whole_queued_cleanup_with_late_committed_play_receipt() {
 
 #[test]
 fn old_closed_reply_cannot_settle_new_coordinator_or_erase_its_queued_effects() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     layout(&mut driver, &mut runtime, &mut app, 190, "grid4");
     let mut off = parameters(&runtime, "off");
@@ -1872,7 +1872,7 @@ fn old_closed_reply_cannot_settle_new_coordinator_or_erase_its_queued_effects() 
 
 #[test]
 fn matching_closed_settles_retired_snapshot_without_reviving_source_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = setup();
     layout(&mut driver, &mut runtime, &mut app, 200, "grid4");
     let mut closed = driver.session.as_ref().unwrap().status.clone();
@@ -1911,7 +1911,7 @@ fn matching_closed_settles_retired_snapshot_without_reviving_source_admission() 
 
 #[test]
 fn retaining_previous_canvas_requires_every_old_source_receipt_to_remain_current() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (driver, _app, mut runtime, _) = preparing_play_fixture(210);
     let previous = driver.session.as_ref().unwrap().status.clone();
     assert!(driver.retained_output_sources_current(&runtime, &previous));
@@ -1937,7 +1937,7 @@ fn retaining_previous_canvas_requires_every_old_source_receipt_to_remain_current
 
 #[test]
 fn fresh_layout_bootstraps_follow_focus_before_immediate_controls_or_ui_output() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = setup();
     let mut p = parameters(&runtime, "layout");
     p["layout"] = json!("grid4");
@@ -2183,7 +2183,7 @@ fn accepted_budget_offer(
 }
 #[test]
 fn accepted_budget_late_stop_publishes_only_after_ack_and_preserves_playing_sibling() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = accepted_budget_setup();
     let sibling = driver.session.as_ref().unwrap().status.slots[0].clone();
     let p = accepted_budget_slot_parameters(&runtime, "stop", 1);
@@ -2232,7 +2232,7 @@ fn accepted_budget_late_stop_publishes_only_after_ack_and_preserves_playing_sibl
 }
 #[test]
 fn accepted_budget_late_existing_layout_refreshes_new_epoch_without_replacing_inputs() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = accepted_budget_setup();
     let revisions = driver
         .session
@@ -2272,7 +2272,7 @@ fn accepted_budget_late_existing_layout_refreshes_new_epoch_without_replacing_in
 }
 #[test]
 fn accepted_budget_status_poll_and_renew_never_admit_a_reported_new_generation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for renew in [false, true] {
         let (mut driver, mut app, mut runtime, state) = accepted_budget_setup();
         let p = json!({"version":1,"op":"status","runtime":runtime.remote.runtime()});
@@ -2306,7 +2306,7 @@ fn accepted_budget_status_poll_and_renew_never_admit_a_reported_new_generation()
 }
 #[test]
 fn accepted_budget_rejected_control_ack_cannot_publish_or_offer_output() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = accepted_budget_setup();
     state.lock().unwrap().accepted_budget_reject_control = true;
     let mut p = parameters(&runtime, "layout");
@@ -2319,7 +2319,7 @@ fn accepted_budget_rejected_control_ack_cannot_publish_or_offer_output() {
 }
 #[test]
 fn accepted_budget_delayed_ack_keeps_the_original_expired_deadline() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = accepted_budget_setup();
     let hold = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
     state.lock().unwrap().accepted_budget_hold_control = Some(hold.clone());
@@ -2349,7 +2349,7 @@ fn accepted_budget_delayed_ack_keeps_the_original_expired_deadline() {
 }
 #[test]
 fn accepted_budget_old_scene_and_replay_cannot_refresh_the_budget() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, _) = accepted_budget_setup();
     let mut stale = parameters(&runtime, "layout");
     stale["layout"] = json!("grid4");
@@ -2379,7 +2379,7 @@ fn accepted_budget_old_scene_and_replay_cannot_refresh_the_budget() {
 }
 #[test]
 fn accepted_budget_focus_audio_and_expired_invocation_never_refresh() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for focus in [false, true] {
         let (mut driver, mut app, mut runtime, _) = accepted_budget_setup();
         let p = if focus {
@@ -2417,7 +2417,7 @@ fn accepted_budget_focus_audio_and_expired_invocation_never_refresh() {
 }
 #[test]
 fn accepted_budget_changed_scene_while_ack_pending_cannot_publish() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = accepted_budget_setup();
     let hold = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
     state.lock().unwrap().accepted_budget_hold_control = Some(hold.clone());
@@ -2440,7 +2440,7 @@ fn accepted_budget_changed_scene_while_ack_pending_cannot_publish() {
 
 #[test]
 fn recovery_rejected_control_ack_never_becomes_successful_status_for_any_operation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (driver, _app, runtime, state) = accepted_budget_setup();
     let session = driver.session.as_ref().unwrap();
     let prior = binding(&runtime, session, SlotId::SLOT_0).unwrap();
@@ -2515,7 +2515,7 @@ fn recovery_fixture() -> DriverFixture {
 
 #[test]
 fn recovery_retains_original_client_but_offers_no_output_or_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = recovery_fixture();
     let original = driver.session.as_ref().unwrap().client.clone();
     let paths = state.lock().unwrap().paths.len();
@@ -2545,7 +2545,7 @@ fn recovery_retains_original_client_but_offers_no_output_or_admission() {
 
 #[test]
 fn recovery_stop_exact_ticket_preserves_sibling_and_does_not_mint_output_budget() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = recovery_fixture();
     let sibling = driver.inputs[1].as_ref().unwrap().ticket;
     let before = state.lock().unwrap().requests.len();
@@ -2573,7 +2573,7 @@ fn recovery_stop_exact_ticket_preserves_sibling_and_does_not_mint_output_budget(
 
 #[test]
 fn recovery_rejects_changed_origin_foreground_and_authority_without_new_io() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for variant in 0..6 {
         let (mut driver, mut app, mut runtime, state) = recovery_fixture();
         let before = state.lock().unwrap().paths.len();
@@ -2613,7 +2613,7 @@ fn recovery_rejects_changed_origin_foreground_and_authority_without_new_io() {
 
 #[test]
 fn recovery_close_only_off_closes_original_backend_and_native_scene() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = recovery_fixture();
     let before = state.lock().unwrap().requests.len();
     let mut p = parameters(&runtime, "off");
@@ -2640,7 +2640,7 @@ fn recovery_close_only_off_closes_original_backend_and_native_scene() {
 
 #[test]
 fn recovery_wire_focus_audio_and_stale_stop_never_dispatch_or_offer_budget() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, app, mut runtime, state) = recovery_fixture();
     let before = state.lock().unwrap().paths.len();
     for (i, op) in ["focus", "audio"].into_iter().enumerate() {
@@ -2675,7 +2675,7 @@ fn recovery_wire_focus_audio_and_stale_stop_never_dispatch_or_offer_budget() {
 
 #[test]
 fn recovery_uncaptured_focus_cannot_borrow_stop_custody() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, _app, mut runtime, state) = recovery_fixture();
     let before = state.lock().unwrap().paths.len();
     let scene = runtime
@@ -2698,7 +2698,7 @@ fn recovery_uncaptured_focus_cannot_borrow_stop_custody() {
 
 #[test]
 fn recovery_pending_stop_ack_cannot_survive_changed_protected_origin() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = recovery_fixture();
     let hold = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
     state.lock().unwrap().accepted_budget_hold_control = Some(hold.clone());
@@ -2735,7 +2735,7 @@ fn recovery_pending_stop_ack_cannot_survive_changed_protected_origin() {
 
 #[test]
 fn recovery_capability_projection_is_closed_zero_without_current_qualification() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (driver, app, mut runtime, _) = setup();
     let (positive, _) = driver.capability_markers(&runtime, &app);
     assert!(positive["max_slots"].as_u64().unwrap() <= 4);
@@ -2800,7 +2800,7 @@ fn queue_stop_fixture(
 
 #[test]
 fn stop_ack_prediction_and_actual_commit_must_both_match_before_publication() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for corrupt_prediction in [false, true] {
         let (mut driver, mut app, mut runtime, state) = accepted_budget_setup();
         let original_client = driver.session.as_ref().unwrap().client.clone();
@@ -2850,7 +2850,7 @@ fn stop_ack_prediction_and_actual_commit_must_both_match_before_publication() {
             .all(|cleanup| Arc::ptr_eq(&cleanup.origin.client, &original_client)));
         assert_eq!(
             runtime.multiview.slot_status(ticket.slot()).unwrap()
-                == plx_data::ott::multiview::SlotStatus::Empty,
+                == ott_data::ott::multiview::SlotStatus::Empty,
             corrupt_prediction,
             "only the post-commit fault may have retired the local slot"
         );
@@ -2871,7 +2871,7 @@ fn stop_ack_prediction_and_actual_commit_must_both_match_before_publication() {
 
 #[test]
 fn stop_pending_scene_or_sibling_change_refuses_completion_without_new_budget() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change_sibling in [false, true] {
         let (mut driver, mut app, mut runtime, _) = accepted_budget_setup();
         let stopped = queue_stop_fixture(&mut driver, &mut runtime, &app, 1210);
@@ -2895,7 +2895,7 @@ fn stop_pending_scene_or_sibling_change_refuses_completion_without_new_budget() 
         assert!(driver.take_ready_output(&runtime).is_none());
         assert!(
             runtime.multiview.slot_status(stopped.slot()).unwrap()
-                != plx_data::ott::multiview::SlotStatus::Empty,
+                != ott_data::ott::multiview::SlotStatus::Empty,
             "changed pending context must not consume Stop completion"
         );
         accepted_budget_drain(&mut driver, &mut runtime, &mut app);
@@ -2904,7 +2904,7 @@ fn stop_pending_scene_or_sibling_change_refuses_completion_without_new_budget() 
 
 #[test]
 fn stop_rejected_ack_never_completes_and_duplicate_retired_ticket_never_sends_io() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut driver, mut app, mut runtime, state) = accepted_budget_setup();
     state.lock().unwrap().accepted_budget_reject_control = true;
     let ticket = queue_stop_fixture(&mut driver, &mut runtime, &app, 1220);
@@ -2916,7 +2916,7 @@ fn stop_rejected_ack_never_completes_and_duplicate_retired_ticket_never_sends_io
     assert!(driver.inputs[1].is_some());
     assert!(
         runtime.multiview.slot_status(ticket.slot()).unwrap()
-            != plx_data::ott::multiview::SlotStatus::Empty
+            != ott_data::ott::multiview::SlotStatus::Empty
     );
     assert!(driver.take_ready_output(&runtime).is_none());
     accepted_budget_drain(&mut driver, &mut runtime, &mut app);
@@ -2974,7 +2974,7 @@ fn review_nonclosed_off(op: &str, status: &mut service::StatusResponse) {
 }
 #[test]
 fn review_confirmed_recovery_retirement_allows_fresh_layout_but_unconfirmed_stays_fenced() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for confirmed in [false, true] {
         let (mut driver, mut app, mut runtime, state) = recovery_fixture();
         let old_scene = context(&runtime).scene;
@@ -3051,8 +3051,8 @@ impl super::super::multiview_connection::Launcher for ReviewLauncher {
         Some(Box::new(ReviewDone(done)))
     }
 }
-fn review_media() -> plx_media::ff::inspect::MediaInfo {
-    plx_media::ff::inspect::MediaInfo {
+fn review_media() -> ott_media::ff::inspect::MediaInfo {
+    ott_media::ff::inspect::MediaInfo {
         resolved_source: None,
         hls_playback: None,
         tracks: Default::default(),
@@ -3065,7 +3065,7 @@ fn review_media() -> plx_media::ff::inspect::MediaInfo {
         audio_channels: 2,
         audio_sample_rate: 48_000,
         audio_bit_depth: 16,
-        dovi: plx_data::metadata::Dovi::NONE,
+        dovi: ott_data::metadata::Dovi::NONE,
     }
 }
 struct ReviewInspector;
@@ -3073,12 +3073,12 @@ impl super::super::multiview_output::Inspector for ReviewInspector {
     fn inspect(
         &self,
         worker: &OffFrame,
-        source: &plx_media::ff::ExternalSource,
+        source: &ott_media::ff::ExternalSource,
         deadline: Deadline,
         cancelled: Arc<AtomicBool>,
-    ) -> Result<plx_media::ff::inspect::MediaInfo, &'static str> {
+    ) -> Result<ott_media::ff::inspect::MediaInfo, &'static str> {
         assert!(!cancelled.load(Ordering::Acquire) && !deadline.expired(worker));
-        assert!(matches!(source, plx_media::ff::ExternalSource::Hls(url)
+        assert!(matches!(source, ott_media::ff::ExternalSource::Hls(url)
             if url.starts_with("https://service.invalid/multiview/v1/media/") && !url.contains("fixture-bearer")));
         Ok(review_media())
     }
@@ -3091,14 +3091,14 @@ struct ReviewPictureRig {
 }
 impl Drop for ReviewPictureRig {
     fn drop(&mut self) {
-        plx_media::player::SHARED
+        ott_media::player::SHARED
             .duration_ns
             .store(0, Ordering::Release);
-        plx_media::player::stop_bufferfeed(
+        ott_media::player::stop_bufferfeed(
             &mut self.app.player.session,
             &mut self.app.adapters.player,
         );
-        plx_media::player::TX.reset();
+        ott_media::player::TX.reset();
         route::reset_player_control_for_test(&self.app.player.session);
         assert!(!self.app.adapters.player.release_has_queued_start());
         assert!(!self.app.adapters.player.is_live());
@@ -3155,7 +3155,7 @@ fn review_output_frame(rig: &mut ReviewPictureRig) {
 }
 #[test]
 fn review_confirmed_recovery_off_retires_only_owned_picture_and_allows_explicit_reprobe() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for foreign in [false, true] {
         let mut rig = review_admitted_picture();
         let owned = rig.driver.admitted_picture.clone().unwrap();
@@ -3204,7 +3204,7 @@ fn review_confirmed_recovery_off_retires_only_owned_picture_and_allows_explicit_
             route::request_external_source(
                 &mut rig.app.player.session,
                 &review_media(),
-                plx_media::ff::ExternalSource::Hls("https://successor.invalid/new.m3u8".into()),
+                ott_media::ff::ExternalSource::Hls("https://successor.invalid/new.m3u8".into()),
                 "Ordinary successor",
                 "",
                 crate::app::playback::start_caps(),

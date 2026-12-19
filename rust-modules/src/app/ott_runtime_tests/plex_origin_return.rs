@@ -1,7 +1,7 @@
 //! Existing Session commands and a synthetic app fixture. No credentials, disk
 //! durability or network success is manufactured by these navigation tests.
 use super::*;
-use plx_session::auth::owner::{LoginOrigin, ReplyTo};
+use ott_session::auth::owner::{LoginOrigin, ReplyTo};
 
 fn start(app: &mut App, explicit: bool) -> LoginOrigin {
     if explicit {
@@ -22,7 +22,7 @@ fn start(app: &mut App, explicit: bool) -> LoginOrigin {
 
 fn cancel(app: &mut App, origin: LoginOrigin, owner: InstanceId) {
     bridge::execute_session_command(&mut app.pages,
-        plx_session::auth::SessionCmd::CancelLoginFrom {
+        ott_session::auth::SessionCmd::CancelLoginFrom {
             origin, reply: ReplyTo { instance: owner.0, correlation: 701 },
         });
     settle_pages(app);
@@ -32,7 +32,7 @@ fn cancel(app: &mut App, origin: LoginOrigin, owner: InstanceId) {
 
 #[test]
 fn accepted_ott_login_cancel_returns_fresh_profiles_without_writing_or_playing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     for explicit in [false, true] {
         let mut app = Box::new(mounted());
@@ -59,7 +59,7 @@ fn accepted_ott_login_cancel_returns_fresh_profiles_without_writing_or_playing()
 
 #[test]
 fn accepted_cancel_with_changed_source_uses_current_view_without_old_focus_or_activation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
@@ -85,7 +85,7 @@ fn accepted_cancel_with_changed_source_uses_current_view_without_old_focus_or_ac
 
 #[test]
 fn cancel_from_replaced_login_does_not_override_the_new_foreground() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
@@ -101,13 +101,13 @@ fn cancel_from_replaced_login_does_not_override_the_new_foreground() {
 
 #[test]
 fn stale_cancel_after_retry_keeps_the_new_flow_on_the_same_login_screen() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
     let origin = start(app, false);
     let login = app.pages.top_page().unwrap();
-    bridge::execute_session_command(&mut app.pages, plx_session::auth::SessionCmd::StartLogin);
+    bridge::execute_session_command(&mut app.pages, ott_session::auth::SessionCmd::StartLogin);
     settle_pages(app);
     let epoch = app.bridge.auth_read().0.flow_epoch;
     cancel(app, origin, login);
@@ -119,7 +119,7 @@ fn stale_cancel_after_retry_keeps_the_new_flow_on_the_same_login_screen() {
 
 #[test]
 fn duplicate_cancels_in_one_drain_preserve_the_successful_return() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
@@ -127,7 +127,7 @@ fn duplicate_cancels_in_one_drain_preserve_the_successful_return() {
     let login = app.pages.top_page().unwrap();
     for correlation in [801, 802] {
         bridge::execute_session_command(&mut app.pages,
-            plx_session::auth::SessionCmd::CancelLoginFrom {
+            ott_session::auth::SessionCmd::CancelLoginFrom {
                 origin, reply: ReplyTo { instance: login.0, correlation },
             });
     }
@@ -146,7 +146,7 @@ fn duplicate_cancels_in_one_drain_preserve_the_successful_return() {
 
 #[test]
 fn cancel_at_first_login_mount_returns_once_without_waiting_for_extra_settle_frames() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
@@ -164,7 +164,7 @@ fn cancel_at_first_login_mount_returns_once_without_waiting_for_extra_settle_fra
     assert!(matches!(app.route(), AppArg::Login));
     let login = app.pages.top_page().unwrap();
     bridge::execute_session_command(&mut app.pages,
-        plx_session::auth::SessionCmd::CancelLoginFrom {
+        ott_session::auth::SessionCmd::CancelLoginFrom {
             origin, reply: ReplyTo { instance: login.0, correlation: 803 },
         });
     for _ in 0..24 {
@@ -179,7 +179,7 @@ fn cancel_at_first_login_mount_returns_once_without_waiting_for_extra_settle_fra
 
 #[test]
 fn replaced_start_owner_retires_only_its_accepted_flow_without_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
@@ -202,11 +202,11 @@ fn replaced_start_owner_retires_only_its_accepted_flow_without_navigation() {
 
 #[test]
 fn network_boundary_precedes_an_already_queued_cancel_for_a_ready_plaintext_session() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
-    let mut persisted = plx_plex::plex::session::Session {
+    let mut persisted = ott_plex::plex::session::Session {
         client_id: "origin-fixture-client".into(), account_token: "origin-fixture-account".into(),
         ..Default::default()
     };
@@ -215,24 +215,24 @@ fn network_boundary_precedes_an_already_queued_cancel_for_a_ready_plaintext_sess
     persisted.server.token = "origin-fixture-pms".into();
     persisted.user.uuid = "origin-fixture-user".into();
     persisted.user.token = "origin-fixture-pms".into();
-    let mut initial = plx_session::auth::SessionInit::captured(persisted);
-    initial.phase = plx_session::auth::Phase::Ready;
+    let mut initial = ott_session::auth::SessionInit::captured(persisted);
+    initial.phase = ott_session::auth::Phase::Ready;
     initial.active_profile = Some(initial.persisted.user.clone());
     app.bridge = bridge::Bridge::for_session_test(initial);
-    let server = plx_plex::plex::Origin::parse("http://192.168.0.10:32400").unwrap();
-    plx_plex::plex::grant::mint(plx_plex::plex::grant::scope(), "origin-fixture-machine", &server,
-        &plx_plex::plex::grant::eligible_evidence_for_test()).unwrap();
-    assert!(plx_plex::plex::grant::granted_now("origin-fixture-machine", &server));
+    let server = ott_plex::plex::Origin::parse("http://192.168.0.10:32400").unwrap();
+    ott_plex::plex::grant::mint(ott_plex::plex::grant::scope(), "origin-fixture-machine", &server,
+        &ott_plex::plex::grant::eligible_evidence_for_test()).unwrap();
+    assert!(ott_plex::plex::grant::granted_now("origin-fixture-machine", &server));
     let origin = start(app, true);
     let login = app.pages.top_page().unwrap();
     bridge::execute_session_command(&mut app.pages,
-        plx_session::auth::SessionCmd::CancelLoginFrom {
+        ott_session::auth::SessionCmd::CancelLoginFrom {
             origin, reply: ReplyTo { instance: login.0, correlation: 804 },
         });
     // The exact boundary called by real DID foreground, before the queued
     // cancellation or the later endpoint work is allowed to run.
     run::network_continuity_changed(app);
-    assert!(!plx_plex::plex::grant::granted_now("origin-fixture-machine", &server));
+    assert!(!ott_plex::plex::grant::granted_now("origin-fixture-machine", &server));
     assert!(app.bridge.auth_read().0.origin_cancel.is_none());
     settle_pages(app);
     assert!(!auth_return::poll(app));
@@ -244,14 +244,14 @@ fn network_boundary_precedes_an_already_queued_cancel_for_a_ready_plaintext_sess
 
 #[test]
 fn accepted_return_waits_for_its_modal_to_release_input_without_dismissing_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
     let origin = start(app, false);
     let login = app.pages.top_page().unwrap();
     bridge::execute_session_command(&mut app.pages,
-        plx_session::auth::SessionCmd::CancelLoginFrom {
+        ott_session::auth::SessionCmd::CancelLoginFrom {
             origin, reply: ReplyTo { instance: login.0, correlation: 805 },
         });
     settle_pages(app);
@@ -263,12 +263,12 @@ fn accepted_return_waits_for_its_modal_to_release_input_without_dismissing_it() 
     assert!(app.pages.surface_up(), "the return cannot dismiss a different input owner");
     assert_eq!(app.pages.top_page(), Some(login));
     let surface = app.pages.nav.modals.surfaces.last().expect("Settings modal is mounted").entry.id;
-    app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(surface));
+    app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(surface));
     let tick = next_tick(app);
     bridge::frame(&mut app.pages, &mut app.bridge, tick, Vec::new());
     assert_eq!(app.pages.nav.modals.surface(surface).unwrap().phase,
-        plx_ui::containers::modal::Phase::Closing);
-    assert_eq!(app.pages.nav.input_owner(), Some(plx_machine::machine::InputOwner::Entry(
+        ott_ui::containers::modal::Phase::Closing);
+    assert_eq!(app.pages.nav.input_owner(), Some(ott_machine::machine::InputOwner::Entry(
         app.pages.nav.top_page().unwrap().id)));
     assert_eq!(app.pages.top_page(), Some(login));
     // Settings is Opaque: input returns at Closing, but surface_up remains true
@@ -286,14 +286,14 @@ fn accepted_return_waits_for_its_modal_to_release_input_without_dismissing_it() 
 
 #[test]
 fn accepted_return_waits_while_suspended_and_cannot_survive_network_invalidation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
     let origin = start(app, false);
     let login = app.pages.top_page().unwrap();
     bridge::execute_session_command(&mut app.pages,
-        plx_session::auth::SessionCmd::CancelLoginFrom {
+        ott_session::auth::SessionCmd::CancelLoginFrom {
             origin, reply: ReplyTo { instance: login.0, correlation: 806 },
         });
     settle_pages(app);
@@ -312,14 +312,14 @@ fn accepted_return_waits_while_suspended_and_cannot_survive_network_invalidation
 
 #[test]
 fn accepted_return_waits_for_the_system_keyboard() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
     let origin = start(app, false);
     let login = app.pages.top_page().unwrap();
     bridge::execute_session_command(&mut app.pages,
-        plx_session::auth::SessionCmd::CancelLoginFrom {
+        ott_session::auth::SessionCmd::CancelLoginFrom {
             origin, reply: ReplyTo { instance: login.0, correlation: 807 },
         });
     settle_pages(app);
@@ -336,8 +336,8 @@ fn accepted_return_waits_for_the_system_keyboard() {
 #[test]
 fn controlled_replay_return_uses_logical_owner_not_physical_window_activity() {
     use crate::app::{bootstrap::{Initial, Preflight}, recorder::{Recplay, ReplayMode, state_fp}};
-    use plx_ui::rec::{Header, Recording};
-    let _serial = plx_base::testlock::serial();
+    use ott_ui::rec::{Header, Recording};
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
@@ -352,7 +352,7 @@ fn controlled_replay_return_uses_logical_owner_not_physical_window_activity() {
     }, &initial).unwrap();
     assert!(run::controlled_replay(app));
     let mut frame = run::Frame {
-        ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+        ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: 0, dt: 0.016, underlay_moving: false, player: false,
         present: false, deferred: false, rn: "login",
     };
@@ -375,7 +375,7 @@ fn controlled_replay_return_uses_logical_owner_not_physical_window_activity() {
 
 #[test]
 fn accepted_start_receipt_after_network_boundary_opens_nonreturnable_login() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let mut app = Box::new(mounted());
     let app = app.as_mut();

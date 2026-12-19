@@ -1,6 +1,6 @@
 //! Opt-in, bounded native-playback capture for the authenticated OTT remote.
 //!
-//! The wire projection is deliberately narrower than `plx_media::player::Diag`:
+//! The wire projection is deliberately narrower than `ott_media::player::Diag`:
 //! it contains counters and closed enums only, never a media identity, URL, path,
 //! title, duration, position, window id, or raw Starfish text.
 use super::*;
@@ -29,7 +29,7 @@ struct Session {
     ended_at: Option<u32>,
     duration_ms: u32,
     next_sample_at: u32,
-    playback: plx_media::route::PlaybackIdentity,
+    playback: ott_media::route::PlaybackIdentity,
     records: VecDeque<Record>,
     input: VecDeque<NativeKey>,
     dropped: u32,
@@ -42,12 +42,12 @@ impl Runtime {
     /// Only a bounded authenticated diagnostic capture may retain native input.
     /// Printable Unicode and text input are excluded, including numeric keys.
     pub(in crate::app) fn note_native_input(&mut self, state: u32, scancode: u32, sym: u32,
-        now: u32, source: plx_machine::machine::Source,
-        playback: Option<&plx_media::route::PlaybackIdentity>) {
+        now: u32, source: ott_machine::machine::Source,
+        playback: Option<&ott_media::route::PlaybackIdentity>) {
         // Some native keyboards omit sym. Exclude SDL text-producing
         // scancodes too, including letters/digits, punctuation and keypads.
         let printable_scan = matches!(scancode, 4..=39 | 44..=56 | 89..=100 | 133..=143 | 176..=221);
-        if source != plx_machine::machine::Source::Sdl || state & 0xff != 1 || printable_scan
+        if source != ott_machine::machine::Source::Sdl || state & 0xff != 1 || printable_scan
             || (sym != 0 && sym & (1 << 30) == 0) { return; }
         let Some(session) = self.native_playback_capture.capture.as_mut() else { return; };
         if session.state != State::Capturing || age(now, session.started_at) >= session.duration_ms
@@ -146,7 +146,7 @@ fn requested_duration_s(value: Option<&Value>) -> Option<u64> {
 pub(super) fn playback_owner(
     runtime: &Runtime,
     app: &App,
-) -> Option<plx_media::route::PlaybackIdentity> {
+) -> Option<ott_media::route::PlaybackIdentity> {
     if !app.adapters.player.is_live() {
         return None;
     }
@@ -155,11 +155,11 @@ pub(super) fn playback_owner(
         .as_ref()
         .filter(|playing| super::playing_matches(playing, app))?;
     let expected = playing.identity.as_ref()?;
-    let current = plx_media::route::playback_identity(&app.player.session)?;
+    let current = ott_media::route::playback_identity(&app.player.session)?;
     (expected == &current).then_some(current)
 }
 
-fn observation(d: &plx_media::player::Diag, session: &Session, now: u32) -> Record {
+fn observation(d: &ott_media::player::Diag, session: &Session, now: u32) -> Record {
     let skew = (d.fed_v > 0 && d.fed_a > 0 && d.fed_v_pts >= 0 && d.fed_a_pts >= 0)
         .then(|| d.fed_v_pts.saturating_sub(d.fed_a_pts) / 1_000_000)
         .map(|value| value.clamp(-600_000, 600_000) as i32);
@@ -233,7 +233,7 @@ fn push_record(session: &mut Session, record: Record) {
 }
 
 fn sample(session: &mut Session, app: &App, now: u32) {
-    let d = plx_media::player::diag(&app.player.session);
+    let d = ott_media::player::diag(&app.player.session);
     let record = observation(&d, session, now);
     push_record(session, record);
 }
@@ -241,7 +241,7 @@ fn sample(session: &mut Session, app: &App, now: u32) {
 /// Freeze the matching capture before failure cleanup or an automatic retry can
 /// replace its owner. A known native failure supplies the failed load state;
 /// it supplies no invented HTTP status or callback error.
-fn freeze_record(session: &mut Session, owner: &plx_media::route::PlaybackIdentity,
+fn freeze_record(session: &mut Session, owner: &ott_media::route::PlaybackIdentity,
     mut record: Record, now: u32) -> bool {
     if session.state != State::Capturing || &session.playback != owner
         || age(now, session.started_at) >= session.duration_ms { return false; }
@@ -255,11 +255,11 @@ fn freeze_record(session: &mut Session, owner: &plx_media::route::PlaybackIdenti
 pub(super) fn freeze_failure(runtime: &mut Runtime, app: &App, now: u32) {
     let Some(owner) = runtime.playing.as_ref().filter(|playing| super::playing_matches(playing, app))
         .and_then(|playing| playing.identity.as_ref()) else { return; };
-    if plx_media::route::playback_identity(&app.player.session).as_ref() != Some(owner) { return; }
+    if ott_media::route::playback_identity(&app.player.session).as_ref() != Some(owner) { return; }
     let Some(session) = runtime.native_playback_capture.capture.as_mut() else { return; };
     if session.state != State::Capturing || &session.playback != owner
         || age(now, session.started_at) >= session.duration_ms { return; }
-    let d = plx_media::player::diag(&app.player.session);
+    let d = ott_media::player::diag(&app.player.session);
     let record = observation(&d, session, now);
     if freeze_record(session, owner, record, now) { turn_capture_readout_on(false); }
 }
@@ -299,12 +299,12 @@ fn record_json(record: &Record) -> Value {
 }
 
 fn turn_capture_readout_on(on: bool) {
-    plx_media::player::NATIVE_CAPTURE_DIAG_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+    ott_media::player::NATIVE_CAPTURE_DIAG_ON.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 pub(super) fn tick(
     capture: &mut Capture,
-    active_playback: Option<plx_media::route::PlaybackIdentity>,
+    active_playback: Option<ott_media::route::PlaybackIdentity>,
     app: &App,
     now: u32,
 ) {
@@ -570,38 +570,38 @@ mod tests {
     #[test]
     #[cfg(feature = "hostsim")]
     fn native_input_probe_is_capture_owned_bounded_nonprinting_and_retained() {
-        let _lock = plx_base::testlock::serial();
-        let mut session = plx_media::route::PlaybackSession::default();
-        plx_media::route::reset_player_control_for_test(&session);
-        plx_media::route::install_plex_playback_for_test(&mut session,
-            plx_plex::plex::ServerId::from_raw(0), "input-fixture");
-        let playback = plx_media::route::playback_identity(&session).unwrap();
+        let _lock = ott_base::testlock::serial();
+        let mut session = ott_media::route::PlaybackSession::default();
+        ott_media::route::reset_player_control_for_test(&session);
+        ott_media::route::install_plex_playback_for_test(&mut session,
+            ott_plex::plex::ServerId::from_raw(0), "input-fixture");
+        let playback = ott_media::route::playback_identity(&session).unwrap();
         let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
         assert_eq!(runtime.native_input_probe(), "");
         runtime.native_playback_capture.capture = Some(Session { id:"fixture".into(), state:State::Capturing,
             started_at:1_000, ended_at:None, duration_ms:5_000, next_sample_at:1_000,
             playback:playback.clone(), records:VecDeque::new(), input:VecDeque::new(), dropped:0 });
         for sym in [b'p' as u32, b'1' as u32, 'Ж' as u32] {
-            runtime.note_native_input(1, 42, sym, 1_001, plx_machine::machine::Source::Sdl, Some(&playback));
+            runtime.note_native_input(1, 42, sym, 1_001, ott_machine::machine::Source::Sdl, Some(&playback));
         }
-        runtime.note_native_input(1, 480, 0, 1_001, plx_machine::machine::Source::RemoteFifo, Some(&playback));
+        runtime.note_native_input(1, 480, 0, 1_001, ott_machine::machine::Source::RemoteFifo, Some(&playback));
         for scancode in [4, 30, 44, 45, 89, 99, 100, 133, 135, 176, 221] {
-            runtime.note_native_input(1, scancode, 0, 1_001, plx_machine::machine::Source::Sdl, Some(&playback));
-            runtime.note_native_input(1, scancode, (1 << 30) | scancode, 1_001, plx_machine::machine::Source::Sdl, Some(&playback));
+            runtime.note_native_input(1, scancode, 0, 1_001, ott_machine::machine::Source::Sdl, Some(&playback));
+            runtime.note_native_input(1, scancode, (1 << 30) | scancode, 1_001, ott_machine::machine::Source::Sdl, Some(&playback));
         }
         assert_eq!(serde_json::from_str::<Value>(&runtime.native_input_probe()).unwrap()["events"], json!([]));
         for scancode in 480..500 {
-            runtime.note_native_input(1, scancode, 0, 1_010, plx_machine::machine::Source::Sdl, Some(&playback));
+            runtime.note_native_input(1, scancode, 0, 1_010, ott_machine::machine::Source::Sdl, Some(&playback));
         }
         let data: Value = serde_json::from_str(&runtime.native_input_probe()).unwrap();
         assert_eq!(data["events"].as_array().unwrap().len(), 16);
         assert_eq!(data["events"][0]["scancode"], 484);
         assert!(runtime.native_input_probe().len() <= 4096);
-        runtime.note_native_input(1, 999, 0, 6_000, plx_machine::machine::Source::Sdl, Some(&playback));
-        runtime.note_native_input(1, 998, 0, 1_100, plx_machine::machine::Source::Sdl, None);
+        runtime.note_native_input(1, 999, 0, 6_000, ott_machine::machine::Source::Sdl, Some(&playback));
+        runtime.note_native_input(1, 998, 0, 1_100, ott_machine::machine::Source::Sdl, None);
         assert_eq!(serde_json::from_str::<Value>(&runtime.native_input_probe()).unwrap()["events"], data["events"]);
         runtime.native_playback_capture.capture.as_mut().unwrap().state = State::SessionChanged;
-        runtime.note_native_input(1, 997, 0, 1_110, plx_machine::machine::Source::Sdl, Some(&playback));
+        runtime.note_native_input(1, 997, 0, 1_110, ott_machine::machine::Source::Sdl, Some(&playback));
         let completed: Value = serde_json::from_str(&runtime.native_input_probe()).unwrap();
         assert_eq!(completed["state"], "session_changed");
         assert_eq!(completed["events"], data["events"], "source change must preserve captured evidence without adding new input");
@@ -609,22 +609,22 @@ mod tests {
 
     #[cfg(feature = "hostsim")]
     fn capture_fixture() -> Session {
-        let mut playback = plx_media::route::PlaybackSession::default();
-        plx_media::route::reset_player_control_for_test(&playback);
-        plx_media::route::install_plex_playback_for_test(&mut playback,
-            plx_plex::plex::ServerId::from_raw(0), "capture-fixture");
+        let mut playback = ott_media::route::PlaybackSession::default();
+        ott_media::route::reset_player_control_for_test(&playback);
+        ott_media::route::install_plex_playback_for_test(&mut playback,
+            ott_plex::plex::ServerId::from_raw(0), "capture-fixture");
         Session { id:"fixture".into(), state:State::Capturing,
             started_at:1_000, ended_at:None, duration_ms:5_000, next_sample_at:1_000,
-            playback:plx_media::route::playback_identity(&playback).unwrap(),
+            playback:ott_media::route::playback_identity(&playback).unwrap(),
             records:VecDeque::new(), input:VecDeque::new(), dropped:0 }
     }
 
     #[test]
     #[cfg(feature = "hostsim")]
     fn capture_position_age_uses_native_clock_and_never_observer_warmup_zero() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let session = capture_fixture();
-        let mut d = plx_media::player::Diag { frames:5, seen_frame:true, frame_at:0,
+        let mut d = ott_media::player::Diag { frames:5, seen_frame:true, frame_at:0,
             position_callback_age_ms:Some(123), ..Default::default() };
         assert_eq!(observation(&d, &session, 50_000).frame_age_ms, Some(123));
         d.position_callback_age_ms = None;
@@ -637,9 +637,9 @@ mod tests {
     #[test]
     #[cfg(feature = "hostsim")]
     fn capture_error_number_and_age_use_published_presence_and_media_clock_age() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let session = capture_fixture();
-        let mut d = plx_media::player::Diag { cb_err:18, cb_err_at:999,
+        let mut d = ott_media::player::Diag { cb_err:18, cb_err_at:999,
             cb_err_num:601, cb_err_age_ms:Some(123), ..Default::default() };
         let record = observation(&d, &session, 5_000);
         assert_eq!(record.callback_error_code, Some(601));
@@ -656,11 +656,11 @@ mod tests {
     #[test]
     #[cfg(feature = "hostsim")]
     fn terminal_capture_freezes_exactly_one_bounded_record_before_owner_replacement() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let mut session = capture_fixture();
         let owner = session.playback.clone();
         for _ in 0..MAX_RECORDS { push_record(&mut session, Record::default()); }
-        let d = plx_media::player::Diag { fed_v:44, load_completed:true,
+        let d = ott_media::player::Diag { fed_v:44, load_completed:true,
             ..Default::default() };
         let final_record = observation(&d, &session, 1_234);
         assert!(freeze_record(&mut session, &owner, final_record, 1_234));
@@ -680,7 +680,7 @@ mod tests {
     #[test]
     #[cfg(feature = "hostsim")]
     fn terminal_capture_refuses_other_owner_expired_or_stopped_capture() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let mut session = capture_fixture();
         let other = capture_fixture().playback;
         assert!(!freeze_record(&mut session, &other, Record::default(), 1_200));

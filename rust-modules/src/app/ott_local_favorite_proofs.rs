@@ -4,7 +4,7 @@ use super::{BindingError, SelectionBindings, SelectionOwner};
 use crate::app::ott_local_session::{BoundSource, SourceKind};
 use crate::app::ott_local_sources::{FolderDescriptor, RememberedFolders};
 use crate::app::{ott_local_root::LocalSource, ott_usb::VerifiedRelocation};
-use plx_data::ott::{favorites::{Document, Favorite, Locator, ENTRY_COUNT, DOCUMENT_BYTES},
+use ott_data::ott::{favorites::{Document, Favorite, Locator, ENTRY_COUNT, DOCUMENT_BYTES},
     favorites_wire::hash, CatalogEntry, ProviderKind, ProviderProfile, ProviderProfiles};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -330,7 +330,7 @@ impl LocalFavoriteProofs {
         let captured = match channel {
             Some(proof) => proof.favorite(bindings, owner, entry)?,
             None => {
-                if matches!(owner, SelectionOwner::Profile(profile) if profile.kind == plx_data::ott::ProviderKind::M3u) {
+                if matches!(owner, SelectionOwner::Profile(profile) if profile.kind == ott_data::ott::ProviderKind::M3u) {
                     return Err(BindingError::SourceUnavailable);
                 }
                 super::capture_bound(bindings, owner, entry)?

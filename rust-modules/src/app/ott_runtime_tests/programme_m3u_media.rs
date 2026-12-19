@@ -1,6 +1,6 @@
 //! Private media-link editor with real screen submission and injected Saved outcomes.
 use super::*;
-use plx_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
+use ott_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
 use crate::app::ott_m3u_attachment::Registry;
 const LINK: &str = "portal::[key:fixture-private]https://portal.fixture.invalid/api/";
 const NEXT: &str = "portal::[key:next-private]https://next.fixture.invalid/api/";
@@ -23,8 +23,8 @@ fn mounted(mode: u8) -> App {
     runtime.observe_m3u_attachments();
     runtime.catalog_done.store(false, Ordering::Release);
     runtime.resolver_busy = true;
-    app.bridge.apply_ui_mode(if mode == 0 { plx_machine::machine::UiMode::Classic }
-        else { plx_machine::machine::UiMode::Modern });
+    app.bridge.apply_ui_mode(if mode == 0 { ott_machine::machine::UiMode::Classic }
+        else { ott_machine::machine::UiMode::Modern });
     bridge::show_page(&mut app.pages, AppArg::Ott);
     settle_pages(&mut app);
     runtime_tick(&mut app);
@@ -116,7 +116,7 @@ fn publish_image(app: &mut App, image: Saved) {
 
 #[test]
 fn media_link_selector_and_cancel_preserve_parent_selection_and_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [0, 1] {
         let mut app = mounted(mode);
@@ -144,7 +144,7 @@ fn media_link_selector_and_cancel_preserve_parent_selection_and_playback() {
 
 #[test]
 fn media_link_failed_save_retains_draft_and_retry_commits_only_captured_parent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(1);
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -176,7 +176,7 @@ fn media_link_failed_save_retains_draft_and_retry_commits_only_captured_parent()
 
 #[test]
 fn media_link_stale_rows_and_attachment_aba_cannot_replace_another_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mutation in ["parent", "attachment-aba", "navigation", "target"] {
         let mut app = mounted(1);
@@ -211,7 +211,7 @@ fn media_link_stale_rows_and_attachment_aba_cannot_replace_another_editor() {
 
 #[test]
 fn media_link_clear_rules_identity_and_utf8_bound_use_existing_candidate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(1);
     let attached = app.ott.as_ref().unwrap().attachment_candidate(&parent("tv-b"), LINK, Some("stable-id")).unwrap();
@@ -249,7 +249,7 @@ fn media_link_clear_rules_identity_and_utf8_bound_use_existing_candidate() {
 
 #[test]
 fn media_link_retired_ack_does_not_reopen_or_replace_a_new_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(1);
     let first = open(&mut app);
@@ -267,7 +267,7 @@ fn media_link_retired_ack_does_not_reopen_or_replace_a_new_editor() {
 
 #[test]
 fn media_link_own_persisted_receipt_only_rebases_a_retained_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(1);
     let session = open(&mut app);
@@ -287,7 +287,7 @@ fn media_link_own_persisted_receipt_only_rebases_a_retained_editor() {
 
 #[test]
 fn media_link_policy_and_uncertain_state_refuse_before_private_editor_replacement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for guard in ["soft", "strict", "parental", "uncertain"] {
         let mut app = mounted(1);

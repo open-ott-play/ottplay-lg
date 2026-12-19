@@ -9,10 +9,10 @@
 //! `app.rs` RAISES the HUD once when a segment begins and parks focus here, so a bare OK still
 //! skips in one press instead of three.
 #![allow(dead_code)]
-use plx_data::metadata::{self, MarkerKind};
-use plx_ui::theme;
-use plx_ui::widgets::{Button, ControlGround};
-use plx_ui::{Env, Painter, Rect, View};
+use ott_data::metadata::{self, MarkerKind};
+use ott_ui::theme;
+use ott_ui::widgets::{Button, ControlGround};
+use ott_ui::{Env, Painter, Rect, View};
 use std::ffi::CString;
 
 /// What pressing the button does. The distinction is the `final` flag on a credits marker: an
@@ -43,8 +43,8 @@ impl Prompt {
     /// The button's copy — presentation, derived from the kind at the point of drawing.
     pub fn label(&self) -> &'static str {
         match self.kind {
-            MarkerKind::Intro => plx_platform::i18n::msg::widgets_skip_intro(),
-            MarkerKind::Credits => plx_platform::i18n::msg::widgets_skip_credits(),
+            MarkerKind::Intro => ott_platform::i18n::msg::widgets_skip_intro(),
+            MarkerKind::Credits => ott_platform::i18n::msg::widgets_skip_credits(),
         }
     }
 }
@@ -75,12 +75,12 @@ pub fn prompt_for(m: metadata::Marker) -> Prompt {
 /// `row` is the player instance's own [`crate::player_hud::motion::HudMotion`] (restructure phase
 /// 9): it carries both the label-width memo this measurement is cached in and the control row's
 /// focus springs. It was a module `static mut` on the other side of `ctrl_slot` until then.
-pub fn rect(row: &mut crate::player_hud::motion::HudMotion, pr: Prompt, measure: &dyn plx_machine::machine::Measure) -> Rect {
+pub fn rect(row: &mut crate::player_hud::motion::HudMotion, pr: Prompt, measure: &dyn ott_machine::machine::Measure) -> Rect {
     crate::player_hud::classic::ctrl_slot(row, pr.label(), measure)
 }
 
 /// Draw the button in the control row. Called by `player_hud` INSTEAD of the two discs.
-pub fn draw(row: &mut crate::player_hud::motion::HudMotion, p: Painter, pr: Prompt, focused: bool, measure: &dyn plx_machine::machine::Measure) {
+pub fn draw(row: &mut crate::player_hud::motion::HudMotion, p: Painter, pr: Prompt, focused: bool, measure: &dyn ott_machine::machine::Measure) {
     let Ok(label) = CString::new(pr.label()) else {
         return;
     };

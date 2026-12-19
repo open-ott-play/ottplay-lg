@@ -92,7 +92,7 @@ impl Drop for Hubs {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -107,7 +107,7 @@ fn head_title_at_20(hub: u32, i: usize) -> String {
 
 /// A `/related` response: one hub per `(id, preview length, listing total, more)`, previews being
 /// the first items of the listing, plus any extra hub JSON.
-fn related_response(hubs: &[(u32, usize, usize, bool)], extra: &str) -> plx_plex::plex::MediaContainer {
+fn related_response(hubs: &[(u32, usize, usize, bool)], extra: &str) -> ott_plex::plex::MediaContainer {
     let hubs: Vec<String> = hubs.iter().map(|&(id, preview, total, more)| {
         let items: Vec<String> = (0..preview)
             .map(|i| format!(r#"{{"ratingKey":"{id}-{i}","type":"movie","title":"T{id}-{i}","thumb":"/t/{id}/{i}"}}"#))
@@ -120,11 +120,11 @@ fn related_response(hubs: &[(u32, usize, usize, bool)], extra: &str) -> plx_plex
     serde_json::from_str(&format!(r#"{{"size":{},"Hub":[{}]}}"#, hubs.len(), hubs.join(","))).unwrap()
 }
 
-fn open(server: &Hubs, mc: &plx_plex::plex::MediaContainer) {
-    assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("related-tail", "127.0.0.1", server.port, "token", "related-tail-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+fn open(server: &Hubs, mc: &ott_plex::plex::MediaContainer) {
+    assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("related-tail", "127.0.0.1", server.port, "token", "related-tail-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
     let rows = related_rows(mc, sid, "page");
     test_state().current = Some(Detail {
         sid,
@@ -165,7 +165,7 @@ fn window() -> Vec<(usize, String)> {
 /// walk back shows the same item at the same position.
 #[test]
 fn two_hubs_are_chained_walked_to_the_end_and_back_within_the_window() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 312), (2, 106)], plain);
     let mc = related_response(&[(1, 12, 312, true), (2, 6, 106, true)], "");
     open(&server, &mc);
@@ -204,7 +204,7 @@ fn two_hubs_are_chained_walked_to_the_end_and_back_within_the_window() {
 /// A tail item the head already shows is skipped, not shown twice.
 #[test]
 fn a_key_the_head_shows_is_not_shown_again() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 60)], head_title_at_20);
     let mc = related_response(&[(1, 12, 60, true)], "");
     open(&server, &mc);
@@ -227,7 +227,7 @@ fn an_unadmitted_hub_keeps_its_preview_and_is_counted() {
         r#"{{"hubIdentifier":"odd","title":"Odd","type":"movie","key":"/library/metadata/9/extras","more":true,"size":1,"totalSize":50,"Metadata":[{items}]}}"#
     );
     let mc = related_response(&[(1, 3, 40, true)], &extra);
-    let rows = related_rows(&mc, plx_plex::plex::ServerId::UNSET, "page");
+    let rows = related_rows(&mc, ott_plex::plex::ServerId::UNSET, "page");
     assert_eq!(rows.related.len(), 4, "both previews stay");
     assert_eq!(rows.tail.unadmitted, 1);
     assert_eq!(rows.tail.hubs.len(), 1, "the admitted hub has its tail");
@@ -238,7 +238,7 @@ fn an_unadmitted_hub_keeps_its_preview_and_is_counted() {
 #[test]
 fn a_row_with_no_tail_is_the_plain_encoding() {
     let mc = related_response(&[(1, 5, 5, false)], "");
-    let rows = related_rows(&mc, plx_plex::plex::ServerId::UNSET, "page");
+    let rows = related_rows(&mc, ott_plex::plex::ServerId::UNSET, "page");
     assert!(rows.tail.hubs.is_empty() && !rows.tail.more);
     let d = Detail { related: rows.related, related_tail: rows.tail, ..Default::default() };
     let json = serde_json::to_value(&d).unwrap();
@@ -330,7 +330,7 @@ fn walk_live_listing(initial: usize, hook: impl Fn(usize, &mut Vec<String>) + Se
 /// just past the head's twelve previews: the head is the page's own snapshot, never re-read.)
 #[test]
 fn an_item_inserted_before_the_window_mid_walk_is_reached_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let shown = walk_live_listing(80, |read, listing| {
         if read == 3 { for i in 0..40 { listing.insert(12 + i % 5, format!("n-{i}")); } }
     });
@@ -344,7 +344,7 @@ fn an_item_inserted_before_the_window_mid_walk_is_reached_once() {
 /// Thirty titles the walk has already shown leave the listing: what lies ahead is still reached.
 #[test]
 fn an_item_removed_mid_walk_does_not_stop_the_walk() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let shown = walk_live_listing(90, |read, listing| {
         if read == 3 { listing.drain(14..44); }
     });
@@ -357,7 +357,7 @@ fn an_item_removed_mid_walk_does_not_stop_the_walk() {
 /// item is still shown exactly once and the walk ends.
 #[test]
 fn a_hub_that_reshuffles_on_every_read_is_walked_to_the_end() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let shown = walk_live_listing(70, |_, listing| listing.rotate_left(7));
     let mut got = shown.clone();
     got.sort();
@@ -372,7 +372,7 @@ fn a_hub_that_reshuffles_on_every_read_is_walked_to_the_end() {
 /// window it has since slid; and when every landing meets one, the row still reaches its end.
 #[test]
 fn an_ask_computed_from_a_window_the_row_has_since_slid_is_refused() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 112)], plain);
     let mc = related_response(&[(1, 12, 112, true)], "");
     open(&server, &mc);
@@ -404,7 +404,7 @@ fn wait_for_related_read() {
 /// is asked again only once it has finished: no second read goes out beside it.
 #[test]
 fn a_withdrawn_read_never_installs_its_window() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 112)], plain);
     let mc = related_response(&[(1, 12, 112, true)], "");
     open(&server, &mc);
@@ -430,7 +430,7 @@ fn a_withdrawn_read_never_installs_its_window() {
 /// out. One read answers both, and its window installs.
 #[test]
 fn an_ask_for_the_window_a_withdrawn_read_is_reading_adopts_that_read() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 112)], plain);
     let mc = related_response(&[(1, 12, 112, true)], "");
     open(&server, &mc);
@@ -452,7 +452,7 @@ fn an_ask_for_the_window_a_withdrawn_read_is_reading_adopts_that_read() {
 /// it must not read the same page a second time.
 #[test]
 fn an_edge_asked_while_a_landing_waits_to_install_reads_nothing_twice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 112)], plain);
     let mc = related_response(&[(1, 12, 112, true)], "");
     open(&server, &mc);
@@ -476,7 +476,7 @@ fn an_edge_asked_while_a_landing_waits_to_install_reads_nothing_twice() {
 /// place it was; a read that finds other hubs, or another item, keeps nothing of it.
 #[test]
 fn a_reread_of_the_same_item_keeps_the_window_the_row_had_slid_to() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 312)], plain);
     let mc = related_response(&[(1, 12, 312, true)], "");
     open(&server, &mc);
@@ -511,7 +511,7 @@ fn a_reread_of_the_same_item_keeps_the_window_the_row_had_slid_to() {
 /// Another item's page starts at its own head, whatever window the last one stood at.
 #[test]
 fn a_read_of_another_item_drops_the_window() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 312)], plain);
     let mc = related_response(&[(1, 12, 312, true)], "");
     open(&server, &mc);
@@ -530,7 +530,7 @@ fn a_read_of_another_item_drops_the_window() {
 /// read it was out on had been withdrawn is taken once that read has finished.
 #[test]
 fn a_repeated_related_ask_starts_one_read_and_one_refused_during_a_withdrawn_read_is_taken_after_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 312)], plain);
     let mc = related_response(&[(1, 12, 312, true)], "");
     open(&server, &mc);
@@ -571,7 +571,7 @@ fn a_repeated_related_ask_starts_one_read_and_one_refused_during_a_withdrawn_rea
 /// already standing still reports a change (which bumps the store), and a failed read reports none.
 #[test]
 fn every_installed_related_landing_reports_a_change_even_when_the_window_is_the_same() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 112)], plain);
     let mc = related_response(&[(1, 12, 112, true)], "");
     open(&server, &mc);
@@ -590,7 +590,7 @@ fn every_installed_related_landing_reports_a_change_even_when_the_window_is_the_
 /// the row can slide on from there in both directions.
 #[test]
 fn a_seek_opens_the_window_at_a_tail_position_and_the_row_slides_on_from_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 312)], plain);
     let mc = related_response(&[(1, 12, 312, true)], "");
     open(&server, &mc);
@@ -634,7 +634,7 @@ fn a_spot_names_a_tail_card_by_its_position_and_a_head_card_by_its_index() {
 /// collection shelf, so the Related head is what is left (one card here) while the hub still has
 /// more behind its preview. The screen's Related row is then shorter than the screen and goes on:
 /// it paints pending cells in view and must ask for the tail without waiting for focus
-/// (`plx_ui::cards::Shelf::page_ask`; `screens::detail::tests`,
+/// (`ott_ui::cards::Shelf::page_ask`; `screens::detail::tests`,
 /// `an_unfocused_related_row_that_paints_pending_cells_asks_for_the_tail`).
 #[test]
 fn a_collection_that_fills_the_preview_leaves_a_one_card_head_that_goes_on() {
@@ -645,7 +645,7 @@ fn a_collection_that_fills_the_preview_leaves_a_one_card_head_that_goes_on() {
         r#"{{"hubIdentifier":"collection.related.1.1","title":"Saga","key":"/library/sections/1/all?type=1&tagId=812","Metadata":[{}]}}"#,
         members.join(","),
     );
-    let rows = related_rows(&related_response(&[(1, 8, 40, true)], &collection), plx_plex::plex::ServerId::UNSET, "page");
+    let rows = related_rows(&related_response(&[(1, 8, 40, true)], &collection), ott_plex::plex::ServerId::UNSET, "page");
     assert_eq!(rows.collection.map(|c| c.members.len()), Some(7));
     let head: Vec<&str> = rows.related.iter().map(|m| m.rk.as_str()).collect();
     assert_eq!(head, ["1-7"], "the members are not also Related tiles");
@@ -658,7 +658,7 @@ fn a_collection_that_fills_the_preview_leaves_a_one_card_head_that_goes_on() {
 #[test]
 fn a_related_window_replays_only_the_edits_published_after_its_own_request() {
     use crate::viewstate::{ViewAt, ViewEdit};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(vec![(1, 112)], plain);
     let mc = related_response(&[(1, 12, 112, true)], "");
     open(&server, &mc);

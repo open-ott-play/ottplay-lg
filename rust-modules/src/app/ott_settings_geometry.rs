@@ -1,8 +1,8 @@
 //! Typed aliases for the existing native external-source subtitle preferences.
 //! Plex retains its own profile geometry; no new settings store is introduced.
 use super::super::super::subtitle_settings::Edit;
-use plx_media::route::NativeSubtitlePreferences;
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
+use ott_media::route::NativeSubtitlePreferences;
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
 use serde_json::{json, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

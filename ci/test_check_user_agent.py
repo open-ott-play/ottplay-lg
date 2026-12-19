@@ -27,7 +27,7 @@ CLEAN = {
     'rust-modules/plex/src/plex/identity.rs': '/// The HTTP `User-Agent` for libcurl.\n'
                                               'pub fn user_agent() -> String { format!("PlxNative/{}", V) }\n',
     REFUSES: 'pub const RESERVED: [&str; 2] = ["host", "user-agent"];\n',
-    OTHER: 'fn open() { plx_net::net::apply_user_agent(easy); }\n',
+    OTHER: 'fn open() { ott_net::net::apply_user_agent(easy); }\n',
     'src/starfish.c': '/* sets the User-Agent: nothing here */ int x(void) { return 0; }\n',
 }
 
@@ -119,7 +119,7 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(len(gone), 1, gone)
 
 
-HANDLE = 'let h = plx_net::net::curl_easy_init();\n'
+HANDLE = 'let h = ott_net::net::curl_easy_init();\n'
 REQUEST = 'let r = format!("{method} {path} HTTP/1.1\\r\\nHost: {h}\\r\\n{ua}\\r\\n");\n'
 
 
@@ -135,7 +135,7 @@ class ForgottenUserAgent(unittest.TestCase):
         self.assertIn('apply_user_agent', problems[0])
 
     def test_an_easy_handle_that_applies_it_passes(self):
-        source = 'fn open() { ' + HANDLE + ' plx_net::net::apply_user_agent(h); }\n'
+        source = 'fn open() { ' + HANDLE + ' ott_net::net::apply_user_agent(h); }\n'
         self.assertEqual(with_file(OTHER, source).problems(), [])
 
     def test_every_handle_needs_its_own_apply(self):
@@ -154,7 +154,7 @@ class ForgottenUserAgent(unittest.TestCase):
 
     def test_a_declaration_a_path_a_comment_and_test_code_are_not_a_handle(self):
         for source in ('fn curl_easy_init() -> *mut CURL;',
-                       'fn f() { let present = !plx_net::net::curl::curl_easy_init; }',
+                       'fn f() { let present = !ott_net::net::curl::curl_easy_init; }',
                        '// curl_easy_init() is called by the other file\nfn f() {}',
                        '#[cfg(test)]\nmod tests { fn t() { ' + HANDLE + ' } }',
                        'fn f() { log("curl_easy_init() failed"); }'):

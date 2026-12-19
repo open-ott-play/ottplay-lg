@@ -10,7 +10,7 @@
 use super::adapter::PlayerAdapter;
 use super::engine::Engine;
 use super::shared::Stage;
-use plx_base::task::MainThread;
+use ott_base::task::MainThread;
 
 /// The viewer's chosen level and mute, independently of temporary playback holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -334,9 +334,9 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn host_sink_receives_silence_then_the_latest_target_without_a_getter() {
-        use plx_platform::tv::sink::VideoSink;
+        use ott_platform::tv::sink::VideoSink;
 
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         super::super::ffi_host::reset_volume_probe_for_test();
         let mt = unsafe { MainThread::assume() };
         let sink = super::super::ffi_host::HostSink;

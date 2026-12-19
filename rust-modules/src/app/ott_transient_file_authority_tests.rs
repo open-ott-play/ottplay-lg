@@ -27,7 +27,7 @@ fn setup_file() -> (fixture::TempDir, Box<App>, BoundSource) {
 
 #[test]
 fn single_file_parental_authority_has_no_directory_or_sibling_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, app, source) = setup_file();
     let runtime = app.ott.as_ref().unwrap();
     let Authority::Local(read) = capture(runtime).0 else {
@@ -52,7 +52,7 @@ fn single_file_parental_authority_has_no_directory_or_sibling_grant() {
 
 #[test]
 fn single_file_inventory_refresh_keeps_parental_authority_but_reopen_does_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let runtime = app.ott.as_mut().unwrap();
     let first = capture(runtime);
@@ -78,7 +78,7 @@ fn single_file_inventory_refresh_keeps_parental_authority_but_reopen_does_not() 
 
 #[test]
 fn single_file_loss_cannot_fall_back_to_a_parent_directory_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let runtime = app.ott.as_mut().unwrap();
     let first = capture(runtime);
@@ -102,7 +102,7 @@ fn single_file_loss_cannot_fall_back_to_a_parent_directory_authority() {
 
 #[test]
 fn single_file_lifecycle_requires_ready_inventory_and_the_same_live_capability() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let runtime = app.ott.as_mut().unwrap();
     let profile = source_profile(&source).unwrap();
@@ -121,7 +121,7 @@ fn single_file_lifecycle_requires_ready_inventory_and_the_same_live_capability()
 
 #[test]
 fn single_file_resume_rebinds_receipt_only_after_unchanged_grant_revalidation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let runtime = app.ott.as_mut().unwrap();
     let selection = runtime.bind_local_selection(&source).unwrap();
@@ -163,7 +163,7 @@ fn single_file_resume_rebinds_receipt_only_after_unchanged_grant_revalidation() 
 
 #[test]
 fn withdrawn_single_file_cannot_resume_or_supply_a_parental_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let runtime = app.ott.as_mut().unwrap();
     let selection = runtime.bind_local_selection(&source).unwrap();
@@ -188,7 +188,7 @@ fn withdrawn_single_file_cannot_resume_or_supply_a_parental_authority() {
 
 #[test]
 fn reopened_single_file_cannot_rebind_or_resume_the_previous_session_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let runtime = app.ott.as_mut().unwrap();
     let selection = runtime.bind_local_selection(&source).unwrap();
@@ -220,7 +220,7 @@ fn reopened_single_file_cannot_rebind_or_resume_the_previous_session_grant() {
 
 #[test]
 fn pending_single_file_without_a_retained_witness_cannot_resume() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let runtime = app.ott.as_mut().unwrap();
     let selection = runtime.bind_local_selection(&source).unwrap();
@@ -250,9 +250,9 @@ fn pending_single_file_without_a_retained_witness_cannot_resume() {
 struct FileRouteReset;
 impl Drop for FileRouteReset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -262,7 +262,7 @@ fn install_file_favorite(app: &mut App, source: &BoundSource) -> PlaybackRequest
     let selection = runtime.bind_local_selection(source).unwrap();
     let read = runtime.capture_local_source(&selection).unwrap();
     let media =
-        plx_media::ff::ExternalSource::HeldLocal(read.source.single_file("clip.mp4").unwrap());
+        ott_media::ff::ExternalSource::HeldLocal(read.source.single_file("clip.mp4").unwrap());
     let mut entry = runtime.catalog.entries[0].clone();
     entry.media = MediaLocator::Local {
         relative_path: "clip.mp4".into(),
@@ -274,8 +274,8 @@ fn install_file_favorite(app: &mut App, source: &BoundSource) -> PlaybackRequest
         &mut app.refresh_hubs,
         &mut app.pages,
     );
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    let info = plx_media::ff::inspect::MediaInfo {
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    let info = ott_media::ff::inspect::MediaInfo {
         tracks: Default::default(),
         resolved_source: None,
         hls_playback: None,
@@ -291,19 +291,19 @@ fn install_file_favorite(app: &mut App, source: &BoundSource) -> PlaybackRequest
         dovi: Default::default(),
     };
     let id = "favorite:retained-file";
-    plx_media::route::request_external_source(
+    ott_media::route::request_external_source(
         &mut app.player.session,
         &info,
         media.clone(),
         id,
         "File favorite",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     assert!(identity.is_some());
     assert_eq!(
-        plx_media::route::external_source(&app.player.session),
+        ott_media::route::external_source(&app.player.session),
         Some(media.clone())
     );
     let mut request = PlaybackRequest::ordinary(id, 12_000);
@@ -329,7 +329,7 @@ fn install_file_favorite(app: &mut App, source: &BoundSource) -> PlaybackRequest
 
 #[test]
 fn installed_single_file_favorite_requires_its_original_held_media_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = FileRouteReset;
     let (_guard, mut app, source) = setup_file();
     let request = install_file_favorite(&mut app, &source);

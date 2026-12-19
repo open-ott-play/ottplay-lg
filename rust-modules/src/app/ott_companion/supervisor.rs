@@ -4,8 +4,8 @@ use super::{
     client::Client,
     protocol::{Endpoint, Error, Reply, Request, Session},
 };
-use plx_base::task::time::{Budget, Deadline};
-use plx_base::task::OffFrame;
+use ott_base::task::time::{Budget, Deadline};
+use ott_base::task::OffFrame;
 use serde::{Deserialize, Serialize};
 #[cfg(target_os = "linux")]
 use std::os::unix::process::CommandExt;
@@ -206,7 +206,7 @@ impl Supervisor {
         let (tx, work) = mpsc::sync_channel(REQUEST_CAPACITY);
         let (results, rx) = mpsc::sync_channel(REQUEST_CAPACITY);
         let state = shared.clone();
-        let worker = plx_base::task::spawn_off_frame_keeping("ott-companion", move |off| {
+        let worker = ott_base::task::spawn_off_frame_keeping("ott-companion", move |off| {
             run(off, app_dir, data_root, state, work, results)
         });
         if worker.is_none() {
@@ -370,7 +370,7 @@ impl Drop for Supervisor {
 }
 fn update(shared: &Shared, f: impl FnOnce(&mut Snapshot)) {
     f(&mut lock(&shared.snapshot));
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 fn unavailable(shared: &Shared, code: &'static str) {
     *lock(&shared.endpoint) = None;
@@ -553,7 +553,7 @@ fn run(
         {
             break;
         }
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     *lock(&shared.endpoint) = None;
     drop(process);

@@ -422,7 +422,10 @@ reproduce rather than a rule to obey by quitting.
   one (the original Classic menu's `archive.records` binding; an ordinary channel keeps it inert).
   Catalogue screens also use **RED** for guide/description and **YELLOW** for the
   available actions (or favorite removal in Classic Favorites). These shortcuts do not run over
-  an open editor, description reader or Browse menu (`screens/ott/remote.rs`). This does not add
+  an open editor, description reader or Browse menu (`screens/ott/remote.rs`). In the player's
+  screen menu (LEFT) the number buttons `1`/`3`/`7`/`9`/`0` and `BLUE`/`RED`/`GREEN` select and
+  perform the row they name, and the rows show those keys (2026-12-17,
+  `contracts/classic-screen-menu-v1.json`). This does not add
   `blue` to the OTT CLI input protocol: its navigation input remains Up, Down, Left, Right, OK
   and Back. The separate `crate::lab` log trigger is lab-build configuration —
   `docs/lab-diagnostics.md` §7 — rather than a general-purpose OTT command.

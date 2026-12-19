@@ -46,9 +46,9 @@ pub(super) struct State {
 /// preference writer. This does not transfer the draft's save authority.
 struct LanguageHandoff {
     address: draft::Address,
-    host: plx_machine::machine::EntryId,
-    page: plx_machine::machine::EntryId,
-    surface: Option<plx_machine::machine::EntryId>,
+    host: ott_machine::machine::EntryId,
+    page: ott_machine::machine::EntryId,
+    surface: Option<ott_machine::machine::EntryId>,
 }
 
 fn error(error: draft::Error) -> &'static str {
@@ -168,7 +168,7 @@ fn draft_rows(runtime: &Runtime, group: Group) -> Vec<OttRow> {
     } else if matches!(group, Group::Menu) {
         let saved = menu_saved(runtime);
         let visibility = menu_visibility::Stored::read(&saved).ok().map(|stored| stored.visibility());
-        let mut rows: Vec<_> = plx_appkit::menu_visibility::Item::ALL.into_iter().map(|item| {
+        let mut rows: Vec<_> = ott_appkit::menu_visibility::Item::ALL.into_iter().map(|item| {
             action_row(runtime, &format!("menu:{}", item.id()), item.title(),
                 if visibility.is_some_and(|value| value.visible(item)) { "Visible" } else { "Hidden" }.into())
         }).collect();
@@ -189,8 +189,8 @@ fn draft_rows(runtime: &Runtime, group: Group) -> Vec<OttRow> {
         }).collect()
     };
     if group == Group::Interface && state.picker.is_none() {
-        rows.insert(0, action_row(runtime, "language", plx_platform::i18n::msg::settings_language_title(),
-            plx_platform::i18n::saved_preference().native_name().into()));
+        rows.insert(0, action_row(runtime, "language", ott_platform::i18n::msg::settings_language_title(),
+            ott_platform::i18n::saved_preference().native_name().into()));
     }
     for row in &mut rows { row.enabled &= enabled; }
     if state.picker.is_none() {
@@ -349,7 +349,7 @@ fn merge(runtime: &Runtime, address: draft::Address) -> Result<Option<Saved>, &'
             saved.settings.insert(key.into(), change.value);
             menu_visibility::Stored::read(&saved)?;
         } else {
-            let candidate = if key == plx_ui::palette::KEY {
+            let candidate = if key == ott_ui::palette::KEY {
                 runtime.ui_color_candidate(change.value.as_str().ok_or(STALE)?, address.id)?
             } else if let Some(field) = subtitle_settings::selection::Field::find(key) {
                 field.candidate(&runtime.saved, &change.value)?
@@ -381,7 +381,7 @@ fn save_with(runtime: &mut Runtime,
 }
 
 fn stage_menu(runtime: &mut Runtime, command: &str, address: draft::Address) -> Result<(), &'static str> {
-    use plx_appkit::menu_visibility::{Change, Item};
+    use ott_appkit::menu_visibility::{Change, Item};
     let saved = menu_saved(runtime);
     let change = if command == "reset-menu" { Change::Reset } else {
         let item = command.strip_prefix("menu:").and_then(Item::find).ok_or(STALE)?;
@@ -448,7 +448,7 @@ pub(super) fn language_action(runtime: &mut Runtime, app: &mut App,
         if runtime.settings_groups.draft.pending().is_some() { return Err(BUSY); }
         if let Some(error) = runtime.settings_write_refusal() { return Err(error); }
         let next = runtime.settings_groups.nonce.checked_add(1).ok_or(STALE)?;
-        bridge::open_settings_at(&mut app.pages, plx_screens::family::SettingsPage::Language);
+        bridge::open_settings_at(&mut app.pages, ott_screens::family::SettingsPage::Language);
         runtime.settings_groups.language = Some(LanguageHandoff { address: captured, host, page, surface: None });
         runtime.settings_groups.nonce = next;
         runtime.settings_groups.focus = Some("language".into());
@@ -459,7 +459,7 @@ pub(super) fn language_action(runtime: &mut Runtime, app: &mut App,
 /// Only the exact Language surface may cover this draft without retiring it.
 /// This is presentation continuity, never the owner used to admit OTT commands.
 fn language_owner(runtime: &Runtime, app: &App)
-    -> Option<(InstanceId, Option<plx_machine::machine::EntryId>)>
+    -> Option<(InstanceId, Option<ott_machine::machine::EntryId>)>
 {
     if app.pages.nav.suspended || app.pages.has_pending_navigation() { return None; }
     let held = runtime.settings_groups.language.as_ref()?;
@@ -470,13 +470,13 @@ fn language_owner(runtime: &Runtime, app: &App)
             && entry.inst.as_ref().is_some_and(|body| body.id == captured.owner && !body.staged))
         || (held.host != held.page && !app.pages.nav.modals.surfaces.iter().any(|surface|
             surface.entry.id == held.host && matches!(surface.phase,
-                plx_ui::containers::modal::Phase::Opening | plx_ui::containers::modal::Phase::Open)))
+                ott_ui::containers::modal::Phase::Opening | ott_ui::containers::modal::Phase::Open)))
     { return None; }
     if current_ui_owner(app) == Some(captured.owner) { return Some((captured.owner, None)); }
-    let plx_machine::machine::InputOwner::Entry(input) = app.pages.nav.input_owner()? else { return None; };
+    let ott_machine::machine::InputOwner::Entry(input) = app.pages.nav.input_owner()? else { return None; };
     let surface = app.pages.nav.modals.surfaces.iter().find(|surface|
         surface.entry.id == input
-            && matches!(surface.entry.arg, AppArg::Settings(plx_screens::family::SettingsPage::Language))
+            && matches!(surface.entry.arg, AppArg::Settings(ott_screens::family::SettingsPage::Language))
             && surface.entry.inst.as_ref().is_some_and(|body| !body.staged)
             && held.surface.is_none_or(|expected| surface.entry.id == expected))?;
     Some((captured.owner, Some(surface.entry.id)))

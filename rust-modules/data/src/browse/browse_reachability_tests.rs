@@ -12,7 +12,7 @@ use super::test_support::*;
 /// directions, because a server that came back must stop being dimmed too.
 #[test]
 fn a_page_fetch_is_what_keeps_reachability_honest_after_discovery() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut browse = TestBrowse::default();
     browse.seed_sources(vec![
         a_source("mac-mini", "", true),
@@ -58,7 +58,7 @@ fn a_page_fetch_is_what_keeps_reachability_honest_after_discovery() {
 /// registration and the first probe, which is a visible flicker on every boot.
 #[test]
 fn not_probed_reads_as_reachable_and_only_a_failed_dial_dims_a_group() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut s = a_source("nas-home", "friend", true);
 
     s.state = SourceState::NotProbed;
@@ -96,9 +96,9 @@ fn not_probed_reads_as_reachable_and_only_a_failed_dial_dims_a_group() {
 /// on a server that would otherwise work.
 #[test]
 fn insecure_only_reads_unreachable_and_a_status_fold_cannot_erase_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     assert_eq!(
-        source_state(Some(plx_plex::plex::probe::Outcome::InsecureOnly)),
+        source_state(Some(ott_plex::plex::probe::Outcome::InsecureOnly)),
         SourceState::InsecureOnly
     );
     let mut s = a_source("nas-home", "friend", true);
@@ -123,21 +123,21 @@ fn insecure_only_reads_unreachable_and_a_status_fold_cannot_erase_it() {
 
 #[test]
 fn registry_probe_state_and_tier_seed_and_update_the_browse_source() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     struct Cleanup;
     impl Drop for Cleanup {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let _cleanup = Cleanup;
     let mut browse = TestBrowse::default();
 
-    let sid = plx_plex::plex::register_for_test("mach-A", "10.0.0.1", 32400, "tok", "cid");
-    plx_plex::plex::client_for(sid)
+    let sid = ott_plex::plex::register_for_test("mach-A", "10.0.0.1", 32400, "tok", "cid");
+    ott_plex::plex::client_for(sid)
         .unwrap()
-        .set_link(plx_plex::plex::probe::Location::Remote);
+        .set_link(ott_plex::plex::probe::Location::Remote);
     browse.sync_roster();
     assert_eq!(
         browse.state.sources()[0].state,
@@ -146,32 +146,32 @@ fn registry_probe_state_and_tier_seed_and_update_the_browse_source() {
     );
     assert_eq!(
         browse.state.sources()[0].tier,
-        Some(plx_plex::plex::probe::Location::Remote)
+        Some(ott_plex::plex::probe::Location::Remote)
     );
 
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unauthorized);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unauthorized);
     browse.sync_roster();
     assert_eq!(browse.state.sources()[0].state, SourceState::Unauthorized);
     assert_eq!(
         browse.state.sources()[0].tier,
-        Some(plx_plex::plex::probe::Location::Remote),
+        Some(ott_plex::plex::probe::Location::Remote),
         "cached route metadata is retained"
     );
 
-    plx_plex::plex::client_for(sid)
+    ott_plex::plex::client_for(sid)
         .unwrap()
-        .set_link(plx_plex::plex::probe::Location::Relay);
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Reachable);
+        .set_link(ott_plex::plex::probe::Location::Relay);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Reachable);
     browse.sync_roster();
     assert_eq!(browse.state.sources()[0].state, SourceState::Reachable);
-    assert_eq!(browse.state.sources()[0].tier, Some(plx_plex::plex::probe::Location::Relay));
+    assert_eq!(browse.state.sources()[0].tier, Some(ott_plex::plex::probe::Location::Relay));
 
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unreachable);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unreachable);
     browse.sync_roster();
     assert_eq!(browse.state.sources()[0].state, SourceState::Unreachable);
     assert_eq!(
         browse.state.sources()[0].tier,
-        Some(plx_plex::plex::probe::Location::Relay),
+        Some(ott_plex::plex::probe::Location::Relay),
         "offline does not erase the last route"
     );
 }
@@ -179,7 +179,7 @@ fn registry_probe_state_and_tier_seed_and_update_the_browse_source() {
 /// its own copy of the question and two copies are how a widening drifts.
 #[test]
 fn the_source_group_projection_answers_reachability_the_same_way() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut browse = TestBrowse::default();
     browse.seed_sources(vec![
         a_source("mac-mini", "", true),
@@ -214,7 +214,7 @@ fn the_source_group_projection_answers_reachability_the_same_way() {
 /// counters and returns without asking for anything.
 #[test]
 fn a_refused_discovery_spawn_backs_off_instead_of_flooding_the_log() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut browse = TestBrowse::default();
     browse.seed_sources(vec![
         a_source("mac-mini", "", true),
@@ -229,7 +229,7 @@ fn a_refused_discovery_spawn_backs_off_instead_of_flooding_the_log() {
     browse.adapter.src_fetching.claim(7);
     browse.state.src_flight = Some(SrcFlight { id: 7, epoch: browse.state.table_epoch(), source: 1 });
 
-    plx_machine::job::Port::refused(&discovery_job::BrowseDiscoveryPort::of(&browse.adapter),
+    ott_machine::job::Port::refused(&discovery_job::BrowseDiscoveryPort::of(&browse.adapter),
         listing_jobs::listing_addr(7));
 
     assert!(
@@ -275,7 +275,7 @@ fn a_refused_discovery_spawn_backs_off_instead_of_flooding_the_log() {
 /// (the single-flight flags were the first).
 #[test]
 fn an_empty_count_landing_does_not_latch_the_probe_off() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _, client) = registered_source();
     browse.append_sections(0, vec![(1, "Movies".into(), SecKind::Movie)]);
     if let Some(s) = browse.state.source_mut(0) {
@@ -324,7 +324,7 @@ fn an_empty_count_landing_does_not_latch_the_probe_off() {
 /// destinations resolve directly to those rows — and the Source chip is absent, not empty.
 #[test]
 fn one_source_resolves_both_permanent_type_destinations() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     // The strip reads the favourite set, and the favourite set is resolved against the
     // RECORDED per-profile answer — so this test needs a session of its own, or it
     // grades whatever the host machine happens to have on disk.
@@ -355,7 +355,7 @@ fn one_source_resolves_both_permanent_type_destinations() {
 /// Failed would show a failure read-out over a listing that is still perfectly healthy.
 #[test]
 fn a_stale_failure_landing_does_not_blame_the_current_query() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _, client) = registered_page_source();
     let stale = browse.state.query_gen();
     browse.state.bump_gen(); // the query moved on under the in-flight fetch
@@ -388,11 +388,11 @@ fn a_stale_failure_landing_does_not_blame_the_current_query() {
 /// is on no shelf (a Library-grid or Related item): nothing to redraw").
 #[test]
 fn a_watched_edit_reaches_every_section_and_only_the_right_server() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut browse = TestBrowse::default();
     seed_one_section(&mut browse);
-    let sid = plx_plex::plex::ServerId::UNSET;
-    let other = plx_plex::plex::ServerId::from_raw(1);
+    let sid = ott_plex::plex::ServerId::UNSET;
+    let other = ott_plex::plex::ServerId::from_raw(1);
     let row = |sid, rk: &str, resume: i64| {
         let mut m = PmsMovie::default();
         m.sid = sid;

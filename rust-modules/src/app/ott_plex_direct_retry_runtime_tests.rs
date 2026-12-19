@@ -2,7 +2,7 @@
 //! route. A real NativeRelease stage holds successful starts before any worker.
 //! Authored, not run; these tests do not claim physical playback or PMS effects.
 use super::*;
-use plx_plex::plex::session::DirectPlayMode;
+use ott_plex::plex::session::DirectPlayMode;
 
 #[derive(Clone, Copy, Debug)]
 enum Entry { Failure, Restart }
@@ -55,7 +55,7 @@ fn selected_fixture() -> RetryApp {
 
 #[test]
 fn both_retry_entrypoints_queue_exact_direct_source_without_resolving_or_losing_pause() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     for entry in [Entry::Failure, Entry::Restart] {
@@ -100,7 +100,7 @@ fn both_retry_entrypoints_queue_exact_direct_source_without_resolving_or_losing_
 
 #[test]
 fn both_retry_entrypoints_refuse_changed_part_or_selected_ids_before_stop() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     for entry in [Entry::Failure, Entry::Restart] {
@@ -113,7 +113,7 @@ fn both_retry_entrypoints_refuse_changed_part_or_selected_ids_before_stop() {
                 "audio" => item.audio.retain(|row| row.id != 101),
                 _ => item.subs.retain(|row| row.id != 203),
             }
-            assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+            assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
             let url = route::url(&app.player.session);
             let identity = route::playback_identity(&app.player.session);
             let intent = route::track_intent_ticket();
@@ -135,7 +135,7 @@ fn both_retry_entrypoints_refuse_changed_part_or_selected_ids_before_stop() {
 
 #[test]
 fn both_retry_entrypoints_refuse_replaced_or_revoked_and_regranted_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     for entry in [Entry::Failure, Entry::Restart] {
@@ -143,20 +143,20 @@ fn both_retry_entrypoints_refuse_replaced_or_revoked_and_regranted_source() {
             let mut rig = selected_fixture();
             let app = &mut rig.0;
             let sid = route::cur_sid(&app.player.session);
-            let original = plx_plex::plex::client_for(sid).unwrap();
+            let original = ott_plex::plex::client_for(sid).unwrap();
             let grant = original.grant_epoch();
             match changed {
                 "address" => {
-                    let replacement = plx_plex::plex::register_for_test(
+                    let replacement = ott_plex::plex::register_for_test(
                         "plex-track-fixture", "127.0.0.2", 1, "synthetic-token", "track-test-client");
                     assert_eq!(replacement, sid, "same machine retains its logical ServerId");
-                    assert!(!std::ptr::eq(original, plx_plex::plex::client_for(sid).unwrap()));
+                    assert!(!std::ptr::eq(original, ott_plex::plex::client_for(sid).unwrap()));
                 }
                 _ => {
-                    assert!(plx_plex::plex::set_current(sid));
-                    plx_plex::plex::revoke_for_profile_switch();
+                    assert!(ott_plex::plex::set_current(sid));
+                    ott_plex::plex::revoke_for_profile_switch();
                     if changed == "regrant" {
-                        let regranted = plx_plex::plex::register_for_test(
+                        let regranted = ott_plex::plex::register_for_test(
                             "plex-track-fixture", "127.0.0.1", 1, "synthetic-token", "track-test-client");
                         assert_eq!(regranted, sid);
                     }
@@ -180,7 +180,7 @@ fn both_retry_entrypoints_refuse_replaced_or_revoked_and_regranted_source() {
 
 #[test]
 fn failure_retry_does_not_turn_temporary_direct_selection_into_a_mode_change() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut rig = selected_fixture();
@@ -199,7 +199,7 @@ fn failure_retry_does_not_turn_temporary_direct_selection_into_a_mode_change() {
 
 #[test]
 fn installed_metadata_without_original_source_witness_has_no_remote_choices() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut rig = RetryApp(plex_track_fixture());

@@ -1,7 +1,7 @@
 //! Shared fixtures and helpers for the `auth` test modules split out below.
 
 use super::*;
-pub use plx_plex::plex::probe::Scheme;
+pub use ott_plex::plex::probe::Scheme;
 pub use std::cell::RefCell;
 pub use std::sync::Mutex;
 
@@ -118,7 +118,7 @@ pub fn race_plan() -> ProbePlan {
 /// answered", with no transport evidence (`ProbeReply::from`). For the racing fixtures that are
 /// about completion order and acceptance, not about how a failure is named.
 pub fn status_dial(
-    f: impl Fn(&Origin, Option<&plx_plex::plex::ResolvePin>, Duration) -> (i32, Vec<u8>) + Send + Sync + 'static,
+    f: impl Fn(&Origin, Option<&ott_plex::plex::ResolvePin>, Duration) -> (i32, Vec<u8>) + Send + Sync + 'static,
 ) -> ProbeDial {
     Arc::new(move |origin, pin, budget| ProbeReply::from(f(origin, pin, budget)))
 }
@@ -134,7 +134,7 @@ pub fn test_policy() -> ProbeDeadlines {
 // Not a bare `pub fn`: `ci/check-deps.sh`'s `threads` gate recognises test-only code by a
 // `#[cfg(test)]` / `#[cfg(any(test, feature = "test-support"))]` line directly above a non-`pub`
 // `mod`, and this file is mounted under the second form, which it cannot read from the mount (the
-// same convention as `plx_net`'s `loopback_pms`). The module is private and re-exported below.
+// same convention as `ott_net`'s `loopback_pms`). The module is private and re-exported below.
 #[cfg(any(test, feature = "test-support"))]
 mod spawner {
     use super::ProbeJob;

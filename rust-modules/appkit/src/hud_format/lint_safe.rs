@@ -11,7 +11,7 @@
 //! is the node's (`CompiledState::origin(op)` / `control_pointer(control)`). Pure: no IO, no globals.
 //!
 //! The rects are read the way I4 reads them (`lint_zorder::surfaces`), so the two invariants see one
-//! geometry. The test is `plx_ui::consts::inside_safe`, the one test the layout audit asks of a rect.
+//! geometry. The test is `ott_ui::consts::inside_safe`, the one test the layout audit asks of a rect.
 //!
 //! - **`HUD-E1101` safe-interactive.** A control, the scrub bar (its track AND its grab band), Up Next's
 //!   buttons, the Skip pill or the chapter cards leave `SAFE`. The cards are the exception on the sides:
@@ -26,8 +26,8 @@
 //!   state that draws the bar, the scrub-preview card ([`crate::scrub_preview::card_rect`] over the
 //!   track, at its widest) starts above `SAFE`'s top.
 
-use plx_ui::consts::{inside_safe, EDGE_TOL, MARGIN_X, MARGIN_Y, SAFE};
-use plx_ui::Rect;
+use ott_ui::consts::{inside_safe, EDGE_TOL, MARGIN_X, MARGIN_Y, SAFE};
+use ott_ui::Rect;
 
 use super::compile::CompiledState;
 #[cfg(test)]
@@ -260,7 +260,7 @@ pub(super) const UNIT_ONLY: &[(&str, &str)] = &[];
 
 #[cfg(test)]
 mod tests {
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
     use super::super::lint::testing::{apply, assert_case, Base};
     use super::super::lint::{lint, LintLang};
@@ -311,8 +311,8 @@ mod tests {
 
     // ---- the predicates, on synthetic rects (no package)
 
-    use plx_ui::consts::{MARGIN_X, MARGIN_Y, SAFE};
-    use plx_ui::Rect;
+    use ott_ui::consts::{MARGIN_X, MARGIN_Y, SAFE};
+    use ott_ui::Rect;
 
     use super::super::lint_zorder::{Card, Content, Kind, Target, TargetKind};
     use super::{

@@ -3,8 +3,8 @@
 //! Logical HTTPS -> exact owned plaintext loopback is TEST ONLY, not TLS proof.
 use super::multiview_service as service;
 use super::*;
-use plx_base::task::{self, OffFrame, time::Deadline};
-use plx_media::{
+use ott_base::task::{self, OffFrame, time::Deadline};
+use ott_media::{
     ff::{ExternalSource, inspect::MediaInfo},
     player, route,
 };
@@ -176,14 +176,14 @@ impl OwnedTransport {
             bytes.extend_from_slice(chunk);
             true
         };
-        let end = plx_net::net::stream_request_tls_with_timeouts(
+        let end = ott_net::net::stream_request_tls_with_timeouts(
             &format!("{}{}", self.cfg.endpoint, path),
             headers,
             method,
             body,
-            plx_net::net::Tls::Ca,
+            ott_net::net::Tls::Ca,
             None,
-            plx_net::net::Timeouts {
+            ott_net::net::Timeouts {
                 connect_s: 2,
                 total_s: 0,
                 total_ms: i64::try_from(remaining.as_millis())
@@ -203,15 +203,15 @@ impl OwnedTransport {
             return Err(service::ServiceError::Cancelled);
         }
         match end {
-            plx_net::net::StreamEnd::Closed => Ok(bytes),
-            plx_net::net::StreamEnd::Status(code) => Err(status_error(code)),
-            plx_net::net::StreamEnd::Cancelled => Err(service::ServiceError::Cancelled),
-            plx_net::net::StreamEnd::Idle => Err(service::ServiceError::Deadline),
-            plx_net::net::StreamEnd::Unsupported | plx_net::net::StreamEnd::Refused => {
+            ott_net::net::StreamEnd::Closed => Ok(bytes),
+            ott_net::net::StreamEnd::Status(code) => Err(status_error(code)),
+            ott_net::net::StreamEnd::Cancelled => Err(service::ServiceError::Cancelled),
+            ott_net::net::StreamEnd::Idle => Err(service::ServiceError::Deadline),
+            ott_net::net::StreamEnd::Unsupported | ott_net::net::StreamEnd::Refused => {
                 Err(service::ServiceError::Unsupported)
             }
-            plx_net::net::StreamEnd::Consumer => Err(service::ServiceError::InvalidResponse),
-            plx_net::net::StreamEnd::Transport(_) => Err(service::ServiceError::Transport),
+            ott_net::net::StreamEnd::Consumer => Err(service::ServiceError::InvalidResponse),
+            ott_net::net::StreamEnd::Transport(_) => Err(service::ServiceError::Transport),
         }
     }
 }
@@ -385,7 +385,7 @@ impl multiview_output::Inspector for MappedFixtureInspector {
             audio_channels: 2,
             audio_sample_rate: 48000,
             audio_bit_depth: 16,
-            dovi: plx_data::metadata::Dovi::NONE,
+            dovi: ott_data::metadata::Dovi::NONE,
         })
     }
 }
@@ -413,9 +413,9 @@ fn tick_bridge(app: &mut App) {
 fn bridge_setup() -> BridgeRig {
     let cfg = Arc::new(Handshake::load());
     assert!(
-        plx_net::net::global_init()
-            && plx_net::net::available()
-            && plx_net::net::threaded_tls_ready()
+        ott_net::net::global_init()
+            && ott_net::net::available()
+            && ott_net::net::threaded_tls_ready()
     );
     let mut app = Box::new(crate::app::run::lifecycle_regression_tests::app());
     app.running = true;
@@ -563,7 +563,7 @@ fn wait_actual_native_status(rig: &mut BridgeRig, id: &str) {
 #[test]
 #[ignore = "requires an explicitly owned private-v1 fixture listener and handshake"]
 fn actual_native_pipeline_against_owned_foss_v1_reaches_and_revokes_deferred_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = bridge_setup();
     let id = dispatch_bridge(&mut rig, 0x7101, "layout", true);
     let until = Instant::now() + Duration::from_secs(15);

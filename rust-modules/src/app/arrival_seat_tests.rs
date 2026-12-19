@@ -15,9 +15,9 @@
 
 use super::*;
 use super::test_support::World;
-use plx_screens::library::{LibraryScreen, RecommendedScreen};
-use plx_screens::watchlist::page::WatchlistScreen;
-use plx_ui::dispatch::STRIP_BASE;
+use ott_screens::library::{LibraryScreen, RecommendedScreen};
+use ott_screens::watchlist::page::WatchlistScreen;
+use ott_ui::dispatch::STRIP_BASE;
 
 /// The requests that pop the page, and the header's push (`LibraryCmd::OpenListing`).
 const LEAVES: [&str; 4] = ["library:BackToHome", "content:Back", "watchlist:Back", "library:OpenListing"];
@@ -38,11 +38,11 @@ fn region(w: &World) -> &'static str {
 
 /// The Collection screen of the first collection the Collections page lists, its members landed.
 pub(super) fn collection_screen(name: &str) -> World {
-    collection_screen_of(name, |sid| (0..9).map(|i| plx_data::pms::PmsMovie { sid, rk: format!("m{i}"), title: format!("Movie {i}"), ..Default::default() }).collect())
+    collection_screen_of(name, |sid| (0..9).map(|i| ott_data::pms::PmsMovie { sid, rk: format!("m{i}"), title: format!("Movie {i}"), ..Default::default() }).collect())
 }
 
 /// [`collection_screen`] whose members are `members` of the collection's own server.
-pub(super) fn collection_screen_of(name: &str, members: impl FnOnce(plx_plex::plex::ServerId) -> Vec<plx_data::pms::PmsMovie>) -> World {
+pub(super) fn collection_screen_of(name: &str, members: impl FnOnce(ott_plex::plex::ServerId) -> Vec<ott_data::pms::PmsMovie>) -> World {
     let mut w = World::collections(name, false);
     w.bridge.stores.browse.borrow_mut().seed_collections_for_test(12);
     w.frames(40);
@@ -51,7 +51,7 @@ pub(super) fn collection_screen_of(name: &str, members: impl FnOnce(plx_plex::pl
     w.frames(40);
     assert!(matches!(w.d.top_arg(), Some(AppArg::Content(ContentArg::Collection(_)))), "premise: OK on a collection opened its screen");
     let items = members(w.own);
-    w.bridge.stores.collection.install_for_test(items, plx_data::collection::CollectionStatus::Ready);
+    w.bridge.stores.collection.install_for_test(items, ott_data::collection::CollectionStatus::Ready);
     w.frames(40);
     w
 }

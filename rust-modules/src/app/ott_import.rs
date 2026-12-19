@@ -1,17 +1,17 @@
 //! Native-only external profile boundary. Never reads credentials from launch arguments.
 use super::ott_profile::Profile;
-use plx_plex::plex::{Origin, session::{AccountScope, Session, ServerRef, SourceRef, UserRef}};
+use ott_plex::plex::{Origin, session::{AccountScope, Session, ServerRef, SourceRef, UserRef}};
 use std::{io::Read, path::PathBuf, time::Duration};
-use plx_base::task::{OffFrame, time::Budget};
+use ott_base::task::{OffFrame, time::Budget};
 
 #[derive(Default)]
 struct ImportAuthority {
     allowed: Vec<[u8; 32]>,
-    owned: Vec<([u8; 32], plx_plex::plex::ImportedLease)>,
+    owned: Vec<([u8; 32], ott_plex::plex::ImportedLease)>,
 }
 static IMPORT_AUTHORITY: std::sync::Mutex<ImportAuthority> = std::sync::Mutex::new(ImportAuthority { allowed: Vec::new(), owned: Vec::new() });
 fn source_key(machine: &str, origin: &Origin, token: &str) -> [u8; 32] {
-    plx_base::sha256::sha256(serde_json::json!([machine,origin.base(),token]).to_string().as_bytes())
+    ott_base::sha256::sha256(serde_json::json!([machine,origin.base(),token]).to_string().as_bytes())
 }
 /// Synchronize only after a durable load/write of nativePlexSources. Keep this
 /// call before registration so late worker replies cannot revive removed media.
@@ -25,7 +25,7 @@ pub(super) fn set_authorized_sources(sources: &[SourceRef]) -> Result<(), &'stat
     }
     let mut authority = IMPORT_AUTHORITY.lock().map_err(|_| "import authority unavailable")?;
     authority.owned.retain(|(key, lease)| {
-        if allowed.contains(key) { true } else { plx_plex::plex::retire_imported(lease); false }
+        if allowed.contains(key) { true } else { ott_plex::plex::retire_imported(lease); false }
     });
     authority.allowed = allowed;
     Ok(())
@@ -34,13 +34,13 @@ pub(super) fn set_authorized_sources(sources: &[SourceRef]) -> Result<(), &'stat
 fn profile_path() -> Result<Option<PathBuf>, &'static str> {
     profile_path_with(|| {
         #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
-        if plx_platform::tv::secure::fixture::active() {
-            return Some(plx_platform::tv::secure::fixture::plex_profile_path());
+        if ott_platform::tv::secure::fixture::active() {
+            return Some(ott_platform::tv::secure::fixture::plex_profile_path());
         }
         None
     }, || {
         std::env::var_os("OTTPLAY_PLEX_PROFILE").map(PathBuf::from)
-            .unwrap_or_else(|| plx_base::paths::in_app_dir("ottplay-profile.json"))
+            .unwrap_or_else(|| ott_base::paths::in_app_dir("ottplay-profile.json"))
     })
 }
 
@@ -58,13 +58,13 @@ fn profile_path_with(
 
 fn identity(origin: &Origin, expected: &str, remaining: &impl Fn() -> Duration,
     cancelled: &impl Fn() -> bool) -> Result<String, &'static str> {
-    let pin = plx_plex::plex::ResolvePin::for_manual_origin(origin);
+    let pin = ott_plex::plex::ResolvePin::for_manual_origin(origin);
     let timeout = remaining().saturating_sub(Duration::from_secs(4)).min(Duration::from_secs(3));
     if cancelled() || timeout.is_zero() { return Err("verification cancelled or expired"); }
-    let reply = plx_session::auth::get_identity(origin, pin.as_ref(), timeout);
+    let reply = ott_session::auth::get_identity(origin, pin.as_ref(), timeout);
     match reply {
-        plx_session::auth::ProbeReply::Answered { status: 200, body, .. } => {
-            let observed = plx_session::auth::machine_id_in(&body).ok_or("server returned no identity")?;
+        ott_session::auth::ProbeReply::Answered { status: 200, body, .. } => {
+            let observed = ott_session::auth::machine_id_in(&body).ok_or("server returned no identity")?;
             if !expected.is_empty() && observed != expected { return Err("server identity does not match the profile"); }
             Ok(observed)
         }
@@ -76,7 +76,7 @@ fn identity(origin: &Origin, expected: &str, remaining: &impl Fn() -> Duration,
 #[derive(Clone)]
 pub(super) struct ManagedCandidate {
     pub verified: VerifiedSource,
-    pub credentials: plx_session::auth::owner::CredentialPatch,
+    pub credentials: ott_session::auth::owner::CredentialPatch,
     path: PathBuf,
     configuration: [u8; 32],
     pub retired: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -85,11 +85,11 @@ impl ManagedCandidate {
     /// Worker-only re-read: list never reads the configuration or suppression marker.
     pub fn recheck(&self) -> Result<(), &'static str> {
         if self.retired.load(std::sync::atomic::Ordering::Acquire) { return Err("managed import was retired"); }
-        if !matches!(plx_platform::storage::private::imports_suppressed(), Ok(false)) {
+        if !matches!(ott_platform::storage::private::imports_suppressed(), Ok(false)) {
             return Err("managed import is revoked");
         }
         let bytes = read_configuration(&self.path)?.ok_or("managed configuration was removed")?;
-        if plx_base::sha256::sha256(&bytes) != self.configuration {
+        if ott_base::sha256::sha256(&bytes) != self.configuration {
             return Err("managed configuration changed");
         }
         Ok(())
@@ -114,7 +114,7 @@ impl ManagedCandidate {
         mut recheck: impl FnMut() -> Result<(), &'static str>,
         verify: impl FnOnce(&Profile, &dyn Fn() -> Duration, &dyn Fn() -> bool) -> Result<VerifiedSource, &'static str>,
     ) -> Result<Self, &'static str> {
-        use plx_plex::plex::grant::ImportFreshness;
+        use ott_plex::plex::grant::ImportFreshness;
         let cancelled = || cancelled.load(std::sync::atomic::Ordering::Acquire)
             || self.retired.load(std::sync::atomic::Ordering::Acquire);
         if cancelled() || remaining().is_zero() { return Err("verification cancelled or expired"); }
@@ -142,7 +142,7 @@ impl ManagedCandidate {
 
 /// Worker-only acquisition. Invalid/absent imports leave the saved Session intact.
 pub(super) fn load(worker: &OffFrame, saved: &Session, cancelled: &std::sync::atomic::AtomicBool) -> Result<Option<ManagedCandidate>, &'static str> {
-    if !matches!(plx_platform::storage::private::imports_suppressed(), Ok(false)) {
+    if !matches!(ott_platform::storage::private::imports_suppressed(), Ok(false)) {
         return Ok(None);
     }
     let Some(path) = profile_path()? else { return Ok(None); };
@@ -154,8 +154,8 @@ pub(super) fn load(worker: &OffFrame, saved: &Session, cancelled: &std::sync::at
 fn read_configuration(path: &std::path::Path) -> Result<Option<Vec<u8>>, &'static str> {
     read_configuration_with(path, |_path, _bytes| {
         #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
-        if plx_platform::tv::secure::fixture::active() {
-            return plx_platform::tv::secure::fixture::validate_plex_profile(_path, _bytes);
+        if ott_platform::tv::secure::fixture::active() {
+            return ott_platform::tv::secure::fixture::validate_plex_profile(_path, _bytes);
         }
         Ok(())
     })
@@ -194,7 +194,7 @@ fn read_configuration_with(path: &std::path::Path,
 fn read_and_verify(worker: &OffFrame, path: &std::path::Path, saved: &Session, cancelled: &std::sync::atomic::AtomicBool) -> Result<Option<ManagedCandidate>, &'static str> {
     let budget = Budget::start(worker, Duration::from_secs(8));
     let Some(bytes) = read_configuration(path)? else { return Ok(None) };
-    let configuration = plx_base::sha256::sha256(&bytes);
+    let configuration = ott_base::sha256::sha256(&bytes);
     let profile = Profile::parse(&bytes)?;
     let verified = verify_profile_before(&profile, || budget.remaining(worker), || cancelled.load(std::sync::atomic::Ordering::Acquire))?;
     let source = &verified.source;
@@ -209,14 +209,14 @@ fn read_and_verify(worker: &OffFrame, path: &std::path::Path, saved: &Session, c
         sources: vec![source.clone()], ..Default::default()
     };
     Ok(Some(ManagedCandidate { verified,
-        credentials: plx_session::auth::owner::CredentialPatch::of(&imported),
+        credentials: ott_session::auth::owner::CredentialPatch::of(&imported),
         path: path.to_owned(), configuration,
         retired: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)) }))
 }
 
 /// Verified credentials remain private and the proof expires on identity/network changes.
 #[derive(Clone)]
-pub(super) struct VerifiedSource { pub source: SourceRef, pub(super) proof: plx_plex::plex::grant::ImportProof }
+pub(super) struct VerifiedSource { pub source: SourceRef, pub(super) proof: ott_plex::plex::grant::ImportProof }
 
 /// Replace only the external verifier result for whole-app lifecycle tests.
 #[cfg(all(test, feature = "hostsim"))]
@@ -231,7 +231,7 @@ pub(super) fn managed_candidate_for_test(saved: &Session, source: SourceRef) -> 
         sources: vec![source.clone()], ..Default::default()
     };
     ManagedCandidate { verified: verified_source_for_test(source),
-        credentials: plx_session::auth::owner::CredentialPatch::of(&imported),
+        credentials: ott_session::auth::owner::CredentialPatch::of(&imported),
         path: PathBuf::from("/nonexistent-managed-fixture.json"), configuration: [0; 32],
         retired: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)) }
 }
@@ -240,8 +240,8 @@ pub(super) fn managed_candidate_for_test(saved: &Session, source: SourceRef) -> 
 #[cfg(all(test, feature = "hostsim"))]
 pub(super) fn verified_source_for_test(source: SourceRef) -> VerifiedSource {
     let origin = source.origin().expect("synthetic source origin");
-    let proof = plx_plex::plex::grant::prove_import(
-        plx_plex::plex::grant::scope(), &origin, &source.machine_id,
+    let proof = ott_plex::plex::grant::prove_import(
+        ott_plex::plex::grant::scope(), &origin, &source.machine_id,
         &source.machine_id, !origin.is_tls(),
     ).expect("synthetic source proof");
     VerifiedSource { source, proof }
@@ -263,19 +263,19 @@ fn verify_profile_before(profile: &Profile, remaining: impl Fn() -> Duration,
     // immediately before sending the credential. Never restart the caller's clock.
     if cancelled() || remaining() <= Duration::from_secs(4) { return Err("verification cancelled or expired"); }
     let origin = Origin::parse(&profile.address).ok_or("invalid server origin")?;
-    let scope = plx_plex::plex::grant::scope();
+    let scope = ott_plex::plex::grant::scope();
     let machine_id = identity(&origin, &profile.server_id, &remaining, &cancelled)?;
     if cancelled() || remaining() < Duration::from_secs(4) { return Err("verification cancelled or expired"); }
     check_existing_authorization(&machine_id, &origin, &profile.token)?;
-    let proof = plx_plex::plex::grant::prove_import(scope, &origin, &profile.server_id, &machine_id, profile.allow_insecure_http)
+    let proof = ott_plex::plex::grant::prove_import(scope, &origin, &profile.server_id, &machine_id, profile.allow_insecure_http)
         .ok_or("server verification is no longer current")?;
     if cancelled() || remaining() < Duration::from_secs(4) { return Err("verification cancelled or expired"); }
-    let permitted = matches!(plx_plex::http::request_import_probe(&proof, &profile.token), Ok(reply) if reply.ok());
+    let permitted = matches!(ott_plex::http::request_import_probe(&proof, &profile.token), Ok(reply) if reply.ok());
     if cancelled() || remaining().is_zero() { return Err("verification cancelled or expired"); }
     if !permitted { return Err("Plex server did not authorize library access"); }
-    let address = plx_plex::plex::ResolvePin::for_manual_origin(&origin)
+    let address = ott_plex::plex::ResolvePin::for_manual_origin(&origin)
         .map_or_else(|| origin.host().to_owned(), |pin| pin.addr().to_string());
-    let tier = Some(plx_plex::plex::probe::configured_tier(&address));
+    let tier = Some(ott_plex::plex::probe::configured_tier(&address));
     if cancelled() || remaining().is_zero() { return Err("verification cancelled or expired"); }
     Ok(VerifiedSource { source: SourceRef { machine_id, name: profile.name.clone(),
         address, port: i64::from(origin.port()), token: profile.token.clone(),
@@ -283,7 +283,7 @@ fn verify_profile_before(profile: &Profile, remaining: impl Fn() -> Duration,
 }
 
 /// Add a durably stored verified source without retokening an account-owned slot.
-pub(super) fn register_verified(verified: &VerifiedSource) -> Result<plx_plex::plex::ServerId, &'static str> {
+pub(super) fn register_verified(verified: &VerifiedSource) -> Result<ott_plex::plex::ServerId, &'static str> {
     if !verified.proof.current() { return Err("server verification is no longer current"); }
     let source = &verified.source;
     let origin = source.origin().ok_or("invalid server origin")?;
@@ -294,23 +294,23 @@ pub(super) fn register_verified(verified: &VerifiedSource) -> Result<plx_plex::p
     // An account-owned matching source may be borrowed, never claimed. Its
     // blank/different token remains the account owner's responsibility.
     if prior.is_none() {
-        if let Some(id) = plx_plex::plex::id_of_machine(&source.machine_id) {
-            let client = plx_plex::plex::client_for(id).ok_or("existing Plex authorization is unavailable")?;
+        if let Some(id) = ott_plex::plex::id_of_machine(&source.machine_id) {
+            let client = ott_plex::plex::client_for(id).ok_or("existing Plex authorization is unavailable")?;
             if client.origin() == &origin && client.uses_token(&source.token) {
-                return plx_plex::plex::borrow_verified_import(&verified.proof, &source.token)
+                return ott_plex::plex::borrow_verified_import(&verified.proof, &source.token)
                     .ok_or("existing Plex authorization changed");
             }
             return Err("This server already uses a different native authorization");
         }
     }
-    let lease = plx_plex::plex::register_imported(&verified.proof, &source.token,
-        &plx_plex::plex::session::peek().client_id,
-        plx_plex::plex::ConnectionFacts::new(source.tier, plx_plex::plex::IpVersion::of_host(&source.address)), prior)
+    let lease = ott_plex::plex::register_imported(&verified.proof, &source.token,
+        &ott_plex::plex::session::peek().client_id,
+        ott_plex::plex::ConnectionFacts::new(source.tier, ott_plex::plex::IpVersion::of_host(&source.address)), prior)
         .ok_or("Plex source ownership or verification changed")?;
     let id = lease.server_id();
     authority.owned.retain(|(stored,_)| stored != &key);
     authority.owned.push((key,lease));
-    plx_plex::plex::describe_server_name(id, &source.name);
+    ott_plex::plex::describe_server_name(id, &source.name);
     Ok(id)
 }
 
@@ -318,10 +318,10 @@ pub(super) fn check_existing_authorization(machine: &str, origin: &Origin, token
     let key = source_key(machine, origin, token);
     let authority = IMPORT_AUTHORITY.lock().map_err(|_| "import authority unavailable")?;
     if let Some((_,lease)) = authority.owned.iter().find(|(stored,_)| stored == &key) {
-        if authority.allowed.contains(&key) && plx_plex::plex::imported_lease_matches(lease, machine, origin, token) { return Ok(()); }
+        if authority.allowed.contains(&key) && ott_plex::plex::imported_lease_matches(lease, machine, origin, token) { return Ok(()); }
     }
-    if let Some(id) = plx_plex::plex::id_of_machine(machine) {
-        let client = plx_plex::plex::client_for(id).ok_or("existing Plex authorization is unavailable")?;
+    if let Some(id) = ott_plex::plex::id_of_machine(machine) {
+        let client = ott_plex::plex::client_for(id).ok_or("existing Plex authorization is unavailable")?;
         if client.origin() != origin || !client.uses_token(token) {
             return Err("This server already uses a different native authorization; change it through native Plex sign-in");
         }
@@ -350,13 +350,13 @@ fn restore_sources_with<T>(
         if cancelled() { break; }
         let result = (|| {
             let origin = source.origin().ok_or("invalid stored server origin")?;
-            if let Some(pin) = plx_plex::plex::ResolvePin::for_manual_origin(&origin) {
+            if let Some(pin) = ott_plex::plex::ResolvePin::for_manual_origin(&origin) {
                 // Old manual records stored the certificate host as address.
                 // New records store the encoded literal; conflicting persisted
                 // address/port evidence must not silently choose another route.
                 if source.port != i64::from(origin.port())
                     || (source.address != origin.host()
-                        && plx_plex::plex::ResolvePin::for_origin(&origin, &source.address).as_ref() != Some(&pin))
+                        && ott_plex::plex::ResolvePin::for_origin(&origin, &source.address).as_ref() != Some(&pin))
                 {
                     return Err("stored Plex address does not match its origin");
                 }
@@ -384,27 +384,27 @@ mod tests {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     #[test]
     fn replacing_authorized_source_retires_only_its_lease_and_rejects_old_result() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::grant::reset_for_test();
-        plx_plex::plex::reset_servers_for_test();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
         *IMPORT_AUTHORITY.lock().unwrap() = ImportAuthority::default();
         let origin = Origin::http("127.0.0.1", 32400);
-        let proof = plx_plex::plex::grant::prove_import(plx_plex::plex::grant::scope(), &origin, "source", "source", true).unwrap();
+        let proof = ott_plex::plex::grant::prove_import(ott_plex::plex::grant::scope(), &origin, "source", "source", true).unwrap();
         let source = SourceRef { machine_id:"source".into(),origin_url:origin.base(),address:origin.host().into(),port:i64::from(origin.port()),token:"source-token".into(),..Default::default() };
         set_authorized_sources(std::slice::from_ref(&source)).unwrap();
-        let lease = plx_plex::plex::register_imported(&proof, &source.token, "test-client", plx_plex::plex::ConnectionFacts::default(), None).unwrap();
+        let lease = ott_plex::plex::register_imported(&proof, &source.token, "test-client", ott_plex::plex::ConnectionFacts::default(), None).unwrap();
         let id = lease.server_id();
         IMPORT_AUTHORITY.lock().unwrap().owned.push((source_key(&source.machine_id,&origin,&source.token),lease));
         let old = VerifiedSource {source:source.clone(),proof};
         let mut replacement = source;
         replacement.token = "new-token".into();
         set_authorized_sources(&[replacement]).unwrap();
-        assert!(!plx_plex::plex::client_for(id).unwrap().uses_token("source-token"));
+        assert!(!ott_plex::plex::client_for(id).unwrap().uses_token("source-token"));
         assert_eq!(register_verified(&old).err(),Some("Plex source was removed or replaced"));
         set_authorized_sources(&[]).unwrap();
         *IMPORT_AUTHORITY.lock().unwrap() = ImportAuthority::default();
-        plx_plex::plex::grant::reset_for_test();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     fn exercise(machine: &'static str, library_status: u16) -> Result<Option<Session>, &'static str> {
@@ -414,7 +414,7 @@ mod tests {
         let server = std::thread::spawn(move || {
             let requests = if machine == "expected" { 2 } else { 1 };
             for index in 0..requests {
-                let (mut stream, _) = plx_base::testnet::accept_within(&listener, Duration::from_secs(6)).expect("request did not arrive");
+                let (mut stream, _) = ott_base::testnet::accept_within(&listener, Duration::from_secs(6)).expect("request did not arrive");
                 stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
                 let mut bytes = Vec::new();
                 let mut part = [0u8; 1024];
@@ -448,8 +448,8 @@ mod tests {
         })).unwrap();
         let result = read_and_verify(&OffFrame::for_test(), &path, &saved, &std::sync::atomic::AtomicBool::new(false)).map(|candidate| candidate.map(|candidate| {
             assert!(candidate.verified.proof.current());
-            assert!(!plx_plex::plex::grant::allowed_for(
-                plx_plex::plex::CredentialPolicy::HttpsOnly, "expected", &candidate.verified.source.origin().unwrap()));
+            assert!(!ott_plex::plex::grant::allowed_for(
+                ott_plex::plex::CredentialPolicy::HttpsOnly, "expected", &candidate.verified.source.origin().unwrap()));
             candidate.credentials.merge_into(&saved)
         }));
         server.join().unwrap();
@@ -459,23 +459,23 @@ mod tests {
 
     #[test]
     fn verified_import_preserves_settings_and_scopes_the_server_token() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::grant::reset_for_test();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::grant::reset_for_test();
         let imported = exercise("expected", 200).unwrap().unwrap();
         assert_eq!(imported.client_id, "local-client");
         assert!(imported.account_token.is_empty());
         assert_eq!(imported.server.token, "server-only");
         assert_eq!(serde_json::to_value(&imported).unwrap()["future_setting"], "preserved");
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 
     #[test]
     fn identity_mismatch_and_unauthorized_library_do_not_import() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::grant::reset_for_test();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::grant::reset_for_test();
         assert_eq!(exercise("different", 200).err(), Some("server identity does not match the profile"));
         assert_eq!(exercise("expected", 401).err(), Some("Plex server did not authorize library access"));
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 
     #[test]
@@ -539,10 +539,10 @@ mod fixed_deadline_tests {
 
     #[test]
     fn expired_managed_reverification_refuses_before_configuration_io() {
-        let _serial = plx_base::testlock::serial();
-        plx_plex::plex::grant::reset_for_test();
+        let _serial = ott_base::testlock::serial();
+        ott_plex::plex::grant::reset_for_test();
         struct Reset;
-        impl Drop for Reset { fn drop(&mut self) { plx_plex::plex::grant::reset_for_test(); } }
+        impl Drop for Reset { fn drop(&mut self) { ott_plex::plex::grant::reset_for_test(); } }
         let _reset = Reset;
         let source = SourceRef { machine_id: "fixed-deadline".into(), name: "Fixture".into(),
             origin_url: "http://127.0.0.1:32400".into(), address: "127.0.0.1".into(),
@@ -558,13 +558,13 @@ mod fixed_deadline_tests {
     #[test]
     fn positive_budget_is_consumed_by_recheck_before_verification() {
         use std::cell::Cell;
-        let _serial = plx_base::testlock::serial();
-        plx_plex::plex::grant::reset_for_test();
+        let _serial = ott_base::testlock::serial();
+        ott_plex::plex::grant::reset_for_test();
         struct Reset;
-        impl Drop for Reset { fn drop(&mut self) { plx_plex::plex::grant::reset_for_test(); } }
+        impl Drop for Reset { fn drop(&mut self) { ott_plex::plex::grant::reset_for_test(); } }
         let _reset = Reset;
         let worker = OffFrame::for_test();
-        let initial = plx_base::task::time::ClockSample::capture(&worker).unwrap();
+        let initial = ott_base::task::time::ClockSample::capture(&worker).unwrap();
         let source = SourceRef { machine_id: "fixed-positive-deadline".into(), name: "Fixture".into(),
             origin_url: "http://127.0.0.1:32400".into(), address: "127.0.0.1".into(),
             port: 32400, token: "fixture-token".into(), ..Default::default() };

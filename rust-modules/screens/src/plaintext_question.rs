@@ -1,4 +1,4 @@
-//! **plx_platform::i18n::msg::settings_plaintext_question() — the one question, and every surface that asks it**
+//! **ott_platform::i18n::msg::settings_plaintext_question() — the one question, and every surface that asks it**
 //! (PLX-NATIVE-10).
 //!
 //! Four surfaces ask it: the sign-in read-out, Home's and a Library source's failure read-out
@@ -22,22 +22,22 @@
 use std::cell::Cell;
 use std::ffi::{CStr, CString};
 
-use plx_session::auth::{self, PlaintextVerdict, ReadoutSurface, SessionCmd};
-use plx_plex::plex::session::PlaintextChoice;
-use plx_plex::plex::ServerId;
-use plx_ui::decision_alert::{Choice, DecisionAlert, Tone};
-use plx_machine::machine::{
+use ott_session::auth::{self, PlaintextVerdict, ReadoutSurface, SessionCmd};
+use ott_plex::plex::session::PlaintextChoice;
+use ott_plex::plex::ServerId;
+use ott_ui::decision_alert::{Choice, DecisionAlert, Tone};
+use ott_machine::machine::{
     Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, Host, InputEvent,
     InputKind, Key, MachineId,
 };
-use plx_ui::screen::{
+use ott_ui::screen::{
     Activate, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusTarget, GroupKind,
     GroupSpec, Hover, Placed, ScreenEvent, Seat, Step, Stop,
 };
-use plx_ui::{Painter, Rect};
+use ott_ui::{Painter, Rect};
 
 /// The shared question and verbs, resolved from this launch's locale.
-pub use plx_platform::i18n::msg::{
+pub use ott_platform::i18n::msg::{
     settings_plaintext_connect_c as connect,
     browse_action_retry_c as try_again,
     settings_plaintext_not_now_c as not_now,
@@ -102,7 +102,7 @@ impl PlaintextQuestion {
     /// Re-project only an existing question's copy; never reopen or replace its subject.
     pub fn relabel(&self, alert: &mut DecisionAlert) {
         if self.subject.is_some() {
-            alert.reconcile_card(question(), vec![body().into()], plx_ui::decision_alert::Answers::Two);
+            alert.reconcile_card(question(), vec![body().into()], ott_ui::decision_alert::Answers::Two);
         }
     }
 
@@ -117,7 +117,7 @@ impl PlaintextQuestion {
     pub fn answer(&mut self, alert: &mut DecisionAlert, allow: bool) -> Option<SessionCmd> {
         alert.dismiss();
         let subject = self.subject.take()?;
-        plx_base::eventlog::log(if allow {
+        ott_base::eventlog::log(if allow {
             "plaintext: user allowed an unencrypted connection on this network"
         } else {
             "plaintext: user declined an unencrypted connection"
@@ -430,12 +430,12 @@ impl OfferWatch {
     /// Re-read the offer for `machine` (`near` says whether another will do); `true` when what
     /// the read-out shows changed.
     pub fn refresh(&mut self, machine: Option<&str>, near: Near) -> bool {
-        let key = (plx_plex::plex::grant::revision(), machine.map(str::to_owned));
+        let key = (ott_plex::plex::grant::revision(), machine.map(str::to_owned));
         if self.seen.as_ref() == Some(&key) {
             return false;
         }
         self.seen = Some(key);
-        let offers = plx_plex::plex::grant::offers();
+        let offers = ott_plex::plex::grant::offers();
         let at = offers.iter().position(|v| Some(v.machine_id.as_str()) == machine)
             .or_else(|| (near == Near::First && !offers.is_empty()).then_some(0));
         let next = at.and_then(|i| offers.into_iter().nth(i)).map(|v| {
@@ -463,18 +463,18 @@ impl OfferWatch {
 /// carries the server — that it is connected without encryption now.
 pub fn settings_detail(on: bool, connected: bool) -> &'static str {
     match (on, connected) {
-        (false, _) => plx_platform::i18n::msg::settings_plaintext_denied(),
-        (true, true) => plx_platform::i18n::msg::settings_plaintext_connected(),
-        (true, false) => plx_platform::i18n::msg::settings_plaintext_allowed(),
+        (false, _) => ott_platform::i18n::msg::settings_plaintext_denied(),
+        (true, true) => ott_platform::i18n::msg::settings_plaintext_connected(),
+        (true, false) => ott_platform::i18n::msg::settings_plaintext_allowed(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::PlaintextQuestion;
-    use plx_ui::decision_alert::BUTTON_W;
-    use plx_ui::theme;
-    use plx_ui::widgets::Button;
+    use ott_ui::decision_alert::BUTTON_W;
+    use ott_ui::theme;
+    use ott_ui::widgets::Button;
 
     /// **Every answer fits its pill, in every shipped language.** The pill is `BUTTON_W` wide
     /// whatever it says and `Button` centres its label without clipping, so a long translation
@@ -485,11 +485,11 @@ mod tests {
     /// the UI library cannot name them.)
     #[test]
     fn every_answer_fits_its_pill_in_every_language() {
-        use plx_base::fontcov::advances::ShippedMeasure;
-        use plx_ui::fit::HEADROOM;
-        use plx_platform::i18n::{language_on_this_thread_for_test, msg};
+        use ott_base::fontcov::advances::ShippedMeasure;
+        use ott_ui::fit::HEADROOM;
+        use ott_platform::i18n::{language_on_this_thread_for_test, msg};
         let mut out = Vec::new();
-        for language in plx_platform::i18n::SHIPPED {
+        for language in ott_platform::i18n::SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
             let answers = [
                 msg::settings_cancel_c(),
@@ -514,8 +514,8 @@ mod tests {
     #[test]
     fn relabel_preserves_plaintext_subject_choice_and_answer_without_reopening() {
         use super::*;
-        use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
-        let _serial = plx_base::testlock::serial();
+        use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
+        let _serial = ott_base::testlock::serial();
         let _en = language_on_this_thread_for_test(Preference::En);
         let mut prompt = PlaintextAlert::new(GroupId(4), 21, 22);
         prompt.question.open(&mut prompt.alert, "fixture-server", None);

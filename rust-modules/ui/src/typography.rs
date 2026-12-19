@@ -1,33 +1,33 @@
 //! One UI typography scale for measurement, paint, wrapping and reading flow.
 //! The application applies it at a frame boundary; glyph caches use physical
 //! sizes and media captions explicitly retain their own sizing.
-pub use plx_machine::machine::{FontScale, TypographyMeasure};
+pub use ott_machine::machine::{FontScale, TypographyMeasure};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InvalidFontScale;
 
 pub fn apply<M>(percent: u16, measure: &mut TypographyMeasure<M>) -> Result<bool, InvalidFontScale> {
     let scale = FontScale::from_percent(percent).ok_or(InvalidFontScale)?;
-    let changed = measure.scale() != scale || plx_gfx::text::ui_typography() != scale;
+    let changed = measure.scale() != scale || ott_gfx::text::ui_typography() != scale;
     measure.set_font_scale(scale);
-    plx_gfx::text::set_ui_typography(scale);
-    if changed { plx_machine::idle::invalidate(); }
+    ott_gfx::text::set_ui_typography(scale);
+    if changed { ott_machine::idle::invalidate(); }
     Ok(changed)
 }
 
-pub fn current() -> FontScale { plx_gfx::text::ui_typography() }
-pub fn text_cap_band(sz: i32, bold: i32) -> (f32, f32) { plx_gfx::text::text_cap_band(current().pixels(sz), bold) }
-pub fn text_height(sz: i32, bold: i32) -> f32 { plx_gfx::text::text_height(current().pixels(sz), bold) }
-pub fn text_vcenter_y(sz: i32, bold: i32, cy: f32) -> f32 { plx_gfx::text::text_vcenter_y(current().pixels(sz), bold, cy) }
+pub fn current() -> FontScale { ott_gfx::text::ui_typography() }
+pub fn text_cap_band(sz: i32, bold: i32) -> (f32, f32) { ott_gfx::text::text_cap_band(current().pixels(sz), bold) }
+pub fn text_height(sz: i32, bold: i32) -> f32 { ott_gfx::text::text_height(current().pixels(sz), bold) }
+pub fn text_vcenter_y(sz: i32, bold: i32, cy: f32) -> f32 { ott_gfx::text::text_vcenter_y(current().pixels(sz), bold, cy) }
 pub fn baseline_y(sz: i32, bold: i32, on_sz: i32, on_bold: i32, on_y: f32) -> f32 {
     let scale = current();
-    plx_gfx::text::baseline_y(scale.pixels(sz), bold, scale.pixels(on_sz), on_bold, on_y)
+    ott_gfx::text::baseline_y(scale.pixels(sz), bold, scale.pixels(on_sz), on_bold, on_y)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_machine::machine::Measure;
+    use ott_machine::machine::Measure;
     use std::{cell::Cell, ffi::CStr};
 
     struct Physical;
@@ -37,7 +37,7 @@ mod tests {
         fn line_h(&self, size: i32) -> f32 { size as f32 }
     }
     struct Restore(FontScale);
-    impl Drop for Restore { fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); } }
+    impl Drop for Restore { fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); } }
 
     #[test]
     fn default_is_identity_and_invalid_setting_is_atomic() {

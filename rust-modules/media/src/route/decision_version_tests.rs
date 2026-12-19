@@ -28,7 +28,7 @@ fn versions_pms(mde: &'static [u8]) -> (i32, std::sync::mpsc::Sender<()>, std::t
     let handle = std::thread::spawn(move || {
         let mut requests = Vec::new();
         loop {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((mut socket, _)) => {
                     let line = drain_http(&mut socket);
                     let body: &[u8] = if line.starts_with("GET /library/metadata/rk-v") {
@@ -57,28 +57,28 @@ fn versions_pms(mde: &'static [u8]) -> (i32, std::sync::mpsc::Sender<()>, std::t
 
 /// Resolve `rk-v` as the request a menu's play makes: the default's part and codecs (what the
 /// listing row carries), plus the version the viewer picked.
-fn resolve(mde: &'static [u8], version: Option<plx_plex::plex::MediaId>) -> (Plan, Vec<String>) {
+fn resolve(mde: &'static [u8], version: Option<ott_plex::plex::MediaId>) -> (Plan, Vec<String>) {
     resolve_source(mde, version, "/library/parts/3134/1/file.mkv", "h264", "aac")
 }
 
-fn resolve_source(mde: &'static [u8], version: Option<plx_plex::plex::MediaId>,
+fn resolve_source(mde: &'static [u8], version: Option<ott_plex::plex::MediaId>,
     part: &str, vcodec: &str, acodec: &str) -> (Plan, Vec<String>) {
     resolve_source_with_cache(mde, version, part, vcodec, acodec, false)
 }
 
-fn resolve_source_with_cache(mde: &'static [u8], version: Option<plx_plex::plex::MediaId>,
+fn resolve_source_with_cache(mde: &'static [u8], version: Option<ott_plex::plex::MediaId>,
     part: &str, vcodec: &str, acodec: &str, cached: bool) -> (Plan, Vec<String>) {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, done, server) = versions_pms(mde);
-    let sid = plx_plex::plex::register_for_test("versions", "127.0.0.1", port, "token", "versions-client");
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-v");
+    let sid = ott_plex::plex::register_for_test("versions", "127.0.0.1", port, "token", "versions-client");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-v");
     env.version = version;
     if cached {
-        env.cached_item = Some(plx_data::metadata::PlayingItem::with_subs(Vec::new()));
+        env.cached_item = Some(ott_data::metadata::PlayingItem::with_subs(Vec::new()));
     }
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-v",
         part,
         vcodec,
@@ -87,14 +87,14 @@ fn resolve_source_with_cache(mde: &'static [u8], version: Option<plx_plex::plex:
     );
     done.send(()).unwrap();
     let requests = server.join().unwrap();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     (plan, requests)
 }
 
 #[test]
 #[cfg(feature = "devtriggers")]
 fn a_picked_version_direct_plays_its_own_part_after_asking_about_it() {
-    let (plan, requests) = resolve(MDE_DIRECTPLAY, Some(plx_plex::plex::MediaId(3082)));
+    let (plan, requests) = resolve(MDE_DIRECTPLAY, Some(ott_plex::plex::MediaId(3082)));
     let mde = requests.iter().find(|l| l.contains("/decision?")).unwrap_or_else(|| panic!("{requests:?}"));
     assert_eq!(query_param(mde, "mediaIndex"), Some("1"), "the MDE asks about the picked version: {mde}");
     assert_eq!(query_param(mde, "audioStreamID"), Some("31302"), "with that version's audio: {mde}");
@@ -111,7 +111,7 @@ fn a_picked_version_direct_plays_its_own_part_after_asking_about_it() {
 #[test]
 #[cfg(feature = "devtriggers")]
 fn a_picked_version_transcodes_from_its_own_index() {
-    let (plan, requests) = resolve(MDE_TRANSCODE_VIDEO, Some(plx_plex::plex::MediaId(3082)));
+    let (plan, requests) = resolve(MDE_TRANSCODE_VIDEO, Some(ott_plex::plex::MediaId(3082)));
     let decisions: Vec<&String> = requests.iter().filter(|l| l.contains("/decision?")).collect();
     assert!(decisions.len() >= 2, "an MDE ask and a transcode decision: {requests:?}");
     for line in &decisions {
@@ -128,7 +128,7 @@ fn a_picked_version_transcodes_from_its_own_index() {
 #[test]
 #[cfg(feature = "devtriggers")]
 fn a_version_the_item_no_longer_lists_plays_the_default() {
-    let (plan, requests) = resolve(MDE_DIRECTPLAY, Some(plx_plex::plex::MediaId(9)));
+    let (plan, requests) = resolve(MDE_DIRECTPLAY, Some(ott_plex::plex::MediaId(9)));
     let mde = requests.iter().find(|l| l.contains("/decision?")).unwrap_or_else(|| panic!("{requests:?}"));
     assert_eq!(query_param(mde, "mediaIndex"), Some("0"), "{mde}");
     assert!(plan.url.contains("/library/parts/3134/"), "{}", plan.url);
@@ -151,12 +151,12 @@ fn no_pick_is_the_default_version_exactly_as_before() {
 fn the_picked_version_rides_the_request_and_the_landing() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
-    assert!(request_play(&mut ps, &mut meta, plx_platform::devcaps::caps(), ServerId::from_raw(0), "rk-v", "/library/parts/3134/1/file.mkv",
-        "h264", "aac", "Episode", "", Some(plx_plex::plex::MediaId(3082))));
-    assert_eq!(ps.request.as_ref().and_then(|r| r.version), Some(plx_plex::plex::MediaId(3082)));
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
+    assert!(request_play(&mut ps, &mut meta, ott_platform::devcaps::caps(), ServerId::from_raw(0), "rk-v", "/library/parts/3134/1/file.mkv",
+        "h264", "aac", "Episode", "", Some(ott_plex::plex::MediaId(3082))));
+    assert_eq!(ps.request.as_ref().and_then(|r| r.version), Some(ott_plex::plex::MediaId(3082)));
     let env = request_env(&ps, meta.view(), ps.request.as_ref().unwrap(), None);
-    assert_eq!(env.version, Some(plx_plex::plex::MediaId(3082)));
+    assert_eq!(env.version, Some(ott_plex::plex::MediaId(3082)));
     assert!(env.cached_item.is_none() && env.src_kbps == 0, "the default's facts never stand in for the pick");
     cancel_play(&mut ps);
     test_support::apply_plan(&mut ps, Plan { media_index: 1, ..Default::default() }, "rk-v");

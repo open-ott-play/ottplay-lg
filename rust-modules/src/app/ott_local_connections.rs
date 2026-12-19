@@ -1,9 +1,9 @@
 //! Off-frame validation for the single live Local inventory. Never writes state.
 use crate::app::ott_local_root::{LocalSource, RootError};
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use crate::app::ott_local_session::{AuthorityRef, BoundSource, LocalError, SourceKind};
 use crate::app::ott_local_sources::{FolderDescriptor, LocalSourceKind};
-use plx_data::ott;
+use ott_data::ott;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -158,7 +158,7 @@ pub(super) fn validate_with_mount_probe(
     off: &OffFrame,
     request: Request,
     cancel: &AtomicBool,
-    observe: &mut dyn FnMut(&OffFrame, &AtomicBool) -> Result<Vec<plx_platform::tv::removable::MountCandidate>, crate::app::ott_usb::Error>,
+    observe: &mut dyn FnMut(&OffFrame, &AtomicBool) -> Result<Vec<ott_platform::tv::removable::MountCandidate>, crate::app::ott_usb::Error>,
 ) -> Result<Validated, LocalError> {
     if request.generation == 0 || request.known.len() > 32 {
         return Err(LocalError::NativeError);
@@ -359,7 +359,7 @@ mod observed_loss_tests {
     }
     #[test]
     fn observed_absence_then_same_path_return_requires_explicit_fresh_reconnect() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let folder = Folder::new(); let original = acquire(&OffFrame::for_test(), source(&folder), &AtomicBool::new(false)).unwrap();
         std::fs::remove_dir(&folder.0).unwrap();
         let lost = validate(&OffFrame::for_test(), request(original.clone(),8,false),&AtomicBool::new(false)).unwrap().sources.remove(0);
@@ -375,7 +375,7 @@ mod observed_loss_tests {
     }
     #[test]
     fn failed_requested_path_does_not_discard_an_observed_known_root_loss() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let folder = Folder::new(); let original = acquire(&OffFrame::for_test(), source(&folder), &AtomicBool::new(false)).unwrap();
         std::fs::remove_dir(&folder.0).unwrap();
         let result = validate(&OffFrame::for_test(), request(original,8,true),&AtomicBool::new(false)).unwrap();
@@ -384,7 +384,7 @@ mod observed_loss_tests {
     }
     #[test]
     fn both_append_capacity_failures_retain_observed_loss_before_path_returns() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let parent = Folder::new();
         let mut known = Vec::new();
         for index in 0..33 {
@@ -422,7 +422,7 @@ mod observed_loss_tests {
 
     #[test]
     fn portable_binding_blocks_cold_plain_path_and_explicit_reconnect() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let folder = Folder::new();
         let descriptor = FolderDescriptor { id: "root".into(), name: "Movies / 夏".into(),
             path: folder.path(), kind: LocalSourceKind::Folder,
@@ -450,7 +450,7 @@ mod observed_loss_tests {
 
     #[test]
     fn ordinary_private_folder_without_binding_still_restores_from_path() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let folder = Folder::new();
         let result = validate(&OffFrame::for_test(), Request {
             known: vec![], remembered: vec![FolderDescriptor {
@@ -508,7 +508,7 @@ mod single_file_tests {
             result.sources.remove(0)
         }
     }
-    impl Drop for Fixture { fn drop(&mut self) { plx_base::testscratch::remove_tree(&self.0); } }
+    impl Drop for Fixture { fn drop(&mut self) { ott_base::testscratch::remove_tree(&self.0); } }
 
     #[test]
     fn explicit_file_has_one_exact_grant_and_basename_without_parent() {

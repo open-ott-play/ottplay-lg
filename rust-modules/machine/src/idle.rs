@@ -39,11 +39,11 @@
 //! construction and must report itself: through (2) when it changes content, through
 //! [`note_motion`] when it is a decoration (the tab pulse), because damage under a standing popover
 //! re-captures the frozen host. Two did not, and both froze in the product:
-//! `Xfade` (`plx_ui::xfade`) (every CONTENT cross-fade — the Library's grid and page, Search's
-//! results, Filmography's preview) and `Spinner` (`plx_ui::widgets::Spinner`)
+//! `Xfade` (`ott_ui::xfade`) (every CONTENT cross-fade — the Library's grid and page, Search's
+//! results, Filmography's preview) and `Spinner` (`ott_ui::widgets::Spinner`)
 //! (every loading read-out). They report from their own advance and draw respectively; the reasons
 //! those two sides differ are on each call. `Xfade` was the ROUTE dip too until restructure phase
-//! 12 (D1) lifted that onto `PageDip` (`plx_ui::containers::transition::PageDip`), which is
+//! 12 (D1) lifted that onto `PageDip` (`ott_ui::containers::transition::PageDip`), which is
 //! inside the container and reports `Motion` from its own `tick` by construction. `docs/retui-invalidation-design.md` is the accepted
 //! plan for closing the class properly, by making `dt` a capability rather than an `f32`.
 //!
@@ -260,13 +260,13 @@ pub fn enabled() -> bool {
     ENABLED.load(Relaxed)
 }
 
-/// **The typed input to the LIVE gate** (spec §4.4). `plx_machine::present::Present` is the machine this
+/// **The typed input to the LIVE gate** (spec §4.4). `ott_machine::present::Present` is the machine this
 /// module becomes; until it is swapped in, the two share one vocabulary so they cannot drift, and
 /// a caller says WHAT happened rather than poking a bool.
 ///
 /// The mapping onto this module's older doors, in full:
 /// * `VideoPlane(b)` — the one input with state of its own; see [`VIDEO_PLANE`].
-/// * `Damage(_)` / `Fault(_)` — [`invalidate`]. The provenance is dropped: `plx_machine::idle` has no
+/// * `Damage(_)` / `Fault(_)` — [`invalidate`]. The provenance is dropped: `ott_machine::idle` has no
 ///   ledger to record it on (`Present::why` is the machine's, and the recorder reads that one).
 /// * `Motion` — [`invalidate`] as well, deliberately NOT the `MOVING` thread-local. `MOVING` is
 ///   the *rest test*'s answer, judged from a spring's own post-step state by [`note_spring`] (or
@@ -355,7 +355,7 @@ pub fn settled(pos: f32, target: f32, vel: f32) -> bool {
     (pos - target).abs() <= t && (vel * DT.with(|d| d.get())).abs() <= t
 }
 
-/// A `Spring::jump` (`plx_ui::Spring::jump`) teleported a value that was not already there.
+/// A `Spring::jump` (`ott_ui::Spring::jump`) teleported a value that was not already there.
 ///
 /// This is [`invalidate`], not a motion report, and the distinction is load-bearing: a jump can
 /// happen inside an event handler, which runs BEFORE [`frame_begin`] clears the motion flag — so a
@@ -392,7 +392,7 @@ pub fn note_jump(changed: bool) {
 ///   needs [PLEX PASS]" note and the failure read-out's capsule are drawn from, and it lands on a
 ///   worker seconds after the screen that shows them has settled
 /// - a `Spring::jump` that actually teleported something (via [`note_jump`])
-/// - `Press::tick` (`plx_ui::press`), on each frame the release spring of a press that latched
+/// - `Press::tick` (`ott_ui::press`), on each frame the release spring of a press that latched
 ///   long (a hold) visibly moves its card, by [`settled`], and on its phase changes: a card the
 ///   item menu's lift owns (a page left it out through `DrawFrame::leaves_out`: a card section's
 ///   tile, a Detail episode cell) springs without any report, but an opener no page leaves out
@@ -443,7 +443,7 @@ pub fn take_local_damage() -> u32 {
 }
 
 /// Drain leftover gate state so another module's spring test can assert a quiet frame.
-/// Callers still take [`plx_base::testlock::serial`] first — this is not the lock.
+/// Callers still take [`ott_base::testlock::serial`] first — this is not the lock.
 #[cfg(any(test, feature = "test-support"))]
 pub fn reset_for_test() {
     set_enabled(true);
@@ -548,8 +548,8 @@ pub fn frame_begin_judging_rest_with(dt: f32, rest_dt: f32) {
 }
 
 /// A monotonic millisecond reading, for a clock-driven animator that has no `Tick` of its own to
-/// hand it — the same hazard the module doc calls out for `Xfade` (`plx_ui::xfade::Xfade`) and
-/// `Spinner` (`plx_ui::widgets::Spinner`): a millisecond ramp is invisible to [`note_spring`] and
+/// hand it — the same hazard the module doc calls out for `Xfade` (`ott_ui::xfade::Xfade`) and
+/// `Spinner` (`ott_ui::widgets::Spinner`): a millisecond ramp is invisible to [`note_spring`] and
 /// must report itself, through [`invalidate`] for content or [`note_motion`] for a decoration. `card_row`'s focused-title marquee is the third —
 /// it advances from inside `draw`, reached through a generic `Column::draw_child` trait method
 /// and several call sites across three lanes' files, none of which carries a `Tick` — so it reads
@@ -759,8 +759,8 @@ mod tests {
     /// The gate's statics are reached from `gfx::spring`, which every other module's spring tests
     /// also drive — so this contends across modules, not just within this file. `testlock`, not a
     /// module-local mutex (see `lib.rs::testlock`).
-    fn fresh() -> plx_base::testlock::Serial {
-        let g = plx_base::testlock::serial();
+    fn fresh() -> ott_base::testlock::Serial {
+        let g = ott_base::testlock::serial();
         reset_for_test();
         g
     }

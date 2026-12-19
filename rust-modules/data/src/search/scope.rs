@@ -11,7 +11,7 @@
 //! the server registry and the session's two generation counters (`current_gen`,
 //! `visible_generation`, as memo keys), never the session's contents (`peek`).
 
-use plx_plex::plex::ServerId;
+use ott_plex::plex::ServerId;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -31,7 +31,7 @@ pub struct ScopeSource {
     /// plex.tv's `ownerId` on the grant, carried from the registry's `ServerFacts`. Evidence for
     /// [`household`](Self::household).
     pub owner_id: i64,
-    /// **Is this our household's server?** — [`plx_plex::plex::is_household`] on the evidence above
+    /// **Is this our household's server?** — [`ott_plex::plex::is_household`] on the evidence above
     /// plus the Plex Home roster, cached at publication like every other fact here.
     ///
     /// Search is grant-scoped and does not filter on it (`plex/CLAUDE.md`: a browsing preference
@@ -162,20 +162,20 @@ fn read_key_with_directory(directory: crate::stores::browse::DirectoryView<'_>) 
 fn read_registry_key() -> Key {
     // Every live server, however many: the fingerprint must move when ANY of them changes, so it
     // cannot be a fixed-size prefix of the roster.
-    let roster: Vec<ServerId> = plx_plex::plex::server_ids().collect();
+    let roster: Vec<ServerId> = ott_plex::plex::server_ids().collect();
     let facts = roster
         .iter()
-        .map(|&sid| plx_plex::plex::server_facts(sid).map_or(0, |f| std::ptr::from_ref(f) as usize))
+        .map(|&sid| ott_plex::plex::server_facts(sid).map_or(0, |f| std::ptr::from_ref(f) as usize))
         .collect();
     Key {
-        roster_gen: plx_plex::plex::server_roster_gen(),
+        roster_gen: ott_plex::plex::server_roster_gen(),
         roster,
-        facts_gen: plx_plex::plex::server_facts_gen(),
+        facts_gen: ott_plex::plex::server_facts_gen(),
         facts,
         sections_gen: 0,
         source_list_gen: 0,
-        profile_gen: plx_plex::plex::session::current_gen(),
-        session_gen: plx_plex::plex::session::visible_generation(),
+        profile_gen: ott_plex::plex::session::current_gen(),
+        session_gen: ott_plex::plex::session::visible_generation(),
     }
 }
 
@@ -237,24 +237,24 @@ impl ScopeCache {
 /// third-party evidence, which is not a guess — the only registration that does not describe is
 /// the session path, whose server is the account's own.
 fn grant_of(
-    facts: Option<&'static plx_plex::plex::ServerFacts>,
+    facts: Option<&'static ott_plex::plex::ServerFacts>,
     registered_first: bool,
-) -> plx_plex::plex::GrantEvidence {
+) -> ott_plex::plex::GrantEvidence {
     match facts {
-        Some(f) => plx_plex::plex::GrantEvidence {
+        Some(f) => ott_plex::plex::GrantEvidence {
             owned: f.owned,
             home: f.home,
             owner_id: f.owner_id,
         },
-        None => plx_plex::plex::GrantEvidence { owned: registered_first, home: false, owner_id: 0 },
+        None => ott_plex::plex::GrantEvidence { owned: registered_first, home: false, owner_id: 0 },
     }
 }
 
 fn build(household: &[i64]) -> SourceScopeSnapshot {
-    let first = plx_plex::plex::server_ids().next();
-    let sources = plx_plex::plex::server_ids()
+    let first = ott_plex::plex::server_ids().next();
+    let sources = ott_plex::plex::server_ids()
         .map(|sid| {
-            let facts = plx_plex::plex::server_facts(sid);
+            let facts = ott_plex::plex::server_facts(sid);
             // Registration order is the only honest ownership answer before the roster has
             // described a slot; the session server is registered first.
             let grant = grant_of(facts, Some(sid) == first);
@@ -266,7 +266,7 @@ fn build(household: &[i64]) -> SourceScopeSnapshot {
                 owned: grant.owned,
                 home: grant.home,
                 owner_id: grant.owner_id,
-                household: plx_plex::plex::is_household(grant.grant(), household),
+                household: ott_plex::plex::is_household(grant.grant(), household),
                 // A browse source that has not been adopted has not failed yet.
                 live: true,
             }
@@ -281,9 +281,9 @@ fn build_with_directory(
     directory: crate::stores::browse::DirectoryView<'_>,
     household: &[i64],
 ) -> SourceScopeSnapshot {
-    let first = plx_plex::plex::server_ids().next();
-    let sources = plx_plex::plex::server_ids().map(|sid| {
-        let facts = plx_plex::plex::server_facts(sid);
+    let first = ott_plex::plex::server_ids().next();
+    let sources = ott_plex::plex::server_ids().map(|sid| {
+        let facts = ott_plex::plex::server_facts(sid);
         let grant = grant_of(facts, Some(sid) == first);
         ScopeSource {
             sid,
@@ -293,7 +293,7 @@ fn build_with_directory(
             owned: grant.owned,
             home: grant.home,
             owner_id: grant.owner_id,
-            household: plx_plex::plex::is_household(grant.grant(), household),
+            household: ott_plex::plex::is_household(grant.grant(), household),
             live: directory.sources().iter().find(|source| source.0 == sid)
                 .map(|source| source.1.reachable()).unwrap_or(true),
         }
@@ -308,18 +308,18 @@ mod tests {
     /// What a caller of the cache passes: the signed-in profile's household member ids. The
     /// application's `Bridge` is that caller; these tests read the same session it would.
     fn household() -> Vec<i64> {
-        plx_plex::plex::session::peek().household_ids()
+        ott_plex::plex::session::peek().household_ids()
     }
 
     /// The scope enumerates every granted server. It used to take the first sixteen, so a server
     /// registered past that was silently absent from Search's source line and its fan-out.
     #[test]
     fn a_published_scope_lists_a_server_past_the_old_sixteen_slot_table() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let sids: Vec<ServerId> = (0..41)
-            .map(|n| plx_plex::plex::register_for_test(&format!("scope-{n}"), "127.0.0.1", 9, "t", "scope"))
+            .map(|n| ott_plex::plex::register_for_test(&format!("scope-{n}"), "127.0.0.1", 9, "t", "scope"))
             .collect();
         let snapshot = ScopeCache::default().snapshot(&household());
         assert_eq!(snapshot.sources().len(), 41);
@@ -328,19 +328,19 @@ mod tests {
 
     #[test]
     fn session_refresh_rebuilds_search_household_scope() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
-        let _session = plx_plex::plex::session::TempSession::new("scope-session-refresh");
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("scope-house", "127.0.0.1", 9, "t", "scope");
-        plx_plex::plex::describe_server(sid, "Synthetic house", "", plx_plex::plex::GrantEvidence {
+        let _session = ott_plex::plex::session::TempSession::new("scope-session-refresh");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("scope-house", "127.0.0.1", 9, "t", "scope");
+        ott_plex::plex::describe_server(sid, "Synthetic house", "", ott_plex::plex::GrantEvidence {
             owned: false, home: false, owner_id: 123,
         });
-        plx_plex::plex::session::install_transient_for_test(true);
+        ott_plex::plex::session::install_transient_for_test(true);
         let cache = ScopeCache::default();
         assert!(!cache.snapshot(&household()).sources()[0].household);
-        plx_plex::plex::session::save(&plx_plex::plex::session::Session {
-            client_id: "synthetic-client".into(), home_users: vec![plx_plex::plex::session::HomeUserRef {
+        ott_plex::plex::session::save(&ott_plex::plex::session::Session {
+            client_id: "synthetic-client".into(), home_users: vec![ott_plex::plex::session::HomeUserRef {
                 id: 123, ..Default::default()
             }], ..Default::default()
         });
@@ -353,12 +353,12 @@ mod tests {
     /// was saved between them.)
     #[test]
     fn the_household_argument_alone_regrades_the_scope_and_rebuilds_the_memo() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
-        let _session = plx_plex::plex::session::TempSession::new("scope-household-arg");
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("scope-arg", "127.0.0.1", 9, "t", "scope");
-        plx_plex::plex::describe_server(sid, "Synthetic house", "", plx_plex::plex::GrantEvidence {
+        let _session = ott_plex::plex::session::TempSession::new("scope-household-arg");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("scope-arg", "127.0.0.1", 9, "t", "scope");
+        ott_plex::plex::describe_server(sid, "Synthetic house", "", ott_plex::plex::GrantEvidence {
             owned: false, home: false, owner_id: 123,
         });
         let cache = ScopeCache::default();
@@ -385,12 +385,12 @@ mod tests {
     fn a_published_scope_tells_a_household_server_from_a_share() {
         const ADMIN_ID: i64 = 111_111;
         const FRIEND_ID: i64 = 987_654;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
-        let _session = plx_plex::plex::session::TempSession::new("scope-household");
-        plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+        let _session = ott_plex::plex::session::TempSession::new("scope-household");
+        ott_plex::plex::session::save(&ott_plex::plex::session::Session {
             client_id: "cid-test".into(),
-            home_users: vec![plx_plex::plex::session::HomeUserRef {
+            home_users: vec![ott_plex::plex::session::HomeUserRef {
                 id: ADMIN_ID,
                 uuid: "u-admin".into(),
                 admin: true,
@@ -398,13 +398,13 @@ mod tests {
             }],
             ..Default::default()
         });
-        plx_plex::plex::reset_servers_for_test();
-        let house = plx_plex::plex::register_for_test("scope-house", "127.0.0.1", 1, "t", "scope");
-        let share = plx_plex::plex::register_for_test("scope-share", "127.0.0.1", 2, "t", "scope");
-        plx_plex::plex::describe_server(house, "Mac mini", "", plx_plex::plex::GrantEvidence {
+        ott_plex::plex::reset_servers_for_test();
+        let house = ott_plex::plex::register_for_test("scope-house", "127.0.0.1", 1, "t", "scope");
+        let share = ott_plex::plex::register_for_test("scope-share", "127.0.0.1", 2, "t", "scope");
+        ott_plex::plex::describe_server(house, "Mac mini", "", ott_plex::plex::GrantEvidence {
             owned: false, home: true, owner_id: ADMIN_ID,
         });
-        plx_plex::plex::describe_server(share, "nas-home", "friend", plx_plex::plex::GrantEvidence {
+        ott_plex::plex::describe_server(share, "nas-home", "friend", ott_plex::plex::GrantEvidence {
             owned: false, home: false, owner_id: FRIEND_ID,
         });
 
@@ -419,10 +419,10 @@ mod tests {
 
     #[test]
     fn source_scope_uses_the_supplied_directory_instead_of_browse_globals() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "retained-machine", "127.0.0.1", 9, "retained", "scope");
         let directory = crate::stores::browse::DirectorySnapshot::fixture(3, 0, vec![
             crate::stores::browse::SectionView {
@@ -447,10 +447,10 @@ mod tests {
 
     #[test]
     fn equal_generation_browse_owners_publish_their_own_search_scope() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "equal-generation-scope", "127.0.0.1", 9, "synthetic", "scope");
         let directory = |title: &str| crate::stores::browse::DirectorySnapshot::fixture(
             7,
@@ -495,10 +495,10 @@ mod tests {
     /// `same_publication`'s Arc identity. Two per-owner caches must not do that.
     #[test]
     fn two_owners_do_not_share_the_scope_memo() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "shared-key-scope", "127.0.0.1", 9, "shared", "scope");
         let directory = |title: &str| crate::stores::browse::DirectorySnapshot::fixture(4, 0, vec![
             crate::stores::browse::SectionView {
@@ -541,9 +541,9 @@ mod tests {
 
     impl Drop for Reset {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
-            plx_plex::plex::session::publish_profile_for_test(None,
-                plx_plex::plex::session::current_gen().wrapping_add(1));
+            ott_plex::plex::reset_servers_for_test();
+            ott_plex::plex::session::publish_profile_for_test(None,
+                ott_plex::plex::session::current_gen().wrapping_add(1));
         }
     }
 
@@ -553,10 +553,10 @@ mod tests {
         ServerId,
         ServerId,
     ) {
-        plx_plex::plex::reset_servers_for_test();
-        let own = plx_plex::plex::register_for_test("own-machine", "127.0.0.1", 1, "own", "scope");
+        ott_plex::plex::reset_servers_for_test();
+        let own = ott_plex::plex::register_for_test("own-machine", "127.0.0.1", 1, "own", "scope");
         let share =
-            plx_plex::plex::register_for_test("share-machine", "127.0.0.1", 2, "share", "scope");
+            ott_plex::plex::register_for_test("share-machine", "127.0.0.1", 2, "share", "scope");
         let stores = crate::stores::Stores::default();
         stores.browse.borrow_mut().seed_registered_table_for_test([own, share]);
         let mut directory = crate::stores::browse::DirectorySnapshot::default();
@@ -566,7 +566,7 @@ mod tests {
 
     #[test]
     fn retained_publication_survives_facts_and_browse_changes() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
         let (stores, mut directory, own, share) = fixture();
         let cache = ScopeCache::default();
@@ -581,7 +581,7 @@ mod tests {
         assert!(!old.sources()[1].owned);
         assert!(old.sources()[0].live && old.sources()[1].live);
 
-        plx_plex::plex::describe_server(share, "renamed-share", "new-friend", plx_plex::plex::GrantEvidence::outside());
+        ott_plex::plex::describe_server(share, "renamed-share", "new-friend", ott_plex::plex::GrantEvidence::outside());
         stores.browse.borrow_mut().append_section_for_test(
             1, 9, "Archive", crate::browse::SecKind::Movie);
         stores.capture_browse(&mut directory);
@@ -607,10 +607,10 @@ mod tests {
 
     #[test]
     fn source_addition_publishes_a_new_roster_projection() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
-        plx_plex::plex::reset_servers_for_test();
-        let own = plx_plex::plex::register_for_test("own-machine", "127.0.0.1", 1, "own", "scope");
+        ott_plex::plex::reset_servers_for_test();
+        let own = ott_plex::plex::register_for_test("own-machine", "127.0.0.1", 1, "own", "scope");
         let stores = crate::stores::Stores::default();
         stores.browse.borrow_mut().seed_sources_for_test(1, true);
         let mut directory = crate::stores::browse::DirectorySnapshot::default();
@@ -619,7 +619,7 @@ mod tests {
         let old = cache.snapshot_with_directory(directory.view(), &household());
 
         let share =
-            plx_plex::plex::register_for_test("share-machine", "127.0.0.1", 2, "share", "scope");
+            ott_plex::plex::register_for_test("share-machine", "127.0.0.1", 2, "share", "scope");
         let next = cache.snapshot_with_directory(directory.view(), &household());
 
         assert_eq!(old.sources().len(), 1);
@@ -643,7 +643,7 @@ mod tests {
     /// alone would hold a sentence naming a machine by a name it no longer has.
     #[test]
     fn the_memo_key_moves_when_a_source_goes_quiet_or_is_described() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
         let (stores, mut directory, _, share) = fixture();
         stores.browse.borrow_mut().seed_sources_for_test(2, true);
@@ -653,7 +653,7 @@ mod tests {
         let before = read_key_with_directory(directory.view());
         assert!(old.sources().iter().all(|source| source.live));
 
-        plx_plex::plex::describe_server(share, "renamed-share", "new-friend", plx_plex::plex::GrantEvidence::outside());
+        ott_plex::plex::describe_server(share, "renamed-share", "new-friend", ott_plex::plex::GrantEvidence::outside());
         let described = cache.snapshot_with_directory(directory.view(), &household());
         let after = read_key_with_directory(directory.view());
         assert!(!old.same_publication(&described), "a described source is a new sentence");
@@ -677,16 +677,16 @@ mod tests {
 
     #[test]
     fn equal_sized_roster_replacement_publishes_new_sources() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
         let (stores, mut directory, _, old_share) = fixture();
         let cache = ScopeCache::default();
         let old = cache.snapshot_with_directory(directory.view(), &household());
 
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let replacement =
-            plx_plex::plex::register_for_test("replacement", "127.0.0.1", 3, "replacement", "scope");
-        let other = plx_plex::plex::register_for_test("other", "127.0.0.1", 4, "other", "scope");
+            ott_plex::plex::register_for_test("replacement", "127.0.0.1", 3, "replacement", "scope");
+        let other = ott_plex::plex::register_for_test("other", "127.0.0.1", 4, "other", "scope");
         assert_ne!(old_share, replacement);
         stores.browse_run_for_test(crate::stores::browse::BrowseCmd::Reset);
         stores.capture_browse(&mut directory);

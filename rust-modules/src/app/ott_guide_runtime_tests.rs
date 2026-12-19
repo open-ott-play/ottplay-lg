@@ -1,7 +1,7 @@
 //! Host state tests: producers stay held, with no storage, provider or decoder IO.
 use super::*;
 use crate::app::ott_metadata::{Guide, Preview};
-use plx_data::ott::guide::{Context, Coverage, Request};
+use ott_data::ott::guide::{Context, Coverage, Request};
 
 fn fixture() -> Runtime {
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
@@ -219,7 +219,7 @@ fn catalogue_capability_uses_explicit_m3u_live_witness() {
     let view = runtime.view();
     assert!(view.rows[0].guide_available);
     let media = view.rows[0].media.as_ref().unwrap();
-    assert_eq!(media.kind, plx_screens::ott::OttMediaKind::LiveChannel);
+    assert_eq!(media.kind, ott_screens::ott::OttMediaKind::LiveChannel);
     assert!(media.duration_ms.is_none());
     assert!(media.progress.is_none());
 }
@@ -236,7 +236,7 @@ fn m3u_guide_capability_does_not_invent_live_subtype_without_a_witness() {
         let view = runtime.view();
         assert_eq!(view.rows[0].guide_available, duration_ms.is_none());
         let media = view.rows[0].media.as_ref().unwrap();
-        assert_eq!(media.kind, plx_screens::ott::OttMediaKind::Video);
+        assert_eq!(media.kind, ott_screens::ott::OttMediaKind::Video);
         assert_eq!(media.duration_ms, duration_ms);
         assert!(media.progress.is_none());
     }
@@ -345,7 +345,7 @@ fn guide_working_status_is_only_the_current_unsettled_request() {
 #[test]
 fn programme_timer_marker_follows_only_committed_source_bound_reminders() {
     use super::super::reminders::SaveFailure;
-    use plx_data::ott::reminders::Record;
+    use ott_data::ott::reminders::Record;
     let mut runtime = fixture();
     open(&mut runtime, "channel-one").unwrap();
     let mut reply = response(&runtime);

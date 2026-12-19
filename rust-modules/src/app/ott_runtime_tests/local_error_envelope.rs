@@ -52,7 +52,7 @@ fn assert_error(response: &Value, invocation: &Invocation, code: &str) {
 
 #[test]
 fn immediate_sources_busy_is_rejected_with_unchanged_typed_data() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_temp, mut app, _root) = local_integration::setup();
     let (first, pending) = command(&mut app, 1, "sources");
     assert!(pending.is_none());
@@ -84,7 +84,7 @@ fn immediate_sources_busy_is_rejected_with_unchanged_typed_data() {
 
 #[test]
 fn asynchronous_binding_failure_keeps_typed_error_and_rejected_delivery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_temp, mut app, _root) = local_integration::setup();
     let (invocation, pending) = command(&mut app, 1, "sources");
     assert!(pending.is_none());
@@ -107,7 +107,7 @@ fn asynchronous_binding_failure_keeps_typed_error_and_rejected_delivery() {
 
 #[test]
 fn asynchronous_ready_sources_stays_ok_through_real_observation_and_delivery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_temp, mut app, root) = local_integration::setup();
     let (invocation, pending) = command(&mut app, 1, "sources");
     assert!(pending.is_none());
@@ -117,7 +117,7 @@ fn asynchronous_ready_sources_stays_ok_through_real_observation_and_delivery() {
         panic!("query uses the existing binding operation");
     };
     let result = ott_catalog::validate_local_bindings_for_test(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         request,
         runtime.cancel.as_ref(),
     );
@@ -140,7 +140,7 @@ fn asynchronous_ready_sources_stays_ok_through_real_observation_and_delivery() {
 
 #[test]
 fn immediate_empty_sources_stays_ok_without_a_binding_operation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     app.ott.as_mut().unwrap().loaded = true;
     let (invocation, response) = command(&mut app, 1, "sources");

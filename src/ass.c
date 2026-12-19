@@ -54,9 +54,9 @@ static void quiet_message(int level, const char *format, va_list args, void *dat
     (void)level; (void)format; (void)args; (void)data;
 }
 
-unsigned plx_ass_abi_version(void) { return PLX_ASS_ABI_VERSION; }
+unsigned ott_ass_abi_version(void) { return PLX_ASS_ABI_VERSION; }
 
-void plx_ass_destroy(PlxAss *ctx)
+void ott_ass_destroy(PlxAss *ctx)
 {
     if (!ctx) return;
     if (ctx->track) ass_free_track(ctx->track);
@@ -68,7 +68,7 @@ void plx_ass_destroy(PlxAss *ctx)
     free(ctx);
 }
 
-PlxAss *plx_ass_create(const char *default_font)
+PlxAss *ott_ass_create(const char *default_font)
 {
     if (!default_font || !*default_font) return NULL;
     PlxAss *ctx = calloc(1, sizeof(*ctx));
@@ -85,11 +85,11 @@ PlxAss *plx_ass_create(const char *default_font)
     ctx->first = 1;
     return ctx;
 failed:
-    plx_ass_destroy(ctx);
+    ott_ass_destroy(ctx);
     return NULL;
 }
 
-int plx_ass_add_font(PlxAss *ctx, const char *name, const uint8_t *data, size_t len)
+int ott_ass_add_font(PlxAss *ctx, const char *name, const uint8_t *data, size_t len)
 {
     if (!ctx || ctx->track || ctx->fonts_set || !name || !*name || !data || !len ||
         len > MAX_FONT_BYTES || ctx->font_bytes > MAX_FONT_BYTES - len)
@@ -136,14 +136,14 @@ static int read_track(PlxAss *ctx, const uint8_t *data, size_t len, int script)
     return 0;
 }
 
-int plx_ass_load(PlxAss *ctx, const uint8_t *data, size_t len, int script)
+int ott_ass_load(PlxAss *ctx, const uint8_t *data, size_t len, int script)
 {
     if (!ctx || ctx->track || ctx->fonts_set) return -1;
     if (read_track(ctx, data, len, script) < 0) return -1;
     /* Inter is the shipped Latin family. With provider NONE libass tries the
      * exact authored family, this family, then default_font (our CJK face).
      * ass_set_fonts opens every font the library holds, so it runs once per ctx, here: the fonts
-     * are fixed from now on (plx_ass_add_font and a second load refuse), and a replaced track
+     * are fixed from now on (ott_ass_add_font and a second load refuse), and a replaced track
      * reuses the faces. */
     ass_set_fonts(ctx->renderer, ctx->default_font, "Inter", ASS_FONTPROVIDER_NONE, NULL, 1);
     ctx->fonts_set = 1;
@@ -151,7 +151,7 @@ int plx_ass_load(PlxAss *ctx, const uint8_t *data, size_t len, int script)
     return 0;
 }
 
-int plx_ass_replace_track(PlxAss *ctx, const uint8_t *data, size_t len, int script)
+int ott_ass_replace_track(PlxAss *ctx, const uint8_t *data, size_t len, int script)
 {
     if (!ctx || !ctx->fonts_set) return -1;
     /* The first load already extracted and registered the fonts. ass_set_fonts never runs again,
@@ -167,7 +167,7 @@ int plx_ass_replace_track(PlxAss *ctx, const uint8_t *data, size_t len, int scri
     return read_track(ctx, data, len, script);
 }
 
-int plx_ass_set_features(PlxAss *ctx, int wrap_unicode)
+int ott_ass_set_features(PlxAss *ctx, int wrap_unicode)
 {
     if (!ctx) return -1;
     wrap_unicode = wrap_unicode != 0;
@@ -184,14 +184,14 @@ int plx_ass_set_features(PlxAss *ctx, int wrap_unicode)
     return 0;
 }
 
-int plx_ass_set_cache_limits(PlxAss *ctx, int glyph_max, int bitmap_mib)
+int ott_ass_set_cache_limits(PlxAss *ctx, int glyph_max, int bitmap_mib)
 {
     if (!ctx || glyph_max < 1 || bitmap_mib < 1) return -1;
     ass_set_cache_limits(ctx->renderer, glyph_max, bitmap_mib);
     return 0;
 }
 
-int plx_ass_set_line_spacing(PlxAss *ctx, double spacing)
+int ott_ass_set_line_spacing(PlxAss *ctx, double spacing)
 {
     if (!ctx || !isfinite(spacing) || fabs(spacing) > MAX_LINE_SPACING) return -1;
     ass_set_line_spacing(ctx->renderer, spacing);
@@ -200,7 +200,7 @@ int plx_ass_set_line_spacing(PlxAss *ctx, double spacing)
     return 0;
 }
 
-int plx_ass_stats(const PlxAss *ctx, PlxAssStats *out)
+int ott_ass_stats(const PlxAss *ctx, PlxAssStats *out)
 {
     if (!ctx || !out) return -1;
     out->library_fonts = (uint32_t)plxi_library_fonts(ctx->library);
@@ -209,7 +209,7 @@ int plx_ass_stats(const PlxAss *ctx, PlxAssStats *out)
     return 0;
 }
 
-int plx_ass_chunk(PlxAss *ctx, const uint8_t *data, size_t len,
+int ott_ass_chunk(PlxAss *ctx, const uint8_t *data, size_t len,
                   int64_t start_ms, int64_t duration_ms)
 {
     if (!ctx || !ctx->track || !data || !len || len > MAX_EVENT_BYTES ||
@@ -220,12 +220,12 @@ int plx_ass_chunk(PlxAss *ctx, const uint8_t *data, size_t len,
     return 0;
 }
 
-void plx_ass_prune_before(PlxAss *ctx, int64_t deadline_ms)
+void ott_ass_prune_before(PlxAss *ctx, int64_t deadline_ms)
 {
     if (ctx && ctx->track) ass_prune_events(ctx->track, deadline_ms);
 }
 
-void plx_ass_flush_events(PlxAss *ctx)
+void ott_ass_flush_events(PlxAss *ctx)
 {
     if (ctx && ctx->track) ass_flush_events(ctx->track);
 }
@@ -376,7 +376,7 @@ static void place_regions(PlxAss *ctx, const struct Bounds *bounds, size_t count
     ctx->region_count = count;
 }
 
-int plx_ass_render(PlxAss *ctx, int64_t now_ms, int width, int height,
+int ott_ass_render(PlxAss *ctx, int64_t now_ms, int width, int height,
                    int storage_width, int storage_height,
                    PlxAssFrame *frame)
 {

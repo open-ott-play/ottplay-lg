@@ -3,7 +3,7 @@
 //! held resolver seams exercise production admission without worker or media IO.
 use super::*;
 use crate::app::ott_kiosk_stored::{self as stored, Stored};
-use plx_data::ott::favorites::{Locator, Origin};
+use ott_data::ott::favorites::{Locator, Origin};
 
 const LINK: &str = "portal::[key:fixture-secret]https://portal.fixture.invalid/api/";
 
@@ -155,7 +155,7 @@ fn prepared_attachment(app: &mut App, query: &str) -> (kiosk_source::Prepared, S
     let status = runtime.status.clone();
     let page = runtime.page;
     let context_revision = runtime.m3u_attachments.context_revision();
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let generation = runtime.play_generation;
     let epoch = runtime.playback_epoch;
     let receipt = runtime.attachment_for(&attached_favorite(&runtime.saved.profiles.profiles[0]))
@@ -193,7 +193,7 @@ fn prepared_attachment(app: &mut App, query: &str) -> (kiosk_source::Prepared, S
     assert_eq!(current.identity, playing.identity);
     assert!(current.kiosk_selection == playing.kiosk_selection);
     assert!(runtime.playing_attachment.is_none());
-    assert!(plx_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::play_request_is_current(ticket));
     assert_eq!(runtime.play_generation, generation);
     assert_eq!(runtime.playback_epoch, epoch);
     assert_quiet(&runtime);
@@ -208,22 +208,22 @@ fn designated_attachment_is_prepared(protected: bool, query: &str) {
 
 #[test]
 fn attached_favorite_number_prepares_exact_kiosk_save_without_protection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     designated_attachment_is_prepared(false, "2");
 }
 #[test]
 fn attached_favorite_title_prepares_exact_kiosk_save_without_protection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     designated_attachment_is_prepared(false, "Attached film");
 }
 #[test]
 fn attached_favorite_number_prepares_exact_kiosk_save_with_parent_unlocked() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     designated_attachment_is_prepared(true, "2");
 }
 #[test]
 fn attached_favorite_title_prepares_exact_kiosk_save_with_parent_unlocked() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     designated_attachment_is_prepared(true, "Attached film");
 }
 
@@ -258,7 +258,7 @@ fn cold_request(runtime: &mut Runtime, app: &App) -> PlaybackRequest {
 
 #[test]
 fn attached_pin_cold_start_rebinds_without_global_favorites_or_catalog() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = attached_app(false);
     let (_, candidate) = prepared_attachment(&mut app, "2");
     let expected = attached_favorite(&candidate.profiles.profiles[0]);
@@ -319,7 +319,7 @@ fn replace_source(runtime: &mut Runtime, replacement: Replacement) {
 
 #[test]
 fn attached_pin_rejects_source_replacement_live_and_after_cold_restart() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replacement in [Replacement::Link, Replacement::AttachmentId, Replacement::ParentId,
         Replacement::ParentSource, Replacement::ParentAlias, Replacement::Disabled, Replacement::Missing] {
         let mut app = attached_app(false);
@@ -346,7 +346,7 @@ fn attached_pin_rejects_source_replacement_live_and_after_cold_restart() {
 
 #[test]
 fn attached_prepared_and_bound_receipts_reject_a_b_a_but_fresh_cold_pin_recovers_a() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = attached_app(false);
     let (prepared, candidate) = prepared_attachment(&mut app, "2");
     let mut runtime = app.ott.take().unwrap();
@@ -373,7 +373,7 @@ fn attached_prepared_and_bound_receipts_reject_a_b_a_but_fresh_cold_pin_recovers
 
 #[test]
 fn attached_legacy_item_without_source_binding_cannot_borrow_current_attachment() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = attached_app(false);
     let (_, mut candidate) = prepared_attachment(&mut app, "2");
     let favorite = attached_favorite(&candidate.profiles.profiles[0]);
@@ -392,12 +392,12 @@ fn attached_legacy_item_without_source_binding_cannot_borrow_current_attachment(
 
 #[test]
 fn attached_typed_pin_pending_survives_favorite_absence_but_not_changed_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = attached_app(false);
     let (_, candidate) = prepared_attachment(&mut app, "2");
     let mut runtime = cold_runtime(candidate);
     // Direct dispatch needs the same sampled clock input as the frame runner.
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     let anchor = *runtime.clock_anchor.get_or_insert(sample);
     runtime.wall_clock_ms = sample.unix_ms();
     runtime.clock_sample = Some(sample.steady_from(anchor));
@@ -423,7 +423,7 @@ fn attached_typed_pin_pending_survives_favorite_absence_but_not_changed_source()
 
 #[test]
 fn attached_designation_still_requires_parent_unlock_and_cannot_use_another_parent_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = attached_app(true);
     let mut runtime = app.ott.take().unwrap();
     let parent = runtime.saved.profiles.profiles[0].clone();
@@ -456,7 +456,7 @@ fn attached_designation_still_requires_parent_unlock_and_cannot_use_another_pare
 
 #[test]
 fn kiosk_off_uses_original_parent_for_attached_playback_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = attached_app(true);
     let runtime = app.ott.as_mut().unwrap();
     runtime.saved.settings.remove(stored::KEY);
@@ -488,15 +488,15 @@ fn kiosk_off_uses_original_parent_for_attached_playback_policy() {
 struct RouteReset(u8);
 impl RouteReset {
     fn new() -> Self {
-        Self(plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Idle))
+        Self(ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Idle))
     }
 }
 impl Drop for RouteReset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
-        plx_media::player::restore_state_for_test(self.0);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
+        ott_media::player::restore_state_for_test(self.0);
     }
 }
 
@@ -517,7 +517,7 @@ fn install_attached_playing(runtime: &mut Runtime, app: &mut App, favorite: &Fav
         media: MediaLocator::VPortal { request: json!({"id":"42"}) },
         duration_ms: Some(10_000), provider_id: Some("42".into()), provider_id_field: Some("id".into()),
     };
-    let info = plx_media::ff::inspect::MediaInfo {
+    let info = ott_media::ff::inspect::MediaInfo {
         hls_playback: None,
         tracks: Default::default(), resolved_source: None,
         video_codec: "h264".into(), audio_codec: "aac".into(), width: 1280, height: 720,
@@ -526,15 +526,15 @@ fn install_attached_playing(runtime: &mut Runtime, app: &mut App, favorite: &Fav
     };
     playback::replace_player(&mut app.player, &mut app.adapters.player,
         &mut app.repause_at, &mut app.refresh_hubs, &mut app.pages);
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    plx_media::route::request_external_source(&mut app.player.session, &info,
-        plx_media::ff::ExternalSource::Http("https://media.fixture.invalid/film.mp4".into()),
-        &favorite.title, "Attached fixture", plx_platform::devcaps::assumed_shared()).unwrap();
-    let source = plx_media::route::external_source(&app.player.session).unwrap();
-    let start = plx_media::route::pending_route_start().unwrap();
-    let attempt = plx_media::route::claim_route_start_attempt(start).unwrap();
-    assert!(plx_media::route::settle_route_start(&mut app.player.session, attempt,
-        plx_media::route::RouteStartResult::Started));
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::route::request_external_source(&mut app.player.session, &info,
+        ott_media::ff::ExternalSource::Http("https://media.fixture.invalid/film.mp4".into()),
+        &favorite.title, "Attached fixture", ott_platform::devcaps::assumed_shared()).unwrap();
+    let source = ott_media::route::external_source(&app.player.session).unwrap();
+    let start = ott_media::route::pending_route_start().unwrap();
+    let attempt = ott_media::route::claim_route_start_attempt(start).unwrap();
+    assert!(ott_media::route::settle_route_start(&mut app.player.session, attempt,
+        ott_media::route::RouteStartResult::Started));
     runtime.playing_attachment = Some(receipt);
     runtime.play_target = None;
     runtime.play_attachment = None;
@@ -543,17 +543,17 @@ fn install_attached_playing(runtime: &mut Runtime, app: &mut App, favorite: &Fav
     runtime.playing = Some(Playing {
         channel_capture: None, archive: None, kiosk_selection: request.kiosk_selection,
         transient_owner: None, local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile: effective, entry, selection_id: request.id,
         source: Some(source), advance_on_failure: false, requires_server_lease: false,
     });
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
     assert!(playing_matches(runtime.playing.as_ref().unwrap(), app));
 }
 
 #[test]
 fn armed_observed_attachment_pins_original_parent_after_global_favorite_removal() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _route = RouteReset::new();
     let mut app = attached_app(false);
     let mut runtime = app.ott.take().unwrap();
@@ -596,7 +596,7 @@ fn armed_observed_attachment_pins_original_parent_after_global_favorite_removal(
 
 #[test]
 fn attached_pin_admission_rejects_other_item_category_and_projected_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = attached_app(false);
     let (_, candidate) = prepared_attachment(&mut app, "2");
     let mut runtime = cold_runtime(candidate);
@@ -620,7 +620,7 @@ fn attached_pin_admission_rejects_other_item_category_and_projected_source() {
 
 #[test]
 fn media_only_m3u_parent_uses_same_attached_pin_contract() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = attached_app(false);
     let runtime = app.ott.as_mut().unwrap();
     runtime.saved.profiles.profiles[0].source = LINK.into();

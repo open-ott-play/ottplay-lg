@@ -65,7 +65,7 @@ fn staged(op: &str) -> (Files, App, LocalSource) {
 
 #[test]
 fn first_file_play_and_shuffle_pass_native_rebinding_without_directory_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for op in ["play", "shuffle"] {
         let (_files, mut app, source) = staged(op);
         let mut runtime = app.ott.take().unwrap();
@@ -85,7 +85,7 @@ fn first_file_play_and_shuffle_pass_native_rebinding_without_directory_authority
 
 #[test]
 fn file_first_admission_rejects_changed_request_and_sibling_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_files, mut app, _source) = staged("play");
     let mut runtime = app.ott.take().unwrap();
     let request = runtime.play_target.as_ref().unwrap().clone();
@@ -110,7 +110,7 @@ fn file_first_admission_rejects_changed_request_and_sibling_media() {
 
 #[test]
 fn file_first_admission_rejects_cancelled_stale_or_withdrawn_capability() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for invalidation in 0..3 {
         let (_files, mut app, mut source) = staged("play");
         let runtime = app.ott.as_mut().unwrap();

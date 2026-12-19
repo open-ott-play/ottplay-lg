@@ -51,25 +51,25 @@ use std::borrow::Cow;
 use std::convert::Infallible;
 use std::os::raw::c_int;
 
-use plx_data::pms::{MediaVersion, PmsMovie};
-use plx_media::route::DeckPress;
+use ott_data::pms::{MediaVersion, PmsMovie};
+use ott_media::route::DeckPress;
 use crate::registry::{tile_facts, RepeatGate, PANEL_REPEAT_MS};
 use crate::registry::{AppFx, AppLike, ItemMenuArg, ItemMenuKind, ItemMenuReq};
-use plx_ui::consts::*;
-use plx_ui::form::{Activation, Form, FormId, FormSection, FormTable, RowKey, RowKind};
-use plx_ui::frame::Budget;
-use plx_ui::icons::Icon;
-use plx_machine::machine::{
+use ott_ui::consts::*;
+use ott_ui::form::{Activation, Form, FormId, FormSection, FormTable, RowKey, RowKind};
+use ott_ui::frame::Budget;
+use ott_ui::icons::Icon;
+use ott_machine::machine::{
     Canon, Cx, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind, Key,
     LogicalState, Machine, NavOp,
 };
-use plx_ui::screen::{
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Focusable, GroupKind, GroupSpec,
     Hover, Placed, RenderStrategy, Screen, ScreenEvent, Scrim, Seat, Step, Stop,
 };
-use plx_ui::table::{Row, MENU_MAX_W, MENU_MIN_W};
-use plx_ui::widgets::PosterMark;
-use plx_ui::{theme, Rect};
+use ott_ui::table::{Row, MENU_MAX_W, MENU_MIN_W};
+use ott_ui::widgets::PosterMark;
+use ott_ui::{theme, Rect};
 
 /// What the highlighted row does on OK. Every variant carries the identity it needs, captured when
 /// the menu opened — a hub refetch can re-order the catalog underneath an open panel, so nothing
@@ -114,14 +114,14 @@ pub enum Action {
     /// Add the title with this catalog id (the 12 bytes of its discover guid) to the Watchlist.
     /// Hex-keyed, identity captured when the menu opened; the app queues the write and owns the
     /// tab pulse. (`GoToCatalog` / `WatchlistRemove` above stay discover-guid keyed: the hex is
-    /// the guid's tail, `plx_data::watchlist::decode_hex`.)
+    /// the guid's tail, `ott_data::watchlist::decode_hex`.)
     WatchlistAdd { hex: [u8; 12] },
     /// Play Version…: turn the panel into the list of this leaf's versions. The menu performs
     /// it itself (`ItemMenuScreen::activate`); it never reaches the app.
     ChooseVersion(String),
     /// Play this leaf's version `media`, resuming as Play does. The id, never a position: the app
-    /// resolves it against the item it fetches (`plx_plex::plex::Metadata::media_version`).
-    PlayVersion { rk: String, media: plx_plex::plex::MediaId },
+    /// resolves it against the item it fetches (`ott_plex::plex::Metadata::media_version`).
+    PlayVersion { rk: String, media: ott_plex::plex::MediaId },
 }
 
 impl Action {
@@ -134,10 +134,10 @@ impl Action {
     /// emits one row: with this menu's part-watched PAIR both rows would carry the same bool, so one
     /// would invert to its neighbour's write and silently do the opposite of its own label. Now the
     /// glyph the user aimed at IS the verb, and nothing downstream re-reads the item.
-    pub fn watch_write(&self) -> Option<plx_data::viewstate::Write> {
+    pub fn watch_write(&self) -> Option<ott_data::viewstate::Write> {
         match self {
-            Action::MarkWatched(_) => Some(plx_data::viewstate::Write::Watched),
-            Action::MarkUnwatched(_) => Some(plx_data::viewstate::Write::Unwatched),
+            Action::MarkWatched(_) => Some(ott_data::viewstate::Write::Watched),
+            Action::MarkUnwatched(_) => Some(ott_data::viewstate::Write::Unwatched),
             _ => None,
         }
     }
@@ -187,7 +187,7 @@ impl Action {
         };
         c.u32(tag).str(self.rk());
         if let Action::WatchlistAdd { hex } = self {
-            c.str(&plx_data::watchlist::encode_hex(hex));
+            c.str(&ott_data::watchlist::encode_hex(hex));
         }
         if let Action::GoToShow(_, season) = self {
             c.u32(*season as u32);
@@ -218,7 +218,7 @@ const CARD_GAP: f32 = theme::space::MD;
 /// but the horizontal clamp is what a panel opened over the LAST column lands on, and 64 is 32px
 /// outside `MARGIN_X`.
 const EDGE: f32 = theme::space::XL;
-const EDGE_X: f32 = plx_ui::consts::MARGIN_X;
+const EDGE_X: f32 = ott_ui::consts::MARGIN_X;
 
 pub const SHAPE: &str =
     "ItemMenu{arg:ItemMenuArg,acts:[Option<Action{tag:u32,rk:str,season:u32,part:str,vcodec:str,acodec:str,title:str,hex:str(WatchlistAdd only),media:u64(PlayVersion only)}>],sel:i32,\
@@ -227,7 +227,7 @@ pub const SHAPE: &str =
 /// Is `m` an item the menu has anything to offer? A leaf or a show/season — i.e. everything the
 /// home shelves carry. Kept as a predicate so the caller can decline to present an empty panel.
 pub fn has_actions(m: &PmsMovie) -> bool {
-    m.kind != plx_data::pms::KIND_COLLECTION && !m.rk.is_empty()
+    m.kind != ott_data::pms::KIND_COLLECTION && !m.rk.is_empty()
 }
 
 /// A menu row's identity: which of the seven rows it is. Hand-assigned keys, never a position —
@@ -317,7 +317,7 @@ fn build_with(
     m: &PmsMovie,
     from_deck: bool,
     deck_press: DeckPress,
-    trailer: Option<&plx_data::metadata::Extra>,
+    trailer: Option<&ott_data::metadata::Extra>,
 ) -> ItemForm {
     build_card(m, from_deck, deck_press, trailer, None, None)
 }
@@ -337,7 +337,7 @@ fn build_card(
     m: &PmsMovie,
     from_deck: bool,
     deck_press: DeckPress,
-    trailer: Option<&plx_data::metadata::Extra>,
+    trailer: Option<&ott_data::metadata::Extra>,
     watchlist_guid: Option<&str>,
     face: Option<&watchlist::Face>,
 ) -> ItemForm {
@@ -349,13 +349,13 @@ fn build_card(
     // First, so it is where the menu opens. It resumes when there is a resume point and the label
     // says which, in the words the hero's pill uses.
     // A show or season has no resume point of its own, so it says "Play".
-    let resumes = leaf && plx_data::metadata::resume_ns(m.resume_ms, m.dur_ns / 1_000_000) > 0;
+    let resumes = leaf && ott_data::metadata::resume_ns(m.resume_ms, m.dur_ns / 1_000_000) > 0;
     sec = sec.item_if(
         opens_details && (leaf || m.kind == 1 || m.kind == 2),
         ItemRow::Play,
         RowKind::Button,
         Action::Play(m.rk.clone()),
-        Row::new(plx_appkit::hero_layout::play_text(resumes))
+        Row::new(ott_appkit::hero_layout::play_text(resumes))
         .licon(Icon::Play),
     );
 
@@ -377,10 +377,10 @@ fn build_card(
             // and the episode's own page is what the menu adds
             let ok_opens_show = opens_details && deck_episode_opens_show(m);
             if !opens_details || ok_opens_show {
-                nav.push(go_item(plx_platform::i18n::msg::browse_menu_go_episode()));
+                nav.push(go_item(ott_platform::i18n::msg::browse_menu_go_episode()));
             }
             if has_show && !ok_opens_show {
-                nav.push(go_show(plx_platform::i18n::msg::browse_menu_go_show(), &m.show_rk, m.season_index.max(0)));
+                nav.push(go_show(ott_platform::i18n::msg::browse_menu_go_show(), &m.show_rk, m.season_index.max(0)));
             }
         }
         // a show or season deck card whose OK opens the page: that page IS the "go to" row's
@@ -388,11 +388,11 @@ fn build_card(
         1 | 2 if opens_details => {}
         // a season has no page of its own — it IS the show page with that season selected, so one
         // row covers it; a show's own page is likewise the only navigation it has
-        2 if has_show => nav.push(go_show(plx_platform::i18n::msg::browse_menu_go_season(), &m.show_rk, m.season_index)),
+        2 if has_show => nav.push(go_show(ott_platform::i18n::msg::browse_menu_go_season(), &m.show_rk, m.season_index)),
         2 => {}
-        1 => nav.push(go_show(plx_platform::i18n::msg::browse_menu_go_show(), &m.rk, 0)),
+        1 => nav.push(go_show(ott_platform::i18n::msg::browse_menu_go_show(), &m.rk, 0)),
         _ if opens_details => {}
-        _ => nav.push(go_item(plx_platform::i18n::msg::browse_menu_go_movie())),
+        _ => nav.push(go_item(ott_platform::i18n::msg::browse_menu_go_movie())),
     }
     // the divider the design groups on — only when there IS a group above it
     let had_nav = !nav.is_empty();
@@ -412,7 +412,7 @@ fn build_card(
     let mut sec = state_rows(
         sec,
         &m.rk,
-        plx_ui::widgets::row_watch_state(&tile_facts::of(m)),
+        ott_ui::widgets::row_watch_state(&tile_facts::of(m)),
         leaf,
         leaf && m.versions.len() >= 2,
         trailer.filter(|_| m.kind == 0 || m.kind == 1),
@@ -434,14 +434,14 @@ fn build_card(
         ItemRow::RemoveFromDeck,
         RowKind::Button,
         Action::RemoveFromDeck(m.rk.clone()),
-        Row::new(plx_platform::i18n::msg::browse_menu_remove_deck()).licon(Icon::Close).destructive(true),
+        Row::new(ott_platform::i18n::msg::browse_menu_remove_deck()).licon(Icon::Close).destructive(true),
     );
     if let Some(guid) = watchlist_guid {
         sec = sec.item(
             ItemRow::WatchlistRemove,
             RowKind::Button,
             Action::WatchlistRemove(guid.to_string()),
-            Row::new(plx_platform::i18n::msg::watchlist_action_remove()).licon(Icon::Close).destructive(true),
+            Row::new(ott_platform::i18n::msg::watchlist_action_remove()).licon(Icon::Close).destructive(true),
         );
     } else {
         // A Watchlist tile's own Remove (above) is the membership row there; everywhere else the
@@ -479,7 +479,7 @@ fn state_rows(
     mark: PosterMark,
     leaf: bool,
     versions: bool,
-    trailer: Option<&plx_data::metadata::Extra>,
+    trailer: Option<&ott_data::metadata::Extra>,
     parent_title: &str,
 ) -> FormSection<ItemRow, Action, Infallible> {
     let playable = trailer.filter(|e| e.playable());
@@ -488,7 +488,7 @@ fn state_rows(
         ItemRow::MarkWatched,
         RowKind::Button,
         Action::MarkWatched(rk.to_string()),
-        Row::new(plx_ui::widgets::mark_watched_verb()).licon(Icon::CheckCircleFill),
+        Row::new(ott_ui::widgets::mark_watched_verb()).licon(Icon::CheckCircleFill),
     )
     // Destructive: it throws the watch record away, so a menu never OPENS on it
     // (`TableView::opening_row`) — a watched episode opens on Play from Start instead.
@@ -497,7 +497,7 @@ fn state_rows(
         ItemRow::MarkUnwatched,
         RowKind::Button,
         Action::MarkUnwatched(rk.to_string()),
-        Row::new(plx_ui::widgets::mark_unwatched_verb())
+        Row::new(ott_ui::widgets::mark_unwatched_verb())
             .licon(Icon::MinusCircleFill)
             .destructive(true),
     )
@@ -506,7 +506,7 @@ fn state_rows(
         ItemRow::PlayFromStart,
         RowKind::Button,
         Action::PlayFromStart(rk.to_string()),
-        Row::new(plx_ui::widgets::play_from_start_verb()).licon(Icon::PlayStart),
+        Row::new(ott_ui::widgets::play_from_start_verb()).licon(Icon::PlayStart),
     )
     // Present only when there is a choice to make: a single-version item plays the one it has.
     .item_if(
@@ -514,7 +514,7 @@ fn state_rows(
         ItemRow::PlayVersion,
         RowKind::Button,
         Action::ChooseVersion(rk.to_string()),
-        Row::new(plx_platform::i18n::msg::browse_menu_play_version()).licon(Icon::Play),
+        Row::new(ott_platform::i18n::msg::browse_menu_play_version()).licon(Icon::Play),
     )
     .item_if(
         playable.is_some(),
@@ -532,7 +532,7 @@ fn state_rows(
                 title: extra.hud_title(parent_title).to_string(),
             },
         ),
-        Row::new(plx_ui::widgets::play_trailer_verb()).licon(Icon::Trailer),
+        Row::new(ott_ui::widgets::play_trailer_verb()).licon(Icon::Trailer),
     )
 }
 
@@ -560,11 +560,11 @@ fn build_episode(rk: &str, mark: PosterMark, versions: &[MediaVersion], face: Op
 /// page (`guid`); Remove is destructive, so the menu opens on the "go" row, never on it. W6's
 /// catalog-only rows (Add/Remove are the whole Catalog menu today) would join here.
 fn build_catalog(
-    state: plx_data::watchlist::model::TileState,
-    kind: plx_data::watchlist::model::Kind,
+    state: ott_data::watchlist::model::TileState,
+    kind: ott_data::watchlist::model::Kind,
     rk: &str,
     guid: &str,
-    member: plx_data::catalog::Membership,
+    member: ott_data::catalog::Membership,
 ) -> ItemForm {
     use self::hold::HoldRowId;
     let mut sec = FormSection::new("");
@@ -604,10 +604,10 @@ fn build_season(rk: &str, mark: PosterMark, face: Option<&watchlist::Face>) -> I
     Form::new().section(watchlist::push_face(sec, face))
 }
 
-/// **The Play Version page**: the shared version list (`plx_appkit::version_list`), every row a
+/// **The Play Version page**: the shared version list (`ott_appkit::version_list`), every row a
 /// play of that version of the captured item.
 fn build_versions(rk: &str, versions: &[MediaVersion]) -> ItemForm {
-    Form::new().section(plx_appkit::version_list::section(versions, ItemRow::Version, |v| Action::PlayVersion {
+    Form::new().section(ott_appkit::version_list::section(versions, ItemRow::Version, |v| Action::PlayVersion {
         rk: rk.to_string(),
         media: v.id,
     }))
@@ -664,22 +664,22 @@ pub struct ItemMenuScreen {
     face: Option<watchlist::Face>,
     // Immutable row inputs captured by the existing mount boundary.
     deck_press: DeckPress,
-    trailer: Option<plx_data::metadata::Extra>,
+    trailer: Option<ott_data::metadata::Extra>,
     version_target: Option<String>,
 }
 
 /// Play Trailer only when the already-loaded Detail is this movie/show and already has a trailer.
 /// The menu never talks to PMS.
 fn cached_trailer(
-    sid: plx_plex::plex::ServerId,
+    sid: ott_plex::plex::ServerId,
     m: &PmsMovie,
-    meta: plx_data::metadata::MetadataView<'_>,
-) -> Option<plx_data::metadata::Extra> {
+    meta: ott_data::metadata::MetadataView<'_>,
+) -> Option<ott_data::metadata::Extra> {
     if m.kind != 0 && m.kind != 1 {
         return None;
     }
     let d = meta.current()?;
-    if !plx_plex::plex::same_item((d.sid, d.rk.as_str()), (sid, m.rk.as_str())) {
+    if !ott_plex::plex::same_item((d.sid, d.rk.as_str()), (sid, m.rk.as_str())) {
         return None;
     }
     d.trailer().cloned().filter(|e| e.playable())
@@ -707,14 +707,14 @@ impl ItemMenuScreen {
     /// The rows, built ONCE at `Mount`. A hub refetch can re-order the catalog underneath an open
     /// panel, so the row inputs remain frozen while it is up. A locale change only
     /// re-projects their labels; every [`Action`] still carries the captured identity.
-    fn build_rows(&mut self, meta: plx_data::metadata::MetadataView<'_>) {
+    fn build_rows(&mut self, meta: ott_data::metadata::MetadataView<'_>) {
         if self.built {
             return;
         }
         self.built = true;
         if let ItemMenuKind::Card { row, .. } = &self.arg.kind {
             self.trailer = cached_trailer(self.arg.sid, row, meta);
-            self.deck_press = plx_media::route::deck_press();
+            self.deck_press = ott_media::route::deck_press();
         }
         let form = self.localized_rows();
         self.form.table.compact = true;
@@ -733,8 +733,8 @@ impl ItemMenuScreen {
             ItemMenuKind::Season { mark, .. } => build_season(&self.arg.rk, *mark, self.face.as_ref()),
             ItemMenuKind::Catalog { state } => {
                 let guid = self.arg.catalog.as_ref().map_or("", |c| c.guid.as_str());
-                let kind = self.arg.catalog.as_ref().map_or(plx_data::watchlist::model::Kind::Movie, |c| c.kind);
-                let member = self.face.as_ref().map_or(plx_data::catalog::Membership::On, |f| f.member);
+                let kind = self.arg.catalog.as_ref().map_or(ott_data::watchlist::model::Kind::Movie, |c| c.kind);
+                let member = self.face.as_ref().map_or(ott_data::catalog::Membership::On, |f| f.member);
                 build_catalog(*state, kind, &self.arg.rk, guid, member)
             }
         }
@@ -747,7 +747,7 @@ impl ItemMenuScreen {
         self.form.opening_key().map_or(0, |k| k.0)
     }
 
-    fn frame(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn frame(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         let [x, y, w, h] = self.arg.anchor.map(f32::from_bits);
         panel_at(Rect::new(x, y, w, h), self.form.table.measured_width(measure), self.form.table.measured_height())
     }
@@ -829,7 +829,7 @@ impl ItemMenuScreen {
     /// Watching shelf merged across servers, resolving a bare rk against the CURRENT server is the
     /// reported bug itself (hold a friend's episode → Play from Start → our film with the same key
     /// plays, under the friend's title).
-    pub fn sid(&self) -> plx_plex::plex::ServerId {
+    pub fn sid(&self) -> ott_plex::plex::ServerId {
         self.arg.sid
     }
 
@@ -849,7 +849,7 @@ impl<H: AppLike + crate::registry::MetadataLike> Machine<H> for ItemMenuScreen {
                 self.build_rows(H::metadata(cx));
                 // The menu is the thing the Home hold hint teaches; once ANY card screen has
                 // opened one the lesson is learned and the hint retires (`ui::hold_hint::learned`).
-                plx_ui::hold_hint::mark_learned();
+                ott_ui::hold_hint::mark_learned();
             }
             ScreenEvent::Tick(tick) => {
                 self.form.table.sel = cx
@@ -1003,7 +1003,7 @@ impl<H: AppLike + crate::registry::MetadataLike> Screen<H> for ItemMenuScreen {
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let p = f.painter.alpha(f.page_alpha);
         let r = self.frame(f.measure);
-        plx_ui::widgets::panel_ground(p, r, PANEL_RAD, f.underlay, plx_ui::widgets::Ground::Menu);
+        ott_ui::widgets::panel_ground(p, r, PANEL_RAD, f.underlay, ott_ui::widgets::Ground::Menu);
         self.form.table.draw(p, r, f.measure);
         for elem in self.focusable().collect::<Vec<_>>() {
             if let Some(placed) = <Self as Focusable<H>>::place(self, &elem, f.cx, At::Drawn) {
@@ -1086,7 +1086,7 @@ mod tests {
             PosterMark::InProgress => {} // a container: neither end
         }
         assert_eq!(
-            plx_ui::widgets::row_watch_state(&tile_facts::of(&m)),
+            ott_ui::widgets::row_watch_state(&tile_facts::of(&m)),
             mark,
             "the fixture must build the state it names"
         );
@@ -1103,7 +1103,7 @@ mod tests {
     fn build(m: &PmsMovie, from_deck: bool) -> Built {
         built(super::build(m, from_deck))
     }
-    fn build_with(m: &PmsMovie, from_deck: bool, trailer: Option<&plx_data::metadata::Extra>) -> Built {
+    fn build_with(m: &PmsMovie, from_deck: bool, trailer: Option<&ott_data::metadata::Extra>) -> Built {
         built(super::build_with(m, from_deck, DeckPress::Play, trailer))
     }
     /// A menu built under the Continue Watching setting `mode`.
@@ -1149,7 +1149,7 @@ mod tests {
     /// The write each row commits, paired with its label — the projection every row-set assertion
     /// below is really about, since a label and its verb living in two places is the bug this
     /// module's `Action` split closed.
-    fn verbs(menu: &Built) -> Vec<(String, Option<plx_data::viewstate::Write>)> {
+    fn verbs(menu: &Built) -> Vec<(String, Option<ott_data::viewstate::Write>)> {
         let table = &menu.0.table;
         (0..table.n_rows() as usize)
             .map(|i| {
@@ -1199,7 +1199,7 @@ mod tests {
 
         // an item with a resume point says so, in the hero pill's word
         let resuming = build_deck(&item(0, PosterMark::InProgress), true, DeckPress::Details);
-        assert_eq!(labels(&resuming)[0], plx_appkit::hero_layout::play_label(true).to_str().unwrap());
+        assert_eq!(labels(&resuming)[0], ott_appkit::hero_layout::play_label(true).to_str().unwrap());
         assert_eq!(labels(&resuming)[0], "Resume");
     }
 
@@ -1326,7 +1326,7 @@ mod tests {
         );
         assert_eq!(
             menu.action(ItemRow::MarkUnwatched).watch_write(),
-            Some(plx_data::viewstate::Write::Unwatched),
+            Some(ott_data::viewstate::Write::Unwatched),
             "a finished item has one end left to be sent to"
         );
         // a movie has no show, so no second navigation row
@@ -1335,7 +1335,7 @@ mod tests {
 
     #[test]
     fn a_collection_has_no_item_menu_actions() {
-        let collection = PmsMovie { rk: "42".into(), kind: plx_data::pms::KIND_COLLECTION,
+        let collection = PmsMovie { rk: "42".into(), kind: ott_data::pms::KIND_COLLECTION,
             ..Default::default() };
         assert!(!has_actions(&collection), "a collection menu must not be openable before its page exists");
     }
@@ -1352,11 +1352,11 @@ mod tests {
         );
         assert_eq!(
             menu.action(ItemRow::MarkWatched).watch_write(),
-            Some(plx_data::viewstate::Write::Watched)
+            Some(ott_data::viewstate::Write::Watched)
         );
         assert_eq!(
             menu.action(ItemRow::MarkUnwatched).watch_write(),
-            Some(plx_data::viewstate::Write::Unwatched)
+            Some(ott_data::viewstate::Write::Unwatched)
         );
 
         // a show whose every leaf is seen is DONE, and offering to mark it watched again was the
@@ -1554,10 +1554,10 @@ mod tests {
     fn a_related_tile_off_the_wire_gets_the_row_set_its_state_earns() {
         let row = |json: &str| {
             let body = format!(r#"{{"MediaContainer":{{"Hub":[{{"Metadata":[{json}]}}]}}}}"#);
-            let mc = serde_json::from_str::<plx_plex::plex::Envelope>(&body)
+            let mc = serde_json::from_str::<ott_plex::plex::Envelope>(&body)
                 .expect("parses")
                 .media_container;
-            plx_data::pms::parse_item(&mc.hub[0].metadata[0], plx_plex::plex::ServerId::UNSET)
+            ott_data::pms::parse_item(&mc.hub[0].metadata[0], ott_plex::plex::ServerId::UNSET)
         };
         let set = |json: &str| labels(&build(&row(json), false));
 
@@ -1618,7 +1618,7 @@ mod tests {
     /// would have been the same bool twice — one row doing its neighbour's write.
     #[test]
     fn every_watch_row_performs_the_verb_its_label_names() {
-        use plx_data::viewstate::Write;
+        use ott_data::viewstate::Write;
         let want = |l: &str| match l {
             "Mark as Watched" => Some(Write::Watched),
             "Mark as Unwatched" => Some(Write::Unwatched),
@@ -1738,7 +1738,7 @@ mod tests {
     #[test]
     fn the_menu_carries_the_row_it_was_opened_on_and_the_episode_menu_carries_none() {
         let mut m = item(0, PosterMark::None);
-        m.sid = plx_plex::plex::ServerId::from_raw(3);
+        m.sid = ott_plex::plex::ServerId::from_raw(3);
         m.part = "/library/parts/42/file.mkv".to_string();
 
         let mut screen = ItemMenuScreen::new(EntryId(7), card_arg(&m, false));
@@ -1747,7 +1747,7 @@ mod tests {
         let req = commit(&mut screen, elem);
         assert_eq!(
             req.sid,
-            plx_plex::plex::ServerId::from_raw(3),
+            ott_plex::plex::ServerId::from_raw(3),
             "the ROW's server, not the current one"
         );
         let carried = req.item.expect("the row the panel is about");
@@ -1764,7 +1764,7 @@ mod tests {
         let mut strip = ItemMenuScreen::new(
             EntryId(8),
             ItemMenuArg {
-                sid: plx_plex::plex::ServerId::from_raw(3),
+                sid: ott_plex::plex::ServerId::from_raw(3),
                 rk: "77".into(),
                 kind: ItemMenuKind::Episode {
                     mark: PosterMark::None,
@@ -1797,7 +1797,7 @@ mod tests {
         let mut tab = ItemMenuScreen::new(
             EntryId(8),
             ItemMenuArg {
-                sid: plx_plex::plex::ServerId::from_raw(3),
+                sid: ott_plex::plex::ServerId::from_raw(3),
                 rk: "season-9".into(),
                 kind: ItemMenuKind::Season {
                     mark: PosterMark::None,
@@ -1826,8 +1826,8 @@ mod tests {
 
     #[test]
     fn translated_action_menus_measure_complete_verbs_and_keep_safe_anchors() {
-        use plx_platform::i18n::{LocaleContext, Preference};
-        use plx_machine::machine::Measure;
+        use ott_platform::i18n::{LocaleContext, Preference};
+        use ott_machine::machine::Measure;
         struct MenuMeasure;
         impl Measure for MenuMeasure {
             fn width(&self, text: &std::ffi::CStr, size: i32, bold: bool) -> f32 {
@@ -1838,17 +1838,17 @@ mod tests {
             fn line_h(&self, size: i32) -> f32 { size as f32 * 1.2 }
         }
         let measure = MenuMeasure;
-        for preference in plx_platform::i18n::SHIPPED {
+        for preference in ott_platform::i18n::SHIPPED {
             let locale = LocaleContext::resolve(preference, None, None, None, None);
             let mut form: FormTable<ItemRow, Action, Infallible> = FormTable::new(crate::registry::BAND);
             form.table.compact = true;
             form.set(Form::new().section(FormSection::new("")
                 .item(ItemRow::MarkWatched, RowKind::Button, Action::MarkWatched("1".into()),
-                    Row::new(plx_platform::i18n::msg::widgets_action_mark_watched_in(&locale)).licon(Icon::CheckCircleFill))
+                    Row::new(ott_platform::i18n::msg::widgets_action_mark_watched_in(&locale)).licon(Icon::CheckCircleFill))
                 .item(ItemRow::MarkUnwatched, RowKind::Button, Action::MarkUnwatched("1".into()),
-                    Row::new(plx_platform::i18n::msg::widgets_action_mark_unwatched_in(&locale)).licon(Icon::MinusCircleFill))
+                    Row::new(ott_platform::i18n::msg::widgets_action_mark_unwatched_in(&locale)).licon(Icon::MinusCircleFill))
                 .item(ItemRow::RemoveFromDeck, RowKind::Button, Action::RemoveFromDeck("1".into()),
-                    Row::new(plx_platform::i18n::msg::browse_menu_remove_deck_in(&locale)).licon(Icon::Close))), None);
+                    Row::new(ott_platform::i18n::msg::browse_menu_remove_deck_in(&locale)).licon(Icon::Close))), None);
             let table = &form.table;
             let width = table.measured_width(&measure);
             if preference == Preference::Be {
@@ -1857,11 +1857,11 @@ mod tests {
             for x in [MARGIN_X, (SCR_W - CARD_W) * 0.5, SCR_W - MARGIN_X - CARD_W] {
                 let anchor = Rect::new(x, SCR_H - 120.0, CARD_W, CARD_H);
                 let frame = panel_at(anchor, width, table.measured_height());
-                assert!(plx_ui::consts::inside_safe(frame));
+                assert!(ott_ui::consts::inside_safe(frame));
                 assert!(frame.x >= anchor.x + anchor.w || frame.x + frame.w <= anchor.x,
                     "the measured menu must remain beside a visible card");
                 for row in &table.sections[0].rows {
-                    let label_width = measure.width_str(&row.label, plx_ui::theme::size::BODY, false);
+                    let label_width = measure.width_str(&row.label, ott_ui::theme::size::BODY, false);
                     assert!(label_width <= table.label_width(row, frame.w, &measure),
                         "{preference:?} action was elided: {}", row.label);
                 }
@@ -1913,7 +1913,7 @@ mod tests {
         let tall = panel_at(Rect::new(MARGIN_X, 300.0, CARD_W, CARD_H), MENU_MIN_W, 4000.0);
         for (what, p) in [("flipped", r), ("low", low), ("tall", tall)] {
             assert!(
-                plx_ui::consts::inside_safe(p),
+                ott_ui::consts::inside_safe(p),
                 "the {what} panel leaves the safe area: ({}, {}) {}x{}",
                 p.x,
                 p.y,
@@ -1961,9 +1961,9 @@ mod tests {
     // ---- fixtures ---------------------------------------------------------------------------
 
     use crate::registry::{AppMsg, PageMemory};
-    use plx_ui::fixture::FixtureMeasure;
-    use plx_machine::machine::{FocusRead, Host, InputEvent, InputOwner, PressRead, Source, Tick};
-    use plx_ui::screen::ScreenArg;
+    use ott_ui::fixture::FixtureMeasure;
+    use ott_machine::machine::{FocusRead, Host, InputEvent, InputOwner, PressRead, Source, Tick};
+    use ott_ui::screen::ScreenArg;
 
     #[derive(Clone)]
     struct Arg;
@@ -1972,11 +1972,11 @@ mod tests {
         fn probe(&self, _: &mut String) {}
     }
     impl ScreenArg for Arg {
-        fn chrome(&self) -> plx_machine::machine::Chrome {
-            plx_machine::machine::Chrome::None
+        fn chrome(&self) -> ott_machine::machine::Chrome {
+            ott_machine::machine::Chrome::None
         }
-        fn id(&self) -> plx_machine::machine::ScreenId {
-            plx_machine::machine::ScreenId(1)
+        fn id(&self) -> ott_machine::machine::ScreenId {
+            ott_machine::machine::ScreenId(1)
         }
         fn title(&self) -> Option<&str> {
             None
@@ -1998,16 +1998,16 @@ mod tests {
     thread_local! {
         // TEST ONLY: see `screens::detail::tests`'s `TEST_METADATA` for why this lives here
         // rather than being threaded as a parameter.
-        static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-            std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+        static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+            std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
     }
 
-    fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+    fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
         TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
     }
 
     impl crate::registry::MetadataLike for HostFixture {
-        fn metadata<'a>(_cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+        fn metadata<'a>(_cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
             test_store().view()
         }
     }
@@ -2067,10 +2067,10 @@ mod tests {
     /// Commit a row and return the ONE request it emitted.
     fn commit(s: &mut ItemMenuScreen, elem: u32) -> ItemMenuReq {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(8)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(8)),
             &mut present,
         );
         s.activate::<HostFixture>(elem, &mut fx);
@@ -2093,10 +2093,10 @@ mod tests {
     /// Step the screen with one event through a throwaway `Effects`.
     fn step_ev(s: &mut ItemMenuScreen, ev: &ScreenEvent<HostFixture>) -> Handled {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(8)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(8)),
             &mut present,
         );
         with_cx(|cx| <ItemMenuScreen as Machine<HostFixture>>::step(s, ev, cx, &mut fx))
@@ -2121,16 +2121,16 @@ mod tests {
     /// mount is the one door every presenter goes through, so the lesson is marked there.
     #[test]
     fn mounting_the_menu_retires_the_hold_hint() {
-        plx_ui::hold_hint::reset_learned_for_test();
+        ott_ui::hold_hint::reset_learned_for_test();
         let mut screen = ItemMenuScreen::new(EntryId(7), card_arg(&item(0, PosterMark::None), false));
-        assert!(!plx_ui::hold_hint::learned());
+        assert!(!ott_ui::hold_hint::learned());
         step_ev(&mut screen, &ScreenEvent::Mount);
-        assert!(plx_ui::hold_hint::learned());
-        plx_ui::hold_hint::reset_learned_for_test();
+        assert!(ott_ui::hold_hint::learned());
+        ott_ui::hold_hint::reset_learned_for_test();
     }
 
-    fn extra() -> plx_data::metadata::Extra {
-        plx_data::metadata::Extra {
+    fn extra() -> ott_data::metadata::Extra {
+        ott_data::metadata::Extra {
             rk: "99".into(),
             part: "/library/parts/trailer".into(),
             vcodec: "h264".into(),
@@ -2190,30 +2190,30 @@ mod tests {
 
     #[test]
     fn play_trailer_is_cache_only_on_the_loaded_detail() {
-        let _g = plx_base::testlock::serial();
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        let _g = ott_base::testlock::serial();
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
         assert!(
-            cached_trailer(plx_plex::plex::ServerId::UNSET, &item(0, PosterMark::None), test_store().view()).is_none(),
+            cached_trailer(ott_plex::plex::ServerId::UNSET, &item(0, PosterMark::None), test_store().view()).is_none(),
             "no loaded Detail → no row"
         );
 
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(plx_data::metadata::Detail {
-            sid: plx_plex::plex::ServerId::UNSET,
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(ott_data::metadata::Detail {
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "42".into(),
             kind: "movie".into(),
             extras: vec![extra()],
             ..Default::default()
         }));
-        let hit = cached_trailer(plx_plex::plex::ServerId::UNSET, &item(0, PosterMark::None), test_store().view()).unwrap();
+        let hit = cached_trailer(ott_plex::plex::ServerId::UNSET, &item(0, PosterMark::None), test_store().view()).unwrap();
         assert_eq!(hit.rk, "99");
 
         let mut other = item(0, PosterMark::None);
         other.rk = "other".into();
         assert!(
-            cached_trailer(plx_plex::plex::ServerId::UNSET, &other, test_store().view()).is_none(),
+            cached_trailer(ott_plex::plex::ServerId::UNSET, &other, test_store().view()).is_none(),
             "a related tile of a different item must not steal the loaded trailer"
         );
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     #[test]
@@ -2261,13 +2261,13 @@ mod tests {
     /// whole-pixel advances. No row carries server text; the parent title only rides an action.
     #[test]
     fn every_action_row_fits_the_widest_panel_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         // The panel hugs its content, so it always fits itself; the widest it may ever grow to
         // ([`MENU_MAX_W`], the shared cap) is the width a verb can actually be held to.
         let widest = MENU_MAX_W;
-        let measure = plx_base::fontcov::advances::ShippedMeasure;
+        let measure = ott_base::fontcov::advances::ShippedMeasure;
         let marks = [PosterMark::None, PosterMark::InProgress, PosterMark::Watched];
-        let trailer = plx_data::metadata::Extra { rk: "9".into(), part: "/p".into(), ..Default::default() };
+        let trailer = ott_data::metadata::Extra { rk: "9".into(), part: "/p".into(), ..Default::default() };
         // A row captures its text when it is BUILT, so the menus are rebuilt inside each language.
         let all_menus = || {
             let mut menus: Vec<(String, Built)> = Vec::new();
@@ -2300,11 +2300,11 @@ mod tests {
                 out.extend(table.app_fit_failures_hugged(&format!("{} {name}", language.tag())));
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     fn sample_versions() -> Vec<MediaVersion> {
-        plx_appkit::version_list::sample()
+        ott_appkit::version_list::sample()
     }
 
     fn versioned(kind: c_int) -> PmsMovie {
@@ -2341,10 +2341,10 @@ mod tests {
         s.form.set(build_card(&m, false, DeckPress::Play, None, None, None), None);
         let choose = first_action(&s, |a| matches!(a, Action::ChooseVersion(_)));
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(8)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(8)),
             &mut present,
         );
         s.activate::<HostFixture>(choose, &mut fx);
@@ -2354,15 +2354,15 @@ mod tests {
         assert_eq!(
             rows,
             [
-                Action::PlayVersion { rk: "42".into(), media: plx_plex::plex::MediaId(3082) },
-                Action::PlayVersion { rk: "42".into(), media: plx_plex::plex::MediaId(3086) },
+                Action::PlayVersion { rk: "42".into(), media: ott_plex::plex::MediaId(3082) },
+                Action::PlayVersion { rk: "42".into(), media: ott_plex::plex::MediaId(3086) },
             ],
             "one row per version, in the server's order",
         );
         assert_eq!(s.opening(), first_action(&s, |a| matches!(a, Action::PlayVersion { .. })), "focus reseats on the first");
         let second = first_action(&s, |a| matches!(a, Action::PlayVersion { media, .. } if media.0 == 3086));
         let req = commit(&mut s, second);
-        assert_eq!(req.act, Action::PlayVersion { rk: "42".into(), media: plx_plex::plex::MediaId(3086) });
+        assert_eq!(req.act, Action::PlayVersion { rk: "42".into(), media: ott_plex::plex::MediaId(3086) });
         assert_eq!(req.item.map(|r| r.rk), Some("42".into()), "the captured row rides with it");
     }
 
@@ -2370,7 +2370,7 @@ mod tests {
     /// names the matched rk or the guid, Remove names the guid, and only Remove is destructive.
     #[test]
     fn the_catalog_menu_binds_the_hold_rows() {
-        use plx_data::watchlist::model::TileState;
+        use ott_data::watchlist::model::TileState;
         for state in [
             TileState::Available,
             TileState::ComingSoon,
@@ -2379,7 +2379,7 @@ mod tests {
             TileState::ServerOffline,
             TileState::Unknown,
         ] {
-            let menu = built(super::build_catalog(state, plx_data::watchlist::model::Kind::Movie, "42", "plex://movie/abc", plx_data::catalog::Membership::On));
+            let menu = built(super::build_catalog(state, ott_data::watchlist::model::Kind::Movie, "42", "plex://movie/abc", ott_data::catalog::Membership::On));
             let go_detail = matches!(state, TileState::Available | TileState::ComingSoonMatched);
             assert_eq!(menu.ids(), vec![
                 if go_detail { ItemRow::GoToItem } else { ItemRow::GoToCatalog },
@@ -2415,10 +2415,10 @@ mod tests {
     /// The go row of a show's hold menu reads "Go to Show" where a movie's reads "Go to Movie".
     #[test]
     fn the_catalog_menus_go_row_names_the_kind() {
-        use plx_data::watchlist::model::{Kind, TileState};
-        let _guard = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        use ott_data::watchlist::model::{Kind, TileState};
+        let _guard = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let label = |kind| {
-            let menu = built(super::build_catalog(TileState::Available, kind, "42", "plex://movie/abc", plx_data::catalog::Membership::On));
+            let menu = built(super::build_catalog(TileState::Available, kind, "42", "plex://movie/abc", ott_data::catalog::Membership::On));
             menu.0.table.sections.iter().flat_map(|s| s.rows.iter()).next().map(|r| r.label.to_string())
         };
         assert_ne!(label(Kind::Show), label(Kind::Movie));
@@ -2427,14 +2427,14 @@ mod tests {
     /// The Remove row's label fits the widest panel in every shipped language.
     #[test]
     fn the_catalog_menu_fits_in_every_language() {
-        use plx_data::watchlist::model::TileState;
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        let measure = plx_base::fontcov::advances::ShippedMeasure;
+        use ott_data::watchlist::model::TileState;
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        let measure = ott_base::fontcov::advances::ShippedMeasure;
         let mut out = Vec::new();
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
             for state in [TileState::Available, TileState::ComingSoon] {
-                let mut menu = built(super::build_catalog(state, plx_data::watchlist::model::Kind::Movie, "1", "g", plx_data::catalog::Membership::On));
+                let mut menu = built(super::build_catalog(state, ott_data::watchlist::model::Kind::Movie, "1", "g", ott_data::catalog::Membership::On));
                 menu.0.table.compact = true;
                 let name = format!("{} catalog {state:?}", language.tag());
                 let table = &menu.0.table;
@@ -2443,12 +2443,12 @@ mod tests {
                 out.extend(table.app_fit_failures_hugged(&name));
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     #[test]
     fn locale_refresh_retains_frozen_actions_and_versions_subpage() {
-        let _en = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _en = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let mut screen = ItemMenuScreen::new(EntryId(7), card_arg(&versioned(0), true));
         screen.built = true;
         screen.deck_press = DeckPress::Details;
@@ -2460,7 +2460,7 @@ mod tests {
         let trailer = first_action(&screen, |a| matches!(a, Action::PlayTrailer { .. }));
         screen.form.table.sel = screen.form.index_of_key(RowKey(trailer)).unwrap() as i32;
         let before_hash = screen.hash();
-        let _ru = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Ru);
+        let _ru = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Ru);
         <ItemMenuScreen as Screen<HostFixture>>::locale_changed(&mut screen, 1);
         assert_eq!(screen.form.key_at(screen.form.table.sel as usize), Some(RowKey(trailer)));
         let after: Vec<_> = (0..screen.form.table.n_rows() as usize)
@@ -2471,7 +2471,7 @@ mod tests {
         screen.form.table.sel = 1;
         let before = screen.form.selected_id().cloned();
         let before_hash = screen.hash();
-        let _en_again = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _en_again = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         <ItemMenuScreen as Screen<HostFixture>>::locale_changed(&mut screen, 2);
         assert_eq!(screen.version_target.as_deref(), Some("frozen-version-target"));
         assert_eq!(screen.form.selected_id(), before.as_ref());

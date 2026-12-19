@@ -1,6 +1,6 @@
 // The no-GL FrameCache stand-in `popover::host` is built against in every host test, this crate's
 // and the dependents' (`test-support`): a host test constructs dispatchers without a GL context, so
-// the real `plx_gfx::gfx::FrameCache` would copy from a framebuffer that does not exist. A copy
+// the real `ott_gfx::gfx::FrameCache` would copy from a framebuffer that does not exist. A copy
 // replaces a CPU framebuffer (`PIXELS`), which popover_host_tests.rs draws into.
 use std::cell::RefCell;
 
@@ -46,7 +46,7 @@ impl FrameCache {
         self.snapshot.as_ref().map_or(0, |s| s.len())
     }
     pub(super) fn capture(&mut self) -> bool {
-        if self.off || plx_gfx::gfx::blur_source_pass() {
+        if self.off || ott_gfx::gfx::blur_source_pass() {
             return false;
         }
         self.snapshot = Some(PIXELS.with(|p| p.borrow().clone()));
@@ -55,7 +55,7 @@ impl FrameCache {
     }
     /// Copy the framebuffer into the retained second slot (the real cache: its own texture).
     pub(super) fn capture_prev(&mut self) -> bool {
-        if self.off || plx_gfx::gfx::blur_source_pass() {
+        if self.off || ott_gfx::gfx::blur_source_pass() {
             return false;
         }
         self.prev = Some(PIXELS.with(|p| p.borrow().clone()));
@@ -81,14 +81,14 @@ impl FrameCache {
     }
     /// No GL context in a host test: this always declines, exactly as `render_available` says, so
     /// every caller falls back to the `capture`/`draw` copy path exercised by this file's tests.
-    pub(super) fn render_into(&mut self) -> Option<plx_base::surface::PageTarget> {
+    pub(super) fn render_into(&mut self) -> Option<ott_base::surface::PageTarget> {
         None
     }
-    pub(super) fn rendered(&mut self, target: plx_base::surface::PageTarget) {
+    pub(super) fn rendered(&mut self, target: ott_base::surface::PageTarget) {
         self.finish_render(target);
         self.draw();
     }
-    pub(super) fn finish_render(&mut self, target: plx_base::surface::PageTarget) {
+    pub(super) fn finish_render(&mut self, target: ott_base::surface::PageTarget) {
         drop(target);
         self.snapshot = Some(PIXELS.with(|p| p.borrow().clone()));
         CAPTURES.with(|c| c.set(c.get() + 1));

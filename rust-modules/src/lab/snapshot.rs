@@ -7,8 +7,8 @@
 //!
 //! # What may appear, and what may not
 //!
-//! The envelope is assembled from [`plx_media::player::Diag`], [`plx_platform::tv::device`] and
-//! [`plx_platform::devcaps`], whose fields are numbers, bools, enums and short platform strings.
+//! The envelope is assembled from [`ott_media::player::Diag`], [`ott_platform::tv::device`] and
+//! [`ott_platform::devcaps`], whose fields are numbers, bools, enums and short platform strings.
 //! `app::diagnostics`'s module doc states the rule those types already live under and the reasoning
 //! behind each clause; it applies here unchanged and for a stronger reason, since an upload
 //! crosses the public internet rather than a room:
@@ -24,13 +24,13 @@
 //! # Defence in depth: [`scrub`]
 //!
 //! Ring records are ordinary log lines, and the log's own policy — *no call site formats a URL into
-//! a line* — has been violated before (`plx_base::eventlog::redact_tokens`'s doc carries that history: one
+//! a line* — has been violated before (`ott_base::eventlog::redact_tokens`'s doc carries that history: one
 //! `-> {url}` in `route::retranscode`, reached by an ordinary audio-track switch, live for months).
 //! So every record passes a second, broader pass on the way out. It is deliberately not the same
 //! function as the log's: that one is a hot-path backstop for one parameter name, this one is a
 //! wider sweep that runs once per upload on a worker thread and can afford to be thorough.
-use plx_base::eventlog::ring::Rec;
-use plx_base::eventlog::scrub::{scrub, Scrubbed};
+use ott_base::eventlog::ring::Rec;
+use ott_base::eventlog::scrub::{scrub, Scrubbed};
 use serde::Serialize;
 
 // ---- the envelope -----------------------------------------------------------------------------
@@ -80,7 +80,7 @@ pub(crate) struct Device {
     pub hw_revision: String,
 }
 
-/// What the SoC's own table says it decodes ([`plx_platform::devcaps`]) — the field that separates "this
+/// What the SoC's own table says it decodes ([`ott_platform::devcaps`]) — the field that separates "this
 /// firmware refuses the stream" from "this set was never going to decode it".
 #[derive(Serialize)]
 pub(crate) struct Caps {
@@ -94,7 +94,7 @@ pub(crate) struct Caps {
     pub audio: String,
 }
 
-/// The playback state, out of one consistent [`plx_media::player::Diag`] read.
+/// The playback state, out of one consistent [`ott_media::player::Diag`] read.
 ///
 /// Enums are sent as the STRINGS the diagnostics panel prints rather than as their raw
 /// discriminants: the receiving agent should not have to hold this crate's numbering in its head,
@@ -140,8 +140,8 @@ struct Line<'a> {
     m: &'a str,
 }
 
-impl From<&plx_media::player::Diag> for Player {
-    fn from(d: &plx_media::player::Diag) -> Self {
+impl From<&ott_media::player::Diag> for Player {
+    fn from(d: &ott_media::player::Diag) -> Self {
         Player {
             vp_mode: d.vp_mode_str(),
             window_id: d.window_id.clone(),
@@ -192,16 +192,16 @@ fn features() -> Vec<&'static str> {
 }
 
 /// Build the whole body. **Main thread**: `player::diag` is main-thread by contract, and the
-/// ring clone is a memcpy of at most [`plx_base::eventlog::ring::MAX_BYTES`].
+/// ring clone is a memcpy of at most [`ott_base::eventlog::ring::MAX_BYTES`].
 pub(crate) fn build(
     seq: u32,
     reason: &str,
     session: &str,
     route: &'static str,
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
 ) -> String {
-    let d = plx_media::player::diag(ps);
-    let (recs, dropped) = plx_base::eventlog::ring::take();
+    let d = ott_media::player::diag(ps);
+    let (recs, dropped) = ott_base::eventlog::ring::take();
     body(seq, reason, session, route, &d, recs, dropped)
 }
 
@@ -212,11 +212,11 @@ pub(crate) fn body(
     reason: &str,
     session: &str,
     route: &'static str,
-    d: &plx_media::player::Diag,
+    d: &ott_media::player::Diag,
     recs: Vec<Rec>,
     dropped: u64,
 ) -> String {
-    let now = plx_base::eventlog::ring::t_ms();
+    let now = ott_base::eventlog::ring::t_ms();
     let mut lines: Vec<String> = Vec::with_capacity(recs.len() + 1);
     let mut refused = 0u64;
     let mut kept: Vec<Line> = Vec::with_capacity(recs.len());
@@ -241,8 +241,8 @@ pub(crate) fn body(
         sent_at_ms: now,
         app: App {
             version: env!("PLX_VERSION"),
-            id: plx_base::paths::app_id(),
-            flavour: plx_base::paths::flavour().unwrap_or("stable"),
+            id: ott_base::paths::app_id(),
+            flavour: ott_base::paths::flavour().unwrap_or("stable"),
             features: features(),
             uptime_ms: now,
         },
@@ -271,8 +271,8 @@ pub(crate) fn body(
 }
 
 fn device() -> Device {
-    let i = plx_platform::tv::device::info();
-    let d = plx_platform::tv::device::device();
+    let i = ott_platform::tv::device::info();
+    let d = ott_platform::tv::device::device();
     Device {
         webos_release: i.release.clone(),
         webos_codename: i.codename.clone(),
@@ -285,7 +285,7 @@ fn device() -> Device {
 }
 
 fn caps() -> Caps {
-    let c = plx_platform::devcaps::caps();
+    let c = ott_platform::devcaps::caps();
     Caps {
         hevc: c.hevc,
         hevc_max_w: c.hevc_max.0,
@@ -331,7 +331,7 @@ mod tests {
             "key",
             "s",
             "home",
-            &plx_media::player::Diag::default(),
+            &ott_media::player::Diag::default(),
             recs,
             0,
         );
@@ -360,7 +360,7 @@ mod tests {
             "key",
             "a1b2c3d4",
             "player",
-            &plx_media::player::Diag::default(),
+            &ott_media::player::Diag::default(),
             recs,
             7,
         );
@@ -395,7 +395,7 @@ mod tests {
             "menu",
             "s",
             "home",
-            &plx_media::player::Diag::default(),
+            &ott_media::player::Diag::default(),
             recs,
             0,
         );

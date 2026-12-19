@@ -1,7 +1,7 @@
 //! Bounded list/current/play adapter for the existing global Favorites document.
 //! Reads neither allocate identities nor write, resolve, scan, fetch or wake sources.
 use super::*;
-use plx_data::ott::favorites_wire as wire;
+use ott_data::ott::favorites_wire as wire;
 
 const METADATA_BYTES: usize = 65_536;
 const ENVELOPE_BYTES: usize = 16_384;
@@ -85,7 +85,7 @@ fn valid_cursor(value: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
 }
 fn encode_cursor(value: &Value) -> String {
-    plx_base::b64::encode(value.to_string().as_bytes())
+    ott_base::b64::encode(value.to_string().as_bytes())
         .trim_end_matches('=')
         .replace('+', "-")
         .replace('/', "_")
@@ -98,7 +98,7 @@ fn decode_cursor(value: &str) -> Result<Value, &'static str> {
     while padded.len() % 4 != 0 {
         padded.push('=');
     }
-    let bytes = plx_base::b64::decode(&padded).ok_or("invalid_cursor")?;
+    let bytes = ott_base::b64::decode(&padded).ok_or("invalid_cursor")?;
     let parsed: Value = serde_json::from_slice(&bytes).map_err(|_| "invalid_cursor")?;
     if encode_cursor(&parsed) != value {
         return Err("invalid_cursor");
@@ -230,11 +230,11 @@ fn current(runtime: &Runtime, app: &App, mut data: Value) -> Result<Value, &'sta
             && playing_matches(playing, app)
             && !playing_superseded(playing, app)
             && matches!(
-                plx_media::player::state(&app.player.session),
-                plx_media::player::PlaybackState::Playing
-                    | plx_media::player::PlaybackState::Paused
-                    | plx_media::player::PlaybackState::Buffering
-                    | plx_media::player::PlaybackState::Seeking
+                ott_media::player::state(&app.player.session),
+                ott_media::player::PlaybackState::Playing
+                    | ott_media::player::PlaybackState::Paused
+                    | ott_media::player::PlaybackState::Buffering
+                    | ott_media::player::PlaybackState::Seeking
             )
     }) {
         match managed::guard_profile(runtime, app, &playing.profile)

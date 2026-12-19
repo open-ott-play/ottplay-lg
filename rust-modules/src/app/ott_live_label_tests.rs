@@ -75,7 +75,7 @@ fn reused_id_with_another_media_locator_or_live_identity_has_no_number() {
     entries[0].media = entry("replacement").media;
     assert_eq!(project(&playing, Some(source(&playing.profile, &entries))).ordinal, None);
     entries[0] = entry("c");
-    entries[0].live = Some(plx_data::ott::guide::ChannelMetadata::default());
+    entries[0].live = Some(ott_data::ott::guide::ChannelMetadata::default());
     assert_eq!(project(&playing, Some(source(&playing.profile, &entries))).ordinal, None);
 }
 

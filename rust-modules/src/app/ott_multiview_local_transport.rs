@@ -1,7 +1,7 @@
 //! Active-slot transport never enters the fullscreen route or global Player TX.
 use super::*;
-use plx_appkit::player_hud::command::HudCommand;
-use plx_screens::registry::PlayerReq;
+use ott_appkit::player_hud::command::HudCommand;
+use ott_screens::registry::PlayerReq;
 
 fn target(runtime: &Runtime, driver: &Driver, offset_us: i64) -> Result<i64, &'static str> {
     let (position, duration, _) = driver
@@ -112,7 +112,7 @@ pub(in crate::app::ott_runtime) fn player_request(app: &mut App, request: &Playe
                 .seek_relative(
                     &mut runtime,
                     app,
-                    by.step_ns(plx_appkit::player_hud::scrub_step_ns()) / 1000,
+                    by.step_ns(ott_appkit::player_hud::scrub_step_ns()) / 1000,
                 )
                 .map(|_| ()),
             HudCommand::Previous | HudCommand::Next => driver

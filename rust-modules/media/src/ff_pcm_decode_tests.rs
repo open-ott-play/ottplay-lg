@@ -223,7 +223,7 @@ fn skip() -> bool {
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn every_lossless_codec_decodes_bit_exact_through_the_bundled_ffmpeg() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -244,7 +244,7 @@ fn every_lossless_codec_decodes_bit_exact_through_the_bundled_ffmpeg() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn a_file_that_contradicts_the_declared_load_is_refused_not_played_wrong() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -277,7 +277,7 @@ fn a_file_that_contradicts_the_declared_load_is_refused_not_played_wrong() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn dts_decodes_to_stereo_48k_through_the_bundled_ffmpeg() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -314,7 +314,7 @@ fn dts_decodes_to_stereo_48k_through_the_bundled_ffmpeg() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn float_and_8_bit_lpcm_are_not_app_decodable() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -388,7 +388,7 @@ unsafe fn packet_blocks(path: &Path, out: PcmOut, k: usize, span: usize, history
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn a_reset_leaves_no_history_of_the_stream_before_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -456,7 +456,7 @@ fn lossy_source(scratch: &Path, c: &LossyCase) -> PathBuf {
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn mp3_and_vorbis_decode_to_stereo_48k_through_the_bundled_ffmpeg() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -496,7 +496,7 @@ fn mp3_and_vorbis_decode_to_stereo_48k_through_the_bundled_ffmpeg() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn a_reset_leaves_no_history_in_mp3_and_vorbis() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -542,7 +542,7 @@ const TRUEHD_LAYOUTS: &[TrueHdLayout] = &[
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn truehd_decodes_to_stereo_48k_mixed_by_its_layout_through_the_bundled_ffmpeg() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -591,7 +591,7 @@ fn truehd_decodes_to_stereo_48k_mixed_by_its_layout_through_the_bundled_ffmpeg()
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn high_rate_truehd_does_not_alias_ultrasound_into_the_band() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -635,7 +635,7 @@ fn high_rate_truehd_does_not_alias_ultrasound_into_the_band() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn the_speed_decoder_drops_the_lfe_of_a_layout_the_count_cannot_name() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -764,7 +764,7 @@ const HIRES_TONES: &[(u32, f64)] = &[(1_000, 0.5), (30_000, 0.25)];
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn a_96k_24_bit_flac_is_resampled_to_48k_s32_at_unity_with_the_ultrasound_rejected() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -811,7 +811,7 @@ fn a_96k_24_bit_flac_is_resampled_to_48k_s32_at_unity_with_the_ultrasound_reject
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn a_reset_leaves_no_history_in_the_resampled_decode() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -844,7 +844,7 @@ fn a_reset_leaves_no_history_in_the_resampled_decode() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn a_file_that_is_not_at_the_loads_source_rate_is_refused() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }
@@ -871,7 +871,7 @@ fn a_file_that_is_not_at_the_loads_source_rate_is_refused() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg and the ffmpeg tool; run make check-ffmpeg"]
 fn an_88k_16_bit_flac_is_resampled_to_44k_s32_at_unity() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     if skip() {
         return;
     }

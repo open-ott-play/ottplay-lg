@@ -6,14 +6,14 @@
 
 use std::ffi::CString;
 
-use plx_data::metadata::{Detail, Episode};
-use plx_machine::machine::GroupId;
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::text_lift::{TextLift, TOP_CENTRE};
-use plx_ui::text_view::TextView;
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::widgets::{self, PosterMark};
-use plx_ui::{on_axis, theme, Painter, Rect};
+use ott_data::metadata::{Detail, Episode};
+use ott_machine::machine::GroupId;
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::text_lift::{TextLift, TOP_CENTRE};
+use ott_ui::text_view::TextView;
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::widgets::{self, PosterMark};
+use ott_ui::{on_axis, theme, Painter, Rect};
 
 pub const EPISODES_ELEM_RANGE_START: u32 = 1 << 30;
 pub const EPISODES_ELEM_RANGE_END: u32 = 1 << 31;
@@ -71,7 +71,7 @@ pub fn locate(key: u32) -> Option<(usize, Row)> {
 pub enum Action {
     None,
     Play(usize),
-    OpenDetail(plx_plex::plex::ServerId, String),
+    OpenDetail(ott_plex::plex::ServerId, String),
 }
 
 pub fn action(d: &Detail, key: u32, loading: bool) -> Action {
@@ -91,7 +91,7 @@ pub fn action(d: &Detail, key: u32, loading: bool) -> Action {
 }
 
 pub fn strip_x(i: usize) -> f32 {
-    plx_ui::consts::MARGIN_X + i as f32 * (W + GAP)
+    ott_ui::consts::MARGIN_X + i as f32 * (W + GAP)
 }
 
 /// The strip scroll that stands episode `i` of `len` at the strip's leading edge, so the episode a
@@ -99,7 +99,7 @@ pub fn strip_x(i: usize) -> f32 {
 /// `scroll_into_view`: a season's last episodes do not scroll past its end.
 pub fn seat_scroll(i: usize, len: usize) -> f32 {
     let pitch = W + GAP;
-    let view_w = plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X;
+    let view_w = ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X;
     let end = (len as f32 * pitch - GAP - view_w).max(0.0);
     (i as f32 * pitch).min(end)
 }
@@ -121,8 +121,8 @@ fn meta_items(title_h: f32, summary_h: Option<f32>, has_row: bool) -> [Item; 3] 
     ]
 }
 
-pub fn meta_layout(ep: &Episode, measure: &dyn plx_machine::machine::Measure) -> (f32, f32, f32) {
-    let title_h = TextView::new(&ep.title, theme::size::BODY, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY))
+pub fn meta_layout(ep: &Episode, measure: &dyn ott_machine::machine::Measure) -> (f32, f32, f32) {
+    let title_h = TextView::new(&ep.title, theme::size::BODY, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY))
         .bold()
         .with_measure(measure)
         .leading(TITLE_LEAD)
@@ -132,7 +132,7 @@ pub fn meta_layout(ep: &Episode, measure: &dyn plx_machine::machine::Measure) ->
     let summary_h = if ep.summary.is_empty() {
         0.0
     } else {
-        TextView::new(&ep.summary, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+        TextView::new(&ep.summary, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
             .with_measure(measure)
             .leading(SUMMARY_LEAD)
             .max_lines(SUMMARY_MAX_LINES)
@@ -149,7 +149,7 @@ pub fn meta_layout(ep: &Episode, measure: &dyn plx_machine::machine::Measure) ->
     (date_y, summary_y, bottom + META_BOTTOM_PAD)
 }
 
-pub fn meta_rect(ep: &Episode, i: usize, top: f32, scroll: f32, measure: &dyn plx_machine::machine::Measure) -> Rect {
+pub fn meta_rect(ep: &Episode, i: usize, top: f32, scroll: f32, measure: &dyn ott_machine::machine::Measure) -> Rect {
     let (_, _, h) = meta_layout(ep, measure);
     Rect::new(
         strip_x(i) - scroll - TEXT_PAD_X,
@@ -167,8 +167,8 @@ fn reserved_text_h() -> f32 {
     TITLE_DY + VStack::new(&items, theme::space::MD, Anchor::Top(TITLE_DY)).height() + META_BOTTOM_PAD
 }
 
-pub fn block_h(d: &Detail, measure: &dyn plx_machine::machine::Measure) -> f32 {
-    if d.episodes.len() > plx_data::metadata::EPISODE_PAGE {
+pub fn block_h(d: &Detail, measure: &dyn ott_machine::machine::Measure) -> f32 {
+    if d.episodes.len() > ott_data::metadata::EPISODE_PAGE {
         return H + reserved_text_h() + META_TOP;
     }
     H + d
@@ -184,8 +184,8 @@ pub fn block_h(d: &Detail, measure: &dyn plx_machine::machine::Measure) -> f32 {
 /// laid out and drawn follows the screen and not the season's length.
 pub fn visible(scroll: f32, len: usize, lead: usize) -> std::ops::Range<usize> {
     let pitch = W + GAP;
-    let first = ((scroll - plx_ui::consts::MARGIN_X - W) / pitch).floor().max(0.0) as usize;
-    let last = ((scroll + plx_ui::consts::SCR_W - plx_ui::consts::MARGIN_X) / pitch).ceil().max(0.0) as usize;
+    let first = ((scroll - ott_ui::consts::MARGIN_X - W) / pitch).floor().max(0.0) as usize;
+    let last = ((scroll + ott_ui::consts::SCR_W - ott_ui::consts::MARGIN_X) / pitch).ceil().max(0.0) as usize;
     first.saturating_sub(lead).min(len)..(last + lead).min(len)
 }
 
@@ -195,7 +195,7 @@ pub fn visible(scroll: f32, len: usize, lead: usize) -> std::ops::Range<usize> {
 #[derive(Clone)]
 pub struct Cells {
     owner: [usize; SLOTS],
-    scale: [plx_ui::Spring; SLOTS],
+    scale: [ott_ui::Spring; SLOTS],
     lift: [TextLift; SLOTS],
 }
 
@@ -204,7 +204,7 @@ const NONE: usize = usize::MAX;
 
 impl Cells {
     pub fn new() -> Self {
-        Self { owner: [NONE; SLOTS], scale: [plx_ui::Spring::at(1.0); SLOTS], lift: [TextLift::new(); SLOTS] }
+        Self { owner: [NONE; SLOTS], scale: [ott_ui::Spring::at(1.0); SLOTS], lift: [TextLift::new(); SLOTS] }
     }
 
     pub fn scale(&self, i: usize) -> f32 {
@@ -223,7 +223,7 @@ impl Cells {
             let s = i % SLOTS;
             if self.owner[s] != i {
                 self.owner[s] = i;
-                self.scale[s] = plx_ui::Spring::at(1.0);
+                self.scale[s] = ott_ui::Spring::at(1.0);
                 self.lift[s] = TextLift::new();
             }
         }
@@ -269,7 +269,7 @@ fn state(ep: &Episode) -> State {
     if in_progress {
         return State {
             glyph: Glyph::None,
-            label: plx_ui::fmt::time_left(ep.dur_ms - ep.resume_ms),
+            label: ott_ui::fmt::time_left(ep.dur_ms - ep.resume_ms),
             progress: Some((ep.resume_ms as f32 / ep.dur_ms as f32).clamp(0.0, 1.0)),
         };
     }
@@ -280,7 +280,7 @@ fn state(ep: &Episode) -> State {
             Glyph::Play
         },
         label: if ep.dur_ms > 0 {
-            plx_ui::fmt::duration(ep.dur_ms)
+            ott_ui::fmt::duration(ep.dur_ms)
         } else {
             String::new()
         },
@@ -302,7 +302,7 @@ pub fn watch_state(ep: &Episode) -> PosterMark {
 /// The kicker's cap-top offset from its texture origin — fixed by the font, so callers compute it
 /// once per draw rather than once per cell.
 fn kicker_cap_top() -> f32 {
-    plx_ui::typography::text_cap_band(theme::size::CAPTION, 0).0
+    ott_ui::typography::text_cap_band(theme::size::CAPTION, 0).0
 }
 
 /// The strip cell at strip x `x`, which the sentinel build covers flat while its season reloads:
@@ -329,8 +329,8 @@ pub fn draw(
     dip: impl Fn(usize) -> f32,
     left_out: impl Fn(usize) -> bool,
     lift: impl Fn(usize) -> TextLift,
-    measure: &dyn plx_machine::machine::Measure,
-    meta: plx_data::metadata::MetadataView<'_>,
+    measure: &dyn ott_machine::machine::Measure,
+    meta: ott_data::metadata::MetadataView<'_>,
 ) {
     // read ONCE per strip: `season_loading` is two SeqCst loads, and the per-cell hook below must
     // stay a branch on this local
@@ -344,12 +344,12 @@ pub fn draw(
     let cap_top = kicker_cap_top();
     for i in visible(scroll, d.episodes.len(), 0) {
         let x = strip_x(i);
-        if !on_axis(x - scroll, W, plx_ui::consts::SCR_W, 0.0) {
+        if !on_axis(x - scroll, W, ott_ui::consts::SCR_W, 0.0) {
             continue;
         }
         let Some(ep) = d.episodes.get(i) else {
             // A page that has not landed: the still's own skeleton, at the cell's own place.
-            plx_ui::placeholder::skeleton(p, plx_ui::placeholder::Reason::CardSkeleton, "", cell_rect(x), CARD_RADIUS);
+            ott_ui::placeholder::skeleton(p, ott_ui::placeholder::Reason::CardSkeleton, "", cell_rect(x), CARD_RADIUS);
             continue;
         };
         if left_out(i) {
@@ -357,8 +357,8 @@ pub fn draw(
         }
         draw_cell(p, d, i, ep, focused, scale(i), dip(i), &lift(i), cap_top, measure);
         if reloading {
-            plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::StaleEpisodes, &ep.rk);
-            plx_ui::placeholder::stale_cover(p, cell_rect(x), CARD_RADIUS);
+            ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::StaleEpisodes, &ep.rk);
+            ott_ui::placeholder::stale_cover(p, cell_rect(x), CARD_RADIUS);
         }
     }
 }
@@ -374,8 +374,8 @@ pub fn draw_focused(
     scale: f32,
     dip: f32,
     lift: &TextLift,
-    measure: &dyn plx_machine::machine::Measure,
-    meta: plx_data::metadata::MetadataView<'_>,
+    measure: &dyn ott_machine::machine::Measure,
+    meta: ott_data::metadata::MetadataView<'_>,
 ) {
     let Some(episode) = d.episodes.get(index) else {
         return;
@@ -400,8 +400,8 @@ pub fn draw_focused(
         measure,
     );
     if reloading {
-        plx_ui::placeholder::note(cell, plx_ui::placeholder::Reason::StaleEpisodes, &episode.rk);
-        plx_ui::placeholder::stale_cover(cell, cell_rect(strip_x(index)), CARD_RADIUS);
+        ott_ui::placeholder::note(cell, ott_ui::placeholder::Reason::StaleEpisodes, &episode.rk);
+        ott_ui::placeholder::stale_cover(cell, cell_rect(strip_x(index)), CARD_RADIUS);
     }
 }
 
@@ -421,7 +421,7 @@ fn draw_cell(
     dip: f32,
     lift: &TextLift,
     kicker_cap_top: f32,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
     let x = strip_x(i);
     let still_focused = focused == Some((i, Row::Still));
@@ -432,7 +432,7 @@ fn draw_cell(
     let drawn_scale = scale * dip;
     let card = Rect::new(x, -theme::EP_CARD_FOCUS_LIFT * widgets::pop_factor(drawn_scale, theme::EP_CARD_FOCUS_SCALE), W, H);
     #[cfg(feature = "devtriggers")]
-    plx_ui::card_probe::begin_card();
+    ott_ui::card_probe::begin_card();
     widgets::draw_card_peaked(
         p,
         card,
@@ -453,7 +453,7 @@ fn draw_cell(
     #[cfg(feature = "devtriggers")]
     if still_focused && !p.is_recording() {
         let at = p.to_screen(drawn).0;
-        plx_ui::card_probe::focused(at.x, at.y, at.w, i, d.episodes.len(), i);
+        ott_ui::card_probe::focused(at.x, at.y, at.w, i, d.episodes.len(), i);
     }
     let st = state(ep);
     widgets::art_scrim(
@@ -484,52 +484,52 @@ fn draw_cell(
     let (date_y, summary_y, content_h_with_pad) = meta_layout(ep, measure);
     let text_x = x + PLATTER_PAD;
     let labels = |p: Painter| {
-        if let Ok(kicker) = CString::new(plx_ui::fmt::episode_card_kicker(ep.index)) {
+        if let Ok(kicker) = CString::new(ott_ui::fmt::episode_card_kicker(ep.index)) {
             p.text(
                 kicker.as_ptr(),
                 text_x,
                 text_top,
                 theme::size::CAPTION,
-                plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::EP_META_INK),
+                ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::EP_META_INK),
                 0,
                 1,
             );
         }
-        TextView::new(&ep.title, theme::size::BODY, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::EP_TITLE_INK))
+        TextView::new(&ep.title, theme::size::BODY, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::EP_TITLE_INK))
         .bold()
         .with_measure(measure)
         .leading(TITLE_LEAD)
         .max_lines(2)
         .draw(p, Rect::new(text_x, text_top + TITLE_DY, TEXT_W, 0.0));
         if !ep.summary.is_empty() {
-            TextView::new(&ep.summary, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::EP_SUMMARY_INK))
+            TextView::new(&ep.summary, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::EP_SUMMARY_INK))
             .with_measure(measure)
             .leading(SUMMARY_LEAD)
             .max_lines(SUMMARY_MAX_LINES)
             .draw(p, Rect::new(text_x, text_top + summary_y, TEXT_W, 0.0));
         }
-        let date = plx_ui::fmt::pretty_date(&ep.aired, 0);
+        let date = ott_ui::fmt::pretty_date(&ep.aired, 0);
         if let Ok(date) = CString::new(date) {
             let width = p.text(
                 date.as_ptr(),
                 text_x,
                 text_top + date_y,
                 theme::size::MICRO,
-                plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::EP_META_INK),
+                ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::EP_META_INK),
                 0,
                 0,
             );
             if !ep.rating.is_empty() {
-                let (top, baseline) = plx_ui::typography::text_cap_band(theme::size::MICRO, 0);
+                let (top, baseline) = ott_ui::typography::text_cap_band(theme::size::MICRO, 0);
                 // The date run, one SM, then the chip: the chip's left edge is the marker's x.
                 let run = [Item::new(width), Item::new(0.0)];
                 let chip_x = HStack::new(&run, theme::space::SM, Align::Leading(text_x)).span(1).map_or(text_x, |(x, _)| x);
-                plx_ui::widgets::keyline_chip(
+                ott_ui::widgets::keyline_chip(
                     p,
                     chip_x,
                     text_top + date_y + (top + baseline) * 0.5,
                     &ep.rating,
-                    plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::EP_META_INK),
+                    ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::EP_META_INK),
                     measure,
                 );
             }
@@ -544,7 +544,7 @@ fn draw_cell(
     let platter_top = text_top + kicker_cap_top - PLATTER_PAD;
     let content_h = content_h_with_pad - META_BOTTOM_PAD - kicker_cap_top;
     let platter = Rect::new(x, platter_top, W, content_h + 2.0 * PLATTER_PAD);
-    plx_ui::text_lift::draw(p, platter, CARD_RADIUS, lift, plate_factor, TOP_CENTRE, labels);
+    ott_ui::text_lift::draw(p, platter, CARD_RADIUS, lift, plate_factor, TOP_CENTRE, labels);
 }
 
 #[cfg(test)]
@@ -646,35 +646,35 @@ mod tests {
     #[test]
     fn the_state_line_clears_the_full_bleed_bar_at_every_pop_phase() {
         const BAR_H: f32 = 5.0;
-        assert!(plx_ui::widgets::STILL_LINE_BOT > BAR_H);
+        assert!(ott_ui::widgets::STILL_LINE_BOT > BAR_H);
         assert!(
-            plx_ui::widgets::STILL_SCRIM_H_1
-                > plx_ui::widgets::STILL_LINE_BOT + plx_ui::widgets::STILL_GLYPH_D
+            ott_ui::widgets::STILL_SCRIM_H_1
+                > ott_ui::widgets::STILL_LINE_BOT + ott_ui::widgets::STILL_GLYPH_D
         );
         let card = Rect::new(0.0, 0.0, W, H);
-        for scale in [1.0, 1.045, theme::EP_CARD_FOCUS_SCALE, plx_ui::widgets::CARD_FOCUS_SCALE] {
+        for scale in [1.0, 1.045, theme::EP_CARD_FOCUS_SCALE, ott_ui::widgets::CARD_FOCUS_SCALE] {
             let drawn = card.scaled(scale);
             let bar = Rect::new(drawn.x, drawn.y + drawn.h - BAR_H, drawn.w, BAR_H);
             assert_eq!((bar.x, bar.w), (drawn.x, drawn.w), "the bar is full bleed");
             assert!((bar.y + bar.h - (drawn.y + drawn.h)).abs() < 0.01);
-            assert!(plx_ui::widgets::STILL_SCRIM_H_1 < drawn.h);
+            assert!(ott_ui::widgets::STILL_SCRIM_H_1 < drawn.h);
         }
     }
 
     fn cell_census(scale: f32, lift: &TextLift) -> Vec<(u64, Rect)> {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let d = Detail::default();
         let ep = Episode { dur_ms: 100, ..Default::default() };
-        plx_ui::draw_census::capture(|| {
+        ott_ui::draw_census::capture(|| {
             draw_cell(Painter::recording(), &d, 0, &ep, None, scale, 1.0, lift, kicker_cap_top(), &measure)
         })
     }
 
     /// **The words one episode's card drew** (the kicker over its title, its title, its date).
     fn card_words(ep: &Episode) -> Vec<String> {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let d = Detail::default();
-        plx_ui::draw_census::capture_text(|| {
+        ott_ui::draw_census::capture_text(|| {
             draw_cell(Painter::recording(), &d, 0, ep, None, 1.0, 1.0, &TextLift::new(), kicker_cap_top(), &measure)
         })
         .into_iter()
@@ -687,17 +687,17 @@ mod tests {
     /// kicker does not say it twice), and a numbered episode keeps "EPISODE N".
     #[test]
     fn a_numberless_episode_card_never_reads_episode_zero() {
-        let _g = plx_base::testlock::serial();
-        let kind = plx_platform::i18n::msg::browse_kind_episode().to_uppercase();
+        let _g = ott_base::testlock::serial();
+        let kind = ott_platform::i18n::msg::browse_kind_episode().to_uppercase();
         let dated = Episode { title: "Pilot".into(), aired: "2016-04-21".into(), ..Default::default() };
         let words = card_words(&dated);
         assert!(!words.iter().any(|w| w.contains("EPISODE 0") || w.contains('0') && w.to_uppercase().contains("EPISODE")), "{words:?}");
         assert!(words.contains(&kind), "the kicker says {kind:?}: {words:?}");
-        assert!(words.contains(&plx_ui::fmt::pretty_date("2016-04-21", 0)), "the date row is still there: {words:?}");
+        assert!(words.contains(&ott_ui::fmt::pretty_date("2016-04-21", 0)), "the date row is still there: {words:?}");
         let undated = Episode { title: "Pilot".into(), ..Default::default() };
         assert!(card_words(&undated).contains(&kind), "an episode with no number and no date says what it is");
         let numbered = Episode { index: 3, title: "Pilot".into(), ..Default::default() };
-        assert!(card_words(&numbered).contains(&plx_platform::i18n::msg::browse_detail_episode_number(3)), "a numbered one keeps EPISODE N");
+        assert!(card_words(&numbered).contains(&ott_platform::i18n::msg::browse_detail_episode_number(3)), "a numbered one keeps EPISODE N");
     }
 
     fn settled_lift(focused: bool) -> TextLift {
@@ -712,7 +712,7 @@ mod tests {
     /// survives once focus has left and the spring has settled.
     #[test]
     fn the_label_plate_shows_for_either_stop_and_leaves_nothing_at_rest() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let rest = cell_census(1.0, &TextLift::new());
         assert!(
             cell_census(theme::EP_CARD_FOCUS_SCALE, &TextLift::new()).len() > rest.len(),
@@ -740,8 +740,8 @@ mod tests {
     fn a_released_strip_cell_lands_exactly_at_rest_by_the_shared_rule() {
         let dt = 1.0 / 60.0;
         let mut cells = Cells::new();
-        let mut reference = plx_ui::Spring::at(1.0);
-        let step = |cells: &mut Cells, reference: &mut plx_ui::Spring, focused: Option<usize>| {
+        let mut reference = ott_ui::Spring::at(1.0);
+        let step = |cells: &mut Cells, reference: &mut ott_ui::Spring, focused: Option<usize>| {
             cells.step(focused, None, dt);
             reference.step(if focused == Some(2) { theme::EP_CARD_FOCUS_SCALE } else { 1.0 }, 300.0, dt);
         };
@@ -756,7 +756,7 @@ mod tests {
             if shown == reference.pos {
                 continue;
             }
-            let epsilon = plx_ui::LAND_REL * (1.0 + reference.pos.max(1.0));
+            let epsilon = ott_ui::LAND_REL * (1.0 + reference.pos.max(1.0));
             assert!(
                 (shown - reference.pos).abs() <= epsilon,
                 "frame {frame}: the cell moved {} in its landing, against the epsilon {epsilon}",
@@ -785,7 +785,7 @@ mod tests {
     /// ([`widgets::pop_factor`]), so no threshold is needed to tell a resting cell from a popped one.
     #[test]
     fn a_released_still_is_drawn_at_its_spring_scale_all_the_way_to_rest() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for scale in [1.0, 1.0004, 1.0009, 1.0011, 1.003, 1.02, theme::EP_CARD_FOCUS_SCALE] {
             let w = drawn_card_width(scale);
             assert!(
@@ -801,9 +801,9 @@ mod tests {
         for i in 0..20 {
             assert_eq!(
                 strip_x(i),
-                plx_ui::cards::tile_rect(
+                ott_ui::cards::tile_rect(
                     i,
-                    plx_ui::consts::MARGIN_X,
+                    ott_ui::consts::MARGIN_X,
                     W + GAP,
                     0.0,
                     0.0,
@@ -819,7 +819,7 @@ mod tests {
     /// title with no trailing MD. A summary, when there is one, keeps its MD on both sides.
     #[test]
     fn the_meta_block_has_one_gap_between_blocks_and_none_trailing() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let md = theme::space::MD;
         let full = Episode { title: "Pilot".into(), summary: "word ".repeat(30), aired: "2020-01-01".into(), ..Default::default() };
         let (date_y, summary_y, bottom) = meta_layout(&full, &measure);
@@ -837,7 +837,7 @@ mod tests {
     /// Q6 (b): a title-only platter (no summary, no date, no rating) ends at the title with no trailing MD.
     #[test]
     fn a_title_only_platter_has_no_trailing_md() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let full = Episode { title: "Pilot".into(), summary: "word ".repeat(30), ..Default::default() };
         let title_h = meta_layout(&full, &measure).1 - TITLE_DY - theme::space::MD;
         let title = Episode { title: "Pilot".into(), ..Default::default() };
@@ -849,14 +849,14 @@ mod tests {
     /// platter (which ends [`PLATTER_PAD`] under the last row `meta_layout` measured) reaches it.
     #[test]
     fn a_rating_chip_without_a_date_stays_inside_the_platter() {
-        let _g = plx_base::testlock::serial();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let _g = ott_base::testlock::serial();
+        let measure = ott_ui::fixture::FixtureMeasure;
         let ep = Episode { title: "Pilot".into(), rating: "TV-14".into(), ..Default::default() };
         let (_, _, bottom) = meta_layout(&ep, &measure);
         let text_top = H + META_TOP;
         let platter_bottom = text_top + (bottom - META_BOTTOM_PAD) + PLATTER_PAD;
         let d = Detail::default();
-        let runs = plx_ui::draw_census::capture_runs(|| {
+        let runs = ott_ui::draw_census::capture_runs(|| {
             draw_cell(Painter::recording(), &d, 0, &ep, None, 1.0, 1.0, &TextLift::new(), kicker_cap_top(), &measure)
         });
         let chip = runs.iter().find(|r| r.text == "TV-14").expect("the rating chip is drawn");
@@ -879,7 +879,7 @@ mod stack_tests {
     /// With an empty summary the fallback `summary_y` is where a summary would stand: one MD under the title.
     #[test]
     fn a_missing_summary_would_stand_one_md_under_the_title() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let full = Episode { title: "Pilot".into(), summary: "word ".repeat(30), aired: "2020-01-01".into(), ..Default::default() };
         let none = Episode { summary: String::new(), ..full.clone() };
         assert_eq!(meta_layout(&none, &measure).1, TITLE_DY + (meta_layout(&full, &measure).1 - TITLE_DY - theme::space::MD) + theme::space::MD);

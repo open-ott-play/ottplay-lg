@@ -65,7 +65,7 @@ static int fake_close(int fd)
 static void expect(unsigned long key, unsigned long value, int expected_errno)
 {
     errno = EDOM;
-    assert(plx_getauxval(key) == value);
+    assert(ott_getauxval(key) == value);
     assert(errno == expected_errno);
 }
 static void *concurrent(void *unused)

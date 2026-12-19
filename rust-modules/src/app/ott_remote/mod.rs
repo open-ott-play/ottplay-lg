@@ -81,10 +81,10 @@ pub(crate) enum AfterReply {
         last_input: u32,
     },
     Input {
-        key: plx_machine::machine::Key,
+        key: ott_machine::machine::Key,
         sym: u32,
         wcode: u32,
-        page: Option<plx_machine::machine::InstanceId>,
+        page: Option<ott_machine::machine::InstanceId>,
         surface: Option<&'static str>,
         last_input: u32,
     },
@@ -99,7 +99,7 @@ pub(crate) struct Remote {
     notifications: Box<notifications::State>,
     activity: activity::Activity,
     config: Config,
-    write_permit: plx_platform::storage::private::WritePermit,
+    write_permit: ott_platform::storage::private::WritePermit,
     runtime: String,
     generation: u64,
     flight: Option<Flight>,
@@ -164,7 +164,7 @@ impl Remote {
             notifications: Box::default(),
             activity: activity::Activity::default(),
             config,
-            write_permit: plx_platform::storage::private::WritePermit::new(),
+            write_permit: ott_platform::storage::private::WritePermit::new(),
             runtime: runtime.into(),
             generation: 1,
             flight: None,
@@ -246,7 +246,7 @@ impl Remote {
     /// Only test bytes are used; no transport or protected writer is launched.
     #[cfg(all(test, feature = "hostsim"))]
     pub(crate) fn find_catalog_for_test(&mut self, body: &[u8], now_ms: u64) -> Result<(), &'static str> {
-        let digest = plx_base::sha256::sha256(body).iter()
+        let digest = ott_base::sha256::sha256(body).iter()
             .map(|byte| format!("{byte:02x}")).collect::<String>();
         self.catalog_profile = CatalogProfile::from_config(
             Some("https://catalog.invalid/discovery.json"), Some(&digest));
@@ -399,7 +399,7 @@ impl Remote {
     }
     /// DNS-SD, like a public catalog, never pairs until the user selects a row.
     pub fn find_servers(&mut self, now_ms: u64) -> Result<(), &'static str> {
-        self.queue_find(now_ms, plx_net::control_discovery::supported())
+        self.queue_find(now_ms, ott_net::control_discovery::supported())
     }
     fn queue_find(&mut self, now_ms: u64, lan: bool) -> Result<(), &'static str> {
         if self.loading || !self.persisted || !self.write_permit.is_valid()
@@ -416,7 +416,7 @@ impl Remote {
         self.cancel_pairing();
         self.discover_address = catalog.map(DiscoveryTarget::CatalogUrl);
         self.lan_pending = lan;
-        self.lan_deadline = lan.then(|| now_ms.saturating_add(plx_net::control_discovery::WINDOW_MS));
+        self.lan_deadline = lan.then(|| now_ms.saturating_add(ott_net::control_discovery::WINDOW_MS));
         self.find_state = "discovering";
         self.find_message = discovery::FINDING;
         self.next_ms = now_ms;
@@ -711,7 +711,7 @@ impl Remote {
     pub(crate) fn suspend_notifications(&mut self) { self.notifications.suspend(); }
     pub(crate) fn notifications_need_frame(&self, now: u64) -> bool { self.notifications.needs_frame(now) }
     pub(crate) fn draw_notifications(&mut self, now: u64, opacity: f32) {
-        self.notifications.draw(now, opacity, false, &plx_ui::widgets::LegacyMeasure);
+        self.notifications.draw(now, opacity, false, &ott_ui::widgets::LegacyMeasure);
     }
     #[cfg(all(test, feature = "hostsim"))]
     pub(crate) fn show_notification_for_test(&mut self, now: u64) { self.notifications.show_for_test(now); }
@@ -849,7 +849,7 @@ impl Remote {
                         // A persisted public receiver ID supports first-time registration.
                         // Never log provisional identity, control addresses or credentials.
                         if let Some(id) = self.persisted_device_id() {
-                            plx_base::eventlog::log(&format!("ott-control: device_id={id}"));
+                            ott_base::eventlog::log(&format!("ott-control: device_id={id}"));
                         }
                     }
                     Err(message) => {
@@ -1313,13 +1313,13 @@ mod tests {
     #[test]
     fn live_status_preserves_vportal_ids_while_presence_keeps_retained_v1_ids() {
         for profile_id in ["native:vportal:home".to_string(), "p".repeat(128)] {
-            let profile = plx_data::ott::ProviderProfile {
+            let profile = ott_data::ott::ProviderProfile {
                 id: profile_id, name: "Home".into(),
-                kind: plx_data::ott::ProviderKind::VPortal,
+                kind: ott_data::ott::ProviderKind::VPortal,
                 source: "portal::[key:synthetic-secret]https://portal.invalid/api".into(),
                 source_alias: String::new(), enabled: true,
             };
-            let page = plx_data::ott::parse_vportal_response(
+            let page = ott_data::ott::parse_vportal_response(
                 r#"{"type":"stream","title":"Fixture movie","id":42,"request":{"id":42}}"#,
                 &profile, "Movies",
             ).expect("synthetic VPortal catalog");

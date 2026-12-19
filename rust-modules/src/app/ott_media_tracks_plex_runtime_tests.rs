@@ -32,7 +32,7 @@ fn assert_completed_track_error(response: &Value, invocation: &Invocation, code:
 
 #[test]
 fn plex_subtitle_and_off_are_temporary_requested_results_without_playback_changes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -59,7 +59,7 @@ fn plex_subtitle_and_off_are_temporary_requested_results_without_playback_change
 
 #[test]
 fn plex_accepted_audio_noop_retires_the_old_catalog_intent() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -78,7 +78,7 @@ fn plex_accepted_audio_noop_retires_the_old_catalog_intent() {
 
 #[test]
 fn plex_audio_reply_waits_for_owned_native_start_and_never_claims_confirmation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -101,7 +101,7 @@ fn plex_audio_reply_waits_for_owned_native_start_and_never_claims_confirmation()
 
 #[test]
 fn plex_catalog_renewal_cannot_extend_an_admitted_audio_deadline() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -118,7 +118,7 @@ fn plex_catalog_renewal_cannot_extend_an_admitted_audio_deadline() {
 
 #[test]
 fn plex_old_catalog_cannot_target_reordered_metadata_or_new_same_item_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     for replace_playback in [false, true] {
@@ -129,10 +129,10 @@ fn plex_old_catalog_cannot_target_reordered_metadata_or_new_same_item_playback()
             route::install_plex_track_fixture_for_test(&mut app.player.session, item.sid, &item.rk, 77,
                 route::CarriedAudio::from_stream(&item.audio[1], 0));
             assert!(route::qualify_plex_direct_retry_fixture_for_test(&mut app.player.session,
-                plx_plex::plex::client_for(item.sid).unwrap()));
+                ott_plex::plex::client_for(item.sid).unwrap()));
         } else {
             item.audio.reverse();
-            assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+            assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
         }
         let identity = route::playback_identity(&app.player.session);
         let response = invoke(&mut app, select(&listed, "audio", Some(0)));
@@ -144,7 +144,7 @@ fn plex_old_catalog_cannot_target_reordered_metadata_or_new_same_item_playback()
 
 #[test]
 fn plex_same_leaf_other_part_cannot_reuse_stale_installed_metadata() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -159,7 +159,7 @@ fn plex_same_leaf_other_part_cannot_reuse_stale_installed_metadata() {
     assert_eq!(response["data"]["error"], "catalog_incomplete");
     assert!(route::claim_route_action().is_none());
     item.part_id = 88;
-    assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+    assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
     let fresh = list(&mut app);
     assert_eq!(fresh["status"], "ok");
     assert_ne!(fresh["data"]["playback"], listed["data"]["playback"]);
@@ -170,7 +170,7 @@ fn plex_same_leaf_other_part_cannot_reuse_stale_installed_metadata() {
 
 #[test]
 fn plex_sidecar_inventory_is_visible_but_cannot_borrow_a_native_subtitle_choice() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -178,7 +178,7 @@ fn plex_sidecar_inventory_is_visible_but_cannot_borrow_a_native_subtitle_choice(
     item.subs[0].external = true;
     item.subs[0].index = -1;
     item.subs[0].key = "/library/streams/203".into();
-    assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+    assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
     let listed = list(&mut app);
     assert_eq!(listed["status"], "ok");
     let rows = listed["data"]["tracks"].as_array().unwrap();
@@ -193,7 +193,7 @@ fn plex_sidecar_inventory_is_visible_but_cannot_borrow_a_native_subtitle_choice(
 
 #[test]
 fn plex_late_audio_completion_cannot_acknowledge_a_new_logical_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -203,7 +203,7 @@ fn plex_late_audio_completion_cannot_acknowledge_a_new_logical_playback() {
     route::install_plex_track_fixture_for_test(&mut app.player.session, item.sid, &item.rk, 77,
         route::CarriedAudio::from_stream(&item.audio[1], 0));
     assert!(route::qualify_plex_direct_retry_fixture_for_test(&mut app.player.session,
-        plx_plex::plex::client_for(item.sid).unwrap()));
+        ott_plex::plex::client_for(item.sid).unwrap()));
     let identity = route::playback_identity(&app.player.session);
     pump_native_answer(&mut app, attempt, route::RouteStartResult::Started);
     let now = audio_now(&app);
@@ -214,7 +214,7 @@ fn plex_late_audio_completion_cannot_acknowledge_a_new_logical_playback() {
 
 #[test]
 fn plex_old_receipt_does_not_retire_catalog_from_newer_accepted_intent() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -241,7 +241,7 @@ fn plex_old_receipt_does_not_retire_catalog_from_newer_accepted_intent() {
 
 #[test]
 fn plex_claimed_audio_cancellation_cannot_ack_late_start_or_poison_future_intent() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -280,7 +280,7 @@ fn plex_claimed_audio_cancellation_cannot_ack_late_start_or_poison_future_intent
 
 #[test]
 fn plex_pending_track_refuses_kiosk_mutation_but_keeps_status_and_request() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     for claimed in [false, true] {
@@ -313,7 +313,7 @@ fn plex_pending_track_refuses_kiosk_mutation_but_keeps_status_and_request() {
 
 #[test]
 fn plex_pending_track_defers_capture_without_consuming_its_unwritten_intent() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -324,7 +324,7 @@ fn plex_pending_track_defers_capture_without_consuming_its_unwritten_intent() {
         let profile = synthetic_profile();
         let entry = synthetic_entry();
         let armed = crate::app::ott_kiosk_stored::Stored::armed(
-            plx_data::ott::favorites::Origin {
+            ott_data::ott::favorites::Origin {
                 provider: "vportal".into(), profile: profile.name.clone(),
                 subprofile: None, source_alias: profile.name.clone(),
             }, false,

@@ -3,7 +3,7 @@
 //! spawn callback retains only the result sender; no worker body is executed.
 //! Synthetic Loaded messages prove completion handling, not durable storage.
 use super::*;
-use plx_machine::machine::Key;
+use ott_machine::machine::Key;
 
 const LOAD_ERROR: &str = "Could not read protected OTT state";
 
@@ -45,7 +45,7 @@ fn failed_app() -> App {
 
 #[test]
 fn failed_state_load_denies_navigation_and_preserves_error_after_real_back() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = failed_app();
     let instance = app.pages.top_page();
     let epoch = app.ott.as_ref().unwrap().navigation_epoch;
@@ -76,7 +76,7 @@ fn failed_state_load_denies_navigation_and_preserves_error_after_real_back() {
 
 #[test]
 fn failed_state_load_denies_profile_edit_and_submit_without_a_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = failed_app();
     action(&mut app, OttAction::ShowSettings);
     action(&mut app, OttAction::EditSetting("profile.add".into()));
@@ -104,7 +104,7 @@ fn failed_state_load_denies_profile_edit_and_submit_without_a_write() {
 
 #[test]
 fn state_load_retry_is_single_flight_and_success_restores_the_mounted_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = failed_app();
     let owner = app.pages.top_page();
     let epoch = app.ott.as_ref().unwrap().navigation_epoch;
@@ -151,7 +151,7 @@ fn state_load_retry_is_single_flight_and_success_restores_the_mounted_page() {
 
 #[test]
 fn refused_state_loader_is_a_visible_failure_and_can_be_retried() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     assert!(!runtime.start_state_load_with(|_, _| false));
     assert_eq!(runtime.state_load, StateLoad::Failed("Could not start state loader"));
@@ -164,7 +164,7 @@ fn refused_state_loader_is_a_visible_failure_and_can_be_retried() {
 
 #[test]
 fn protected_load_admission_respects_loaded_saving_and_uncertain_owners() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (loaded, saving, uncertain) in [(true, false, false), (false, true, false), (false, false, true)] {
         let mut runtime = runtime_fixture();
         runtime.loaded = loaded;
@@ -180,7 +180,7 @@ fn protected_load_admission_respects_loaded_saving_and_uncertain_owners() {
 
 #[test]
 fn settings_save_distinguishes_a_running_loader_from_a_failed_or_uncertain_one() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     assert!(runtime.start_state_load_with(|_, _| true));
     assert_eq!(runtime.save(Saved::default(), None, false),
@@ -197,7 +197,7 @@ fn settings_save_distinguishes_a_running_loader_from_a_failed_or_uncertain_one()
 
 #[test]
 fn protected_state_status_reaches_companion_views_and_uncertainty_has_priority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.status = "unrelated transient status".into();
     runtime.remote_snapshot = json!({"pairing_code": "TESTCODE"});
@@ -213,13 +213,13 @@ fn protected_state_status_reaches_companion_views_and_uncertainty_has_priority()
         assert_eq!(runtime.protected_state_status(),
             Some("Settings write needs reconciliation; restart the player"));
         assert_eq!(runtime.view().status,
-            plx_platform::i18n::msg::ott_profile_restart_in(plx_platform::i18n::current()), "{page}");
+            ott_platform::i18n::msg::ott_profile_restart_in(ott_platform::i18n::current()), "{page}");
     }
 }
 
 #[test]
 fn settings_write_refusal_prioritizes_state_failure_over_an_operation_in_progress() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (loaded, saving, uncertain, load, expected) in [
         (false, false, false, StateLoad::Idle, "Protected OTT settings are not loaded"),
         (false, true, false, StateLoad::Idle, "Protected OTT settings are not loaded"),

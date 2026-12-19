@@ -1,11 +1,11 @@
 //! Read existing local media in bounded batches. Runs on the catalogue worker, never the UI.
 //! No imports, thumbnails, duration probes or copies are made while walking the tree.
-use plx_data::ott::{self, CatalogEntry, LocalFile, MediaLocator, ProviderKind, ProviderProfile};
-use plx_base::task::OffFrame;
+use ott_data::ott::{self, CatalogEntry, LocalFile, MediaLocator, ProviderKind, ProviderProfile};
+use ott_base::task::OffFrame;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-use plx_platform::storage::readonly::{self, EntryKind};
+use ott_platform::storage::readonly::{self, EntryKind};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const BATCH_SIZE: usize = 64;
@@ -38,7 +38,7 @@ pub(super) fn visit(
 /// Emit only the selected, already-authorized regular file. This is the same
 /// catalogue worker/builder as folders, without walking or granting its parent.
 pub(super) fn visit_single_file(
-    off: &plx_base::task::OffFrame,
+    off: &ott_base::task::OffFrame,
     profile: &ProviderProfile,
     source: &crate::app::ott_local_root::LocalSource,
     cancel: &AtomicBool,
@@ -146,7 +146,7 @@ pub(super) fn visit_with_lost_child_for_test(
 /// The normal folder task carries the already admitted source. No path lookup
 /// in the walk can replace that root, including between task queueing and start.
 pub(super) fn visit_source_report(
-    off: &plx_base::task::OffFrame,
+    off: &ott_base::task::OffFrame,
     profile: &ProviderProfile,
     source: &crate::app::ott_local_root::LocalSource,
     cancel: &AtomicBool,
@@ -266,7 +266,7 @@ fn walk_with(
     before: &(dyn Fn(WalkStage, &str, usize) -> Result<(), readonly::ReadError> + Sync),
 ) -> Result<ScanReport, &'static str> {
     use std::sync::{Arc, Mutex, mpsc};
-    use plx_base::task::time::Deadline;
+    use ott_base::task::time::Deadline;
     use std::time::Duration;
     const WORKERS: usize = 4;
     const CURSORS: usize = 64;
@@ -696,7 +696,7 @@ mod tests {
     fn folder_grant(f: &Fixture) -> crate::app::ott_local_root::LocalSource {
         use crate::app::ott_local_session::{AuthorityRef, BoundSource, SourceKind};
         crate::app::ott_local_root::LocalSource::acquire_authorized(
-            &plx_base::task::OffFrame::for_test(), BoundSource {
+            &ott_base::task::OffFrame::for_test(), BoundSource {
                 id: "held-root".into(), name: "Held".into(), kind: SourceKind::Folder,
                 available: true, authority_ref: AuthorityRef(1), generation: 7,
                 canonical_path: Some(f.profile().source),
@@ -712,7 +712,7 @@ mod tests {
             let mut withdrawal = source.clone();
             let cancel = AtomicBool::new(false);
             let mut batches = Vec::new();
-            let result = visit_source_report(&plx_base::task::OffFrame::for_test(),
+            let result = visit_source_report(&ott_base::task::OffFrame::for_test(),
                 &f.profile(), &source, &cancel, &mut |rows| {
                     batches.push(rows.len());
                     if withdraw { withdrawal.withdraw(); }
@@ -732,7 +732,7 @@ mod tests {
         let chosen = Fixture(f.0.join("chosen"));
         let source = folder_grant(&chosen);
         let mut names = Vec::new();
-        let result = visit_source_report(&plx_base::task::OffFrame::for_test(),
+        let result = visit_source_report(&ott_base::task::OffFrame::for_test(),
             &chosen.profile(), &source, &AtomicBool::new(false), &mut |rows| {
                 if names.is_empty() {
                     std::fs::rename(&chosen.0, f.0.join("retained")).unwrap();
@@ -970,7 +970,7 @@ mod single_file_tests {
     use super::*;
     use crate::app::ott_local_root::LocalSource;
     use crate::app::ott_local_session::{AuthorityRef, BoundSource, SourceKind};
-    use plx_base::task::OffFrame;
+    use ott_base::task::OffFrame;
     struct Fixture(PathBuf);
     impl Fixture {
         fn new() -> Self {
@@ -1000,7 +1000,7 @@ mod single_file_tests {
             }, &mut || true).unwrap()
         }
     }
-    impl Drop for Fixture { fn drop(&mut self) { plx_base::testscratch::remove_tree(&self.0); } }
+    impl Drop for Fixture { fn drop(&mut self) { ott_base::testscratch::remove_tree(&self.0); } }
 
     #[test]
     fn selected_file_produces_exactly_one_existing_builder_row() {

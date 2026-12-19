@@ -201,4 +201,4 @@ off the legacy source:
   instead of opening the menu whenever the source owned a seekable sequence — which
   on a live M3U channel is always — so a press appeared to do nothing.
 
-Tests: `plx_screens` 2326 passed, `plxnative-modules` (hostsim) 5331 passed.
+Tests: `ott_screens` 2326 passed, `plxnative-modules` (hostsim) 5331 passed.

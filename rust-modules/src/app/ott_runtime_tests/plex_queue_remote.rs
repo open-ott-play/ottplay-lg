@@ -2,17 +2,17 @@
 //! Synthetic worker results stand in for PMS reads; no network or decoder runs.
 //! These are source-only regressions until the common runtime gate executes them.
 use super::*;
-use crate::app::ott_plex_prepare as prepare;
-use crate::app::ott_plex_queue as queue;
+use crate::app::plex_prepare as prepare;
+use crate::app::plex_queue as queue;
 
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
 
@@ -46,8 +46,8 @@ fn live_entry() -> CatalogEntry {
 }
 
 fn setup() -> App {
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
     let mut app = app_fixture();
     let runtime = app.ott.as_mut().unwrap();
     runtime.loaded = true;
@@ -93,9 +93,9 @@ fn saved_value(app: &App) -> Value {
     serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap()
 }
 
-fn register_source(app: &mut App, machine: &str) -> plx_plex::plex::ServerId {
-    let origin = plx_plex::plex::Origin::parse("https://plex-queue.invalid:443").unwrap();
-    let sid = plx_plex::plex::register_pinned_with_client_id(
+fn register_source(app: &mut App, machine: &str) -> ott_plex::plex::ServerId {
+    let origin = ott_plex::plex::Origin::parse("https://plex-queue.invalid:443").unwrap();
+    let sid = ott_plex::plex::register_pinned_with_client_id(
         machine,
         &origin,
         "synthetic-token",
@@ -112,13 +112,13 @@ fn register_source(app: &mut App, machine: &str) -> plx_plex::plex::ServerId {
         source_alias: format!("Plex {machine}"),
         enabled: true,
     });
-    let mut sources: Vec<plx_plex::plex::session::SourceRef> = runtime
+    let mut sources: Vec<ott_plex::plex::session::SourceRef> = runtime
         .saved
         .settings
         .get("nativePlexSources")
         .map(|value| serde_json::from_value(value.clone()).unwrap())
         .unwrap_or_default();
-    sources.push(plx_plex::plex::session::SourceRef {
+    sources.push(ott_plex::plex::session::SourceRef {
         machine_id: machine.into(),
         name: format!("Plex {machine}"),
         address: origin.host().into(),
@@ -134,7 +134,7 @@ fn register_source(app: &mut App, machine: &str) -> plx_plex::plex::ServerId {
     sid
 }
 
-fn register_native_account(app: &mut App, machine: &str) -> plx_plex::plex::ServerId {
+fn register_native_account(app: &mut App, machine: &str) -> ott_plex::plex::ServerId {
     let sid = register_source(app, machine);
     app.ott.as_mut().unwrap().saved.settings.remove("nativePlexSources");
     sid
@@ -142,7 +142,7 @@ fn register_native_account(app: &mut App, machine: &str) -> plx_plex::plex::Serv
 
 #[test]
 fn native_account_plex_remote_commands_use_existing_client_without_importing_credentials() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (action, params) in [
         ("plex_library", json!({"op":"list"})),
         ("plex_library", json!({"op":"play","query":"Movies","shuffle":true})),
@@ -153,7 +153,7 @@ fn native_account_plex_remote_commands_use_existing_client_without_importing_cre
         let mut app = setup();
         let sid = register_native_account(&mut app, "account-machine");
         let before = saved_value(&app);
-        let key = plx_plex::plex::ClientKey::of(plx_plex::plex::client_for(sid).unwrap());
+        let key = ott_plex::plex::ClientKey::of(ott_plex::plex::client_for(sid).unwrap());
         begin_plex(&mut app, action, params);
         let r = app.ott.as_ref().unwrap();
         let Some(transient::Candidate::Plex(candidate)) = &r.transient.candidate else { panic!("native account candidate"); };
@@ -167,12 +167,12 @@ fn native_account_plex_remote_commands_use_existing_client_without_importing_cre
 
 #[test]
 fn native_account_source_selection_requires_active_or_unique_profile_including_unavailable_accounts() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let selected = register_native_account(&mut app, "selected-machine");
     let other = register_native_account(&mut app, "other-machine");
-    plx_plex::plex::client_for(other).unwrap().disable_data_io();
+    ott_plex::plex::client_for(other).unwrap().disable_data_io();
     let before = saved_value(&app);
     let response = command(&mut app, "plex_library", json!({"op":"list"})).unwrap();
     assert_eq!(response["data"]["error"], queue::QueueError::Configuration.message());
@@ -190,7 +190,7 @@ fn native_account_source_selection_requires_active_or_unique_profile_including_u
 
 #[test]
 fn native_account_binding_never_downgrades_malformed_or_nonempty_explicit_imports() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for malformed in [false, true] {
         let _reset = Reset;
         let mut app = setup();
@@ -208,7 +208,7 @@ fn native_account_binding_never_downgrades_malformed_or_nonempty_explicit_import
 
 #[test]
 fn native_account_preparation_completion_rejects_retired_grants_tokens_clients_and_profile_choices() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in ["identity", "network", "token", "endpoint", "disabled", "import", "ambiguous"] {
         let _reset = Reset;
         let mut app = setup();
@@ -218,15 +218,15 @@ fn native_account_preparation_completion_rejects_retired_grants_tokens_clients_a
             id: "17".into(), title: "Movies".into(), kind: queue::LibraryKind::Movie,
         }] });
         match change {
-            "identity" => plx_plex::plex::grant::identity_changed(),
-            "network" => plx_plex::plex::grant::network_changed(),
-            "token" => plx_plex::plex::client_for(sid).unwrap().set_token("replacement-token"),
+            "identity" => ott_plex::plex::grant::identity_changed(),
+            "network" => ott_plex::plex::grant::network_changed(),
+            "token" => ott_plex::plex::client_for(sid).unwrap().set_token("replacement-token"),
             "endpoint" => {
-                let origin = plx_plex::plex::Origin::parse("https://replacement.invalid:443").unwrap();
-                plx_plex::plex::register_pinned_with_client_id("account-machine", &origin,
+                let origin = ott_plex::plex::Origin::parse("https://replacement.invalid:443").unwrap();
+                ott_plex::plex::register_pinned_with_client_id("account-machine", &origin,
                     "synthetic-token", None, "synthetic-client", Default::default());
             }
-            "disabled" => plx_plex::plex::client_for(sid).unwrap().disable_data_io(),
+            "disabled" => ott_plex::plex::client_for(sid).unwrap().disable_data_io(),
             "import" => { register_source(&mut app, "new-import"); }
             "ambiguous" => { register_native_account(&mut app, "other-machine"); }
             _ => unreachable!(),
@@ -239,7 +239,7 @@ fn native_account_preparation_completion_rejects_retired_grants_tokens_clients_a
         let r = app.ott.as_ref().unwrap();
         assert!(r.transient.candidate.is_none() && r.transient.accepted.is_none(), "{change} must retire old work");
         assert!(r.play_target.is_none());
-        assert!(!plx_media::route::has_url(&app.player.session));
+        assert!(!ott_media::route::has_url(&app.player.session));
         let response = r.remote.response_for_id_for_test(&id).expect("retired preparation response");
         assert_ne!(response["data"]["state"], "ready", "{change} must reject its prepared library response");
         assert_eq!(saved_value(&app), before, "{change} must not import or rewrite credentials");
@@ -248,7 +248,7 @@ fn native_account_preparation_completion_rejects_retired_grants_tokens_clients_a
 
 #[test]
 fn native_account_library_completion_uses_same_worker_receipt_and_keeps_current_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_native_account(&mut app, "account-machine");
@@ -274,12 +274,12 @@ fn native_account_library_completion_uses_same_worker_receipt_and_keeps_current_
 
 #[test]
 fn native_account_initial_admission_rejects_blank_or_disabled_client_without_side_effects() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for disable in [false, true] {
         let _reset = Reset;
         let mut app = setup();
         let sid = register_native_account(&mut app, "account-machine");
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let client = ott_plex::plex::client_for(sid).unwrap();
         if disable { client.disable_data_io(); } else { client.set_token(""); }
         let before = saved_value(&app);
         let response = command(&mut app, "plex_library", json!({"op":"list"})).unwrap();
@@ -331,34 +331,34 @@ fn selection_for(ids: &[&str], restore: bool) -> prepare::Selection {
     }
 }
 
-fn captured(sid: plx_plex::plex::ServerId) -> prepare::CapturedAuthority {
-    let client = plx_plex::plex::client_for(sid).unwrap();
+fn captured(sid: ott_plex::plex::ServerId) -> prepare::CapturedAuthority {
+    let client = ott_plex::plex::client_for(sid).unwrap();
     prepare::CapturedAuthority {
         server: sid,
         machine_id: client.machine_id().into(),
-        client_key: plx_plex::plex::ClientKey::of(client),
+        client_key: ott_plex::plex::ClientKey::of(client),
         grant_epoch: client.grant_epoch(),
     }
 }
 
 /// External test-support prerequisite, supplied by the route owner: unlike
 /// the older untagged identity helper this admits a fresh logical identity.
-fn install_native_identity(app: &mut App, sid: plx_plex::plex::ServerId, rating_key: &str) {
-    plx_media::route::install_plex_playback_for_test(&mut app.player.session, sid, rating_key);
+fn install_native_identity(app: &mut App, sid: ott_plex::plex::ServerId, rating_key: &str) {
+    ott_media::route::install_plex_playback_for_test(&mut app.player.session, sid, rating_key);
     assert!(
-        plx_media::route::playback_identity(&app.player.session).is_some(),
+        ott_media::route::playback_identity(&app.player.session).is_some(),
         "premise: queue ownership tests need a tagged native playback identity"
     );
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
     assert_eq!(
-        plx_media::player::state(&app.player.session),
-        plx_media::player::PlaybackState::Playing
+        ott_media::player::state(&app.player.session),
+        ott_media::player::PlaybackState::Playing
     );
 }
 
 fn proposal(
     owner: OwnerToken,
-    sid: plx_plex::plex::ServerId,
+    sid: ott_plex::plex::ServerId,
     prepared: prepare::Prepared,
 ) -> prepare::Proposal {
     prepare::Proposal {
@@ -413,10 +413,10 @@ fn begin_plex(app: &mut App, action: &str, extra: Value) -> (OwnerToken, String)
 /// State after a successful native admission, using the same production
 /// projection as the completion handler. Only native identity is injected;
 /// no decoder or PMS request is launched, as in plex_failure.rs.
-fn seed_queue(app: &mut App, sid: plx_plex::plex::ServerId, ids: &[&str]) {
+fn seed_queue(app: &mut App, sid: ott_plex::plex::ServerId, ids: &[&str]) {
     seed_selection(app, sid, ids, selection(ids));
 }
-fn seed_selection(app: &mut App, sid: plx_plex::plex::ServerId, ids: &[&str], selection: prepare::Selection) {
+fn seed_selection(app: &mut App, sid: ott_plex::plex::ServerId, ids: &[&str], selection: prepare::Selection) {
     let mut runtime = app.ott.take().unwrap();
     let profile = runtime
         .saved
@@ -425,7 +425,7 @@ fn seed_selection(app: &mut App, sid: plx_plex::plex::ServerId, ids: &[&str], se
         .iter()
         .find(|p| {
             p.kind == ProviderKind::Plex
-                && p.source == plx_plex::plex::client_for(sid).unwrap().machine_id()
+                && p.source == ott_plex::plex::client_for(sid).unwrap().machine_id()
         })
         .unwrap()
         .clone();
@@ -461,7 +461,7 @@ fn seed_selection(app: &mut App, sid: plx_plex::plex::ServerId, ids: &[&str], se
         archive: None,
         transient_owner: Some(owner),
         local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile,
         selection_id: first.id.clone(),
         entry: first,
@@ -529,7 +529,7 @@ fn begin_kiosk_restore(app: &mut App, entries: &[Favorite]) -> OwnerToken {
 
 #[test]
 fn kiosk_restore_binds_nonactive_server_without_a_remote_invocation_or_persistent_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let wanted = register_source(&mut app, "wanted");
@@ -597,7 +597,7 @@ fn kiosk_restore_binds_nonactive_server_without_a_remote_invocation_or_persisten
 
 #[test]
 fn changed_durable_pin_discards_a_late_restore_without_committing_its_catalog() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");
@@ -631,7 +631,7 @@ fn changed_durable_pin_discards_a_late_restore_without_committing_its_catalog() 
 
 #[test]
 fn restore_rejects_reordered_metadata_and_keeps_the_previously_accepted_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");
@@ -670,7 +670,7 @@ fn restore_rejects_reordered_metadata_and_keeps_the_previously_accepted_queue() 
 
 #[test]
 fn restore_cancellation_never_releases_the_real_resolver_early() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");
@@ -711,7 +711,7 @@ fn restore_cancellation_never_releases_the_real_resolver_early() {
 
 #[test]
 fn late_restore_result_cannot_replace_a_newer_restore_with_the_same_typed_purpose() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");
@@ -748,7 +748,7 @@ fn late_restore_result_cannot_replace_a_newer_restore_with_the_same_typed_purpos
 
 #[test]
 fn failed_restore_native_admission_keeps_the_previous_accepted_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");
@@ -790,7 +790,7 @@ fn failed_restore_native_admission_keeps_the_previous_accepted_owner() {
 
 #[test]
 fn legacy_control_cannot_mutate_an_oversized_queue_before_rejecting_its_state() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "large");
@@ -798,7 +798,7 @@ fn legacy_control_cannot_mutate_an_oversized_queue_before_rejecting_its_state() 
     seed_selection(&mut app, sid, &ids, selection_for(&ids, true));
     let before_saved = saved_value(&app);
     let before_generation = app.ott.as_ref().unwrap().play_generation;
-    let before_identity = plx_media::route::playback_identity(&app.player.session);
+    let before_identity = ott_media::route::playback_identity(&app.player.session);
     for op in ["status", "next", "previous", "stop"] {
         let response = command(&mut app, "plex_queue", json!({"op":op})).unwrap();
         assert_eq!(response["status"], "rejected");
@@ -816,7 +816,7 @@ fn legacy_control_cannot_mutate_an_oversized_queue_before_rejecting_its_state() 
         assert_eq!(session.queue.index(), 0);
         assert_eq!(session.queue.records().len(), 1000);
         assert_eq!(
-            plx_media::route::playback_identity(&app.player.session),
+            ott_media::route::playback_identity(&app.player.session),
             before_identity
         );
     }
@@ -834,7 +834,7 @@ fn legacy_control_cannot_mutate_an_oversized_queue_before_rejecting_its_state() 
 
 #[test]
 fn negotiated_play_completion_keeps_its_version_across_an_interleaved_legacy_status() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "requested");
@@ -868,7 +868,7 @@ fn negotiated_play_completion_keeps_its_version_across_an_interleaved_legacy_sta
 
 #[test]
 fn negotiated_stop_of_an_oversized_queue_returns_version_two_idle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "large");
@@ -888,7 +888,7 @@ fn negotiated_stop_of_an_oversized_queue_returns_version_two_idle() {
 
 #[test]
 fn idle_queue_status_does_not_replace_permanent_catalog_or_release_a_source_lease() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let before = saved_value(&app);
@@ -920,7 +920,7 @@ fn idle_queue_status_does_not_replace_permanent_catalog_or_release_a_source_leas
 
 #[test]
 fn malformed_queue_request_does_not_cancel_or_reconfigure_current_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let before = saved_value(&app);
@@ -947,7 +947,7 @@ fn malformed_queue_request_does_not_cancel_or_reconfigure_current_media() {
 
 #[test]
 fn malformed_plex_request_does_not_supersede_an_admitted_local_candidate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     assert!(command(
@@ -974,15 +974,15 @@ fn malformed_plex_request_does_not_supersede_an_admitted_local_candidate() {
 
 #[test]
 fn unavailable_selected_plex_source_does_not_fall_back_to_another_registered_server() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let other = register_source(&mut app, "other-machine");
     let selected = register_source(&mut app, "selected-machine");
-    plx_plex::plex::client_for(selected)
+    ott_plex::plex::client_for(selected)
         .unwrap()
         .disable_data_io();
-    assert!(!plx_plex::plex::client_for(other)
+    assert!(!ott_plex::plex::client_for(other)
         .unwrap()
         .data_io_disabled());
     let before = saved_value(&app);
@@ -1001,14 +1001,14 @@ fn unavailable_selected_plex_source_does_not_fall_back_to_another_registered_ser
 
 #[test]
 fn preview_and_library_list_keep_current_lease_catalog_and_play_ticket() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for library_list in [false, true] {
         let _reset = Reset;
         let mut app = setup();
         let sid = register_source(&mut app, "selected-machine");
         let before = saved_value(&app);
         let play_generation = app.ott.as_ref().unwrap().play_generation;
-        let ticket = plx_media::route::play_request_ticket();
+        let ticket = ott_media::route::play_request_ticket();
         let (lease, released, _finished) = crate::app::ott_vportal_lease::Lease::pending_for_test();
         app.ott.as_mut().unwrap().active_lease = Some(lease.into());
         let (owner, id) = if library_list {
@@ -1070,7 +1070,7 @@ fn preview_and_library_list_keep_current_lease_catalog_and_play_ticket() {
         assert_eq!(runtime.play_generation, play_generation);
         assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
         assert_eq!(runtime.catalog.entries[0].id, "live");
-        assert!(plx_media::route::play_request_is_current(ticket));
+        assert!(ott_media::route::play_request_is_current(ticket));
         assert!(
             released.try_recv().is_err(),
             "preview completion took the live lease"
@@ -1081,7 +1081,7 @@ fn preview_and_library_list_keep_current_lease_catalog_and_play_ticket() {
 
 #[test]
 fn repeated_rating_keys_have_distinct_occurrences_and_eof_is_consumed_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1126,7 +1126,7 @@ fn repeated_rating_keys_have_distinct_occurrences_and_eof_is_consumed_once() {
 
 #[test]
 fn one_item_repeat_none_ends_without_replaying_or_starting_permanent_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1148,7 +1148,7 @@ fn one_item_repeat_none_ends_without_replaying_or_starting_permanent_provider() 
 
 #[test]
 fn queue_boundaries_do_not_admit_another_request_or_drop_the_current_item() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1177,18 +1177,18 @@ fn queue_boundaries_do_not_admit_another_request_or_drop_the_current_item() {
 
 #[test]
 fn native_queue_failure_stops_at_the_exact_occurrence_without_skipping() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
     seed_queue(&mut app, sid, &["42", "43"]);
     let before = saved_value(&app);
-    plx_media::route::refuse_for_test(
+    ott_media::route::refuse_for_test(
         &mut app.player.session,
-        plx_media::route::PlayVerdict::DirectPlayDisabled,
+        ott_media::route::PlayVerdict::DirectPlayDisabled,
     );
     // A coincident EOF must not consume this failed queue occurrence as success.
-    plx_media::player::SHARED.ended.store(true, Ordering::Release);
+    ott_media::player::SHARED.ended.store(true, Ordering::Release);
     let queue_before_error = queue_value(&app);
     assert!(finish_catalog_playback(&mut app));
     assert_eq!(queue_value(&app), queue_before_error,
@@ -1205,7 +1205,7 @@ fn native_queue_failure_stops_at_the_exact_occurrence_without_skipping() {
 
 #[test]
 fn local_and_plex_requests_use_one_pending_candidate_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for local_first in [false, true] {
         let _reset = Reset;
         let mut app = setup();
@@ -1246,7 +1246,7 @@ fn local_and_plex_requests_use_one_pending_candidate_slot() {
 
 #[test]
 fn failed_or_cancelled_preparation_completion_releases_the_existing_worker_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (cancel_first, successful_late_reply) in [(false, false), (true, false), (true, true)] {
         let _reset = Reset;
         let mut app = setup();
@@ -1292,7 +1292,7 @@ fn failed_or_cancelled_preparation_completion_releases_the_existing_worker_slot(
 
 #[test]
 fn shutdown_discards_an_already_queued_plex_proposal_without_installing_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1332,13 +1332,13 @@ fn shutdown_discards_an_already_queued_plex_proposal_without_installing_it() {
         cancel.load(Ordering::Acquire),
         "shutdown retained preparation authority"
     );
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
     assert!(app.bridge.metadata_view().now_playing().is_none());
 }
 
 #[test]
 fn exact_first_item_failure_and_late_authority_retirement_never_skip_or_commit_the_candidate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for retire_authority in [false, true] {
         let _reset = Reset;
         let mut app = setup();
@@ -1374,7 +1374,7 @@ fn exact_first_item_failure_and_late_authority_retirement_never_skip_or_commit_t
             "prefix preparation is not native admission"
         );
         let result = if retire_authority {
-            plx_plex::plex::client_for(sid).unwrap().disable_data_io();
+            ott_plex::plex::client_for(sid).unwrap().disable_data_io();
             Ok((
                 next.entry.take().unwrap(),
                 ReadySource::PreparedPlex(next.plex_choice.take().unwrap()),
@@ -1404,7 +1404,7 @@ fn exact_first_item_failure_and_late_authority_retirement_never_skip_or_commit_t
 #[test]
 fn foreign_server_favorite_with_same_rating_key_cannot_consume_queue_eof_or_be_stopped_as_queue_media(
 ) {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let queue_sid = register_source(&mut app, "queue-machine");
@@ -1448,7 +1448,7 @@ fn foreign_server_favorite_with_same_rating_key_cannot_consume_queue_eof_or_be_s
             .as_ref()
             .map(transient::TransientMedia::owner),
         local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile,
         entry,
         selection_id: selected.clone(),
@@ -1459,7 +1459,7 @@ fn foreign_server_favorite_with_same_rating_key_cannot_consume_queue_eof_or_be_s
     runtime.selected = Some(selected.clone());
     // This is the ordinary checkpoint boundary used after the favorite has
     // actually been admitted, not a direct mutation of the Plex queue state.
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .playpos_ns
         .store(23_000_000_000, Ordering::Release);
     runtime.checkpoint(&app, true);
@@ -1484,7 +1484,7 @@ fn foreign_server_favorite_with_same_rating_key_cannot_consume_queue_eof_or_be_s
     let reply = command(&mut app, "plex_queue", json!({"op":"stop"})).expect("stop receipt");
     assert_eq!(reply["status"], "ok");
     let runtime = app.ott.as_ref().unwrap();
-    assert_eq!(plx_media::route::cur_sid(&app.player.session), favorite_sid);
+    assert_eq!(ott_media::route::cur_sid(&app.player.session), favorite_sid);
     assert_eq!(
         runtime.playing.as_ref().unwrap().selection_id,
         selected,
@@ -1501,7 +1501,7 @@ fn foreign_server_favorite_with_same_rating_key_cannot_consume_queue_eof_or_be_s
 
 #[test]
 fn unrelated_saved_settings_and_queue_stop_preserve_permanent_profile_category_and_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1554,7 +1554,7 @@ fn unrelated_saved_settings_and_queue_stop_preserve_permanent_profile_category_a
 
 #[test]
 fn failed_next_preserves_the_previously_admitted_cursor_and_its_eof_ownership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1606,7 +1606,7 @@ fn failed_next_preserves_the_previously_admitted_cursor_and_its_eof_ownership() 
 
 #[test]
 fn late_save_from_before_explicit_plex_play_cannot_restore_the_permanent_catalog_over_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     register_source(&mut app, "selected-machine");
@@ -1649,7 +1649,7 @@ fn late_save_from_before_explicit_plex_play_cannot_restore_the_permanent_catalog
 
 #[test]
 fn local_to_plex_replaces_the_same_accepted_state_only_after_injected_native_success() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, _root) = super::local_integration::setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1714,7 +1714,7 @@ fn local_to_plex_replaces_the_same_accepted_state_only_after_injected_native_suc
 
 #[test]
 fn failed_local_replacement_keeps_the_accepted_plex_state_and_native_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1763,15 +1763,15 @@ fn failed_local_replacement_keeps_the_accepted_plex_state_and_native_identity() 
     ));
     assert!(runtime.transient.accepted.as_ref().unwrap().owner() == old_owner);
     assert_eq!(runtime.playing.as_ref().unwrap().selection_id, old_entry);
-    assert_eq!(plx_media::route::cur_sid(&app.player.session), sid);
-    assert_eq!(plx_media::route::cur_rk(&app.player.session), "42");
+    assert_eq!(ott_media::route::cur_sid(&app.player.session), sid);
+    assert_eq!(ott_media::route::cur_rk(&app.player.session), "42");
     assert_eq!(queue_value(&app)["index"], 0);
     assert_eq!(saved_value(&app), before);
 }
 
 #[test]
 fn old_queue_eof_cannot_replace_a_newer_explicit_occurrence_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1807,7 +1807,7 @@ fn old_queue_eof_cannot_replace_a_newer_explicit_occurrence_request() {
 
 #[test]
 fn failed_automatic_successor_settles_as_error_instead_of_staying_preparing_forever() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -1834,7 +1834,7 @@ fn failed_automatic_successor_settles_as_error_instead_of_staying_preparing_fore
 
 #[test]
 fn directly_opened_foreign_favorite_eof_cannot_wrap_into_the_retained_plex_catalog() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let queue_sid = register_source(&mut app, "queue-machine");
@@ -1885,7 +1885,7 @@ fn directly_opened_foreign_favorite_eof_cannot_wrap_into_the_retained_plex_catal
         archive: None,
         transient_owner: owner,
         local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile,
         entry,
         selection_id: selected,
@@ -1912,7 +1912,7 @@ fn directly_opened_foreign_favorite_eof_cannot_wrap_into_the_retained_plex_catal
 
 #[test]
 fn global_favorite_borrowed_from_plex_keeps_resume_without_persisting_the_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -1926,7 +1926,7 @@ fn global_favorite_borrowed_from_plex_keeps_resume_without_persisting_the_queue(
     runtime.playing.as_mut().unwrap().selection_id = selected.clone();
     runtime.continuity.user_selected(runtime.generation, &selected);
     runtime.saving = true;
-    plx_media::player::SHARED.playpos_ns.store(32_000_000_000, Ordering::Release);
+    ott_media::player::SHARED.playpos_ns.store(32_000_000_000, Ordering::Release);
     runtime.checkpoint(&app, true);
     assert_eq!(runtime.checkpoints["favorites"].entry_id, selected);
     assert_eq!(runtime.checkpoints["favorites"].position_ms, 32_000);
@@ -1946,9 +1946,9 @@ fn lease_fixture_source(app: &mut App, id: &str, requires_server_lease: bool) {
         &mut app.player, &mut app.adapters.player, &mut app.repause_at,
         &mut app.refresh_hubs, &mut app.pages,
     );
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    let source = plx_media::ff::ExternalSource::Http(
-        plx_data::ott::http_url(&format!("https://media.invalid/{id}")).unwrap(),
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    let source = ott_media::ff::ExternalSource::Http(
+        ott_data::ott::http_url(&format!("https://media.invalid/{id}")).unwrap(),
     );
     let mut info = unsupported_info();
     info.video_codec = "h264".into();
@@ -1956,9 +1956,9 @@ fn lease_fixture_source(app: &mut App, id: &str, requires_server_lease: bool) {
     info.audio_channels = 2;
     info.audio_sample_rate = 48000;
     info.audio_bit_depth = 16;
-    plx_media::route::request_external_source(
+    ott_media::route::request_external_source(
         &mut app.player.session, &info, source.clone(), id, "Fixture",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     ).unwrap();
     let mut entry = live_entry();
     entry.id = id.into();
@@ -1966,7 +1966,7 @@ fn lease_fixture_source(app: &mut App, id: &str, requires_server_lease: bool) {
     app.ott.as_mut().unwrap().playing = Some(Playing { channel_capture: None,
         kiosk_selection: None,
         archive: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile: permanent(), entry, selection_id: id.into(), source: Some(source),
         advance_on_failure: false, requires_server_lease,
         transient_owner: None, local_selection: None,
@@ -1974,7 +1974,7 @@ fn lease_fixture_source(app: &mut App, id: &str, requires_server_lease: bool) {
     assert!(playing_matches(app.ott.as_ref().unwrap().playing.as_ref().unwrap(), app));
 }
 
-fn prepare_lease_fixture_choice(app: &mut App, sid: plx_plex::plex::ServerId) {
+fn prepare_lease_fixture_choice(app: &mut App, sid: ott_plex::plex::ServerId) {
     let (owner, id) = begin_plex(app, "plex_queue", json!({"op":"play","ids":["42"]}));
     let mut runtime = app.ott.take().unwrap();
     transient::plex_remote::prepared(
@@ -2000,7 +2000,7 @@ impl Drop for FinishLeaseOnDrop {
 
 #[test]
 fn prepared_plex_replacement_drains_previous_lease_before_posting_native_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -2031,7 +2031,7 @@ fn prepared_plex_replacement_drains_previous_lease_before_posting_native_choice(
 
 #[test]
 fn failed_prepared_plex_retires_only_a_matching_source_whose_lease_was_transferred() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for transferred in [false, true] {
         let _reset = Reset;
         let mut app = setup();
@@ -2048,7 +2048,7 @@ fn failed_prepared_plex_retires_only_a_matching_source_whose_lease_was_transferr
         assert!(runtime.transient.candidate.is_none());
         if transferred {
             assert!(runtime.playing.is_none(), "a closed server session cannot remain a playback fallback");
-            assert!(!plx_media::route::has_url(&app.player.session));
+            assert!(!ott_media::route::has_url(&app.player.session));
             assert_eq!(released.try_recv(), Ok(()));
         } else {
             assert!(runtime.playing.as_ref().is_some_and(|playing| playing_matches(playing, &app)));
@@ -2062,7 +2062,7 @@ fn failed_prepared_plex_retires_only_a_matching_source_whose_lease_was_transferr
 
 #[test]
 fn cancelled_prepared_plex_does_not_retire_a_newer_logical_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replaced in [false, true] {
         let _reset = Reset;
         let mut app = setup();
@@ -2075,17 +2075,17 @@ fn cancelled_prepared_plex_does_not_retire_a_newer_logical_source() {
             lease_fixture_source(&mut app, "newer", false);
             app.ott.as_mut().unwrap().playing = Some(old);
         }
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         let mut runtime = app.ott.take().unwrap();
         transient::plex_remote::cancel_candidate(&mut runtime, &mut app);
         assert!(runtime.transient.candidate.is_none());
         assert!(runtime.play_target.is_none());
         if replaced {
-            assert!(plx_media::route::has_url(&app.player.session));
-            assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
+            assert!(ott_media::route::has_url(&app.player.session));
+            assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
         } else {
             assert!(runtime.playing.is_none(), "matching closed-lease owner must retire on cancellation");
-            assert!(!plx_media::route::has_url(&app.player.session));
+            assert!(!ott_media::route::has_url(&app.player.session));
         }
         app.ott = Some(runtime);
     }
@@ -2093,7 +2093,7 @@ fn cancelled_prepared_plex_does_not_retire_a_newer_logical_source() {
 
 #[test]
 fn late_failed_prepared_plex_cannot_retire_a_newer_native_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -2102,25 +2102,25 @@ fn late_failed_prepared_plex_cannot_retire_a_newer_native_source() {
     let old = app.ott.as_ref().unwrap().playing.clone().unwrap();
     lease_fixture_source(&mut app, "newer", false);
     app.ott.as_mut().unwrap().playing = Some(old);
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     let mut runtime = app.ott.take().unwrap();
     assert!(transient::finish_native(&mut runtime, &mut app, Err("stale prepared choice"), None).is_some());
-    assert!(plx_media::route::has_url(&app.player.session));
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
+    assert!(ott_media::route::has_url(&app.player.session));
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
     app.ott = Some(runtime);
 }
 
 
 #[test]
 fn observed_local_root_loss_preserves_the_accepted_plex_queue_and_native_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let root_dir = super::local_integration::TempDir::new();
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
     seed_queue(&mut app, sid, &["42", "43"]);
     let before = queue_value(&app);
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     let selected = app.ott.as_ref().unwrap().selected.clone();
     let mut runtime = app.ott.take().unwrap();
     let owner = runtime.transient.accepted.as_ref().unwrap().owner();
@@ -2146,7 +2146,7 @@ fn observed_local_root_loss_preserves_the_accepted_plex_queue_and_native_owner()
     assert_eq!(runtime.selected, selected);
     assert_eq!(runtime.catalog.entries.len(), 2);
     assert!(runtime.playing.as_ref().is_some_and(|playing| playing_matches(playing, &app)));
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
     app.ott = Some(runtime);
     assert_eq!(queue_value(&app), before);
 }
@@ -2160,7 +2160,7 @@ mod kiosk_boot;
 
 #[test]
 fn generic_channel_movement_keeps_single_channel_receipt_for_a_large_plex_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for (operation, from_index, index) in [("next_channel", 0, 1), ("previous_channel", 1, 0)] {
         let mut app = setup();
@@ -2218,7 +2218,7 @@ fn generic_channel_movement_keeps_single_channel_receipt_for_a_large_plex_queue(
 
 #[test]
 fn next_channel_uses_global_favorites_after_a_new_plex_queue_is_installed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "selected-machine");
@@ -2248,7 +2248,7 @@ fn next_channel_uses_global_favorites_after_a_new_plex_queue_is_installed() {
 mod kiosk_error_status;
 #[test]
 fn unavailable_replacement_play_is_rejected_without_replacing_the_accepted_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for version in [1, 2] {
         let mut app = setup();
@@ -2259,10 +2259,10 @@ fn unavailable_replacement_play_is_rejected_without_replacing_the_accepted_queue
         app.ott.as_mut().unwrap().saved.profiles.active_profile = Some("plex-unavailable-machine".into());
         // Retire only the requested replacement authority. The old queue's
         // client and native playback identity remain valid.
-        plx_plex::plex::client_for(unavailable).unwrap().disable_data_io();
+        ott_plex::plex::client_for(unavailable).unwrap().disable_data_io();
         let before_saved = saved_value(&app);
         let before_queue = queue_value(&app);
-        let before_identity = plx_media::route::playback_identity(&app.player.session);
+        let before_identity = ott_media::route::playback_identity(&app.player.session);
         let mut params = json!({"op":"play","ids":["42","42"]});
         if version == 2 { params["state_version"] = json!(2); }
         let reply = command(&mut app, "plex_queue", params).expect("immediate unavailable source");
@@ -2270,7 +2270,7 @@ fn unavailable_replacement_play_is_rejected_without_replacing_the_accepted_queue
         assert!(serde_json::to_vec(&reply).unwrap().len() < 1024);
         assert_eq!(queue_value(&app), before_queue);
         assert_eq!(saved_value(&app), before_saved);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), before_identity);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), before_identity);
         let runtime = app.ott.as_ref().unwrap();
         assert!(runtime.transient.candidate.is_none());
         assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
@@ -2279,7 +2279,7 @@ fn unavailable_replacement_play_is_rejected_without_replacing_the_accepted_queue
 
 #[test]
 fn failed_native_replacement_play_returns_safe_rejection_for_both_versions() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for version in [1, 2] {
         let mut app = setup();
@@ -2288,7 +2288,7 @@ fn failed_native_replacement_play_returns_safe_rejection_for_both_versions() {
         seed_queue(&mut app, sid, &["9"]);
         let before_saved = saved_value(&app);
         let before_queue = queue_value(&app);
-        let before_identity = plx_media::route::playback_identity(&app.player.session);
+        let before_identity = ott_media::route::playback_identity(&app.player.session);
         let mut params = json!({"op":"play","ids":["42","42"]});
         if version == 2 { params["state_version"] = json!(2); }
         let (owner, id) = begin_plex(&mut app, "plex_queue", params);
@@ -2315,7 +2315,7 @@ fn failed_native_replacement_play_returns_safe_rejection_for_both_versions() {
         app.ott = Some(runtime);
         assert_eq!(queue_value(&app), before_queue);
         assert_eq!(saved_value(&app), before_saved);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), before_identity);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), before_identity);
     }
 }
 
@@ -2324,7 +2324,7 @@ mod ordinary_repeat;
 
 #[test]
 fn parental_protected_transient_plex_pin_scope_requires_its_configured_source_and_current_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for change in ["expiry", "profile-removal", "profile-duplicate", "origin", "source-duplicate", "token"] {
         let mut app = setup();
@@ -2352,7 +2352,7 @@ fn parental_protected_transient_plex_pin_scope_requires_its_configured_source_an
                 let sources = app.ott.as_mut().unwrap().saved.settings.get_mut("nativePlexSources").unwrap().as_array_mut().unwrap();
                 sources.push(sources[0].clone());
             }
-            "token" => plx_plex::plex::client_for(sid).unwrap().set_token("replacement-synthetic-token"),
+            "token" => ott_plex::plex::client_for(sid).unwrap().set_token("replacement-synthetic-token"),
             _ => unreachable!(),
         }
         assert!(app.ott.as_mut().unwrap().require_parental_entry(&profile, Some(&entry)).is_err(), "{change}");

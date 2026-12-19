@@ -1,6 +1,6 @@
 //! Real owned-playback footer publication; no resolver, device or renderer runs.
 use super::*;
-use plx_data::ott::{archive::{ArchiveInterval, CatchupMode, CatchupSource}, epg::Programme, guide::ChannelMetadata};
+use ott_data::ott::{archive::{ArchiveInterval, CatchupMode, CatchupSource}, epg::Programme, guide::ChannelMetadata};
 
 fn archive_fixture(with_metadata: bool) -> App {
     let mut app = fixture();
@@ -29,7 +29,7 @@ fn archive_fixture(with_metadata: bool) -> App {
 
 #[test]
 fn archive_footer_uses_retained_programme_and_never_live_successor() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = archive_fixture(true);
     publish(&mut app);
@@ -45,7 +45,7 @@ fn archive_footer_uses_retained_programme_and_never_live_successor() {
 
 #[test]
 fn archive_footer_confirmed_clock_survives_seek_and_does_not_republish_each_frame() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = archive_fixture(true);
     player::swap_state_for_test(player::PlaybackState::Playing);
@@ -65,7 +65,7 @@ fn archive_footer_confirmed_clock_survives_seek_and_does_not_republish_each_fram
 
 #[test]
 fn missing_archive_description_does_not_borrow_live_epg() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = archive_fixture(false);
     publish(&mut app);
@@ -77,7 +77,7 @@ fn missing_archive_description_does_not_borrow_live_epg() {
 
 #[test]
 fn archive_footer_uses_interval_until_native_duration_arrives() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = archive_fixture(true);
     player::SHARED.duration_ns.store(0, Ordering::Release);
@@ -90,7 +90,7 @@ fn archive_footer_uses_interval_until_native_duration_arrives() {
 
 #[test]
 fn stale_archive_identity_cannot_replace_new_native_playback_metadata() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = archive_fixture(true);
     publish(&mut app);
@@ -99,7 +99,7 @@ fn stale_archive_identity_cannot_replace_new_native_playback_metadata() {
     let mut new = app.bridge.metadata_view().now_playing().unwrap().clone();
     new.title = "New native video".into();
     new.ott = None;
-    app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(new)));
+    app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(new)));
     publish(&mut app);
     let now = app.bridge.metadata_view().now_playing().unwrap();
     assert_eq!(now.title, "New native video");
@@ -109,7 +109,7 @@ fn stale_archive_identity_cannot_replace_new_native_playback_metadata() {
 
 #[test]
 fn archive_context_is_captured_even_without_programme_metadata_or_browse_focus() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for with_metadata in [false, true] {
         let mut app = archive_fixture(with_metadata);
@@ -117,7 +117,7 @@ fn archive_context_is_captured_even_without_programme_metadata_or_browse_focus()
         publish(&mut app);
         let now = app.bridge.metadata_view().now_playing().unwrap();
         let context = now.ott.as_ref().unwrap();
-        assert_eq!(context.archive, Some(plx_data::metadata::OttArchivePlaying {
+        assert_eq!(context.archive, Some(ott_data::metadata::OttArchivePlaying {
             start_s: 1_699_999_400, end_s: 1_699_999_700,
         }));
         assert!(context.live.is_none() && context.next.is_none());
@@ -128,7 +128,7 @@ fn archive_context_is_captured_even_without_programme_metadata_or_browse_focus()
 
 #[test]
 fn changed_archive_interval_republishes_even_with_identical_title_and_duration() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = archive_fixture(true);
     publish(&mut app);
@@ -147,7 +147,7 @@ fn changed_archive_interval_republishes_even_with_identical_title_and_duration()
     let now = app.bridge.metadata_view().now_playing().unwrap();
     assert_eq!(now.title, "Archived bulletin");
     assert_eq!(now.dur_ms, 600_000);
-    assert_eq!(now.ott.as_ref().unwrap().archive, Some(plx_data::metadata::OttArchivePlaying {
+    assert_eq!(now.ott.as_ref().unwrap().archive, Some(ott_data::metadata::OttArchivePlaying {
         start_s: interval.start, end_s: interval.end,
     }));
 }

@@ -4,9 +4,9 @@ use crate::app::ott_local_root::LocalSource;
 use crate::app::ott_local_session::{AuthorityRef, BoundSource, SourceKind};
 use crate::app::ott_local_sources::{FolderDescriptor, RememberedFolders, UsbBinding};
 use crate::app::ott_usb::{self as usb, VerifiedRelocation};
-use plx_base::task::OffFrame;
-use plx_data::ott::favorites::Origin;
-use plx_platform::tv::removable::{identity, MountCandidate};
+use ott_base::task::OffFrame;
+use ott_data::ott::favorites::Origin;
+use ott_platform::tv::removable::{identity, MountCandidate};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
@@ -77,7 +77,7 @@ fn install(runtime: &mut Runtime, snapshot: &UsbStartup, source: &LocalSource) {
 
 #[test]
 fn verified_install_restores_same_startup_ticket_and_retry_deadline() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (_directory, app, mut runtime, source, receipt) = fixture();
     let snapshot = capture(&runtime, &app, &source, &receipt);
     let ticket = snapshot.startup.ticket;
@@ -98,7 +98,7 @@ fn verified_install_restores_same_startup_ticket_and_retry_deadline() {
 
 #[test]
 fn capture_refuses_a_different_pinned_folder_or_revoked_root() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (_directory, app, mut runtime, mut source, receipt) = fixture();
     let policy = stored::read(&runtime.saved.settings).unwrap().unwrap();
     let other = Stored::local_folder(policy.origin().clone(), true, "different".into(),
@@ -112,7 +112,7 @@ fn capture_refuses_a_different_pinned_folder_or_revoked_root() {
 
 #[test]
 fn finish_requires_installed_same_live_root_not_just_a_matching_policy() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for withdrawn in [false, true] {
         let (_directory, app, mut runtime, mut source, receipt) = fixture();
         let snapshot = capture(&runtime, &app, &source, &receipt);
@@ -130,7 +130,7 @@ fn finish_requires_installed_same_live_root_not_just_a_matching_policy() {
 
 #[test]
 fn newer_navigation_playback_or_native_ticket_cannot_be_rearmed() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for changed in 0..3 {
         let (_directory, mut app, mut runtime, source, receipt) = fixture();
         let snapshot = capture(&runtime, &app, &source, &receipt);
@@ -138,7 +138,7 @@ fn newer_navigation_playback_or_native_ticket_cannot_be_rearmed() {
         match changed {
             0 => runtime.navigation_epoch = runtime.navigation_epoch.wrapping_add(1),
             1 => runtime.playback_epoch = runtime.playback_epoch.wrapping_add(1),
-            _ => plx_media::route::cancel_play(&mut app.player.session),
+            _ => ott_media::route::cancel_play(&mut app.player.session),
         }
         assert!(!runtime.finish_usb_startup(&app, snapshot));
         assert!(runtime.source_lifecycle.recovery.is_none());
@@ -147,7 +147,7 @@ fn newer_navigation_playback_or_native_ticket_cannot_be_rearmed() {
 
 #[test]
 fn changed_saved_target_or_strictness_is_not_overwritten() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (_directory, app, mut runtime, source, receipt) = fixture();
     let snapshot = capture(&runtime, &app, &source, &receipt);
     install(&mut runtime, &snapshot, &source);

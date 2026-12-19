@@ -237,7 +237,7 @@ the pinned origin and then could seat nobody: every pick is a `POST /api/v2/home
 and the one no-network shortcut (re-picking the active, PIN-free profile) did not cover a house
 whose active profile is the PIN-protected admin. So every ONLINE seating now writes a
 `ProfileCreds` record — user, primary, roster, and for a protected profile a `PinVerifier`
-(PBKDF2-HMAC-SHA-256 under a random salt, `plx_base::sha256`; never the PIN) — and
+(PBKDF2-HMAC-SHA-256 under a random salt, `ott_base::sha256`; never the PIN) — and
 `auth::switch_thread` reads `account::SwitchOutcome`: plex.tv's verdict (`Refused`) ends the
 switch as before, `Unreachable` falls through to `auth::offline_activation`, which seats a cached
 unprotected profile on the pick and a cached protected one on its PIN, and a profile this set has
@@ -398,7 +398,7 @@ a dead source is **absent** from Home and states itself in its own library secti
   and closes a sequence so "created" is state 5 with no `metadataState`, and state 9 for a delete is UNVERIFIED,
   never captured) over `http::stream`, dropping this
   device's own sessions at the source, and never mints a client id (`client_id` is the persisted
-  one; a new id raises a new-device alert). Its policy lives in `plx_data::stores::notify`: shipped
+  one; a new id raises a new-device alert). Its policy lives in `ott_data::stores::notify`: shipped
   ON (`NOTIFY_ENABLED`), owned servers only. Nothing here may call a stop, an end-of-stream candidate or an Offset
   publish: a stranger's `stopped` session would otherwise scrobble our other servers.
 
@@ -526,9 +526,9 @@ a dead source is **absent** from Home and states itself in its own library secti
   refuses without a seat, across a tenure or credential change and with an empty stamp, and prunes
   records of other accounts). `profile_prefs` is account-bound (`ACCOUNT_BOUND_PREFERENCES`, so
   sign-out drops it and the legacy keys stay). Who is seated is `session::Seat`
-  (`Seat::of(profile, stamp)`, `current_seat()`); the live cells follow it in `plx_media::route`.
+  (`Seat::of(profile, stamp)`, `current_seat()`); the live cells follow it in `ott_media::route`.
   `hold_hint_taught` is Install and never account-bound, so sign-out keeps it: which hold hints
-  (`card`, `pill`) this television has been taught; the application seeds `plx_ui::hold_hint` from
+  (`card`, `pill`) this television has been taught; the application seeds `ott_ui::hold_hint` from
   it at boot and writes it on the frame tick (`app/hint_taught.rs`, `session::learn_hold_hint_taught`).
   `auto_sign_in` is Install and never
   account-bound: `boot_shows_picker` reads it before any profile is seated. `trailer_autoplay` is

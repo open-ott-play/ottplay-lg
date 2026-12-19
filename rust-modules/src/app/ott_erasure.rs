@@ -56,7 +56,7 @@ pub(crate) fn retire_for_erasure(app: &mut App) -> Option<Erasure> {
         &mut app.refresh_hubs,
         &mut app.pages,
     );
-    plx_media::route::forget_external_source(&mut app.player.session);
+    ott_media::route::forget_external_source(&mut app.player.session);
     app.player.pending_exit = None;
     let companion = runtime.companion.retire_for_erasure();
     let retirement_failures = revoke_imports();

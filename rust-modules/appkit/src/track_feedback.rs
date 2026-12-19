@@ -3,9 +3,9 @@ use super::*;
 
 #[derive(Clone, Debug)]
 pub enum TrackCommitSource {
-    External(plx_media::route::ExternalTracks),
-    Hls(plx_media::route::HlsTrackCatalog),
-    Plex { server: plx_plex::plex::ServerId, rating_key: String, session: String },
+    External(ott_media::route::ExternalTracks),
+    Hls(ott_media::route::HlsTrackCatalog),
+    Plex { server: ott_plex::plex::ServerId, rating_key: String, session: String },
     /// A menu can still be drawn in a fixture or while playback is disappearing.
     /// This identity can never authorize a write.
     Inactive,
@@ -24,23 +24,23 @@ impl PartialEq for TrackCommitSource {
 }
 impl Eq for TrackCommitSource {}
 impl TrackCommitSource {
-    pub fn capture(ps: &plx_media::route::PlaybackSession) -> Self {
-        if let Some(tracks) = plx_media::route::hls_track_catalog(ps) {
+    pub fn capture(ps: &ott_media::route::PlaybackSession) -> Self {
+        if let Some(tracks) = ott_media::route::hls_track_catalog(ps) {
             return Self::Hls(tracks);
         }
-        if let Some(tracks) = plx_media::route::external_tracks(ps) {
+        if let Some(tracks) = ott_media::route::external_tracks(ps) {
             return Self::External(tracks.clone());
         }
-        let server = plx_media::route::cur_sid(ps);
-        let rating_key = plx_media::route::cur_rk(ps);
-        let session = plx_media::route::sess(ps);
-        if !plx_media::route::has_url(ps) || !server.is_set() || rating_key.is_empty() || session.is_empty() {
+        let server = ott_media::route::cur_sid(ps);
+        let rating_key = ott_media::route::cur_rk(ps);
+        let session = ott_media::route::sess(ps);
+        if !ott_media::route::has_url(ps) || !server.is_set() || rating_key.is_empty() || session.is_empty() {
             Self::Inactive
         } else {
             Self::Plex { server, rating_key, session }
         }
     }
-    pub fn matches(&self, ps: &plx_media::route::PlaybackSession) -> bool {
+    pub fn matches(&self, ps: &ott_media::route::PlaybackSession) -> bool {
         !matches!(self, Self::Inactive) && *self == Self::capture(ps)
     }
 }
@@ -50,7 +50,7 @@ pub enum TrackCommitFailure { TemporarySelection, Busy, StalePlayback, Unavailab
 impl TrackCommitFailure {
     pub fn retryable(self) -> bool { matches!(self, Self::Busy | Self::SaveFailed) }
     fn label(self) -> &'static str {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         match self {
             Self::TemporarySelection => "Choose the temporary tracks manually or start a new playback before changing the server route.",
             Self::Busy => msg::widgets_tracks_commit_busy(),
@@ -81,7 +81,7 @@ struct PlexCheckpoint {
     tone: SubtitleTone,
     size: SubtitleSize,
     position: SubtitlePosition,
-    enhancement: Option<plx_plex::plex::AudioEnhancements>,
+    enhancement: Option<ott_plex::plex::AudioEnhancements>,
 }
 impl PlexCheckpoint {
     fn write(&self, c: &mut Canon) {
@@ -114,7 +114,7 @@ impl TrackMenuState {
             self.push(TrackPage::CommitFailure);
         }
     }
-    pub fn clear_commit_failure(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
+    pub fn clear_commit_failure(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
         if let Some(edit) = self.commit_feedback.rollback.take() { self.restore_plex_ui(edit.after); }
         if self.pages.top() == Some(TrackPage::CommitFailure) { self.pop(ps, meta); }
         self.commit_feedback.failure = None;
@@ -132,7 +132,7 @@ impl TrackMenuState {
         if let Some(why) = self.commit_feedback.failure { section = section.note(why.label()); }
         if self.commit_feedback.retry.is_some() && !self.commit_feedback.uncertain {
             section = section.item(TrackRow::CommitRetry, RowKind::Button, (),
-                Row::new(plx_platform::i18n::msg::widgets_tracks_commit_retry()));
+                Row::new(ott_platform::i18n::msg::widgets_tracks_commit_retry()));
         }
         Form::new().section(section)
     }
@@ -143,20 +143,20 @@ mod tests {
     use super::*;
     #[test]
     fn inactive_source_never_authorizes_a_commit() {
-        assert!(!TrackCommitSource::Inactive.matches(&plx_media::route::PlaybackSession::IDLE));
+        assert!(!TrackCommitSource::Inactive.matches(&ott_media::route::PlaybackSession::IDLE));
     }
     #[test]
     fn external_source_identity_is_catalog_lifetime_not_selection_or_url() {
-        let make = || plx_media::route::ExternalTracks::new(Default::default(), vec![], vec![], None).unwrap();
+        let make = || ott_media::route::ExternalTracks::new(Default::default(), vec![], vec![], None).unwrap();
         let catalog = make();
         assert_eq!(TrackCommitSource::External(catalog.clone()), TrackCommitSource::External(catalog));
         assert_ne!(TrackCommitSource::External(make()), TrackCommitSource::External(make()));
     }
     #[test]
     fn failure_form_is_visible_retry_is_scoped_and_back_restores_the_picker() {
-        let _serial = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let meta = plx_data::stores::metadata::MetadataStore::default();
+        let _serial = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let meta = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, meta.view(), 1, Vec::new());
         assert!(menu.focus_id(TrackRow::Style));
         menu.on_ok(meta.view());
@@ -182,9 +182,9 @@ mod tests {
     }
     #[test]
     fn actual_plex_size_pick_rejection_restores_checked_rung_and_allows_same_pick() {
-        let _serial = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let meta = plx_data::stores::metadata::MetadataStore::default();
+        let _serial = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let meta = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, meta.view(), 1, Vec::new());
         menu.size = SubtitleSize::Medium;
         assert!(menu.focus_id(TrackRow::Style)); menu.on_ok_addressed(meta.view());
@@ -212,9 +212,9 @@ mod tests {
     }
     #[test]
     fn error_page_retry_waits_for_saved_then_applies_the_accepted_plex_ui_state() {
-        let _serial = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let meta = plx_data::stores::metadata::MetadataStore::default();
+        let _serial = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let meta = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, meta.view(), 1, Vec::new());
         menu.size = SubtitleSize::Medium;
         assert!(menu.focus_id(TrackRow::Style)); menu.on_ok_addressed(meta.view());
@@ -235,8 +235,8 @@ mod tests {
     }
     #[test]
     fn actual_plex_audio_pick_rejection_restores_active_track_and_allows_same_pick() {
-        let _serial = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _serial = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let meta = super::super::tests::store_with_audio(vec![
             metadata::Stream { id: 10, index: 0, codec: "aac".into(), channels: 2, default: true, ..Default::default() },
             metadata::Stream { id: 20, index: 1, codec: "aac".into(), channels: 2, ..Default::default() },
@@ -255,9 +255,9 @@ mod tests {
     }
     #[test]
     fn uncertain_latch_changes_canon_after_the_error_page_is_gone() {
-        let _serial = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let meta = plx_data::stores::metadata::MetadataStore::default();
+        let _serial = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let meta = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, meta.view(), 1, Vec::new());
         assert!(menu.focus_id(TrackRow::Style));
         let mut before = Canon::new(); menu.canon(&mut before);
@@ -270,9 +270,9 @@ mod tests {
     }
     #[test]
     fn uncertain_save_never_offers_retry_even_after_leaving_error_page() {
-        let _serial = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let meta = plx_data::stores::metadata::MetadataStore::default();
+        let _serial = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let meta = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, meta.view(), 1, Vec::new());
         assert!(menu.focus_id(TrackRow::Style));
         menu.show_commit_failure(TrackCommitFailure::SaveUncertain,
@@ -315,8 +315,8 @@ impl TrackCommit {
             }
             Self::SubtitleOffset(v) => { c.u32(9).u64(*v as u64); }
             Self::Hls(v) => match v.target() {
-                plx_media::route::HlsTrackTarget::Audio(id) => { c.u32(10).u32(id.opaque_key()); }
-                plx_media::route::HlsTrackTarget::Subtitle(id) => {
+                ott_media::route::HlsTrackTarget::Audio(id) => { c.u32(10).u32(id.opaque_key()); }
+                ott_media::route::HlsTrackTarget::Subtitle(id) => {
                     c.u32(11).bool(id.is_some()).u32(id.map_or(0, |id| id.opaque_key()));
                 }
             },

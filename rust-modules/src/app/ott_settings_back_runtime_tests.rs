@@ -1,6 +1,6 @@
 //! Hardware Back must use the same inner destination as the visible return row.
 use super::*;
-use plx_machine::machine::{Key, UiMode};
+use ott_machine::machine::{Key, UiMode};
 
 fn ui(app: &mut App, action: OttAction) {
     let reply = app.pages.top_page().expect("mounted OTT instance");
@@ -14,7 +14,7 @@ fn ui(app: &mut App, action: OttAction) {
 
 #[test]
 fn ordinary_inner_settings_back_matches_visible_return_without_cancelling_catalog() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (setting, page, back_id) in [
             ("menu.items", "menu-items", "menu:back"),

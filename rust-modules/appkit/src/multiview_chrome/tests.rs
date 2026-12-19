@@ -1,6 +1,6 @@
 use super::*;
 use crate::multiview_layout::Mode;
-use plx_ui::{draw_census, fixture::FixtureMeasure};
+use ott_ui::{draw_census, fixture::FixtureMeasure};
 
 fn state() -> ViewState {
     ViewState { revision: 31, geometry_revision: 31, active: Some(0), audio: Some(1), focused: Some(2), input_owned: true }
@@ -78,7 +78,7 @@ fn occupied_window_paints_the_shared_footer_to_scale_until_the_configured_deadli
 
 #[test]
 fn each_theme_uses_its_single_player_footer_and_new_epg_does_not_rearm_it() {
-    use plx_data::metadata::{OttLivePlaying, OttNowNext, OttNowPlaying, OttGuideProgramme};
+    use ott_data::metadata::{OttLivePlaying, OttNowNext, OttNowPlaying, OttGuideProgramme};
     let programme = |title: &str| Some(OttGuideProgramme { title: title.into(),
         description: String::new(), start_s: 100, end_s: 200 });
     let metadata = |title| {

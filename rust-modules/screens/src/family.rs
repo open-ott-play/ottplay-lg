@@ -9,12 +9,12 @@
 //! them, and each names the destination through this vocabulary rather than through the module
 //! that implements it.
 
-use plx_ui::form::{Activation, FormTable, RowKey};
-use plx_machine::machine::{
+use ott_ui::form::{Activation, FormTable, RowKey};
+use ott_machine::machine::{
     Canon, Chrome, Cx, Effects, Fx, GroupId, Host, LogicalState, NavOp, ScreenId,
 };
-use plx_ui::screen::ScreenArg;
-use plx_ui::widgets::ControlPalette;
+use ott_ui::screen::ScreenArg;
+use ott_ui::widgets::ControlPalette;
 
 use super::registry::{AppFx, AppMsg, DirectoryLike};
 
@@ -199,12 +199,12 @@ pub struct InnerHost;
 /// The family retains the outer frame's mode alongside its existing Browse read.
 #[derive(Clone, Copy)]
 pub struct InnerViews<'a> {
-    pub directory: plx_data::stores::browse::DirectoryView<'a>,
-    pub ui_mode: plx_machine::machine::UiMode,
+    pub directory: ott_data::stores::browse::DirectoryView<'a>,
+    pub ui_mode: ott_machine::machine::UiMode,
 }
-impl<'a> From<plx_data::stores::browse::DirectoryView<'a>> for InnerViews<'a> {
-    fn from(directory: plx_data::stores::browse::DirectoryView<'a>) -> Self {
-        Self { directory, ui_mode: plx_machine::machine::UiMode::Modern }
+impl<'a> From<ott_data::stores::browse::DirectoryView<'a>> for InnerViews<'a> {
+    fn from(directory: ott_data::stores::browse::DirectoryView<'a>) -> Self {
+        Self { directory, ui_mode: ott_machine::machine::UiMode::Modern }
     }
 }
 
@@ -227,11 +227,11 @@ impl Host for InnerHost {
     // `Host::Memory` doc) — the surface's own `NavStack<InnerHost>` restores its child pages by
     // focus alone.
     type Memory = ();
-    fn ui_mode(views: &Self::Views<'_>) -> plx_machine::machine::UiMode { views.ui_mode }
+    fn ui_mode(views: &Self::Views<'_>) -> ott_machine::machine::UiMode { views.ui_mode }
 }
 
 impl DirectoryLike for InnerHost {
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> {
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> {
         cx.views.directory
     }
 }
@@ -334,12 +334,12 @@ mod tests {
     use super::*;
     #[test]
     fn nested_settings_context_retains_the_outer_interface_mode() {
-        use plx_machine::machine::{EntryId, FocusRead, InputOwner, PressRead, Tick, UiMode};
-        let measure = plx_ui::fixture::FixtureMeasure;
+        use ott_machine::machine::{EntryId, FocusRead, InputOwner, PressRead, Tick, UiMode};
+        let measure = ott_ui::fixture::FixtureMeasure;
         for mode in [UiMode::Classic, UiMode::Modern] {
             let outer: Cx<'_, InnerHost> = Cx {
                 views: InnerViews {
-                    directory: plx_data::stores::browse::DirectoryView::empty_for_test(),
+                    directory: ott_data::stores::browse::DirectoryView::empty_for_test(),
                     ui_mode: mode,
                 },
                 tick: Tick::default(), measure: &measure, press: PressRead::default(),
@@ -374,7 +374,7 @@ mod tests {
             SettingsPage::ConsentStage(0),
             SettingsPage::Picker(PickerKind::Quality),
         ];
-        let mut ids: Vec<u32> = pages.iter().map(|p| plx_ui::screen::ScreenArg::id(p).0).collect();
+        let mut ids: Vec<u32> = pages.iter().map(|p| ott_ui::screen::ScreenArg::id(p).0).collect();
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), pages.len(), "two SettingsPage variants must not share a ScreenId");
@@ -386,7 +386,7 @@ mod tests {
     /// compares `same_instance`, not `id()`, for identity, and `id()` alone is only ever a KIND).
     #[test]
     fn an_indexed_variant_s_id_does_not_vary_with_its_index() {
-        use plx_ui::screen::ScreenArg;
+        use ott_ui::screen::ScreenArg;
         assert_eq!(SettingsPage::Document(0).id(), SettingsPage::Document(5).id());
         assert_eq!(SettingsPage::Preview(0).id(), SettingsPage::Preview(3).id());
         assert_eq!(SettingsPage::ConsentStage(0).id(), SettingsPage::ConsentStage(1).id());

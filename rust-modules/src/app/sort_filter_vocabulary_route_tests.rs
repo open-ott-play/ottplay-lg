@@ -7,10 +7,10 @@
 
 use super::*;
 use super::test_support::World;
-use plx_plex::plex::watchlist::WatchKind;
-use plx_screens::library::menu::LibraryMenu;
-use plx_screens::watchlist::menu::WatchlistMenuScreen;
-use plx_screens::watchlist::page::{WatchlistScreen, PILL_ELEM};
+use ott_plex::plex::watchlist::WatchKind;
+use ott_screens::library::menu::LibraryMenu;
+use ott_screens::watchlist::menu::WatchlistMenuScreen;
+use ott_screens::watchlist::page::{WatchlistScreen, PILL_ELEM};
 
 fn watchlist(w: &World) -> &WatchlistScreen {
     w.d.top_screen().and_then(|s| s.as_any()).and_then(|a| a.downcast_ref()).expect("the Watchlist is the top page")
@@ -95,7 +95,7 @@ fn both_sort_and_filter_panels_name_facts_and_directions_the_same_way() {
 
     // The Library: the same facts, the same words, from the server's own list.
     let mut w = World::movies_library("h2a-vocab-library", false);
-    let entry = |key: &str, title: &str, default_desc: bool| plx_data::browse::SortEntry {
+    let entry = |key: &str, title: &str, default_desc: bool| ott_data::browse::SortEntry {
         key: key.into(), desc_key: String::new(), title: title.into(), default_desc };
     // What a PMS declares for a movie library (tests/mock_pms.py), titles as the server writes them.
     w.bridge.stores.browse.borrow_mut().seed_query_choices_for_test(vec![

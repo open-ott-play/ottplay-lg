@@ -31,9 +31,9 @@
 //! keymanager stages and a bounded array of candidate errno numbers (never candidate paths).
 
 use super::consent::{self, Permission, ONBOARDING_REPORT_SCOPE};
-use plx_net::net::{RequestError, RequestFailure};
-use plx_plex::plex::session::async_persistence::{CompletionOutcome, Failure};
-use plx_platform::storage::wire::KeymanagerStage;
+use ott_net::net::{RequestError, RequestFailure};
+use ott_plex::plex::session::async_persistence::{CompletionOutcome, Failure};
+use ott_platform::storage::wire::KeymanagerStage;
 use serde_json::Value;
 
 /// Why server discovery ended with nothing to connect to.
@@ -153,7 +153,7 @@ impl IncidentKind {
 // (`LinkClass`), and the pure `classify` that coarsens it, are defined in `plex::probe`: the probe
 // grades its own transport failures in the same vocabulary and `plex` sits beneath this layer.
 // Re-exported, so every incident producer and reader keeps naming them here.
-pub use plx_plex::plex::probe::{classify, LinkClass};
+pub use ott_plex::plex::probe::{classify, LinkClass};
 
 /// How many consecutive calls came back with no usable answer, bucketed — never the raw count.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -370,7 +370,7 @@ pub struct IncidentContext {
     pub code_generation: Option<u8>,
     pub persistence: Option<PersistenceFailure>,
     #[serde(default)]
-    pub helper: Option<plx_platform::storage::wire::failure::HelperFailure>,
+    pub helper: Option<ott_platform::storage::wire::failure::HelperFailure>,
     #[serde(default)]
     pub candidate_errnos: [Option<i32>; 8],
     /// The key-service stage a protection failure stopped at.
@@ -379,9 +379,9 @@ pub struct IncidentContext {
     pub service_error_code: Option<i32>,
     /// Why discovery settled as insecure-only — only on
     /// [`DiscoveryClass::InsecureOnly`]. Every field closed; see
-    /// [`plx_plex::plex::probe::InsecureEvidence`].
+    /// [`ott_plex::plex::probe::InsecureEvidence`].
     #[serde(default)]
-    pub insecure: Option<plx_plex::plex::probe::InsecureEvidence>,
+    pub insecure: Option<ott_plex::plex::probe::InsecureEvidence>,
     /// What became of the "Connect without encryption?" offer for the server an insecure-only
     /// verdict speaks about — only when that server was eligible to be asked. A closed code; the
     /// server and its owner are never carried.
@@ -552,7 +552,7 @@ impl IncidentContext {
     }
 
     /// The evidence behind an insecure-only discovery verdict.
-    pub fn with_insecure(mut self, evidence: plx_plex::plex::probe::InsecureEvidence) -> Self {
+    pub fn with_insecure(mut self, evidence: ott_plex::plex::probe::InsecureEvidence) -> Self {
         self.insecure = Some(evidence);
         self
     }
@@ -956,7 +956,7 @@ pub fn report_standing(ctx: IncidentContext) -> Option<String> {
         return None;
     }
     let Some(event_id) = crate::diag::random_hex_id() else {
-        plx_base::eventlog::log("telemetry: no /dev/urandom — onboarding incident was not queued");
+        ott_base::eventlog::log("telemetry: no /dev/urandom — onboarding incident was not queued");
         return None;
     };
     let body = event_body(
@@ -986,7 +986,7 @@ fn queue_standing(record: &super::queue::Record, allowed: impl FnOnce() -> bool)
     match super::spool::append_watched_if(record, tenure, allowed) {
         Some(true) => true,
         Some(false) => {
-            plx_base::eventlog::log("telemetry: onboarding incident did not fit the durable spool");
+            ott_base::eventlog::log("telemetry: onboarding incident did not fit the durable spool");
             false
         }
         None => false, // consent/tenure changed, or no delivery watch could be admitted
@@ -1011,7 +1011,7 @@ pub fn send_one_off(ctx: IncidentContext) -> Option<String> {
         return None;
     }
     let Some(event_id) = crate::diag::random_hex_id() else {
-        plx_base::eventlog::log("telemetry: no /dev/urandom — one-off onboarding report was not queued");
+        ott_base::eventlog::log("telemetry: no /dev/urandom — one-off onboarding report was not queued");
         return None;
     };
     let body = event_body(&event_id, super::sentry::build_id(), None, ctx, ConsentKind::OneOff);
@@ -1063,9 +1063,9 @@ mod tests {
 
     #[test]
     fn helper_failure_report_has_closed_stage_and_candidate_errnos() {
-        use plx_platform::storage::wire::failure::{HelperFailure, Stage};
+        use ott_platform::storage::wire::failure::{HelperFailure, Stage};
         let mut failure = HelperFailure::new(Stage::Connect, Some(libc::ECONNREFUSED));
-        failure.activation = Some(plx_platform::storage::wire::failure::Detail::new(Stage::ActivationRegister, Some(-13)));
+        failure.activation = Some(ott_platform::storage::wire::failure::Detail::new(Stage::ActivationRegister, Some(-13)));
         let mut errnos = [None; 8];
         errnos[0] = Some(libc::EACCES);
         let context = IncidentContext::new(IncidentKind::SaveFailed, None)
@@ -1154,12 +1154,12 @@ mod tests {
         assert_eq!(details_only, vec![IncidentKind::LinkStalled]);
     }
 
-    fn protection_failure(service_code: Option<i32>) -> plx_plex::plex::session::persistence::ProtectionFailure {
-        use plx_platform::storage::wire::{
+    fn protection_failure(service_code: Option<i32>) -> ott_plex::plex::session::persistence::ProtectionFailure {
+        use ott_platform::storage::wire::{
             AuthPreservation, ErrorCode, KeymanagerFailure, KeymanagerFailureCategory,
             KeymanagerOperation,
         };
-        plx_plex::plex::session::persistence::ProtectionFailure {
+        ott_plex::plex::session::persistence::ProtectionFailure {
             failure: KeymanagerFailure {
                 operation: KeymanagerOperation::Seal,
                 stage: KeymanagerStage::Finish,
@@ -1175,7 +1175,7 @@ mod tests {
 
     #[test]
     fn a_persistence_completion_maps_to_its_closed_class() {
-        use plx_plex::plex::session::async_persistence::PersistOutcome;
+        use ott_plex::plex::session::async_persistence::PersistOutcome;
         let ctx = || IncidentContext::new(IncidentKind::SaveFailed, None);
         let sealed = ctx().with_persistence(&CompletionOutcome::Failed(Failure::Protection(
             protection_failure(Some(-3961)),
@@ -1195,7 +1195,7 @@ mod tests {
         assert_eq!(write.keymanager_stage, None);
         assert_eq!(
             ctx().with_persistence(&CompletionOutcome::Uncertain {
-                stage: plx_platform::storage::CommitStage::Rename,
+                stage: ott_platform::storage::CommitStage::Rename,
                 errno: 5,
                 helper: None,
             })
@@ -1208,7 +1208,7 @@ mod tests {
         );
         assert_eq!(
             ctx().with_persistence(&CompletionOutcome::Failed(Failure::Admission(
-                plx_base::storage_worker::SubmitError::Full
+                ott_base::storage_worker::SubmitError::Full
             )))
             .persistence,
             Some(PersistenceFailure::Admission)
@@ -1241,7 +1241,7 @@ mod tests {
     /// An insecure-only verdict's evidence, every route bucket distinct so a key cannot be read
     /// off the wrong field.
     fn insecure_context() -> IncidentContext {
-        use plx_plex::plex::probe::{AddressFamily, AddressScope, HttpsRoutes, InsecureEvidence, RouteOutcome};
+        use ott_plex::plex::probe::{AddressFamily, AddressScope, HttpsRoutes, InsecureEvidence, RouteOutcome};
         IncidentContext::new(IncidentKind::Discovery(DiscoveryClass::InsecureOnly), None)
             .with_insecure(InsecureEvidence {
                 https: HttpsRoutes {
@@ -1557,7 +1557,7 @@ mod tests {
     #[test]
     fn a_queued_standing_report_is_watched_from_the_moment_the_spool_takes_it() {
         use super::super::delivery::{self, DeliveryState};
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         delivery::forget();
         let dir = std::env::temp_dir().join(format!("plxnative-standing-watch-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1583,7 +1583,7 @@ mod tests {
     fn completion_before_append_returns_is_not_lost() {
         use super::super::{delivery, spool};
         use delivery::DeliveryState;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         delivery::forget();
         let dir = std::env::temp_dir().join(format!("plxnative-standing-race-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1619,7 +1619,7 @@ mod tests {
     /// `consent::tests::report_permission_follows_the_accepted_and_declined_scope`.
     #[test]
     fn a_standing_report_needs_the_scope_and_never_carries_a_stall() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let saved = consent::current();
         let dir = std::env::temp_dir().join(format!("plxnative-incident-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

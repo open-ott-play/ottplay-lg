@@ -46,8 +46,8 @@ fi
 # nm -S prints "<value> <size> <type> <name>"; the size is our datum, hex, stored plus one.
 # BSD awk (macOS) has no strtonum, so the hex-to-decimal step goes through the shell.
 "$NM" -S --defined-only "$OBJ" | while read -r _addr size type name; do
-  case "$name" in plx_*) ;; *) continue ;; esac
+  case "$name" in ott_*) ;; *) continue ;; esac
   case "$type" in B|b|D|d|C) ;; *) continue ;; esac
   v=$(( 0x$size - 1 ))
-  printf '%-24s %8d   0x%x\n' "${name#plx_}" "$v" "$v"
+  printf '%-24s %8d   0x%x\n' "${name#ott_}" "$v" "$v"
 done | sort

@@ -1,10 +1,10 @@
 //! One pending, addressed track edit owned by the exact open overlay.
 use super::*;
 use crate::registry::TrackCommitRequest;
-use plx_appkit::track_menu::{TrackCommit, TrackCommitOutcome, TrackCommitSource};
-use plx_machine::machine::{Addr, MachineId, RequestId};
+use ott_appkit::track_menu::{TrackCommit, TrackCommitOutcome, TrackCommitSource};
+use ott_machine::machine::{Addr, MachineId, RequestId};
 
-pub(super) struct PendingTrackCommit { request: TrackCommitRequest, keep_open: bool, focus: Option<plx_appkit::track_menu::TrackRow> }
+pub(super) struct PendingTrackCommit { request: TrackCommitRequest, keep_open: bool, focus: Option<ott_appkit::track_menu::TrackRow> }
 impl PlayerOverlayScreen {
     pub fn accepts_track_commit(&self, request: &TrackCommitRequest) -> bool {
         !self.track_closed && self.pending_track_commit.as_ref()
@@ -35,7 +35,7 @@ impl PlayerOverlayScreen {
     }
     pub(super) fn track_commit_reply<H: AppLike + crate::registry::MetadataLike>(
         &mut self, id: RequestId, outcome: TrackCommitOutcome,
-        ps: &plx_media::route::PlaybackSession, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>,
+        ps: &ott_media::route::PlaybackSession, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>,
     ) {
         if self.track_closed || !self.pending_track_commit.as_ref()
             .is_some_and(|p| p.request.reply.req == id) { return; }
@@ -75,7 +75,7 @@ impl PlayerOverlayScreen {
         c.bool(self.pending_track_commit.is_some());
         if let Some(p) = &self.pending_track_commit {
             c.u32(p.request.reply.req.0).bool(p.keep_open).bool(p.request.source == self.track_source);
-            c.u32(p.focus.map_or(u32::MAX, |id| plx_ui::form::FormId::key(&id).0));
+            c.u32(p.focus.map_or(u32::MAX, |id| ott_ui::form::FormId::key(&id).0));
             p.request.commit.write_feedback_canon(c);
         }
     }

@@ -57,7 +57,7 @@ pub(super) fn handles(inv: &Invocation) -> bool {
 pub(super) fn capability() -> Value {
     let mut providers = vec!["edem"];
     providers.extend(
-        plx_data::ott::OperatorId::ALL
+        ott_data::ott::OperatorId::ALL
             .iter()
             .map(|id| id.canonical_id()),
     );
@@ -194,10 +194,10 @@ fn patch_valid(kind: ProviderKind, patch: &Value) -> bool {
 fn canonical(kind: ProviderKind, source: &str) -> Result<Value, Reason> {
     match kind {
         ProviderKind::Edem => serde_json::to_value(
-            plx_data::ott::edem::Config::parse(source).map_err(|_| Reason::InvalidValue)?,
+            ott_data::ott::edem::Config::parse(source).map_err(|_| Reason::InvalidValue)?,
         ),
         ProviderKind::Operator(id) => serde_json::to_value(
-            plx_data::ott::operators::Config::parse(id, source)
+            ott_data::ott::operators::Config::parse(id, source)
                 .map_err(|_| Reason::InvalidValue)?,
         ),
         _ => return Err(Reason::Unsupported),

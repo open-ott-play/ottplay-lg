@@ -9,8 +9,8 @@
 use super::*;
 
 pub struct OwnerHost;
-impl plx_machine::machine::Host for OwnerHost {
-    type Arg = plx_machine::machine::BareArg;
+impl ott_machine::machine::Host for OwnerHost {
+    type Arg = ott_machine::machine::BareArg;
     type Fx = SessionFx;
     type Msg = SessionEvent;
     type Elem = u32;
@@ -28,12 +28,12 @@ pub fn step(owner: &mut SessionMachine, event: SessionEvent) -> Vec<SessionFx> {
 
 /// [`step`] on the frame tick `ms`: the clock the owner's cache-refresh backoff reads.
 pub fn step_at(owner: &mut SessionMachine, event: SessionEvent, ms: u32) -> Vec<SessionFx> {
-    use plx_machine::machine::{Cx, Effects, Fx, InputOwner, EntryId, Machine, Tick};
+    use ott_machine::machine::{Cx, Effects, Fx, InputOwner, EntryId, Machine, Tick};
     let publication = owner.publication();
     let cx = Cx::<OwnerHost> { views: publication.read(), tick: Tick { ms, ..Tick::default() },
-        measure: &plx_machine::machine::BareMeasure, press: Default::default(),
+        measure: &ott_machine::machine::BareMeasure, press: Default::default(),
         focus: Default::default(), owner: InputOwner::Entry(EntryId(0)) };
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut effects = Vec::new();
     owner.step(&event, &cx, &mut Effects::new(&mut effects, MachineId::Session, &mut present));
     effects.into_iter().map(|effect| match effect.fx {
@@ -43,12 +43,12 @@ pub fn step_at(owner: &mut SessionMachine, event: SessionEvent, ms: u32) -> Vec<
 }
 
 pub fn roster_refresh_fixture(profile_uuid: &str,
-    home_users: Vec<plx_plex::plex::session::HomeUserRef>) -> SessionMachine {
-    let source = plx_plex::plex::session::SourceRef {
+    home_users: Vec<ott_plex::plex::session::HomeUserRef>) -> SessionMachine {
+    let source = ott_plex::plex::session::SourceRef {
         machine_id: "profile-machine".into(), name: "Profile server".into(), owned: true,
         token: "profile-server-token".into(), address: "10.0.0.8".into(), port: 32400,
         origin_url: "https://10-0-0-8.example.plex.direct:32400".into(),
-        tier: Some(plx_plex::plex::probe::Location::Local), ..Default::default()
+        tier: Some(ott_plex::plex::probe::Location::Local), ..Default::default()
     };
     let user = UserRef { uuid: profile_uuid.into(), title: "Seated profile".into(),
         token: "profile-server-token".into(), ..Default::default() };
@@ -58,7 +58,7 @@ pub fn roster_refresh_fixture(profile_uuid: &str,
         home_users, sources: vec![source.clone()], ..Default::default()
     };
     if !profile_uuid.is_empty() {
-        persisted.profiles.push(plx_plex::plex::session::ProfileCreds {
+        persisted.profiles.push(ott_plex::plex::session::ProfileCreds {
             uuid: profile_uuid.into(), user, server: persisted.server.clone(),
             sources: vec![source], pin: None, extensions: Default::default(),
         });
@@ -71,12 +71,12 @@ pub fn roster_refresh_fixture(profile_uuid: &str,
 /// the same request's secondary `ProfileRoster` land — for the profile that is ALREADY seated
 /// and installed. Returns the owner after the `Ready` commit (its registry executed), the
 /// request, its epoch and the seated profile's primary source.
-pub fn picker_switch_seated() -> (SessionMachine, u32, u64, plx_plex::plex::session::SourceRef) {
-    let primary = plx_plex::plex::session::SourceRef {
+pub fn picker_switch_seated() -> (SessionMachine, u32, u64, ott_plex::plex::session::SourceRef) {
+    let primary = ott_plex::plex::session::SourceRef {
         machine_id: "a".into(), name: "Primary A".into(), owned: true,
         token: "kid-a-token".into(), address: "10.0.0.8".into(), port: 32400,
         origin_url: "https://10-0-0-8.example.plex.direct:32400".into(),
-        tier: Some(plx_plex::plex::probe::Location::Local), ..Default::default()
+        tier: Some(ott_plex::plex::probe::Location::Local), ..Default::default()
     };
     let user = UserRef { uuid: "u-kid".into(), title: "Kid".into(),
         token: primary.token.clone(), ..Default::default() };
@@ -84,7 +84,7 @@ pub fn picker_switch_seated() -> (SessionMachine, u32, u64, plx_plex::plex::sess
         client_id: "synthetic-client".into(), account_token: "account-token".into(),
         server: super::super::server_ref(&primary), user: UserRef { uuid: "u-admin".into(),
             token: "admin-token".into(), ..Default::default() },
-        home_users: vec![plx_plex::plex::session::HomeUserRef { uuid: "u-kid".into(),
+        home_users: vec![ott_plex::plex::session::HomeUserRef { uuid: "u-kid".into(),
             title: "Kid".into(), admin: false, ..Default::default() }],
         sources: vec![primary.clone()], ..Default::default()
     };
@@ -97,7 +97,7 @@ pub fn picker_switch_seated() -> (SessionMachine, u32, u64, plx_plex::plex::sess
     let epoch = owner.state.epoch;
     let expected = super::super::SessionIdentity::of(&owner.state.persisted);
     let ready = SessionEnvelope {
-        addr: Addr { to: MachineId::Session, req: plx_machine::machine::RequestId(req) },
+        addr: Addr { to: MachineId::Session, req: ott_machine::machine::RequestId(req) },
         key: SessionWorkKey { epoch, op: SessionOp::ProfileSwitch }, admission: AdmissionId(req),
         arrival: 1, terminal: false, lifecycle: None,
         outcome: SessionArrival::Data(Arc::new(super::super::observation::Observation::ProfileSwitch(
@@ -129,12 +129,12 @@ pub fn picker_switch_seated() -> (SessionMachine, u32, u64, plx_plex::plex::sess
 }
 
 pub fn late_profile_roster(owner: &mut SessionMachine, req: u32, epoch: u64,
-    primary: &plx_plex::plex::session::SourceRef, expected: super::super::SessionIdentity) -> CommitPlan {
-    let resources = vec![plx_plex::plex::account::Resource { name: primary.name.clone(),
+    primary: &ott_plex::plex::session::SourceRef, expected: super::super::SessionIdentity) -> CommitPlan {
+    let resources = vec![ott_plex::plex::account::Resource { name: primary.name.clone(),
         client_identifier: primary.machine_id.clone(), provides: "server".into(),
         owned: true, access_token: primary.token.clone(), ..Default::default() }];
     let roster = SessionEnvelope {
-        addr: Addr { to: MachineId::Session, req: plx_machine::machine::RequestId(req) },
+        addr: Addr { to: MachineId::Session, req: ott_machine::machine::RequestId(req) },
         key: SessionWorkKey { epoch, op: SessionOp::ProfileSwitch }, admission: AdmissionId(req),
         arrival: 2, terminal: true, lifecycle: None,
         outcome: SessionArrival::Data(Arc::new(super::super::observation::Observation::ProfileRoster(
@@ -151,10 +151,10 @@ pub fn late_profile_roster(owner: &mut SessionMachine, req: u32, epoch: u64,
 /// which lives in `app/session_roster_art_tests.rs` beside the poster it grades): the owner
 /// seats a picked profile, then takes the switch's own late `ProfileRoster` for that same
 /// profile. Returns the seated server's slot and the plan that late roster commits. The caller
-/// holds [`plx_base::testlock::serial`] and has reset the server table and the grants.
-pub fn late_roster_of_the_seated_profile() -> (plx_plex::plex::ServerId, CommitPlan) {
+/// holds [`ott_base::testlock::serial`] and has reset the server table and the grants.
+pub fn late_roster_of_the_seated_profile() -> (ott_plex::plex::ServerId, CommitPlan) {
     let (mut owner, req, epoch, primary) = picker_switch_seated();
-    let sid = plx_plex::plex::id_of_machine("a").expect("the switch installed the seated server");
+    let sid = ott_plex::plex::id_of_machine("a").expect("the switch installed the seated server");
     let seated = super::super::SessionIdentity::of(&owner.state.persisted);
     let plan = late_profile_roster(&mut owner, req, epoch, &primary, seated);
     (sid, plan)
@@ -164,10 +164,10 @@ pub fn late_roster_of_the_seated_profile() -> (plx_plex::plex::ServerId, CommitP
 /// which lives in `app/session_roster_art_tests.rs` beside the poster it grades): the stored
 /// session's registry is installed, then discovery reaches the same server and user under
 /// plex.tv's current `grant`. Returns the stored server's slot and the plan the refresh
-/// commits. The caller holds [`plx_base::testlock::serial`] and has reset the server table and the
+/// commits. The caller holds [`ott_base::testlock::serial`] and has reset the server table and the
 /// grants.
-pub fn admin_boot_refresh_of_the_seated_profile(grant: &str) -> (plx_plex::plex::ServerId, CommitPlan) {
-    let users = vec![plx_plex::plex::session::HomeUserRef { id: 1, uuid: "u-owner".into(),
+pub fn admin_boot_refresh_of_the_seated_profile(grant: &str) -> (ott_plex::plex::ServerId, CommitPlan) {
+    let users = vec![ott_plex::plex::session::HomeUserRef { id: 1, uuid: "u-owner".into(),
         title: "Owner".into(), admin: true, ..Default::default() }];
     let mut owner = roster_refresh_fixture("u-owner", users);
     // The stored-session boot: the persisted roster, registered before any discovery.
@@ -175,7 +175,7 @@ pub fn admin_boot_refresh_of_the_seated_profile(grant: &str) -> (plx_plex::plex:
     assert!(super::super::execute_session_registry(&RegistryPlan::Install {
         sources: stored.clone(), primary: None, commit: RosterCommit::Merge,
     }, "synthetic-client"));
-    let sid = plx_plex::plex::id_of_machine("profile-machine").expect("the stored server registered");
+    let sid = ott_plex::plex::id_of_machine("profile-machine").expect("the stored server registered");
 
     // Discovery reaches the same server, same address, same user — under plex.tv's grant.
     let mut reached = stored[0].clone();
@@ -184,11 +184,11 @@ pub fn admin_boot_refresh_of_the_seated_profile(grant: &str) -> (plx_plex::plex:
     owner.state.pending.get_mut(&req).unwrap().admission = AdmissionState::Accepted(AdmissionId(req));
     let epoch = owner.state.epoch;
     let expected = super::super::SessionIdentity::of(&owner.state.persisted);
-    let resources = vec![plx_plex::plex::account::Resource { name: reached.name.clone(),
+    let resources = vec![ott_plex::plex::account::Resource { name: reached.name.clone(),
         client_identifier: reached.machine_id.clone(), provides: "server".into(), owned: true,
         access_token: reached.token.clone(), ..Default::default() }];
     let envelope = SessionEnvelope {
-        addr: Addr { to: MachineId::Session, req: plx_machine::machine::RequestId(req) },
+        addr: Addr { to: MachineId::Session, req: ott_machine::machine::RequestId(req) },
         key: SessionWorkKey { epoch, op: SessionOp::ServerRoster }, admission: AdmissionId(req),
         arrival: 1, terminal: true, lifecycle: None,
         outcome: SessionArrival::Data(Arc::new(super::super::observation::Observation::ServerRoster(
@@ -213,13 +213,13 @@ pub fn admin_boot_refresh_of_the_seated_profile(grant: &str) -> (plx_plex::plex:
 /// carries is the MEMBER's grant — the admin's own server comes back `owned: false`. The stored
 /// registry (the admin's grants) is live; returns the owner, the admin server's slot and the
 /// member's view of it.
-pub fn member_account_on_admin_seat() -> (SessionMachine, plx_plex::plex::ServerId, plx_plex::plex::session::SourceRef) {
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
+pub fn member_account_on_admin_seat() -> (SessionMachine, ott_plex::plex::ServerId, ott_plex::plex::session::SourceRef) {
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
     let users = vec![
-        plx_plex::plex::session::HomeUserRef { id: 1, uuid: "u-admin".into(), title: "Admin".into(),
+        ott_plex::plex::session::HomeUserRef { id: 1, uuid: "u-admin".into(), title: "Admin".into(),
             admin: true, ..Default::default() },
-        plx_plex::plex::session::HomeUserRef { id: 2, uuid: "u-member".into(), title: "Member".into(),
+        ott_plex::plex::session::HomeUserRef { id: 2, uuid: "u-member".into(), title: "Member".into(),
             ..Default::default() },
     ];
     let owner = roster_refresh_fixture("u-admin", users);
@@ -229,7 +229,7 @@ pub fn member_account_on_admin_seat() -> (SessionMachine, plx_plex::plex::Server
     assert!(super::super::execute_session_registry(&RegistryPlan::Install {
         sources: stored.clone(), primary: None, commit: RosterCommit::Merge,
     }, "synthetic-client"));
-    let sid = plx_plex::plex::id_of_machine("profile-machine").expect("the stored server registered");
+    let sid = ott_plex::plex::id_of_machine("profile-machine").expect("the stored server registered");
     let mut members_view = stored[0].clone();
     members_view.token = "member-grant-for-the-admins-server".into();
     members_view.owned = false;
@@ -241,18 +241,18 @@ pub fn member_account_on_admin_seat() -> (SessionMachine, plx_plex::plex::Server
 /// lives in `app/session_roster_art_tests.rs` beside the poster it grades): `admin` is not
 /// "the account holder". The terminal reconcile of [`member_account_on_admin_seat`] installs
 /// the member's grants over the admin's live tokens. Returns the admin server's slot and the
-/// plan that reconcile commits. The caller holds [`plx_base::testlock::serial`].
-pub fn refresh_under_another_accounts_token() -> (plx_plex::plex::ServerId, CommitPlan) {
+/// plan that reconcile commits. The caller holds [`ott_base::testlock::serial`].
+pub fn refresh_under_another_accounts_token() -> (ott_plex::plex::ServerId, CommitPlan) {
     let (mut owner, sid, members_view) = member_account_on_admin_seat();
     let req = owner.allocate(SessionOp::ServerRoster, None).unwrap();
     owner.state.pending.get_mut(&req).unwrap().admission = AdmissionState::Accepted(AdmissionId(req));
     let epoch = owner.state.epoch;
     let expected = super::super::SessionIdentity::of(&owner.state.persisted);
-    let resources = vec![plx_plex::plex::account::Resource { name: members_view.name.clone(),
+    let resources = vec![ott_plex::plex::account::Resource { name: members_view.name.clone(),
         client_identifier: members_view.machine_id.clone(), provides: "server".into(), owned: false,
         access_token: members_view.token.clone(), ..Default::default() }];
     let envelope = SessionEnvelope {
-        addr: Addr { to: MachineId::Session, req: plx_machine::machine::RequestId(req) },
+        addr: Addr { to: MachineId::Session, req: ott_machine::machine::RequestId(req) },
         key: SessionWorkKey { epoch, op: SessionOp::ServerRoster }, admission: AdmissionId(req),
         arrival: 1, terminal: true, lifecycle: None,
         outcome: SessionArrival::Data(Arc::new(super::super::observation::Observation::ServerRoster(
@@ -276,15 +276,15 @@ pub fn refresh_under_another_accounts_token() -> (plx_plex::plex::ServerId, Comm
 /// lives in `app/session_roster_art_tests.rs` beside the poster it grades): the roster worker's
 /// `Activate` progress for the admin's server, carrying the member's grant, re-tokens the
 /// admin's live slot in place. Returns that slot and the plan the activation commits. The
-/// caller holds [`plx_base::testlock::serial`].
-pub fn activation_under_another_accounts_token() -> (plx_plex::plex::ServerId, CommitPlan) {
+/// caller holds [`ott_base::testlock::serial`].
+pub fn activation_under_another_accounts_token() -> (ott_plex::plex::ServerId, CommitPlan) {
     let (mut owner, sid, members_view) = member_account_on_admin_seat();
     let req = owner.allocate(SessionOp::ServerRoster, None).unwrap();
     owner.state.pending.get_mut(&req).unwrap().admission = AdmissionState::Accepted(AdmissionId(req));
     let epoch = owner.state.epoch;
     let expected = super::super::SessionIdentity::of(&owner.state.persisted);
     let activate = SessionEnvelope {
-        addr: Addr { to: MachineId::Session, req: plx_machine::machine::RequestId(req) },
+        addr: Addr { to: MachineId::Session, req: ott_machine::machine::RequestId(req) },
         key: SessionWorkKey { epoch, op: SessionOp::ServerRoster },
         admission: AdmissionId(req), arrival: 1, terminal: false, lifecycle: None,
         outcome: SessionArrival::Data(Arc::new(super::super::observation::Observation::Registry(
@@ -294,7 +294,7 @@ pub fn activation_under_another_accounts_token() -> (plx_plex::plex::ServerId, C
                     machine_id: members_view.machine_id.clone(), token: members_view.token.clone(),
                     name: members_view.name.clone(), credit: String::new(), owned: false,
                     home: true, owner_id: 1, origin: members_view.origin().unwrap(),
-                    address: members_view.address.clone(), location: plx_plex::plex::probe::Location::Local,
+                    address: members_view.address.clone(), location: ott_plex::plex::probe::Location::Local,
                     ipv6: false,
                 },
             }))),

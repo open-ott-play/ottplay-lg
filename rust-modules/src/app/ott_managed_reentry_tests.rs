@@ -3,8 +3,8 @@
 //! catalog worker, network transport, or decoder is started.
 use super::*;
 use crate::app::{bridge, run};
-use plx_plex::plex::{self, session::{Session, SourceRef}};
-use plx_session::auth::{SessionCmd, SessionInit};
+use ott_plex::plex::{self, session::{Session, SourceRef}};
+use ott_session::auth::{SessionCmd, SessionInit};
 
 const SERVER: &str = "managed-reentry-fixture";
 struct Reset;
@@ -13,9 +13,9 @@ impl Reset {
 }
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
         plex::reset_servers_for_test(); plex::grant::reset_for_test();
     }
 }
@@ -23,7 +23,7 @@ fn settle(app: &mut App) {
     for _ in 0..24 {
         app.loop_t = app.loop_t.wrapping_add(16);
         bridge::frame(&mut app.pages, &mut app.bridge,
-            plx_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 }, Vec::new());
+            ott_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 }, Vec::new());
     }
 }
 fn permanent() -> ProviderProfile {
@@ -53,7 +53,7 @@ fn fixture() -> (App, Box<Runtime>, ProviderProfile, Favorite) {
         expected_runtime: CredentialPatch::of(&init.persisted), expected_disk: init.disk_identity,
         credentials: candidate.credentials.clone() };
     let cancel = Arc::new(AtomicBool::new(false));
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     app.bridge.prepare_managed(activation.clone(), source, candidate.verified.proof.clone(),
         sample.deadline_at_unix_ms(sample.unix_ms() + 60_000).on_main(app.adapters.player.mt()),
         sample.deadline_at_unix_ms(sample.unix_ms() + 120_000).on_main(app.adapters.player.mt()), cancel.clone()).unwrap();
@@ -65,7 +65,7 @@ fn fixture() -> (App, Box<Runtime>, ProviderProfile, Favorite) {
     let mut runtime = Box::new(Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test()));
     // Direct dispatch in this held fixture has the same initial clock input as
     // the frame runner, including PIN-policy paths that consult now_ms().
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     runtime.clock_anchor = Some(clock);
     runtime.wall_clock_ms = clock.unix_ms();
     runtime.clock_sample = Some(clock);
@@ -98,7 +98,7 @@ fn fixture() -> (App, Box<Runtime>, ProviderProfile, Favorite) {
 
 #[test]
 fn managed_favorite_stays_bound_while_m3u_is_active_and_ui_resume_does_not_save() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (mut app, mut runtime, profile, favorite) = fixture();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
     assert_eq!(runtime.effective_profile(), Some(&permanent()));
@@ -128,7 +128,7 @@ fn managed_favorite_stays_bound_while_m3u_is_active_and_ui_resume_does_not_save(
 
 #[test]
 fn changed_managed_authority_refuses_favorite_queue_and_late_native_admission() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     for change in ["network", "identity", "owner"] {
         let (mut app, mut runtime, profile, favorite) = fixture();
         let id = format!("favorite:{}", favorite.identity());
@@ -155,11 +155,11 @@ fn changed_managed_authority_refuses_favorite_queue_and_late_native_admission() 
         assert_eq!(runtime.launch_resolver_from_app(&app), Err("Plex source is no longer available"), "{change}");
         assert_eq!(runtime.rebind_native_admission(&app, &profile, &entry()), Err("Plex source is no longer available"), "{change}");
         // Run the final callback path before managed::tick can retire Active.
-        let before = plx_media::route::playback_identity(&app.player.session);
+        let before = ott_media::route::playback_identity(&app.player.session);
         assert_eq!(start_resolved(&mut runtime, &mut app, profile.clone(), entry(),
             ReadySource::Plex { server_id: SERVER.into(), rating_key: "42".into() }),
             Err("Plex source is no longer available"), "{change}");
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), before);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), before);
         assert!(resume_ui(&mut runtime, &mut app, 7).is_err(), "{change}");
         assert_eq!(runtime.generation, generation);
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
@@ -171,7 +171,7 @@ fn changed_managed_authority_refuses_favorite_queue_and_late_native_admission() 
 
 #[test]
 fn only_explicit_resume_repoints_current_server_and_never_changes_the_owner() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (mut app, mut runtime, profile, _) = fixture();
     let managed_id = plex::id_of_machine(SERVER).unwrap();
     let origin = plex::Origin::parse("https://other.invalid:32400").unwrap();
@@ -181,14 +181,14 @@ fn only_explicit_resume_repoints_current_server_and_never_changes_the_owner() {
     app.ott = Some(runtime);
     crate::app::ott_runtime::tests::local_integration::install(&mut app, None, "independent-playing");
     runtime = app.ott.take().unwrap();
-    let playing = plx_media::route::playback_identity(&app.player.session);
+    let playing = ott_media::route::playback_identity(&app.player.session);
     assert!(playing.is_some());
     let owner = serde_json::to_value(app.bridge.snapshot_session_init()).unwrap();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
     assert!(guard_profile(&runtime, &app, &profile).is_ok());
     assert!(browse_active(&mut runtime, &app));
     assert_eq!(plex::current_server(), other.server_id(), "lookup and browse must not interrupt another Favorite");
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), playing);
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), playing);
     resume_ui(&mut runtime, &mut app, 7).unwrap();
     assert_eq!(plex::current_server(), managed_id);
     assert_eq!(serde_json::to_value(app.bridge.snapshot_session_init()).unwrap(), owner);
@@ -209,7 +209,7 @@ fn only_explicit_resume_repoints_current_server_and_never_changes_the_owner() {
 
 #[test]
 fn managed_resume_obeys_source_policy_and_retired_callback_keeps_its_identity() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (mut app, mut runtime, profile, _) = fixture();
     runtime.saved.settings.insert("parentPin".into(), serde_json::json!("pbkdf2-sha256$600000$000102030405060708090a0b0c0d0e0f$ac310cc8527c6c3a4e20d2a2246ebd77d59766dae1c5fe843d65ecf6a7e20c65"));
     runtime.saved.settings.insert("requirePinForProviderSelection".into(), serde_json::json!(1));
@@ -248,7 +248,7 @@ fn take_held_managed_read(runtime: &mut Runtime, app: &App, expected: &ProviderP
 
 #[test]
 fn captured_managed_reads_and_late_results_cannot_borrow_replacement_authority() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     for change in ["retoken", "lease"] {
         let (mut app, mut runtime, profile, favorite) = fixture();
         resume_ui(&mut runtime, &mut app, 7).unwrap();
@@ -287,7 +287,7 @@ fn captured_managed_reads_and_late_results_cannot_borrow_replacement_authority()
         })).is_ok());
         runtime.plex_refresh_requested = false;
         app.ott = Some(runtime);
-        let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+        let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
         crate::app::ott_runtime::tick(&mut app, sample);
         let runtime = app.ott.as_ref().unwrap();
         assert!(runtime.catalog.entries.is_empty());
@@ -301,7 +301,7 @@ fn captured_managed_reads_and_late_results_cannot_borrow_replacement_authority()
 
 #[test]
 fn usb_reply_keeps_its_serial_when_managed_catalog_authority_is_revoked() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let (mut app, mut runtime, profile, _) = fixture();
     resume_ui(&mut runtime, &mut app, 7).unwrap();
@@ -319,7 +319,7 @@ fn usb_reply_keeps_its_serial_when_managed_catalog_authority_is_revoked() {
     runtime.catalog_done.store(true, Ordering::Release);
     runtime.metadata_done.store(true, Ordering::Release);
     runtime.resolver_busy = false;
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     runtime.clock_sample = Some(sample);
     runtime.clock_anchor = Some(sample);
     runtime.wall_clock_ms = sample.unix_ms();
@@ -390,7 +390,7 @@ fn bind_portable_local_selection(runtime: &mut Runtime) -> continuity::ResumePoi
 
 #[test]
 fn managed_catalog_browse_does_not_inherit_permanent_local_restore_or_autoplay() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (mut app, mut runtime, profile, _) = fixture();
     let expected = bind_portable_local_selection(&mut runtime);
     runtime.load_catalog();
@@ -413,7 +413,7 @@ fn managed_catalog_browse_does_not_inherit_permanent_local_restore_or_autoplay()
 
 #[test]
 fn managed_binding_validation_rejects_permanent_local_pending_restore() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (mut app, mut runtime, _, _) = fixture();
     let expected = bind_portable_local_selection(&mut runtime);
     runtime.load_catalog();
@@ -435,7 +435,7 @@ fn managed_binding_validation_rejects_permanent_local_pending_restore() {
 
 #[test]
 fn managed_favorite_cannot_escape_nondurable_checkpoint_through_global_selection() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (app, mut runtime, profile, favorite) = fixture();
     runtime.saved.favorites_selected = true;
     runtime.continuity.stop(runtime.generation);
@@ -453,8 +453,8 @@ fn managed_favorite_cannot_escape_nondurable_checkpoint_through_global_selection
     let saved = serde_json::to_value(&runtime.saved).unwrap();
     runtime.playing = Some(playing);
     runtime.saving = true; // even an unguarded baseline must not launch a writer
-    let receipt = plx_media::player::machine::ExitReceipt {
-        cause: plx_media::player::machine::ExitCause::RequestedExit,
+    let receipt = ott_media::player::machine::ExitReceipt {
+        cause: ott_media::player::machine::ExitCause::RequestedExit,
         playback_identity: None, position_ns: 12_000_000_000,
         sid: plex::id_of_machine(SERVER).unwrap(), rating_key: "42".into(), source: None,
     };
@@ -486,8 +486,8 @@ fn playing_favorite_fixture() -> (App, Box<Runtime>, ProviderProfile, Favorite) 
     playback::enter_player(&mut app.pages, &mut app.bridge, playback::Origin::Here, None);
     settle(&mut app);
     let sid = plex::id_of_machine(SERVER).unwrap();
-    plx_media::route::install_plex_playback_for_test(&mut app.player.session, sid, "42");
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+    ott_media::route::install_plex_playback_for_test(&mut app.player.session, sid, "42");
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
     assert!(runtime.saved.favorites.entries().contains(&favorite));
     runtime.saved.favorites.toggle(favorite.clone()).unwrap();
     assert!(runtime.saved.favorites.entries().is_empty());
@@ -496,7 +496,7 @@ fn playing_favorite_fixture() -> (App, Box<Runtime>, ProviderProfile, Favorite) 
     runtime.playing = Some(Playing {
         channel_capture: None, kiosk_selection: None, archive: None,
         transient_owner: None, local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile: profile.clone(), entry: entry(), selection_id: "managed:42".into(),
         source: None, advance_on_failure: false, requires_server_lease: false,
     });
@@ -542,7 +542,7 @@ fn stage_playing_favorite(runtime: &mut Runtime, app: &mut App) -> Saved {
 
 #[test]
 fn managed_playing_favorite_capture_and_toggle_preserve_persistent_profiles() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (mut app, mut runtime, _, favorite) = playing_favorite_fixture();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
     let owner = serde_json::to_value(app.bridge.snapshot_session_init()).unwrap();
@@ -573,7 +573,7 @@ fn managed_playing_favorite_capture_and_toggle_preserve_persistent_profiles() {
 
 #[test]
 fn revoked_managed_playing_favorite_refuses_current_and_new_toggle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in ["retoken", "lease"] {
         let _reset = Reset::new();
         let (mut app, mut runtime, profile, favorite) = playing_favorite_fixture();
@@ -602,7 +602,7 @@ fn revoked_managed_playing_favorite_refuses_current_and_new_toggle() {
 
 #[test]
 fn managed_playing_favorite_late_completion_cannot_borrow_replacement_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in ["lease", "refresh"] {
         let _reset = Reset::new();
         let (mut app, mut runtime, profile, _) = playing_favorite_fixture();
@@ -643,24 +643,24 @@ fn managed_playing_favorite_late_completion_cannot_borrow_replacement_authority(
 fn prepare_navigation_media(app: &mut App, runtime: Box<Runtime>) -> Box<Runtime> {
     app.ott = Some(runtime);
     crate::app::ott_runtime::tests::local_integration::install(app, None, "managed-navigation-media");
-    assert!(plx_media::route::playback_identity(&app.player.session).is_some());
-    assert!(plx_media::route::has_url(&app.player.session));
-    assert!(plx_media::route::pending_route_start().is_some());
+    assert!(ott_media::route::playback_identity(&app.player.session).is_some());
+    assert!(ott_media::route::has_url(&app.player.session));
+    assert!(ott_media::route::pending_route_start().is_some());
     app.ott.take().unwrap()
 }
 
 fn assert_navigation_media_retired(app: &App) {
     // Stop intentionally retains logical target identity for a possible retry.
     // The admitted start and playable URL must nevertheless be retired.
-    assert!(plx_media::route::playback_identity(&app.player.session).is_some());
-    assert!(!plx_media::route::has_url(&app.player.session));
-    assert!(plx_media::route::pending_route_start().is_none());
+    assert!(ott_media::route::playback_identity(&app.player.session).is_some());
+    assert!(!ott_media::route::has_url(&app.player.session));
+    assert!(ott_media::route::pending_route_start().is_none());
     assert!(app.player.pending_exit.is_none(), "catalogue replacement is not a user Exit receipt");
 }
 
 #[test]
 fn managed_catalogue_resume_keeps_the_settled_ott_entry_and_retires_native_media() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (app, runtime, profile, _) = fixture();
     let mut owned_app = Box::new(app);
     let app = owned_app.as_mut();
@@ -688,7 +688,7 @@ fn managed_catalogue_resume_keeps_the_settled_ott_entry_and_retires_native_media
 
 #[test]
 fn managed_resume_exits_a_mounted_player_to_its_original_ott_entry() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (app, runtime, _, _) = fixture();
     let mut owned_app = Box::new(app);
     let app = owned_app.as_mut();
@@ -717,7 +717,7 @@ fn managed_resume_exits_a_mounted_player_to_its_original_ott_entry() {
 
 #[test]
 fn managed_catalogue_retirement_does_not_leave_a_queued_player_mount() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let (app, runtime, _, _) = fixture();
     let mut owned_app = Box::new(app);
     let app = owned_app.as_mut();
@@ -741,15 +741,15 @@ fn managed_catalogue_retirement_does_not_leave_a_queued_player_mount() {
 
 #[test]
 fn parental_foreign_owned_managed_favorite_revalidates_actual_session_without_selecting_its_catalogue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let (mut app, mut runtime, profile, favorite) = fixture();
     let sid = plex::id_of_machine(SERVER).unwrap();
-    plx_media::route::install_plex_playback_for_test(&mut app.player.session, sid, "42");
-    plx_media::route::install_plex_request_for_test(&mut app.player.session, sid, "42");
+    ott_media::route::install_plex_playback_for_test(&mut app.player.session, sid, "42");
+    ott_media::route::install_plex_request_for_test(&mut app.player.session, sid, "42");
     runtime.playing = Some(Playing { channel_capture:None, kiosk_selection:None, archive:None,
         transient_owner:None, local_selection:None,
-        identity:plx_media::route::playback_identity(&app.player.session), profile,
+        identity:ott_media::route::playback_identity(&app.player.session), profile,
         entry:entry(), selection_id:format!("favorite:{}", favorite.identity()), source:None,
         advance_on_failure:false, requires_server_lease:false });
     app.ott = Some(runtime);
@@ -762,7 +762,7 @@ fn parental_foreign_owned_managed_favorite_revalidates_actual_session_without_se
 
 #[test]
 fn parental_protected_retained_managed_favorite_uses_its_resource_pin_scope_without_a_saved_duplicate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mutation in 0..3 {
         let _reset = Reset::new();
         let (mut app, mut runtime, profile, _) = fixture();

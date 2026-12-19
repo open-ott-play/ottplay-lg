@@ -1,7 +1,7 @@
 //! Pure projection tests and held-slot runtime regressions. No writer, network,
 //! decoder or real device is started; supplied public snapshots model receipts.
 use super::*;
-use plx_data::ott::{CategoryHierarchy, CategoryNode, CategorySourceIdentity, PlexCategoryKind};
+use ott_data::ott::{CategoryHierarchy, CategoryNode, CategorySourceIdentity, PlexCategoryKind};
 
 fn provenance(section: i64, key: &str) -> CategorySourceIdentity {
     CategorySourceIdentity::Plex { section, kind: PlexCategoryKind::Season, source_id: key.into() }
@@ -60,7 +60,7 @@ fn public_bookmark_is_not_a_protected_state_overlay_or_an_arbitrary_write_door()
     let value = ClassicBookmark { source: "a".repeat(64), category: Some("b".repeat(64)), focus: Some("42".into()) };
     let mut state = public_preferences::State::default();
     state.accept(Some(public_preferences::Snapshot {
-        value: plx_platform::storage::public_preferences::Preferences {
+        value: ott_platform::storage::public_preferences::Preferences {
             classic_bookmarks: vec![value.clone()], ..Default::default()
         }, revision: 4, epoch: 3,
     }));
@@ -83,22 +83,22 @@ fn public_bookmark_is_not_a_protected_state_overlay_or_an_arbitrary_write_door()
 #[cfg(feature = "hostsim")]
 mod runtime {
     use super::*;
-    use plx_data::ott::CategoryMembership;
-    use plx_plex::plex::session::{HomeUserRef, Session, UserRef};
-    use plx_session::auth::{owner::SessionInit, Phase};
+    use ott_data::ott::CategoryMembership;
+    use ott_plex::plex::session::{HomeUserRef, Session, UserRef};
+    use ott_session::auth::{owner::SessionInit, Phase};
 
     struct Registry;
     impl Registry {
         fn new() -> Self {
-            plx_plex::plex::reset_servers_for_test();
-            plx_plex::plex::grant::reset_for_test();
+            ott_plex::plex::reset_servers_for_test();
+            ott_plex::plex::grant::reset_for_test();
             Self
         }
     }
     impl Drop for Registry {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
-            plx_plex::plex::grant::reset_for_test();
+            ott_plex::plex::reset_servers_for_test();
+            ott_plex::plex::grant::reset_for_test();
         }
     }
     fn fixture() -> (Box<App>, Box<Runtime>) {
@@ -112,13 +112,13 @@ mod runtime {
         init.active_profile = Some(current); init.phase = Phase::Ready; init.epoch = 10;
         app.bridge = bridge::Bridge::for_session_test(init);
         assert!(app.bridge.session_ready_current());
-        let origin = plx_plex::plex::Origin::parse("https://bookmark.invalid:443").unwrap();
-        let server = plx_plex::plex::register_pinned_with_client_id("bookmark-server", &origin,
+        let origin = ott_plex::plex::Origin::parse("https://bookmark.invalid:443").unwrap();
+        let server = ott_plex::plex::register_pinned_with_client_id("bookmark-server", &origin,
             "synthetic-pms-token", None, "synthetic-client", Default::default());
-        assert!(plx_plex::plex::set_current(server));
+        assert!(ott_plex::plex::set_current(server));
         let mut runtime = Box::new(Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test()));
         runtime.remote = Remote::disabled_for_test("dev_fixture", "bookmark-fixture");
-        runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
+        runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
         runtime.loaded = true; runtime.entropy = Some([1; 16]);
         runtime.catalog_done.store(false, Ordering::Release);
         runtime.metadata_done.store(false, Ordering::Release);
@@ -134,11 +134,11 @@ mod runtime {
         let mut result = categories(vec![node(&category, "Season", Some(provenance(2, "7")))]);
         for key in ["42", "43"] {
             let id = format!("{}:{key}", profile.id);
-            result.entries.push(plx_data::ott::CatalogEntry { protection: None,
+            result.entries.push(ott_data::ott::CatalogEntry { protection: None,
                 synopsis: None,
                 id: id.clone(), title: format!("Episode {key}"), category: "Season".into(),
                 description: String::new(), poster: String::new(),
-                media: plx_data::ott::MediaLocator::Plex { server_id: profile.source.clone(), rating_key: key.into() },
+                media: ott_data::ott::MediaLocator::Plex { server_id: profile.source.clone(), rating_key: key.into() },
                 duration_ms: Some(10_000), provider_id: Some(key.into()), provider_id_field: Some("ratingKey".into()), live: None,
             });
             result.hierarchy.as_mut().unwrap().memberships.push(CategoryMembership {
@@ -149,14 +149,14 @@ mod runtime {
         (result, category, first, second)
     }
     fn snapshot(value: ClassicBookmark) -> public_preferences::Snapshot {
-        public_preferences::Snapshot { value: plx_platform::storage::public_preferences::Preferences {
+        public_preferences::Snapshot { value: ott_platform::storage::public_preferences::Preferences {
             classic_bookmarks: vec![value], ..Default::default()
         }, revision: 1, epoch: 1 }
     }
 
     #[test]
     fn new_temporary_binding_restores_only_after_the_category_arrives_without_autoplay() {
-        let _serial = plx_base::testlock::serial(); let _registry = Registry::new();
+        let _serial = ott_base::testlock::serial(); let _registry = Registry::new();
         let (mut app, mut runtime) = fixture();
         let saved = serde_json::to_value(&runtime.saved).unwrap();
         let (rows, category, first, _) = catalog(&runtime); runtime.catalog = rows;
@@ -188,7 +188,7 @@ mod runtime {
 
     #[test]
     fn focus_records_typed_rating_key_and_rejects_foreign_media() {
-        let _serial = plx_base::testlock::serial(); let _registry = Registry::new();
+        let _serial = ott_base::testlock::serial(); let _registry = Registry::new();
         let (_app, mut runtime) = fixture();
         let (rows, category, _, _) = catalog(&runtime); runtime.catalog = rows;
         runtime.catalog.entries[0].id = "row-display-id-not-a-rating-key".into();
@@ -196,7 +196,7 @@ mod runtime {
         record_focus(&mut runtime, "row-display-id-not-a-rating-key");
         let hint = runtime.classic_bookmark.view.as_ref().unwrap().value.clone().unwrap();
         assert_eq!(hint.focus.as_deref(), Some("42")); assert_eq!(hint.category, None);
-        runtime.catalog.entries[0].media = plx_data::ott::MediaLocator::Plex {
+        runtime.catalog.entries[0].media = ott_data::ott::MediaLocator::Plex {
             server_id: "foreign-server".into(), rating_key: "43".into(),
         };
         record_focus(&mut runtime, "row-display-id-not-a-rating-key");
@@ -208,7 +208,7 @@ mod runtime {
 
     #[test]
     fn late_ack_cannot_clear_newer_intent_or_another_source_and_failure_keeps_dirty() {
-        let _serial = plx_base::testlock::serial(); let _registry = Registry::new();
+        let _serial = ott_base::testlock::serial(); let _registry = Registry::new();
         let (_app, mut runtime) = fixture();
         let (rows, category, first, second) = catalog(&runtime); runtime.catalog = rows;
         classic_source::set_view(&mut runtime, &category);
@@ -239,7 +239,7 @@ mod runtime {
 
     #[test]
     fn foreign_public_hint_and_revoked_live_authority_cannot_restore_or_publish() {
-        let _serial = plx_base::testlock::serial(); let _registry = Registry::new();
+        let _serial = ott_base::testlock::serial(); let _registry = Registry::new();
         let (app, mut runtime) = fixture();
         let (rows, category, first, _) = catalog(&runtime); runtime.catalog = rows;
         let own = runtime.classic_bookmark.view.as_ref().unwrap().source.clone();
@@ -252,7 +252,7 @@ mod runtime {
         classic_source::set_view(&mut runtime, &category);
         record_category(&mut runtime, &category); record_focus(&mut runtime, &first);
         assert!(shutdown_candidate(&runtime, &app).is_some());
-        plx_plex::plex::grant::network_changed();
+        ott_plex::plex::grant::network_changed();
         assert!(shutdown_candidate(&runtime, &app).is_none());
         tick(&mut runtime, &app); // stale-authority early return, before any writer path
         assert!(runtime.classic_bookmark.view.is_none()); assert!(!runtime.saving);
@@ -260,7 +260,7 @@ mod runtime {
 
     #[test]
     fn public_category_dispatch_uses_public_gate_and_modeled_ack_keeps_saved_untouched() {
-        let _serial = plx_base::testlock::serial(); let _registry = Registry::new();
+        let _serial = ott_base::testlock::serial(); let _registry = Registry::new();
         let (mut app, mut runtime) = fixture();
         let (rows, category, first, _) = catalog(&runtime); runtime.catalog = rows;
         runtime.page = "categories";
@@ -304,7 +304,7 @@ mod runtime {
 
     #[test]
     fn public_category_ack_respects_navigation_source_and_failure_guards() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for mode in ["navigation", "source", "failure"] {
             let _registry = Registry::new();
             let (mut app, mut runtime) = fixture();
@@ -316,7 +316,7 @@ mod runtime {
             runtime.pending_category_choice = Some(category_state::Pending::capture(&runtime, Some(&category)));
             category_started(&mut runtime, value.clone()); runtime.saving = true;
             if mode == "navigation" { runtime.navigation_epoch += 1; runtime.page = "profiles"; }
-            if mode == "source" { plx_plex::plex::grant::network_changed(); }
+            if mode == "source" { ott_plex::plex::grant::network_changed(); }
             let result = if mode == "failure" {
                 Err(public_preferences::WriteFailure::Rejected(private::Error::ProtectionUnavailable))
             } else { Ok(snapshot(value)) };
@@ -332,7 +332,7 @@ mod runtime {
 
     #[test]
     fn entering_or_leaving_global_favorites_still_requires_protected_write() {
-        let _serial = plx_base::testlock::serial(); let _registry = Registry::new();
+        let _serial = ott_base::testlock::serial(); let _registry = Registry::new();
         let (_app, mut runtime) = fixture();
         let (rows, category, _, _) = catalog(&runtime); runtime.catalog = rows;
         runtime.state_load = StateLoad::Failed("protected storage unavailable");

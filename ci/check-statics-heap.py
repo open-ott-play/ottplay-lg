@@ -5,7 +5,7 @@ OWNS HEAP, printed as `path<TAB>NAME<TAB>type: why` (one per line, sorted).
 Why it exists. A `static mut` that owns heap and is replaced, cleared or inserted into frees
 memory; two threads doing that to the one static free each other's data. `cargo test` runs tests
 on parallel threads, so a render cache written like a boot-time global crashes a suite at random:
-`plx_ui`'s `TAB_CACHE` aborted `make test-crate C="plx_ui plx_screens"` with a libmalloc
+`ott_ui`'s `TAB_CACHE` aborted `make test-crate C="ott_ui ott_screens"` with a libmalloc
 "pointer being freed was not allocated" (2026-10-20). The cure is `thread_local!` for a frame-loop
 cache, which `ci/check-statics.sh` already names for `ui/` and `screens/`; this script extends the
 refusal to every crate, so the next `static mut ELIDE_CACHE: Option<HashMap<..>>` fails the gate

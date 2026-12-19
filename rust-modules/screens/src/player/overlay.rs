@@ -41,28 +41,28 @@ use std::borrow::Cow;
 use std::os::raw::c_int;
 
 use crate::registry::{AppFx, AppLike, PlayerReq, PlayerGeometryOffer, PlayerGeometryRequest, PlayerGeometryOutcome};
-use plx_media::player::{video_geometry::{PictureMode, Transform, Zoom}, viewport::ContentCapability};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_appkit::chapters_panel::{chapter_count, ChaptersPart};
-use plx_ui::consts;
-use plx_ui::frame::Budget;
-use plx_appkit::info_panel::InfoPanelPart;
-use plx_machine::machine::{
+use ott_media::player::{video_geometry::{PictureMode, Transform, Zoom}, viewport::ContentCapability};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_appkit::chapters_panel::{chapter_count, ChaptersPart};
+use ott_ui::consts;
+use ott_ui::frame::Budget;
+use ott_appkit::info_panel::InfoPanelPart;
+use ott_machine::machine::{
     Canon, Cx, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind, LogicalState,
     Machine, NavOp,
 };
-use plx_appkit::more_menu::{MoreMenuPart, MoreOk};
-use plx_ui::screen::{
+use ott_appkit::more_menu::{MoreMenuPart, MoreOk};
+use ott_ui::screen::{
     At, Dir, DrawFrame, FocusSource, Focusable, GroupSpec, HitSource, Part, Placed, RenderStrategy,
     Screen, ScreenEvent, Step,
 };
-use plx_appkit::timing_capsule::{CapsuleOut, TimingCapsule};
-use plx_appkit::track_menu::{TrackMenuPart, TrackOk, TrackCommitSource};
+use ott_appkit::timing_capsule::{CapsuleOut, TimingCapsule};
+use ott_appkit::track_menu::{TrackMenuPart, TrackOk, TrackCommitSource};
 #[path = "overlay_feedback.rs"]
 mod track_feedback;
 
 use super::HudPolicy;
-use plx_ui::Rect;
+use ott_ui::Rect;
 
 use super::input::HUD_MENU_MS;
 use crate::registry::{RepeatGate, PANEL_REPEAT_MS};
@@ -72,7 +72,7 @@ use crate::registry::{RepeatGate, PANEL_REPEAT_MS};
 /// so without it a replay grades a panel opening and closing and nothing between.
 ///
 /// `sel` is the highlighted row's index for every panel but Info, the track menu and More, whose own
-/// canons ([`plx_appkit::track_menu::TrackMenuState::canon`], [`plx_appkit::more_menu::MoreMenuState::canon`])
+/// canons ([`ott_appkit::track_menu::TrackMenuState::canon`], [`ott_appkit::more_menu::MoreMenuState::canon`])
 /// replace it: the track menu's `tab`, then for both the page-path depth, each pushed page's
 /// `{page,return_key}` and the selected row's KEY.
 /// Info writes its accepted opacity/UTC sample followed by the panel's focus, content reset key,
@@ -91,11 +91,16 @@ pub enum OverlayKind {
     Info,
     /// The chapter strip (`appkit/chapters_panel.rs`).
     Chapters,
+    /// The ORIGINAL player's screen menu (`appkit/more_menu.rs`'s `new_screen_menu`) — what its
+    /// LEFT key opens over playback: the same panel and classic presentation as `More`, built from the
+    /// original's own screen-menu rows in its order. It is a separate kind because it is a separate
+    /// row set, not a page of the `…` menu, and it never opens on a drill-in page.
+    ScreenMenu,
     /// The `…` overflow popover (`appkit/more_menu.rs`). `page` opens it on a drill-in page
     /// instead of the root: Quality, focused on the active rung, is the failure read-out's recovery
     /// path (which is also why this is the one overlay whose style `survives_failure`); Speed is
     /// the `open_more` command's third address. `None` is the root.
-    More { page: Option<plx_appkit::more_menu::MorePage> },
+    More { page: Option<ott_appkit::more_menu::MorePage> },
     /// The on-video Subtitle Timing capsule (`appkit/timing_capsule.rs`, plan `subtitle-menu-capsule`
     /// §4) — the Subtitles panel's Timing row hands off here
     /// (`appkit::track_menu::TrackOk::OpenTiming`) rather than stepping the offset itself. The only
@@ -110,12 +115,13 @@ impl OverlayKind {
     /// navigation tests), so a new kind is added here once rather than to each of them.
     /// `every_kind_is_listed_once` fails to compile when a variant is added and not listed.
     #[cfg(any(test, feature = "test-support"))]
-    pub const ALL: [OverlayKind; 5] = [
+    pub const ALL: [OverlayKind; 6] = [
         OverlayKind::Tracks { tab: 0 },
         OverlayKind::Info,
         OverlayKind::Chapters,
         OverlayKind::More { page: None },
         OverlayKind::Timing,
+        OverlayKind::ScreenMenu,
     ];
 
     /// The heartbeat's `overlay=` word. These spellings are the ones `tests/manifest.json`'s
@@ -139,6 +145,7 @@ impl OverlayKind {
             OverlayKind::Chapters => 2,
             OverlayKind::More { .. } => 3,
             OverlayKind::Timing => 4,
+            OverlayKind::ScreenMenu => 5,
         }
     }
 
@@ -149,6 +156,7 @@ impl OverlayKind {
             OverlayKind::Chapters => "chapters",
             OverlayKind::More { .. } => "more",
             OverlayKind::Timing => "timing",
+            OverlayKind::ScreenMenu => "screen_menu",
         }
     }
 
@@ -161,9 +169,8 @@ impl OverlayKind {
     pub fn hud_policy(self) -> HudPolicy {
         match self {
             OverlayKind::Timing => HudPolicy::Hidden,
-            OverlayKind::Tracks { .. } | OverlayKind::Info | OverlayKind::Chapters | OverlayKind::More { .. } => {
-                HudPolicy::Lifted
-            }
+            OverlayKind::Tracks { .. } | OverlayKind::Info | OverlayKind::Chapters
+                | OverlayKind::More { .. } | OverlayKind::ScreenMenu => HudPolicy::Lifted
         }
     }
 
@@ -186,6 +193,13 @@ impl OverlayKind {
         matches!(self, OverlayKind::More { .. })
     }
 
+    /// **Does this panel keep the VIDEO in the top-left quarter while it is up?** The screen menu does,
+    /// exactly as the channel list does: it is the original's list-over-playback presentation, so the
+    /// player keeps its plane in the preview slot and the ground is painted around it.
+    pub fn keeps_preview(self) -> bool {
+        matches!(self, OverlayKind::ScreenMenu)
+    }
+
     /// **Does this panel swallow a TRANSPORT key rather than letting it reach the toggle?**
     ///
     /// The successor of `app::playback::overlay_swallows_key`'s `key` term, and the same answer:
@@ -193,7 +207,7 @@ impl OverlayKind {
     /// deliberately excluded from that exception — it was reported and reproduced against
     /// Info/Chapters/Tracks, and its own arm never consulted the predicate at all.
     pub fn swallows_transport(self) -> bool {
-        matches!(self, OverlayKind::More { .. })
+        matches!(self, OverlayKind::More { .. } | OverlayKind::ScreenMenu)
     }
 }
 
@@ -212,13 +226,14 @@ impl LogicalState for PlayerOverlayArg {
             OverlayKind::Tracks { tab } => {
                 c.u32(tab as u32);
             }
+            OverlayKind::ScreenMenu => {}
             OverlayKind::More { page } => {
                 c.u8(match page {
                     None => 0,
-                    Some(plx_appkit::more_menu::MorePage::Quality) => 1,
-                    Some(plx_appkit::more_menu::MorePage::Speed) => 2,
-                    Some(plx_appkit::more_menu::MorePage::Picture) => 3,
-                    Some(plx_appkit::more_menu::MorePage::Zoom) => 4,
+                    Some(ott_appkit::more_menu::MorePage::Quality) => 1,
+                    Some(ott_appkit::more_menu::MorePage::Speed) => 2,
+                    Some(ott_appkit::more_menu::MorePage::Picture) => 3,
+                    Some(ott_appkit::more_menu::MorePage::Zoom) => 4,
                 });
             }
             OverlayKind::Info | OverlayKind::Chapters | OverlayKind::Timing => {}
@@ -231,10 +246,10 @@ impl LogicalState for PlayerOverlayArg {
 
 /// The panel itself — the state four modules kept in `static mut`s until phase 9.
 pub enum Panel {
-    Tracks(plx_appkit::track_menu::TrackMenuState),
-    Info(plx_appkit::info_panel::InfoPanelState),
-    Chapters(plx_appkit::chapters_panel::ChaptersState),
-    More(plx_appkit::more_menu::MoreMenuState),
+    Tracks(ott_appkit::track_menu::TrackMenuState),
+    Info(ott_appkit::info_panel::InfoPanelState),
+    Chapters(ott_appkit::chapters_panel::ChaptersState),
+    More(ott_appkit::more_menu::MoreMenuState),
     Timing(TimingCapsule),
 }
 
@@ -248,16 +263,16 @@ pub struct PlayerOverlayScreen {
     track_closed: bool,
     // Captured once when this More panel first observes its host publication.
     // Revocation is terminal for this panel; an A→B→A source change cannot rebind it.
-    menu_source: Option<plx_media::route::PlaybackIdentity>,
+    menu_source: Option<ott_media::route::PlaybackIdentity>,
     menu_captured: bool,
     menu_offer: Option<crate::registry::PlayerMenuOffer>,
     menu_next: Option<u32>,
     menu_pending: Option<crate::registry::PlayerMenuRequest>,
     catalog_captured: bool,
-    catalog_source: Option<plx_media::route::PlaybackIdentity>,
+    catalog_source: Option<ott_media::route::PlaybackIdentity>,
     // The opening logical playback owns an initially unavailable offer. Once a
     // concrete source is captured, losing either identity is terminal.
-    geometry_identity: Option<plx_media::route::PlaybackIdentity>,
+    geometry_identity: Option<ott_media::route::PlaybackIdentity>,
     geometry_captured: bool,
     geometry_offer: Option<PlayerGeometryOffer>,
     geometry_pending: Option<PlayerGeometryRequest>,
@@ -272,7 +287,7 @@ pub struct PlayerOverlayScreen {
     /// transport), so it must ask for no dim either. Resolved in `prepare`, which runs before the
     /// page pass the container paints dims in; `draw` is too late for that.
     suppressed: bool,
-    info_presentation: Option<plx_appkit::info_panel::InfoPresentation>,
+    info_presentation: Option<ott_appkit::info_panel::InfoPresentation>,
 }
 
 /// **"Your languages"**, in preference order, for the Subtitles menu's grouping
@@ -280,21 +295,21 @@ pub struct PlayerOverlayScreen {
 /// preference this play resolved under (the show's own, else the account's —
 /// `route::cur_sub_pref_lang`), then the playing audio's language, then the current subtitle's
 /// own — each only if it names one. `ui/` never sees a Plex account type, only these codes.
-fn subtitle_yours_langs(ps: &plx_media::route::PlaybackSession, meta: plx_data::metadata::MetadataView<'_>) -> Vec<String> {
+fn subtitle_yours_langs(ps: &ott_media::route::PlaybackSession, meta: ott_data::metadata::MetadataView<'_>) -> Vec<String> {
     let mut yours = Vec::new();
-    if let Some(pref) = plx_media::route::cur_sub_pref_lang(ps) {
+    if let Some(pref) = ott_media::route::cur_sub_pref_lang(ps) {
         if !pref.trim().is_empty() {
             yours.push(pref.to_string());
         }
     }
     if let Some(item) = meta.playing() {
-        let asid = plx_media::route::cur_audio_sid(ps);
+        let asid = ott_media::route::cur_audio_sid(ps);
         if let Some(a) = item.audio.iter().find(|s| s.id == asid) {
             if !a.lang_code.trim().is_empty() {
                 yours.push(a.lang_code.clone());
             }
         }
-        let ssid = plx_media::route::cur_sub_sid(ps);
+        let ssid = ott_media::route::cur_sub_sid(ps);
         if let Some(s) = item.subs.iter().find(|s| s.id == ssid) {
             if !s.lang_code.trim().is_empty() {
                 yours.push(s.lang_code.clone());
@@ -307,8 +322,8 @@ fn subtitle_yours_langs(ps: &plx_media::route::PlaybackSession, meta: plx_data::
 /// The language the Search page opens on: the account's subtitle language, else the menu's own
 /// "your languages" (the playing audio's, the current subtitle's), else English — the first that
 /// can be searched (`subsearch::default_language`). The store folds it onto the two-letter code.
-fn search_default_lang(ps: &plx_media::route::PlaybackSession, meta: plx_data::metadata::MetadataView<'_>) -> String {
-    plx_data::subsearch::default_language(plx_media::route::cur_sub_pref_lang(ps), subtitle_yours_langs(ps, meta))
+fn search_default_lang(ps: &ott_media::route::PlaybackSession, meta: ott_data::metadata::MetadataView<'_>) -> String {
+    ott_data::subsearch::default_language(ott_media::route::cur_sub_pref_lang(ps), subtitle_yours_langs(ps, meta))
 }
 
 /// **The rect a menu opens beside**, handed to it once when it is mounted: the opener's rest rect,
@@ -317,17 +332,17 @@ fn search_default_lang(ps: &plx_media::route::PlaybackSession, meta: plx_data::m
 /// Subtitles, Audio and `…` discs, and the failure read-out's quality entry that has no disc at
 /// all) gets that row's rect: the panels settle where the fixed constants put them.
 fn menu_anchor() -> Rect {
-    plx_appkit::player_hud::classic::frame_geometry().row
+    ott_appkit::player_hud::classic::frame_geometry().row
 }
 
 impl PlayerOverlayScreen {
     /// Used by the addressed publisher to avoid repeating the same accepted sample.
-    pub fn needs_info_presentation(&self, sample: plx_appkit::info_panel::InfoPresentation) -> bool {
+    pub fn needs_info_presentation(&self, sample: ott_appkit::info_panel::InfoPresentation) -> bool {
         matches!(self.panel, Panel::Info(_)) && self.info_presentation != Some(sample)
     }
 
     fn reconcile_info<H: AppLike + crate::registry::MetadataLike>(&mut self, cx: &Cx<'_, H>) -> bool {
-        if H::ui_mode(&cx.views) != plx_machine::machine::UiMode::Classic { return false; }
+        if H::ui_mode(&cx.views) != ott_machine::machine::UiMode::Classic { return false; }
         let Some(sample) = self.info_presentation else { return false; };
         match &mut self.panel {
             Panel::Info(panel) => panel.reconcile_classic(H::metadata(cx), cx.measure, sample.wall_now_s),
@@ -343,40 +358,43 @@ impl PlayerOverlayScreen {
     /// [`Self::new_with`] without a search offer — the tests' host; the app mounts through
     /// `new_with`, asking its host.
     #[cfg(test)]
-    pub fn new(ps: &plx_media::route::PlaybackSession, meta: plx_data::metadata::MetadataView<'_>, entry: EntryId, kind: OverlayKind) -> Self {
+    pub fn new(ps: &ott_media::route::PlaybackSession, meta: ott_data::metadata::MetadataView<'_>, entry: EntryId, kind: OverlayKind) -> Self {
         Self::new_with(ps, meta, entry, kind, false)
     }
 
     /// [`Self::new`] for a host that can run a subtitle search (`MetadataLike::subtitle_search`):
     /// the Tracks panel is built offering it, never offered it later (`TrackMenuState::new_with`).
-    pub fn new_with(ps: &plx_media::route::PlaybackSession, meta: plx_data::metadata::MetadataView<'_>, entry: EntryId, kind: OverlayKind, offer_search: bool) -> Self {
+    pub fn new_with(ps: &ott_media::route::PlaybackSession, meta: ott_data::metadata::MetadataView<'_>, entry: EntryId, kind: OverlayKind, offer_search: bool) -> Self {
         Self::new_anchored(ps, meta, entry, kind, offer_search, menu_anchor())
     }
 
     /// [`Self::new_with`] for a menu opened beside `anchor` ([`menu_anchor`]'s answer in classic):
     /// the rect the player screen hands to Tracks or More, which latches it. Panels that are not
     /// menus ignore it.
-    pub fn new_anchored(ps: &plx_media::route::PlaybackSession, meta: plx_data::metadata::MetadataView<'_>, entry: EntryId, kind: OverlayKind, offer_search: bool, anchor: Rect) -> Self {
+    pub fn new_anchored(ps: &ott_media::route::PlaybackSession, meta: ott_data::metadata::MetadataView<'_>, entry: EntryId, kind: OverlayKind, offer_search: bool, anchor: Rect) -> Self {
         let panel = match kind {
-            OverlayKind::Tracks { tab } => Panel::Tracks(plx_base::diag::spans::span("tmnew", || {
-                plx_appkit::track_menu::TrackMenuState::new_with(ps, meta, tab, subtitle_yours_langs(ps, meta), offer_search)
+            OverlayKind::Tracks { tab } => Panel::Tracks(ott_base::diag::spans::span("tmnew", || {
+                ott_appkit::track_menu::TrackMenuState::new_with(ps, meta, tab, subtitle_yours_langs(ps, meta), offer_search)
                     .with_anchor(anchor)
             })),
-            OverlayKind::Info => Panel::Info(plx_appkit::info_panel::InfoPanelState::new()),
+            OverlayKind::Info => Panel::Info(ott_appkit::info_panel::InfoPanelState::new()),
             OverlayKind::Chapters => {
-                Panel::Chapters(plx_appkit::chapters_panel::ChaptersState::new(meta))
+                Panel::Chapters(ott_appkit::chapters_panel::ChaptersState::new(meta))
             }
             // A quality entry is the ordinary menu under Force Direct Play, which offers no
             // Quality section so there is no rung to land on, and so is a Speed entry when the
             // playback takes one speed only: `MoreMenuState::new_on` falls back to the root.
+            OverlayKind::ScreenMenu => {
+                Panel::More(ott_appkit::more_menu::MoreMenuState::new_screen_menu(ps, anchor))
+            }
             OverlayKind::More { page } => {
-                Panel::More(plx_appkit::more_menu::MoreMenuState::new_on(ps, page)
-                    .with_track_availability(ps, plx_appkit::more_menu::TrackMenuAvailability::for_playback(ps, meta))
+                Panel::More(ott_appkit::more_menu::MoreMenuState::new_on(ps, page)
+                    .with_track_availability(ps, ott_appkit::more_menu::TrackMenuAvailability::for_playback(ps, meta))
                     .with_anchor(anchor))
             }
             OverlayKind::Timing => {
-                let (lo, hi) = plx_media::player::subtitle_offset_range_ms();
-                Panel::Timing(TimingCapsule::new(plx_media::player::subtitle_offset_ms(), lo, hi))
+                let (lo, hi) = ott_media::player::subtitle_offset_range_ms();
+                Panel::Timing(TimingCapsule::new(ott_media::player::subtitle_offset_ms(), lo, hi))
             }
         };
         Self {
@@ -388,11 +406,11 @@ impl PlayerOverlayScreen {
             pending_track_commit: None,
             next_track_request: Some(1),
             track_closed: false,
-            menu_source: plx_media::route::playback_identity(ps), menu_captured: false,
+            menu_source: ott_media::route::playback_identity(ps), menu_captured: false,
             menu_offer: None, menu_next: Some(1), menu_pending: None,
             catalog_captured: false,
             catalog_source: None,
-            geometry_identity: plx_media::route::playback_identity(ps),
+            geometry_identity: ott_media::route::playback_identity(ps),
             geometry_captured: false, geometry_offer: None, geometry_pending: None,
             geometry_next: Some(1), geometry_failed: false,
             repeat: RepeatGate::IDLE,
@@ -400,7 +418,7 @@ impl PlayerOverlayScreen {
         }
     }
 
-    fn retire_menu(&mut self, ps: &plx_media::route::PlaybackSession) {
+    fn retire_menu(&mut self, ps: &ott_media::route::PlaybackSession) {
         self.menu_source = None; self.menu_captured = true; self.menu_offer = None; self.menu_pending = None;
         if let Panel::More(panel) = &mut self.panel {
             panel.set_playback_capabilities(ps, Default::default());
@@ -410,7 +428,7 @@ impl PlayerOverlayScreen {
     fn refresh_menu_offer<H: crate::registry::PlayerLike>(&mut self, cx: &Cx<'_, H>) -> bool {
         if !matches!(self.panel, Panel::More(_)) { return false; }
         let ps = H::session(cx);
-        if self.menu_source.as_ref().is_none_or(|source| !plx_media::route::playback_identity_matches(ps, source)) {
+        if self.menu_source.as_ref().is_none_or(|source| !ott_media::route::playback_identity_matches(ps, source)) {
             let changed = self.menu_source.is_some() || self.menu_offer.is_some() || self.menu_pending.is_some();
             self.retire_menu(ps); return changed;
         }
@@ -428,9 +446,9 @@ impl PlayerOverlayScreen {
         matches!(self.panel, Panel::More(_)) && self.menu_pending.as_ref() == Some(request)
             && self.menu_offer.as_ref().is_some_and(|offer| offer.source == request.offer.source && offer.actions.contains(request.action))
     }
-    fn request_menu<H: crate::registry::PlayerLike>(&mut self, action: plx_appkit::more_menu::PlaybackMenuAction,
+    fn request_menu<H: crate::registry::PlayerLike>(&mut self, action: ott_appkit::more_menu::PlaybackMenuAction,
         cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
-        if self.menu_pending.is_some() || cx.owner != plx_machine::machine::InputOwner::Entry(self.entry) { return; }
+        if self.menu_pending.is_some() || cx.owner != ott_machine::machine::InputOwner::Entry(self.entry) { return; }
         let Some(offer) = self.menu_offer.clone().filter(|offer| offer.actions.contains(action)) else { return; };
         let MachineId::Instance(owner) = fx.from() else { return; };
         let Some(id) = self.menu_next else { return; };
@@ -439,19 +457,19 @@ impl PlayerOverlayScreen {
         self.menu_pending = Some(request.clone());
         if let Panel::More(panel) = &mut self.panel { panel.set_playback_failure(H::session(cx), None); }
         Self::ask(fx, PlayerReq::Menu(request));
-        fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Player));
+        fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Player));
     }
     fn menu_result<H: crate::registry::PlayerLike>(&mut self, id: RequestId, request: &crate::registry::PlayerMenuRequest,
         outcome: &Result<(), &'static str>, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
         if id != request.id || fx.from() != MachineId::Instance(request.owner)
-            || cx.owner != plx_machine::machine::InputOwner::Entry(self.entry)
+            || cx.owner != ott_machine::machine::InputOwner::Entry(self.entry)
             || self.menu_pending.as_ref() != Some(request)
-            || !plx_media::route::playback_identity_matches(H::session(cx), &request.offer.source)
+            || !ott_media::route::playback_identity_matches(H::session(cx), &request.offer.source)
         { return; }
         self.menu_pending = None;
         if let Panel::More(panel) = &mut self.panel {
             panel.set_playback_failure(H::session(cx), outcome.as_ref().err().map(|reason| (request.action, *reason)));
-            fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Player));
+            fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Player));
         }
     }
 
@@ -471,7 +489,7 @@ impl PlayerOverlayScreen {
         if !matches!(self.panel, Panel::More(_)) { return false; }
         let ps = H::session(cx);
         if self.geometry_identity.as_ref().is_none_or(|identity|
-            !plx_media::route::playback_identity_matches(ps, identity)) {
+            !ott_media::route::playback_identity_matches(ps, identity)) {
             self.retire_geometry();
             return self.publish_geometry(ps);
         }
@@ -490,7 +508,7 @@ impl PlayerOverlayScreen {
         self.publish_geometry(ps)
     }
 
-    fn publish_geometry(&mut self, ps: &plx_media::route::PlaybackSession) -> bool {
+    fn publish_geometry(&mut self, ps: &ott_media::route::PlaybackSession) -> bool {
         let Panel::More(panel) = &mut self.panel else { return false };
         panel.set_geometry(ps, self.geometry_offer.as_ref().map(|offer| offer.state.transform),
             self.geometry_pending.is_some(), self.geometry_failed)
@@ -512,7 +530,7 @@ impl PlayerOverlayScreen {
     }
 
     fn request_geometry<H: AppLike>(&mut self, transform: Transform,
-        ps: &plx_media::route::PlaybackSession, fx: &mut Effects<'_, H>) {
+        ps: &ott_media::route::PlaybackSession, fx: &mut Effects<'_, H>) {
         if self.geometry_pending.is_some() { return; }
         let Some(offer) = self.geometry_offer.clone() else { return };
         let from = fx.from();
@@ -528,7 +546,7 @@ impl PlayerOverlayScreen {
     }
 
     fn geometry_reply<H: AppLike>(&mut self, id: RequestId, outcome: &PlayerGeometryOutcome,
-        ps: &plx_media::route::PlaybackSession, fx: &mut Effects<'_, H>) {
+        ps: &ott_media::route::PlaybackSession, fx: &mut Effects<'_, H>) {
         if !self.geometry_pending.as_ref().is_some_and(|request| request.reply.req == id) { return; }
         let request = self.geometry_pending.take().expect("matched geometry request");
         match outcome {
@@ -542,14 +560,14 @@ impl PlayerOverlayScreen {
             _ => self.geometry_failed = true,
         }
         if self.publish_geometry(ps) {
-            fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Player));
+            fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Player));
         }
         self.moved(fx);
     }
 
     fn request_catalog<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
         let Some(source) = self.catalog_source.clone() else { return };
-        let plx_machine::machine::MachineId::Instance(owner) = fx.from() else { return };
+        let ott_machine::machine::MachineId::Instance(owner) = fx.from() else { return };
         Self::ask(fx, PlayerReq::OpenCatalog(crate::registry::PlayerCatalogRequest { owner, source }));
     }
 
@@ -561,7 +579,7 @@ impl PlayerOverlayScreen {
     /// their own tab, so the second press has to move the tab of the entry that exists rather than
     /// present a second one — `same_instance` says they ARE the same instance, and this is the
     /// other half of that: what "the same instance, at a different address" does.
-    pub fn retarget(&mut self, ps: &plx_media::route::PlaybackSession, meta: plx_data::metadata::MetadataView<'_>, kind: OverlayKind) {
+    pub fn retarget(&mut self, ps: &ott_media::route::PlaybackSession, meta: ott_data::metadata::MetadataView<'_>, kind: OverlayKind) {
         if kind.slot() != self.kind.slot() {
             return;
         }
@@ -593,7 +611,7 @@ impl PlayerOverlayScreen {
 
     /// Resolve `/tmp/plxnative-menupick`'s second field to an absolute row: a plain row number
     /// parses as itself (the original contract); the Audio tab's `"boost"`/`"loudness"` are tried
-    /// as NAMED targets through [`plx_appkit::track_menu::TrackMenuState::row_for_audio_target`].
+    /// as NAMED targets through [`ott_appkit::track_menu::TrackMenuState::row_for_audio_target`].
     /// `None` when neither applies — an unparseable number, a name on the wrong tab, or an
     /// unrecognized name. The Subtitles tab's `"track:N"` is not a row at all (the track may sit
     /// on a page that is not showing): see [`Self::resolve_menupick_track`].
@@ -608,7 +626,7 @@ impl PlayerOverlayScreen {
     }
 
     /// Resolve a `"track:N"` target of `/tmp/plxnative-menupick` to the subtitle's index in the
-    /// item's list ([`plx_appkit::track_menu::TrackMenuState::sub_track_for_target`]) — root tracks
+    /// item's list ([`ott_appkit::track_menu::TrackMenuState::sub_track_for_target`]) — root tracks
     /// first, then the ones behind Other languages. `None` for any other target.
     pub fn resolve_menupick_track(&self, target: &str) -> Option<usize> {
         match &self.panel {
@@ -640,14 +658,14 @@ impl PlayerOverlayScreen {
     /// `false` when the panel is not More or its root offers no Quality row (Force Direct Play).
     pub fn seat_more_quality(&mut self) -> bool {
         match &mut self.panel {
-            Panel::More(p) => p.focus_key(plx_ui::form::FormId::key(&plx_appkit::more_menu::MoreRow::OpenQuality).0),
+            Panel::More(p) => p.focus_key(ott_ui::form::FormId::key(&ott_appkit::more_menu::MoreRow::OpenQuality).0),
             _ => false,
         }
     }
 
     /// `submenuosc`'s cursor seat: put the Tracks cursor on `row` so the next real RIGHT key
     /// enters it. `false` when this page has no such row.
-    pub fn seat_track_row(&mut self, row: plx_appkit::track_menu::TrackRow) -> bool {
+    pub fn seat_track_row(&mut self, row: ott_appkit::track_menu::TrackRow) -> bool {
         match &mut self.panel {
             Panel::Tracks(p) => p.focus_id(row),
             _ => false,
@@ -655,13 +673,13 @@ impl PlayerOverlayScreen {
     }
 
     /// **The headless pick of a named subtitle track**: commit the track at `i` by its own index
-    /// ([`plx_appkit::track_menu::TrackMenuState::commit_sub_track`]), whatever page its row is on.
+    /// ([`ott_appkit::track_menu::TrackMenuState::commit_sub_track`]), whatever page its row is on.
     /// Like [`Self::pick_track_row`] it leaves the panel on screen.
     pub fn pick_sub_track(
         &mut self,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
         i: usize,
-    ) -> Option<plx_appkit::track_menu::TrackCommit> {
+    ) -> Option<ott_appkit::track_menu::TrackCommit> {
         match &mut self.panel {
             Panel::Tracks(p) => match p.commit_sub_track(i, meta) {
                 TrackOk::Commit { commit, .. } => Some(commit),
@@ -682,9 +700,9 @@ impl PlayerOverlayScreen {
     /// trigger exists to leave the chosen track's panel on screen for a capture.
     pub fn pick_track_row(
         &mut self,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
         row: c_int,
-    ) -> Option<plx_appkit::track_menu::TrackCommit> {
+    ) -> Option<ott_appkit::track_menu::TrackCommit> {
         if let Panel::Tracks(p) = &mut self.panel {
             p.focus_row(row);
             return match p.on_ok(meta) {
@@ -704,11 +722,11 @@ impl PlayerOverlayScreen {
     /// silent no-op that returns an action.
     pub fn info_press_action(
         &mut self,
-        meta: plx_data::metadata::MetadataView<'_>,
-        mode: plx_machine::machine::UiMode,
-    ) -> Option<plx_appkit::info_panel::InfoAction> {
+        meta: ott_data::metadata::MetadataView<'_>,
+        mode: ott_machine::machine::UiMode,
+    ) -> Option<ott_appkit::info_panel::InfoAction> {
         match &mut self.panel {
-            Panel::Info(p) if mode != plx_machine::machine::UiMode::Classic => Some(p.on_ok_for_mode(meta, mode)),
+            Panel::Info(p) if mode != ott_machine::machine::UiMode::Classic => Some(p.on_ok_for_mode(meta, mode)),
             _ => None,
         }
     }
@@ -742,7 +760,7 @@ impl PlayerOverlayScreen {
     /// old ladder's `Key::Ok` arms did.
     fn activate<H: crate::registry::PlayerLike + crate::registry::MetadataLike>(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         cx: &Cx<'_, H>,
         fx: &mut Effects<'_, H>,
     ) {
@@ -763,8 +781,8 @@ impl PlayerOverlayScreen {
                 // is watching the result land
                 TrackOk::Search(cmd) => {
                     fx.push(Fx::App(AppFx::Store(
-                        plx_data::stores::StoreId::SubtitleSearch,
-                        plx_data::stores::StoreCmd::SubtitleSearch(cmd),
+                        ott_data::stores::StoreId::SubtitleSearch,
+                        ott_data::stores::StoreCmd::SubtitleSearch(cmd),
                     )));
                     self.moved(fx);
                 }
@@ -783,25 +801,41 @@ impl PlayerOverlayScreen {
                 }
             },
             Panel::More(p) => match p.on_ok(ps) {
-                MoreOk::Action(plx_appkit::more_menu::Action::OpenCatalog) => {
+                MoreOk::Action(ott_appkit::more_menu::Action::OpenCatalog) => {
                     // Admission replaces this exact overlay. Do not dismiss or stop playback here.
                     self.request_catalog(fx);
                 }
-                MoreOk::Action(plx_appkit::more_menu::Action::OpenSettings) => {
-                    // Settings is presented above this exact More panel. Keep its
-                    // selection and leave replacement/auth admission to the app.
-                    if let Some(source) = self.catalog_source.clone() {
+                MoreOk::Action(ott_appkit::more_menu::Action::OpenSettings) => {
+                    // Settings is presented above this exact More panel. Keep its selection and
+                    // leave replacement/auth admission to the app. The screen menu has no
+                    // catalogue below it: its source is the playback its own offer named
+                    // (`menu_offer`), so Settings opens there instead of doing nothing.
+                    let source = self.catalog_source.clone().or_else(|| self.menu_offer.as_ref()
+                        .map(|offer| offer.source.clone()));
+                    if let Some(source) = source {
                         if let MachineId::Instance(owner) = fx.from() {
                             Self::ask(fx, PlayerReq::OpenSettings(crate::registry::PlayerCatalogRequest { owner, source }));
                         }
                     }
                 }
-                MoreOk::Action(plx_appkit::more_menu::Action::Playback(action)) => self.request_menu(action, cx, fx),
-                MoreOk::Action(plx_appkit::more_menu::Action::OpenTracks(tab)) => {
+                MoreOk::Action(ott_appkit::more_menu::Action::Playback(action)) => self.request_menu(action, cx, fx),
+                MoreOk::Action(ott_appkit::more_menu::Action::OpenTracks(tab)) => {
                     // Same hand-off as Tracks -> Timing: the destination captures the current
                     // track source; opening it performs no selection or preference write.
                     self.dismiss(fx);
                     Self::ask(fx, PlayerReq::OpenOverlay(OverlayKind::Tracks { tab: tab.index() }));
+                    self.closing(fx);
+                }
+                // The screen menu's two runtime rows: a channel step and ending this playback are
+                // the app's, so they are asked for rather than performed here.
+                MoreOk::Action(ott_appkit::more_menu::Action::PreviousChannel) => {
+                    self.dismiss(fx);
+                    Self::ask(fx, PlayerReq::PreviousChannel);
+                    self.closing(fx);
+                }
+                MoreOk::Action(ott_appkit::more_menu::Action::ExitPlayback) => {
+                    self.dismiss(fx);
+                    Self::ask(fx, PlayerReq::Exit);
                     self.closing(fx);
                 }
                 MoreOk::Action(action) => {
@@ -814,7 +848,7 @@ impl PlayerOverlayScreen {
                 MoreOk::Geometry(transform) => self.request_geometry(transform, ps, fx),
             },
             Panel::Info(p) => {
-                if H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic { return; }
+                if H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic { return; }
                 let action = p.on_ok_for_mode(H::metadata(cx), H::ui_mode(&cx.views));
                 self.dismiss(fx);
                 Self::ask(fx, PlayerReq::Info(action));
@@ -845,7 +879,7 @@ impl PlayerOverlayScreen {
     /// and either does nothing otherwise (no tabs to switch).
     fn edge_key<H: AppLike + crate::registry::MetadataLike>(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         cx: &Cx<'_, H>,
         key: consts::Key,
         fx: &mut Effects<'_, H>,
@@ -892,7 +926,7 @@ impl PlayerOverlayScreen {
     /// and Chapters also hand the transport the ordinary linger.
     fn key<H: crate::registry::PlayerLike + crate::registry::MetadataLike>(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         cx: &Cx<'_, H>,
         key: consts::Key,
         edge: Edge,
@@ -956,7 +990,7 @@ impl PlayerOverlayScreen {
             }
             match cap.key(key, edge, now) {
                 Some(CapsuleOut::Step(v)) => {
-                    self.request_track_commit(plx_appkit::track_menu::TrackCommit::SubtitleOffset(v), true, fx);
+                    self.request_track_commit(ott_appkit::track_menu::TrackCommit::SubtitleOffset(v), true, fx);
                 }
                 // The transport stays down after the capsule leaves — not asked for here, since a
                 // pointer miss closes it without reaching this ladder; `PlayerScreen::set_hud_policy`
@@ -969,13 +1003,13 @@ impl PlayerOverlayScreen {
         // Classic live information uses Right as the third step of the same
         // information cycle. Finite video and Modern keep the shared focus path.
         if matches!(self.panel, Panel::Info(_))
-            && H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic
-            && plx_appkit::info_panel::live_channel(H::metadata(cx))
+            && H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic
+            && ott_appkit::info_panel::live_channel(H::metadata(cx))
             && key == (Key::Right { alt: false })
         {
             if edge == Edge::Down && !at_edge {
                 if let Some(source) = self.geometry_identity.as_ref()
-                    .filter(|source| plx_media::route::playback_identity_matches(ps, source)).cloned()
+                    .filter(|source| ott_media::route::playback_identity_matches(ps, source)).cloned()
                 {
                     self.dismiss(fx);
                     Self::ask(fx, PlayerReq::HideInfo(source));
@@ -994,7 +1028,7 @@ impl PlayerOverlayScreen {
                 Edge::Up => return Handled::Yes,
                 _ => {}
             }
-            if H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic {
+            if H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic {
                 if let Panel::Info(p) = &mut self.panel {
                     if matches!(key, Key::Up | Key::Down) {
                         p.scroll_classic(key == Key::Down);
@@ -1052,9 +1086,9 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Machine<H> 
         if matches!(ev, ScreenEvent::Mount | ScreenEvent::Enter(_) | ScreenEvent::Tick(_) | ScreenEvent::Input(_))
             && self.reconcile_info(cx)
         {
-            fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Player));
+            fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Player));
         }
-        if matches!(ev, ScreenEvent::Closing | ScreenEvent::WillLeave(plx_machine::machine::Leave::ForGood) | ScreenEvent::Unmount) {
+        if matches!(ev, ScreenEvent::Closing | ScreenEvent::WillLeave(ott_machine::machine::Leave::ForGood) | ScreenEvent::Unmount) {
             self.retire_menu(ps);
             self.catalog_captured = true;
             self.catalog_source = None;
@@ -1062,19 +1096,19 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Machine<H> 
         }
         if matches!(ev, ScreenEvent::Cover) { self.menu_pending = None; }
         if self.refresh_menu_offer(cx) {
-            fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Player));
+            fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Player));
         }
         if self.refresh_geometry_offer(cx) {
-            fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Player));
+            fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Player));
         }
         if self.refresh_catalog_offer(cx) {
-            fx.invalidate(plx_machine::present::Provenance::Landing(plx_machine::machine::MachineId::Player));
+            fx.invalidate(ott_machine::present::Provenance::Landing(ott_machine::machine::MachineId::Player));
         }
         // Refresh before Activate/PressCommit as well as Tick: a removed track row's
         // stable key must not activate a different row after late inventory changes.
         if let Panel::More(panel) = &mut self.panel {
-            if panel.set_track_availability(ps, plx_appkit::more_menu::TrackMenuAvailability::for_playback(ps, H::metadata(cx))) {
-                fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Player));
+            if panel.set_track_availability(ps, ott_appkit::more_menu::TrackMenuAvailability::for_playback(ps, H::metadata(cx))) {
+                fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Player));
             }
         }
         match ev {
@@ -1083,11 +1117,11 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Machine<H> 
                 let changed = self.info_presentation != Some(*sample);
                 self.info_presentation = Some(*sample);
                 if self.reconcile_info(cx) || changed {
-                    fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Player));
+                    fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Player));
                 }
                 Handled::Yes
             }
-            ScreenEvent::Closing | ScreenEvent::WillLeave(plx_machine::machine::Leave::ForGood) | ScreenEvent::Unmount
+            ScreenEvent::Closing | ScreenEvent::WillLeave(ott_machine::machine::Leave::ForGood) | ScreenEvent::Unmount
                 if matches!(self.panel, Panel::Tracks(_) | Panel::Timing(_)) => {
                 self.retire_track_commit();
                 Handled::No
@@ -1112,6 +1146,20 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Machine<H> 
                     key, sym, wcode, edge, at_edge,
                 } = input.kind
                 {
+                    // The screen menu carries the ORIGINAL's remote bindings (`contracts/
+                    // classic-screen-menu-v1.json`): a fresh press of a key one of its rows names
+                    // selects that row and performs it, exactly as the original's `command(code)`
+                    // → `invoke(id)` does. A held key is not a repeat of that action.
+                    if edge == Edge::Down && !at_edge {
+                        let hotkey = match &mut self.panel {
+                            Panel::More(p) => p.screen_menu_hotkey(sym, wcode),
+                            _ => None,
+                        };
+                        if hotkey.is_some() {
+                            self.activate(ps, cx, fx);
+                            return Handled::Yes;
+                        }
+                    }
                     return self.key(ps, cx, consts::classify_input(key, sym, wcode), edge, at_edge, input.at.ms, fx);
                 }
                 // **An open panel owns the click and closes on it.** Four `modal_of` arms of
@@ -1161,21 +1209,21 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Machine<H> 
             // the loop's own tvOS dip (`Self::activate`'s doc explains the split).
             // The Classic footer is a pointer rendering of BACK, including its
             // pending-geometry retirement policy. All row activations below stay blocked.
-            ScreenEvent::Activate(elem) if plx_ui::page_stack::is_title_key(*elem)
-                && H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic
+            ScreenEvent::Activate(elem) if ott_ui::page_stack::is_title_key(*elem)
+                && H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic
                 && matches!(self.panel, Panel::More(_))
                 && !self.track_closed && self.pending_track_commit.is_none() => {
                 self.key(ps, cx, consts::Key::Back, Edge::Down, false, cx.tick.ms, fx)
             }
             ScreenEvent::Activate(_) | ScreenEvent::PressCommit(_)
-                if matches!(self.panel, Panel::Info(_)) && H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic => Handled::Yes,
+                if matches!(self.panel, Panel::Info(_)) && H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic => Handled::Yes,
             ScreenEvent::Activate(_) if self.pending_track_commit.is_some() || self.track_closed || self.geometry_pending.is_some() || self.menu_pending.is_some() => Handled::Yes,
             ScreenEvent::Activate(elem) => {
                 // the event names the row that was hit (its key for Tracks): seat the panel on
                 // THAT row before `activate` reads the panel's own cursor, so a click never acts
                 // on a neighbour the cursor happened to still hold
                 if let Panel::Tracks(p) = &mut self.panel {
-                    if plx_ui::page_stack::is_title_key(*elem) {
+                    if ott_ui::page_stack::is_title_key(*elem) {
                         // the "< TITLE" band: a click goes back one page, and acts on no row
                         p.pop(ps, H::metadata(cx));
                         self.moved(fx);
@@ -1184,7 +1232,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Machine<H> 
                     p.focus_key(*elem);
                 }
                 if let Panel::More(p) = &mut self.panel {
-                    if plx_ui::page_stack::is_title_key(*elem) {
+                    if ott_ui::page_stack::is_title_key(*elem) {
                         // Modern's title band goes back one page and acts on no row.
                         p.pop(ps);
                         self.moved(fx);
@@ -1217,32 +1265,32 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Machine<H> 
                 match &mut self.panel {
                     Panel::Tracks(p) => {
                         if let Some(view) = H::subtitle_search(cx) {
-                            let (sid, rk) = (plx_media::route::cur_sid(ps), plx_media::route::cur_rk(ps));
+                            let (sid, rk) = (ott_media::route::cur_sid(ps), ott_media::route::cur_rk(ps));
                             // opened LAZILY: only once the viewer is on the Search pages, so opening
                             // the menu never puts a query to the server's subtitle agent. `Open` is
                             // idempotent for the same item, so re-sending it until the store's view
                             // catches up is harmless.
-                            let ours = view.item().is_some_and(|item| plx_plex::plex::same_item(item, (sid, &rk)));
+                            let ours = view.item().is_some_and(|item| ott_plex::plex::same_item(item, (sid, &rk)));
                             if p.wants_search() && !ours {
                                 let lang = search_default_lang(ps, H::metadata(cx));
                                 fx.push(Fx::App(AppFx::Store(
-                                    plx_data::stores::StoreId::SubtitleSearch,
-                                    plx_data::stores::StoreCmd::SubtitleSearch(
-                                        plx_data::subsearch::SubSearchCmd::Open { sid, rk: rk.clone(), lang },
+                                    ott_data::stores::StoreId::SubtitleSearch,
+                                    ott_data::stores::StoreCmd::SubtitleSearch(
+                                        ott_data::subsearch::SubSearchCmd::Open { sid, rk: rk.clone(), lang },
                                     ),
                                 )));
                             }
                             // the store lands, polls an install and emits its requests only while it
                             // is pumped, and this panel is what pumps it
-                            fx.push(Fx::App(AppFx::StoreWork(plx_data::stores::StoreWork::SubtitleSearch)));
+                            fx.push(Fx::App(AppFx::StoreWork(ott_data::stores::StoreWork::SubtitleSearch)));
                             p.set_search(view.snapshot_for(sid, &rk));
                             // the download landed: list it on the playing item, then select it by
                             // the same request a pick on its row makes, and close like any pick
                             if let Some((stream, commit)) = if may_install { p.take_search_commit_addressed() } else { None } {
                                 fx.push(Fx::App(AppFx::Store(
-                                    plx_data::stores::StoreId::Metadata,
-                                    plx_data::stores::StoreCmd::Metadata(
-                                        plx_data::stores::metadata::MetadataCmd::AppendPlayingSub { sid, rk, stream },
+                                    ott_data::stores::StoreId::Metadata,
+                                    ott_data::stores::StoreCmd::Metadata(
+                                        ott_data::stores::metadata::MetadataCmd::AppendPlayingSub { sid, rk, stream },
                                     ),
                                 )));
                                 install = Some(commit);
@@ -1283,7 +1331,7 @@ impl PlayerOverlayScreen {
     {
         match &self.panel {
             Panel::Tracks(p) => TrackMenuPart { state: p, entry: self.entry, group: Self::GROUP }.draw(f, Rect::FULL),
-            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: plx_appkit::info_panel::detail_rk(H::metadata(f.cx)).is_some(), mode: H::ui_mode(&f.cx.views) }.draw(f, Rect::FULL),
+            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: ott_appkit::info_panel::detail_rk(H::metadata(f.cx)).is_some(), mode: H::ui_mode(&f.cx.views) }.draw(f, Rect::FULL),
             Panel::Chapters(p) => ChaptersPart { state: p, entry: self.entry, group: Self::GROUP, count: chapter_count(H::metadata(f.cx)) }.draw(f, Rect::FULL),
             Panel::More(p) => MoreMenuPart { state: p, entry: self.entry, group: Self::GROUP, mode: H::ui_mode(&f.cx.views) }.draw(f, Rect::FULL),
             // Timing owns its own key ladder and never asks the engine for focus, so it has no
@@ -1307,7 +1355,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Focusable<H
     fn groups(&self, cx: &Cx<'_, H>, out: &mut Vec<GroupSpec>) {
         match &self.panel {
             Panel::Tracks(p) => TrackMenuPart { state: p, entry: self.entry, group: Self::GROUP }.groups(cx, out),
-            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: plx_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.groups(cx, out),
+            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: ott_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.groups(cx, out),
             Panel::Chapters(p) => ChaptersPart { state: p, entry: self.entry, group: Self::GROUP, count: chapter_count(H::metadata(cx)) }.groups(cx, out),
             Panel::More(p) => MoreMenuPart { state: p, entry: self.entry, group: Self::GROUP, mode: H::ui_mode(&cx.views) }.groups(cx, out),
             // Timing declares no group at all — the capsule's own `key()` swallows every press
@@ -1318,7 +1366,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Focusable<H
     fn group_of(&self, key: &u32, cx: &Cx<'_, H>) -> Option<GroupId> {
         match &self.panel {
             Panel::Tracks(p) => TrackMenuPart { state: p, entry: self.entry, group: Self::GROUP }.group_of(key, cx),
-            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: plx_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.group_of(key, cx),
+            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: ott_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.group_of(key, cx),
             Panel::Chapters(p) => ChaptersPart { state: p, entry: self.entry, group: Self::GROUP, count: chapter_count(H::metadata(cx)) }.group_of(key, cx),
             Panel::More(p) => MoreMenuPart { state: p, entry: self.entry, group: Self::GROUP, mode: H::ui_mode(&cx.views) }.group_of(key, cx),
             Panel::Timing(_) => None,
@@ -1327,7 +1375,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Focusable<H
     fn neighbour(&self, key: FocusKey<u32>, dir: Dir, cx: &Cx<'_, H>) -> Step<u32> {
         match &self.panel {
             Panel::Tracks(p) => TrackMenuPart { state: p, entry: self.entry, group: Self::GROUP }.neighbour(key, dir, cx),
-            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: plx_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.neighbour(key, dir, cx),
+            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: ott_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.neighbour(key, dir, cx),
             Panel::Chapters(p) => ChaptersPart { state: p, entry: self.entry, group: Self::GROUP, count: chapter_count(H::metadata(cx)) }.neighbour(key, dir, cx),
             Panel::More(p) => MoreMenuPart { state: p, entry: self.entry, group: Self::GROUP, mode: H::ui_mode(&cx.views) }.neighbour(key, dir, cx),
             Panel::Timing(_) => Step::Edge,
@@ -1336,7 +1384,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Focusable<H
     fn place(&self, key: &u32, cx: &Cx<'_, H>, at: At) -> Option<Placed> {
         match &self.panel {
             Panel::Tracks(p) => TrackMenuPart { state: p, entry: self.entry, group: Self::GROUP }.place(key, cx, at),
-            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: plx_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.place(key, cx, at),
+            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: ott_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.place(key, cx, at),
             Panel::Chapters(p) => ChaptersPart { state: p, entry: self.entry, group: Self::GROUP, count: chapter_count(H::metadata(cx)) }.place(key, cx, at),
             Panel::More(p) => MoreMenuPart { state: p, entry: self.entry, group: Self::GROUP, mode: H::ui_mode(&cx.views) }.place(key, cx, at),
             Panel::Timing(_) => None,
@@ -1345,7 +1393,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Focusable<H
     fn reconcile(&self, want: FocusKey<u32>, cx: &Cx<'_, H>) -> FocusKey<u32> {
         match &self.panel {
             Panel::Tracks(p) => TrackMenuPart { state: p, entry: self.entry, group: Self::GROUP }.reconcile(want, cx),
-            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: plx_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.reconcile(want, cx),
+            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: ott_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.reconcile(want, cx),
             Panel::Chapters(p) => ChaptersPart { state: p, entry: self.entry, group: Self::GROUP, count: chapter_count(H::metadata(cx)) }.reconcile(want, cx),
             Panel::More(p) => MoreMenuPart { state: p, entry: self.entry, group: Self::GROUP, mode: H::ui_mode(&cx.views) }.reconcile(want, cx),
             Panel::Timing(_) => want,
@@ -1354,7 +1402,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Focusable<H
     fn seat(&self, g: GroupId, from: Placed, cx: &Cx<'_, H>) -> FocusKey<u32> {
         match &self.panel {
             Panel::Tracks(p) => TrackMenuPart { state: p, entry: self.entry, group: Self::GROUP }.seat(g, from, cx),
-            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: plx_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.seat(g, from, cx),
+            Panel::Info(p) => InfoPanelPart { state: p, entry: self.entry, group: Self::GROUP, can_go_to_detail: ott_appkit::info_panel::detail_rk(H::metadata(cx)).is_some(), mode: H::ui_mode(&cx.views) }.seat(g, from, cx),
             Panel::Chapters(p) => ChaptersPart { state: p, entry: self.entry, group: Self::GROUP, count: chapter_count(H::metadata(cx)) }.seat(g, from, cx),
             Panel::More(p) => MoreMenuPart { state: p, entry: self.entry, group: Self::GROUP, mode: H::ui_mode(&cx.views) }.seat(g, from, cx),
             Panel::Timing(_) => FocusKey { entry: self.entry, elem: 0 },
@@ -1432,7 +1480,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Screen<H> f
     }
     fn prepare(&mut self, _b: &mut Budget, cx: &Cx<'_, H>) {
         self.refresh_catalog_offer(cx);
-        self.suppressed = plx_appkit::player_hud::transport_hidden(H::session(cx))
+        self.suppressed = ott_appkit::player_hud::transport_hidden(H::session(cx))
             && !self.kind.survives_failure();
         // The first `update` is a frame behind the mount, so the root page's strings are queued
         // here for the open frame's drain instead (`TrackMenuState::warm_open`).
@@ -1450,16 +1498,16 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Screen<H> f
     /// through the stack's one field, which has no page to read over the video plane and so stays the
     /// flat neutral ink (`Scrim::over_video`) — the artwork's colour never casts on the player.
     /// The Info card and the Chapters strip deliberately ask for none: they sit in the transport's own band and dim nothing.
-    fn scrim(&self) -> plx_ui::screen::Scrim {
-        use plx_ui::theme::underlay::{DIM_PLAYER, DIM_SHEET};
+    fn scrim(&self) -> ott_ui::screen::Scrim {
+        use ott_ui::theme::underlay::{DIM_PLAYER, DIM_SHEET};
         if self.suppressed {
-            return plx_ui::screen::Scrim::NONE;
+            return ott_ui::screen::Scrim::NONE;
         }
         match self.panel {
-            Panel::Tracks(_) => plx_ui::screen::Scrim::over_video(DIM_PLAYER),
-            Panel::More(_) => plx_ui::screen::Scrim::over_video(DIM_SHEET),
+            Panel::Tracks(_) => ott_ui::screen::Scrim::over_video(DIM_PLAYER),
+            Panel::More(_) => ott_ui::screen::Scrim::over_video(DIM_SHEET),
             // The capsule sits over the video like the Info card and the Chapters strip — no dim.
-            Panel::Info(_) | Panel::Chapters(_) | Panel::Timing(_) => plx_ui::screen::Scrim::NONE,
+            Panel::Info(_) | Panel::Chapters(_) | Panel::Timing(_) => ott_ui::screen::Scrim::NONE,
         }
     }
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
@@ -1467,7 +1515,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Screen<H> f
         // Stale content panels are gone with the transport when a playback has FAILED; the `…`
         // popover is the deliberate exception, because the read-out opened it as its own recovery
         // path (`OverlayKind::survives_failure`).
-        if plx_appkit::player_hud::transport_hidden(ps) && !self.kind.survives_failure() {
+        if ott_appkit::player_hud::transport_hidden(ps) && !self.kind.survives_failure() {
             return;
         }
         // The container owns the appear spring; `DrawFrame::page_alpha` IS `Surface::motion.appear`
@@ -1480,7 +1528,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Screen<H> f
                 let mode = H::ui_mode(&f.cx.views);
                 // A newly mounted Classic overlay waits for its addressed sample rather
                 // than inventing a clock or showing stale guide-capture-time information.
-                if mode != plx_machine::machine::UiMode::Classic || self.info_presentation.is_some() {
+                if mode != ott_machine::machine::UiMode::Classic || self.info_presentation.is_some() {
                     p.draw_for_mode(ps, appear, measure, H::metadata(f.cx), mode,
                         self.info_presentation.unwrap_or_default());
                 }
@@ -1488,7 +1536,7 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Screen<H> f
             Panel::Chapters(p) => p.draw(ps, appear, measure, H::metadata(f.cx)),
             Panel::More(p) => p.draw_for_mode(appear, H::ui_mode(&f.cx.views), measure),
             // Fixed y, never the live caption's own baseline — see `player_hud::CAPSULE_BOTTOM_Y`.
-            Panel::Timing(p) => p.draw(plx_appkit::player_hud::CAPSULE_BOTTOM_Y, appear),
+            Panel::Timing(p) => p.draw(ott_appkit::player_hud::CAPSULE_BOTTOM_Y, appear),
         }
         self.record_stops(f);
     }
@@ -1535,5 +1583,5 @@ fn more_capability_shape_width_matches_the_canonical_action_inventory() {
     let width: usize = SHAPE.split("More:{capabilities:[bool;").nth(1)
         .expect("More capability shape").split(']').next().unwrap()
         .parse().expect("numeric capability width");
-    assert_eq!(width, plx_appkit::more_menu::PlaybackMenuAction::ALL.len());
+    assert_eq!(width, ott_appkit::more_menu::PlaybackMenuAction::ALL.len());
 }

@@ -2,9 +2,9 @@
 use super::*;
 use crate::app::ott_kiosk_stored::{self as stored, BorrowedTarget, TargetRef};
 use crate::app::ott_runtime::work_lifecycle::RestoreStartError;
-use crate::app::{ott_plex_prepare as prepare, ott_plex_queue as queue};
-use plx_base::task::time::Deadline;
-use plx_plex::plex::{Client, Metadata};
+use crate::app::{plex_prepare as prepare, plex_queue as queue};
+use ott_base::task::time::Deadline;
+use ott_plex::plex::{Client, Metadata};
 use queue::{LibraryRequest, PlexRequest, PrepareKind, QueueError, QueueRequest, WireError};
 
 #[derive(Clone, PartialEq, Eq)]
@@ -107,8 +107,8 @@ fn durable_queue_matches(runtime: &Runtime, target: &stored::Stored) -> bool {
 /// client receipt and grant scope; their token never enters OTT saved settings.
 #[derive(Clone)]
 pub(in crate::app::ott_runtime) enum SourceBinding {
-    Stored(plx_plex::plex::session::SourceRef),
-    NativeAccount(plx_plex::plex::grant::GrantScope),
+    Stored(ott_plex::plex::session::SourceRef),
+    NativeAccount(ott_plex::plex::grant::GrantScope),
 }
 
 #[derive(Clone)]
@@ -127,7 +127,7 @@ pub(in crate::app::ott_runtime) struct Preparation {
 }
 pub(in crate::app::ott_runtime) struct PlexCandidate {
     pub work: Preparation,
-    pub ticket: plx_media::route::PlayRequestTicket,
+    pub ticket: ott_media::route::PlayRequestTicket,
     pub interrupted: Option<InterruptedScan>,
     pub staged: Option<(PlexSession, Catalog)>,
 }
@@ -165,7 +165,7 @@ impl NativeChoice {
         self.metadata.get(self.metadata_index)
     }
     pub fn current(&self) -> bool {
-        plx_plex::plex::client_for(self.authority.server)
+        ott_plex::plex::client_for(self.authority.server)
             .is_some_and(|client| self.authority.matches(client))
     }
 }
@@ -202,9 +202,9 @@ impl PlexSession {
     fn native_matches(&self, playing: &Playing, app: &App) -> bool {
         self.owns(playing)
             && playing.identity.as_ref().is_some_and(|identity| {
-                plx_media::route::playback_identity_matches(&app.player.session, identity)
+                ott_media::route::playback_identity_matches(&app.player.session, identity)
             })
-            && (plx_media::route::playback_request_identity(&app.player.session).is_some_and(
+            && (ott_media::route::playback_request_identity(&app.player.session).is_some_and(
                 |(sid, rk)| {
                     sid == self.authority.server
                         && self
@@ -213,13 +213,13 @@ impl PlexSession {
                             .get(self.queue.index())
                             .is_some_and(|record| record.id == rk)
                 },
-            ) || (plx_media::route::cur_sid(&app.player.session) == self.authority.server
+            ) || (ott_media::route::cur_sid(&app.player.session) == self.authority.server
                 && self
                     .queue
                     .records()
                     .get(self.queue.index())
                     .is_some_and(|record| {
-                        record.id == plx_media::route::cur_rk(&app.player.session)
+                        record.id == ott_media::route::cur_rk(&app.player.session)
                     })))
     }
     fn owns(&self, playing: &Playing) -> bool {
@@ -396,8 +396,8 @@ pub(in crate::app::ott_runtime) fn command(
             .is_some_and(|p| session(runtime).is_some_and(|s| s.native_matches(p, app)));
         if owned {
             runtime.stop_catalog(app);
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-            plx_media::route::cancel_play(&mut app.player.session);
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            ott_media::route::cancel_play(&mut app.player.session);
         }
         if let Some(s) = session_mut(runtime) {
             let _ = s.queue.stop(s.queue.owner());
@@ -497,7 +497,7 @@ pub(in crate::app::ott_runtime) fn kiosk_restore_queue(
         {
             return Err(RestoreStartError::ContextChanged);
         }
-        let plx_data::ott::favorites::Locator::Plex {
+        let ott_data::ott::favorites::Locator::Plex {
             server_id,
             rating_key,
         } = &entry.locator
@@ -522,8 +522,8 @@ pub(in crate::app::ott_runtime) fn kiosk_restore_queue(
     if matching.next().is_some() {
         return Err(RestoreStartError::ContextChanged);
     }
-    let client = plx_plex::plex::id_of_machine(&profile.source)
-        .and_then(plx_plex::plex::client_for)
+    let client = ott_plex::plex::id_of_machine(&profile.source)
+        .and_then(ott_plex::plex::client_for)
         .ok_or(RestoreStartError::Unavailable)?;
     if source.origin().as_ref() != Some(client.origin()) || !client.uses_token(&source.token) {
         return Err(RestoreStartError::ContextChanged);
@@ -628,7 +628,7 @@ fn begin_preparation(
     };
     runtime.transient.candidate = Some(Candidate::Plex(PlexCandidate {
         work: work.clone(),
-        ticket: plx_media::route::play_request_ticket(),
+        ticket: ott_media::route::play_request_ticket(),
         interrupted,
         staged: None,
     }));
@@ -659,7 +659,7 @@ fn begin_preparation(
 }
 
 pub(in crate::app::ott_runtime) fn run(
-    off: &plx_base::task::OffFrame,
+    off: &ott_base::task::OffFrame,
     work: &Preparation,
 ) -> Result<prepare::Proposal, WireError> {
     if !work.authority.matches(work.client) {
@@ -671,7 +671,7 @@ pub(in crate::app::ott_runtime) fn run(
         Ok(indices)
     };
     let mut options = prepare::PrepareOptions {
-        normalize: plx_base::unicode::caseless_key,
+        normalize: ott_base::unicode::caseless_key,
         permutation: Some(&mut permutation),
     };
     let result = match &work.purpose {
@@ -725,7 +725,7 @@ fn current(runtime: &Runtime, c: &PlexCandidate) -> bool {
     c.work.owner == OwnerToken(runtime.generation)
         && !c.work.cancel.load(Ordering::Acquire)
         && c.work.purpose.current(runtime)
-        && plx_media::route::play_request_is_current(c.ticket)
+        && ott_media::route::play_request_is_current(c.ticket)
         && runtime
             .saved
             .profiles
@@ -734,7 +734,7 @@ fn current(runtime: &Runtime, c: &PlexCandidate) -> bool {
             .any(|p| p == &c.work.profile && p.enabled)
         && source_current(runtime, &c.work)
         && c.work.authority.matches(c.work.client)
-        && plx_plex::plex::client_for(c.work.authority.server)
+        && ott_plex::plex::client_for(c.work.authority.server)
             .is_some_and(|v| c.work.authority.matches(v))
 }
 
@@ -762,12 +762,12 @@ fn remote_binding(runtime: &Runtime) -> Result<(ProviderProfile, SourceBinding, 
     // Malformed or explicitly imported credentials must never be downgraded to
     // a different native account when the exact stored-source guard refuses.
     let sources = runtime.saved.plex_sources().map_err(|_| QueueError::Configuration)?;
-    let native_scope = plx_plex::plex::grant::scope();
+    let native_scope = ott_plex::plex::grant::scope();
     let source = if sources.is_empty() { None }
         else { Some(commands::stored_plex(runtime).ok_or(QueueError::Configuration)?) };
     let profile = selected_profile(runtime, source.as_ref().map(|source| source.machine_id.as_str()))?.clone();
-    let client = plx_plex::plex::id_of_machine(&profile.source)
-        .and_then(plx_plex::plex::client_for).ok_or(QueueError::ServerUnavailable)?;
+    let client = ott_plex::plex::id_of_machine(&profile.source)
+        .and_then(ott_plex::plex::client_for).ok_or(QueueError::ServerUnavailable)?;
     let binding = if let Some(source) = source {
         if source.origin().as_ref() != Some(client.origin()) || !client.uses_token(&source.token) {
             return Err(QueueError::ServerUnavailable);
@@ -775,14 +775,14 @@ fn remote_binding(runtime: &Runtime) -> Result<(ProviderProfile, SourceBinding, 
         SourceBinding::Stored(source)
     } else {
         if !client.has_token()
-            || !plx_plex::plex::grant::credential_allowed_for(&profile.source, client.origin()) {
+            || !ott_plex::plex::grant::credential_allowed_for(&profile.source, client.origin()) {
             return Err(QueueError::ServerUnavailable);
         }
         SourceBinding::NativeAccount(native_scope)
     };
     let authority = prepare::CapturedAuthority::capture(client).map_err(|_| QueueError::ServerUnavailable)?;
     if !authority.matches(client) || (matches!(binding, SourceBinding::NativeAccount(_))
-        && native_scope != plx_plex::plex::grant::scope()) {
+        && native_scope != ott_plex::plex::grant::scope()) {
         return Err(QueueError::ServerUnavailable);
     }
     Ok((profile, binding, client, Arc::new(authority)))
@@ -792,14 +792,14 @@ fn source_current(runtime: &Runtime, work: &Preparation) -> bool {
     let expected = match &work.source {
         SourceBinding::Stored(source) => source,
         SourceBinding::NativeAccount(scope) => return matches!(work.purpose, Purpose::Remote { .. })
-            && *scope == plx_plex::plex::grant::scope()
+            && *scope == ott_plex::plex::grant::scope()
             && runtime.saved.plex_sources().is_ok_and(|sources| sources.is_empty())
             && selected_profile(runtime, None).ok() == Some(&work.profile)
             && work.client.has_token()
-            && plx_plex::plex::grant::credential_allowed_for(
+            && ott_plex::plex::grant::credential_allowed_for(
                 &work.profile.source, work.client.origin()),
     };
-    let same = |source: &plx_plex::plex::session::SourceRef| {
+    let same = |source: &ott_plex::plex::session::SourceRef| {
         source.machine_id == expected.machine_id
             && source.origin() == expected.origin()
             && source.token == expected.token
@@ -852,7 +852,7 @@ fn staged_restore_matches(c: &PlexCandidate) -> bool {
         && catalog.entries.iter().zip(expected).all(|(actual, expected)|
             matches!((&actual.media, &expected.locator),
                 (MediaLocator::Plex { server_id:a, rating_key:b },
-                 plx_data::ott::favorites::Locator::Plex { server_id:c, rating_key:d }) if a == c && b == d))
+                 ott_data::ott::favorites::Locator::Plex { server_id:c, rating_key:d }) if a == c && b == d))
 }
 
 /// Pending restore admission, distinct from an already-playing queue snapshot.
@@ -1218,9 +1218,9 @@ pub(in crate::app::ott_runtime) fn finish_native(
             s.queue.playback().is_some()
                 && s.native_matches(playing, app)
                 && !matches!(
-                    plx_media::player::state(&app.player.session),
-                    plx_media::player::PlaybackState::Idle
-                        | plx_media::player::PlaybackState::Error
+                    ott_media::player::state(&app.player.session),
+                    ott_media::player::PlaybackState::Idle
+                        | ott_media::player::PlaybackState::Error
                 )
         })
     });
@@ -1325,23 +1325,23 @@ pub(in crate::app::ott_runtime) fn pending_tick(runtime: &mut Runtime, app: &mut
         .as_ref()
         .is_some_and(|p| session(runtime).is_some_and(|s| s.native_matches(p, app)));
     if owned {
-        let state = plx_media::player::state(&app.player.session);
+        let state = ott_media::player::state(&app.player.session);
         let s = session_mut(runtime).unwrap();
         let owner = s.queue.owner();
         let Some(token) = s.queue.playback() else {
             return;
         };
-        if !plx_plex::plex::client_for(s.authority.server)
+        if !ott_plex::plex::client_for(s.authority.server)
             .is_some_and(|client| s.authority.matches(client))
         {
             s.queue.fail(owner, token, QueueError::ContextChanged);
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-            plx_media::route::cancel_play(&mut app.player.session);
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            ott_media::route::cancel_play(&mut app.player.session);
             return;
         }
         let phase = match state {
-            plx_media::player::PlaybackState::Playing => Some(queue::PlaybackPhase::Playing),
-            plx_media::player::PlaybackState::Paused => Some(queue::PlaybackPhase::Paused),
+            ott_media::player::PlaybackState::Playing => Some(queue::PlaybackPhase::Playing),
+            ott_media::player::PlaybackState::Paused => Some(queue::PlaybackPhase::Paused),
             _ => None,
         };
         if let Some(phase) = phase {
@@ -1363,7 +1363,7 @@ fn set_repeat(
     let fail = |error| failure_version(version, runtime.remote.runtime(), &request, error);
     if runtime.transient.candidate.is_some()
         || runtime.play_target.is_some()
-        || plx_media::route::play_pending()
+        || ott_media::route::play_pending()
     {
         return fail(QueueError::Busy);
     }
@@ -1383,11 +1383,11 @@ fn set_repeat(
         return fail(QueueError::ContextChanged);
     }
     if !matches!(
-        plx_media::player::state(&app.player.session),
-        plx_media::player::PlaybackState::Playing
-            | plx_media::player::PlaybackState::Paused
-            | plx_media::player::PlaybackState::Buffering
-            | plx_media::player::PlaybackState::Seeking
+        ott_media::player::state(&app.player.session),
+        ott_media::player::PlaybackState::Playing
+            | ott_media::player::PlaybackState::Paused
+            | ott_media::player::PlaybackState::Buffering
+            | ott_media::player::PlaybackState::Seeking
     ) {
         return fail(QueueError::Unavailable);
     }
@@ -1602,7 +1602,7 @@ pub(in crate::app::ott_runtime) fn ended(runtime: &mut Runtime, app: &mut App) -
             });
         if borrowed {
             if runtime.play_target.is_none() && !runtime.transient.owns_playback() {
-                plx_media::player::stop_bufferfeed(
+                ott_media::player::stop_bufferfeed(
                     &mut app.player.session,
                     &mut app.adapters.player,
                 );
@@ -1629,7 +1629,7 @@ pub(in crate::app::ott_runtime) fn ended(runtime: &mut Runtime, app: &mut App) -
         None
     };
     if decision != queue::PlexDecision::Ignore {
-        plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+        ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
     }
     if let Some(id) = next {
         if runtime.play_with_policy(app, &id, false).is_err() {

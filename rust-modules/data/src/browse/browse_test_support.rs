@@ -45,15 +45,15 @@ impl TestBrowse {
     pub(super) fn run_listing_jobs(&mut self) -> usize {
         let mut ran = 0;
         for job in std::mem::take(&mut self.jobs) {
-            let held = |sid: ServerId, key: plx_plex::plex::ClientKey| plx_plex::plex::client_for(sid)
-                .filter(|client| plx_plex::plex::ClientKey::of(client) == key);
+            let held = |sid: ServerId, key: ott_plex::plex::ClientKey| ott_plex::plex::client_for(sid)
+                .filter(|client| ott_plex::plex::ClientKey::of(client) == key);
             match job {
                 crate::stores::StoreJob::BrowsePage(job, port) => {
                     ran += 1;
                     let (sid, key) = job.req.server();
                     match held(sid, key) {
                         Some(client) => listing_jobs::finish_browse_page_job(&port, job.addr, client, job.req),
-                        None => plx_machine::job::Port::refused(&port, job.addr),
+                        None => ott_machine::job::Port::refused(&port, job.addr),
                     }
                 }
                 crate::stores::StoreJob::BrowseDirectory(job, port) => {
@@ -61,7 +61,7 @@ impl TestBrowse {
                     let (sid, key) = job.req.server();
                     match held(sid, key) {
                         Some(client) => listing_jobs::finish_browse_directory_job(&port, job.addr, client, job.req),
-                        None => plx_machine::job::Port::refused(&port, job.addr),
+                        None => ott_machine::job::Port::refused(&port, job.addr),
                     }
                 }
                 other => self.jobs.push(other),
@@ -72,11 +72,11 @@ impl TestBrowse {
 
     /// `hubs_land` on the registry as of now (the fixture gate).
     pub(super) fn hubs_land(&mut self) -> bool {
-        self.hubs_land_on(plx_machine::landgate::fixture_gate())
+        self.hubs_land_on(ott_machine::landgate::fixture_gate())
     }
 
     /// `hubs_land` on the registry as of now, on `gate`.
-    pub(super) fn hubs_land_on(&mut self, gate: &plx_machine::landgate::Gate) -> bool {
+    pub(super) fn hubs_land_on(&mut self, gate: &ott_machine::landgate::Gate) -> bool {
         self.refill();
         self.state.hubs_land(&self.adapter, gate, &self.keys)
     }
@@ -89,7 +89,7 @@ impl TestBrowse {
 
     /// The one section-hubs job the steps have left, taken off the outbox.
     #[track_caller]
-    pub(super) fn take_hubs_job(&mut self) -> (plx_machine::job::Job<section_hubs::BrowseHubsReq>,
+    pub(super) fn take_hubs_job(&mut self) -> (ott_machine::job::Job<section_hubs::BrowseHubsReq>,
         section_hubs::BrowseHubsPort) {
         let mut jobs = std::mem::take(&mut self.jobs);
         assert_eq!(jobs.len(), 1, "exactly one section-hubs job is on the outbox: {jobs:?}");
@@ -105,13 +105,13 @@ impl TestBrowse {
 
     pub(super) fn pump(&mut self) -> crate::stores::StoreOutcome {
         self.observe_pin_write();
-        let session = plx_plex::plex::session::peek();
+        let session = ott_plex::plex::session::peek();
         let roster = self.state.sync_roster_owned();
         if roster.retire_adapter {
             self.adapter = Arc::new(BrowseAdapter::default());
         }
         self.refill();
-        let mut outcome = self.state.pump_owned_with_gate(&self.adapter, plx_machine::landgate::fixture_gate(),
+        let mut outcome = self.state.pump_owned_with_gate(&self.adapter, ott_machine::landgate::fixture_gate(),
             &self.keys, &session, &mut self.jobs);
         outcome.changed |= roster.changed;
         outcome
@@ -138,7 +138,7 @@ impl TestBrowse {
             match job {
                 crate::stores::StoreJob::BrowseDiscovery(job, port) => {
                     refused += 1;
-                    plx_machine::job::Port::refused(&port, job.addr);
+                    ott_machine::job::Port::refused(&port, job.addr);
                 }
                 other => self.jobs.push(other),
             }
@@ -147,7 +147,7 @@ impl TestBrowse {
     }
 
     /// The discovery jobs the steps left, taken off the outbox.
-    pub(super) fn take_discovery_jobs(&mut self) -> Vec<(plx_machine::job::Job<discovery_job::BrowseDiscoveryReq>,
+    pub(super) fn take_discovery_jobs(&mut self) -> Vec<(ott_machine::job::Job<discovery_job::BrowseDiscoveryReq>,
         discovery_job::BrowseDiscoveryPort)> {
         let mut taken = Vec::new();
         for job in std::mem::take(&mut self.jobs) {
@@ -243,12 +243,12 @@ impl TestBrowse {
     }
 
     /// The first-run gate on `session`.
-    pub(super) fn first_run_asks_with(&self, session: &plx_plex::plex::session::Session) -> bool {
+    pub(super) fn first_run_asks_with(&self, session: &ott_plex::plex::session::Session) -> bool {
         crate::stores::browse::onboard::asks_for_sources(self.state.sources.len(), session)
     }
 
     /// The editor's commit, stepped with `session`.
-    pub(super) fn apply_pins_with(&mut self, answers: &[(usize, bool)], session: &plx_plex::plex::session::Session) {
+    pub(super) fn apply_pins_with(&mut self, answers: &[(usize, bool)], session: &ott_plex::plex::session::Session) {
         self.state.apply_pins_from(answers, session);
     }
 
@@ -257,28 +257,28 @@ impl TestBrowse {
         &mut self,
         source: usize,
         sections: Vec<(i64, String, SecKind)>,
-        session: &plx_plex::plex::session::Session,
+        session: &ott_plex::plex::session::Session,
     ) {
         self.state.append_sections_with(source, sections, session,
-            &plx_plex::plex::session::current_profile_key());
+            &ott_plex::plex::session::current_profile_key());
     }
 
     pub(super) fn first_run_asks(&self) -> bool {
         crate::stores::browse::onboard::asks_for_sources(
-            self.state.sources.len(), &plx_plex::plex::session::peek())
+            self.state.sources.len(), &ott_plex::plex::session::peek())
     }
 }
 pub(super) struct RegisteredCleanup;
 impl Drop for RegisteredCleanup {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 pub(super) fn registered_source(
-) -> (RegisteredCleanup, TestBrowse, ServerId, &'static plx_plex::plex::Client) {
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "old", "cid");
-    assert!(plx_plex::plex::set_current(sid));
+) -> (RegisteredCleanup, TestBrowse, ServerId, &'static ott_plex::plex::Client) {
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "old", "cid");
+    assert!(ott_plex::plex::set_current(sid));
     let mut source = a_source("original", "", true);
     source.sid = sid;
     source.sections_done = false;
@@ -288,18 +288,18 @@ pub(super) fn registered_source(
         RegisteredCleanup,
         browse,
         sid,
-        plx_plex::plex::client_for(sid).unwrap(),
+        ott_plex::plex::client_for(sid).unwrap(),
     )
 }
 pub(super) fn registered_page_source(
-) -> (RegisteredCleanup, TestBrowse, ServerId, &'static plx_plex::plex::Client) {
+) -> (RegisteredCleanup, TestBrowse, ServerId, &'static ott_plex::plex::Client) {
     registered_page_source_of_kind(SecKind::Movie)
 }
 /// Same as [`registered_page_source`], but for a chosen section kind — used to prove the
 /// "Plays" sort gate (issue #146) behaves the same for `Show` as it does for `Movie`.
 pub(super) fn registered_page_source_of_kind(
     kind: SecKind,
-) -> (RegisteredCleanup, TestBrowse, ServerId, &'static plx_plex::plex::Client) {
+) -> (RegisteredCleanup, TestBrowse, ServerId, &'static ott_plex::plex::Client) {
     let (cleanup, mut browse, sid, client) = registered_source();
     if let Some(source) = browse.state.source_mut(0) {
         source.sections_done = true;
@@ -313,7 +313,7 @@ pub(super) fn registered_page_source_of_kind(
     (cleanup, browse, sid, client)
 }
 pub(super) fn registered_resident_page_source(
-) -> (RegisteredCleanup, TestBrowse, ServerId, &'static plx_plex::plex::Client) {
+) -> (RegisteredCleanup, TestBrowse, ServerId, &'static ott_plex::plex::Client) {
     let (cleanup, mut browse, sid, client) = registered_page_source();
     let state = browse.state.state_mut(0).unwrap();
     state.fetch = SecFetch::Ready;
@@ -322,7 +322,7 @@ pub(super) fn registered_resident_page_source(
     (cleanup, browse, sid, client)
 }
 pub(super) fn registered_directory_source(
-) -> (RegisteredCleanup, TestBrowse, ServerId, &'static plx_plex::plex::Client)
+) -> (RegisteredCleanup, TestBrowse, ServerId, &'static ott_plex::plex::Client)
 {
     let (cleanup, mut browse, sid, client) = registered_page_source();
     let state = browse.state.state_mut(0).unwrap();
@@ -337,7 +337,7 @@ pub(super) fn registered_directory_source(
 }
 pub(super) fn queue_success_from(
     browse: &mut TestBrowse,
-    client: &'static plx_plex::plex::Client,
+    client: &'static ott_plex::plex::Client,
     token_gen: u32,
 ) {
     let landing = SrcLanding {
@@ -352,7 +352,7 @@ pub(super) fn queue_success_from(
 }
 pub(super) fn queue_page_from(
     browse: &mut TestBrowse,
-    client: &'static plx_plex::plex::Client,
+    client: &'static ott_plex::plex::Client,
     token_gen: u32,
 ) {
     browse.adapter.page.post(PageResult {
@@ -371,7 +371,7 @@ pub(super) fn queue_page_from(
 }
 pub(super) fn queue_directories_from(
     browse: &mut TestBrowse,
-    client: &'static plx_plex::plex::Client,
+    client: &'static ott_plex::plex::Client,
     token_gen: u32,
 ) {
     let epoch = browse.state.table_epoch();
@@ -417,7 +417,7 @@ pub(super) fn assert_new_directories_survive(browse: &TestBrowse) {
 }
 // ---- the three-state fetch machine ---------------------------------------------------------
 //
-// These drive the same owned pump core that reports to `plx_machine::idle`'s process-global flag — the
+// These drive the same owned pump core that reports to `ott_machine::idle`'s process-global flag — the
 // exact obligation `ui/xfade.rs` inherited when its `tick` started doing the same — so they
 // take the CRATE-wide serial lock, not a module-local one. Their local state has one default
 // row and no sections; `maybe_spawn` returns before it can reach the network, so nothing here
@@ -431,7 +431,7 @@ pub(super) fn seed_one_section(browse: &mut TestBrowse) {
 }
 /// Land what a worker would post for the CURRENT query: `total < 0` is the failure sentinel.
 pub(super) fn land_page(browse: &mut TestBrowse, total: i64, items: usize) {
-    let client = plx_plex::plex::client();
+    let client = ott_plex::plex::client();
     let r = PageResult {
         client,
         token_gen: client.token_gen(),
@@ -450,7 +450,7 @@ pub(super) fn land_page(browse: &mut TestBrowse, total: i64, items: usize) {
 /// for the CURRENT section — used to exercise the client-side "Plays" sort augmentation
 /// (issue #146) that runs where this landing is applied.
 pub(super) fn land_page_with_sorts(browse: &mut TestBrowse, sorts: Vec<SortEntry>) {
-    let client = plx_plex::plex::client();
+    let client = ott_plex::plex::client();
     let r = PageResult {
         client,
         token_gen: client.token_gen(),
@@ -486,7 +486,7 @@ pub(super) fn seed_one_source(
     // The CURRENT server's id, registered or not — see `seed_sources_for_test` for why nothing
     // is registered here. It makes `cur_source_idx`'s empty-table fallback resolve to this row.
     browse.seed_sources(vec![BrowseSource {
-        sid: plx_plex::plex::current_server(),
+        sid: ott_plex::plex::current_server(),
         client_addr: 0,
         token_gen: 0,
         machine_id: "mach-0".into(),
@@ -524,7 +524,7 @@ pub(super) fn seed_one_source(
 /// It is `plex::session::TempSession` now — one guard rather than the three near-identical
 /// copies that had grown here, in `ui::onboard` and in `auth`; the local alias is kept only so
 /// the dozens of call sites below still read as pinning THIS module's per-profile answer.
-pub(super) use plx_plex::plex::session::TempSession as TempPins;
+pub(super) use ott_plex::plex::session::TempSession as TempPins;
 /// The Plex Home ADMIN's plex.tv account id, as `/api/v2/resources` reports it in `ownerId` on
 /// the family server. Synthetic: a real account id never belongs in a public repository.
 pub(super) const ADMIN_ID: i64 = 4_242;
@@ -579,16 +579,16 @@ fn seed_pair(browse: &mut TestBrowse, house: BrowseSource) {
 /// `registered_page_source`, but on a loopback port nothing listens on: the request path leaves its
 /// read as a job, and one that is run (`run_listing_jobs`) is refused at once instead of dialling
 /// 10.0.0.1.
-pub(super) fn loopback_page_source() -> (RegisteredCleanup, TestBrowse, ServerId, &'static plx_plex::plex::Client) {
+pub(super) fn loopback_page_source() -> (RegisteredCleanup, TestBrowse, ServerId, &'static ott_plex::plex::Client) {
     loopback_source_at(9, SecKind::Movie)
 }
 /// [`loopback_page_source`] with one section of `kind` (key 1) on the server at `127.0.0.1:port`:
 /// port 9 refuses at once, a test's own listener answers.
 pub(super) fn loopback_source_at(port: i32, kind: SecKind)
-    -> (RegisteredCleanup, TestBrowse, ServerId, &'static plx_plex::plex::Client) {
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("browse-ledger", "127.0.0.1", port, "old", "cid");
-    assert!(plx_plex::plex::set_current(sid));
+    -> (RegisteredCleanup, TestBrowse, ServerId, &'static ott_plex::plex::Client) {
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("browse-ledger", "127.0.0.1", port, "old", "cid");
+    assert!(ott_plex::plex::set_current(sid));
     let mut source = a_source("original", "", true);
     source.sid = sid;
     source.sections_done = true;
@@ -597,5 +597,5 @@ pub(super) fn loopback_source_at(port: i32, kind: SecKind)
     browse.seed_sources(vec![source]);
     let title = if kind == SecKind::Movie { "Movies" } else { "TV Shows" };
     browse.append_sections(0, vec![(1, title.into(), kind)]);
-    (RegisteredCleanup, browse, sid, plx_plex::plex::client_for(sid).unwrap())
+    (RegisteredCleanup, browse, sid, ott_plex::plex::client_for(sid).unwrap())
 }

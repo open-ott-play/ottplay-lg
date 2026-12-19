@@ -3,8 +3,8 @@
 //! No catalogue worker, protected write, decoder, mount or network is started.
 //! One control uses the existing writer with a revoked permit and drains it.
 use super::*;
-use plx_base::task::OffFrame;
-use plx_platform::tv::removable::{identity, MountCandidate};
+use ott_base::task::OffFrame;
+use ott_platform::tv::removable::{identity, MountCandidate};
 use std::fs::{self, File};
 use std::path::Path;
 
@@ -95,7 +95,7 @@ fn open(app: &mut App, mount: &MountCandidate) {
 
 #[test]
 fn browsing_and_cancel_preserve_saved_accepted_source_and_interrupted_scan() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app, mount) = fixture();
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let source = app.ott.as_ref().unwrap().local_inventory.sources[0].clone();
@@ -144,7 +144,7 @@ fn browsing_and_cancel_preserve_saved_accepted_source_and_interrupted_scan() {
 
 #[test]
 fn pending_back_keeps_prior_page_and_discards_late_result_without_releasing_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app, mount) = fixture();
     open(&mut app, &mount);
     press(&mut app, "usb.folder:/Movies");
@@ -173,7 +173,7 @@ fn pending_back_keeps_prior_page_and_discards_late_result_without_releasing_slot
 
 #[test]
 fn paging_and_refresh_keep_folder_identity_and_reject_old_action_epoch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app, mount) = fixture();
     for i in 0..70 {
         fs::create_dir(Path::new(mount.mount_point()).join(format!("Folder-{i:03}"))).unwrap();
@@ -219,7 +219,7 @@ fn paging_and_refresh_keep_folder_identity_and_reject_old_action_epoch() {
 
 #[test]
 fn use_queues_real_revalidation_before_staging_any_saved_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app, mount) = fixture();
     open(&mut app, &mount);
     press(&mut app, "usb.folder:/Movies");
@@ -251,7 +251,7 @@ fn use_queues_real_revalidation_before_staging_any_saved_change() {
 
 #[test]
 fn suspend_retires_private_browser_without_revoking_accepted_root_or_releasing_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app, mount) = fixture();
     open(&mut app, &mount);
     press(&mut app, "usb.refresh");
@@ -278,7 +278,7 @@ fn suspend_retires_private_browser_without_revoking_accepted_root_or_releasing_w
 
 #[test]
 fn browser_only_navigation_restores_queued_scan_without_waiting_for_a_reply() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app, mount) = fixture();
     open(&mut app, &mount);
     let expected = app.ott.as_ref().unwrap().effective_profile().cloned();
@@ -297,7 +297,7 @@ fn browser_only_navigation_restores_queued_scan_without_waiting_for_a_reply() {
 
 #[test]
 fn late_browser_result_and_back_cannot_cancel_a_new_local_command() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for back in [false, true] {
         let (_directory, mut app, mount) = fixture();
         open(&mut app, &mount);
@@ -335,7 +335,7 @@ fn late_browser_result_and_back_cannot_cancel_a_new_local_command() {
 
 #[test]
 fn favorites_navigation_keeps_preserve_writer_and_restores_interrupted_scan() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app, mount) = fixture();
     open(&mut app, &mount);
     press(&mut app, "usb.refresh");
@@ -365,7 +365,7 @@ fn favorites_navigation_keeps_preserve_writer_and_restores_interrupted_scan() {
 
 #[test]
 fn new_local_command_supersedes_the_scan_restored_by_picker_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app, mount) = fixture();
     open(&mut app, &mount);
     press(&mut app, "usb.refresh");

@@ -5,7 +5,7 @@ use std::os::unix::fs::{symlink, PermissionsExt};
 struct Directory(PathBuf);
 impl Directory {
     fn new(tag: &str) -> Self {
-        Self(plx_base::testscratch::process_dir(tag).join("private"))
+        Self(ott_base::testscratch::process_dir(tag).join("private"))
     }
     fn record(&self) -> PathBuf {
         self.0.join("ott-state.json")
@@ -21,12 +21,12 @@ fn seal(namespace: Namespace, bytes: &[u8]) -> Option<Sealed> {
         backend: secure::Backend::Keymanager3,
         key: namespace.key_name(),
         iv: "AA==".into(),
-        data: plx_base::b64::encode(bytes),
+        data: ott_base::b64::encode(bytes),
     })
 }
 fn open(namespace: Namespace, sealed: &Sealed) -> Option<Vec<u8>> {
     (sealed.key == namespace.key_name())
-        .then(|| plx_base::b64::decode(&sealed.data))
+        .then(|| ott_base::b64::decode(&sealed.data))
         .flatten()
 }
 fn saved(dir: &Directory) -> Value {

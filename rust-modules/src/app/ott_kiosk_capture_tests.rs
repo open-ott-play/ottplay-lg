@@ -1,5 +1,5 @@
 use super::*;
-use plx_data::ott::favorites::Origin;
+use ott_data::ott::favorites::Origin;
 fn intent() -> Intent {
     Intent {
         attachment: None,
@@ -72,7 +72,7 @@ fn idle_capture_has_no_implicit_old_playback_claim() {
 #[test]
 fn attached_explicit_choice_arms_parent_capture_with_exact_current_receipt() {
     use crate::app::ott_m3u_attachment::SETTINGS_KEY;
-    use plx_data::ott::favorites::Locator;
+    use ott_data::ott::favorites::Locator;
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.loaded = true;
     let parent = ProviderProfile {

@@ -9,15 +9,15 @@
 //! with the check marks moved, the Library sort menu's idiom. BACK dismisses.
 use std::borrow::Cow;
 
-use plx_machine::machine::{
+use ott_machine::machine::{
     Canon, Cx, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind, Key, LogicalState, Machine, NavOp,
 };
-use plx_ui::frame::Budget;
-use plx_ui::screen::{
+use ott_ui::frame::Budget;
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Focusable, GroupKind, GroupSpec, Hover, Placed,
     RenderStrategy, Screen, ScreenEvent, Scrim, Seat, Step, Stop,
 };
-use plx_ui::Rect;
+use ott_ui::Rect;
 
 use super::options::{OptionsMenu, OptionsRow, WatchlistOptionsState};
 use super::page::WatchlistOut;
@@ -87,7 +87,7 @@ impl WatchlistMenuScreen {
     }
 
     /// The settled panel, for the focus engine and the overscan audit.
-    fn frame(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn frame(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         self.menu.panel_rect(measure)
     }
 }
@@ -208,7 +208,7 @@ impl<H: ContentLike> Screen<H> for WatchlistMenuScreen {
     }
     /// The COMPACT role (DS6's 30% scrim): a chip-shaped control on a live page opening a list.
     fn scrim(&self) -> Scrim {
-        Scrim::dim(plx_ui::theme::underlay::DIM_COMPACT)
+        Scrim::dim(ott_ui::theme::underlay::DIM_COMPACT)
     }
     fn prepare(&mut self, _: &mut Budget, _: &Cx<'_, H>) {}
     /// The panel, growing out of the pill's rect (`OptionsMenu::draw`). Drawn on the frame painter,

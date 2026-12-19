@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn catalog_offer_is_opt_in_and_keeps_a_stable_action_key() {
-    let _lock = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::default();
+    let _lock = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::default();
     let mut menu = MoreMenuState::new(&ps);
     let key = Action::OpenCatalog.key().0;
     assert_eq!(key, 5);
@@ -21,8 +21,8 @@ fn catalog_offer_is_opt_in_and_keeps_a_stable_action_key() {
 
 #[test]
 fn catalog_offer_refresh_preserves_an_existing_options_focus() {
-    let _lock = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::default();
+    let _lock = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::default();
     let mut menu = MoreMenuState::new(&ps);
     let stats = MoreRow::Act(Action::ToggleStats);
     assert!(menu.focus_key(stats.key().0));

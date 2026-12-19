@@ -57,11 +57,11 @@
 //! suspend all end an ENGINE without ending a playback, and counting those as endings would make
 //! the completion rate a measure of how often people scrub.
 
-use plx_telemetry::diag::schema::DiagEvent;
+use ott_telemetry::diag::schema::DiagEvent;
 // The classification vocabulary is telemetry's wire schema (`telemetry::classes`); this module
 // classifies a live playback INTO it. Re-exported here so the player and the route layer keep
 // naming the closed domains where they report from.
-pub use plx_telemetry::telemetry::classes::{
+pub use ott_telemetry::telemetry::classes::{
     AttemptOrdinal, AttemptOrigin, AudioCodecClass, BufferClass, DecisionCodeClass, DeliveryClass, DemuxExitClass, DeliveryReason, HttpClass,
     ChannelBucket, LoadElapsedClass, OriginalProbePhase, PipelineClass, PlaybackErrorContext, QualityClass,
     RasterClass, RateClass, RecoveryRung, RefusalContext, RefusalError, RefusalRecoveredContext, RefusedStream, TraceAge, TraceDirection, TraceEvent, TraceOutcome,
@@ -89,7 +89,7 @@ static ATTEMPT: AtomicI64 = AtomicI64::new(0);
 /// (a fresh `Client` published over the same slot) relabel `started`/`ended` events that reported
 /// `local` a moment ago as `unknown`, or worse, as whatever the NEW server's connection happens to
 /// be — neither is the connection THIS attempt actually used.
-static ATTEMPT_CONNECTION: AtomicU32 = AtomicU32::new(pack_connection(plx_plex::plex::ServerId::UNSET.raw(), 0, 0));
+static ATTEMPT_CONNECTION: AtomicU32 = AtomicU32::new(pack_connection(ott_plex::plex::ServerId::UNSET.raw(), 0, 0));
 
 const fn pack_connection(server: u16, link: u8, ip: u8) -> u32 {
     (server as u32) | ((link as u32) << 16) | ((ip as u32) << 24)
@@ -99,10 +99,10 @@ fn unpack_connection(word: u32) -> (u16, u8, u8) {
     (word as u16, (word >> 16) as u8, (word >> 24) as u8)
 }
 
-// Link/IP encode-decode is the one pair `plx_plex::plex::client` owns (`encode_link`/`decode_link`,
+// Link/IP encode-decode is the one pair `ott_plex::plex::client` owns (`encode_link`/`decode_link`,
 // `encode_ip`/`decode_ip`) — this module used to keep a second private copy of both tables, which
 // is exactly the drift the shared pair exists to rule out.
-use plx_plex::plex::{decode_ip, decode_link, encode_ip, encode_link};
+use ott_plex::plex::{decode_ip, decode_link, encode_ip, encode_link};
 /// Process-local trace generation. Unlike `ATTEMPT`, this is never sent; it only prevents an
 /// outgoing demux worker from writing its late transitions into the next Play's reset trace.
 static NEXT_TRACE_GENERATION: AtomicU32 = AtomicU32::new(0);
@@ -344,11 +344,11 @@ pub fn rung_quality_class(rung: crate::abr::Rung) -> QualityClass {
 /// recovery machine (`recovery::OpenRecovery`) raises it once per request, at the first picture
 /// of a rescue, as `RecoveryEffect::ReportRecovered`; the pump hands it here and this is the whole
 /// of what leaves: the closed classes of [`RefusalRecoveredContext`]. The event goes through the
-/// same error-report switch as [`report_error`](plx_telemetry::telemetry::playback::report_error);
+/// same error-report switch as [`report_error`](ott_telemetry::telemetry::playback::report_error);
 /// with the consent off nothing is built, so this holds no consent check of its own.
 pub fn refusal_recovered(recovered: &super::recovery::Recovered) {
     if let Some(context) = refusal_recovered_context(recovered) {
-        plx_telemetry::telemetry::playback::report_refusal_recovered(context);
+        ott_telemetry::telemetry::playback::report_refusal_recovered(context);
     }
 }
 
@@ -356,7 +356,7 @@ pub fn refusal_recovered(recovered: &super::recovery::Recovered) {
 /// source failure is the demuxer's, never the television's refusal).
 fn refusal_recovered_context(recovered: &super::recovery::Recovered) -> Option<RefusalRecoveredContext> {
     use super::recovery::{LoadRefusal, Rung};
-    use plx_platform::devcaps::Facet;
+    use ott_platform::devcaps::Facet;
     let error = match recovered.refusal {
         LoadRefusal::Refused { num } => RefusalError::Number(num),
         LoadRefusal::TimedOut => RefusalError::Timeout,
@@ -408,7 +408,7 @@ fn push_trace_for(generation: u32, event: TraceEvent) {
     // Check consent while holding the same trace lock used by withdrawal's clear. Either this
     // append finishes before the clear (and is erased) or it observes the new decision and does
     // nothing; no breadcrumb can appear after withdrawal and survive it.
-    if !plx_telemetry::telemetry::consent::allows_errors() {
+    if !ott_telemetry::telemetry::consent::allows_errors() {
         return;
     }
     trace.push_for(generation, now_ms(), event);
@@ -421,7 +421,7 @@ fn note_engine_opening() {
         .playback_trace
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    if !plx_telemetry::telemetry::consent::allows_errors() || trace.generation == 0 || trace.sealed {
+    if !ott_telemetry::telemetry::consent::allows_errors() || trace.generation == 0 || trace.sealed {
         return;
     }
     trace.engine_opening();
@@ -432,7 +432,7 @@ fn push_trace(event: TraceEvent) {
         .playback_trace
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    if !plx_telemetry::telemetry::consent::allows_errors() || trace.generation == 0 {
+    if !ott_telemetry::telemetry::consent::allows_errors() || trace.generation == 0 {
         return;
     }
     let generation = trace.generation;
@@ -447,7 +447,7 @@ fn finish_trace(event: TraceEvent) -> Vec<TraceStep> {
         .playback_trace
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    if !plx_telemetry::telemetry::consent::allows_errors() {
+    if !ott_telemetry::telemetry::consent::allows_errors() {
         trace.sealed = true;
         return Vec::new();
     }
@@ -474,7 +474,7 @@ pub fn clear_error_trace() {
 /// ([`tick`] -> [`finish_trace`], whatever the generation), so an eraser installed by the first
 /// full attempt would leave that trace beyond a withdrawal's reach.
 pub fn install_trace_eraser() {
-    plx_telemetry::telemetry::playback::install_error_trace_clear(clear_error_trace);
+    ott_telemetry::telemetry::playback::install_error_trace_clear(clear_error_trace);
 }
 
 pub fn note_seek_for(generation: u32) {
@@ -933,7 +933,7 @@ fn presented_event(ps: &crate::route::PlaybackSession) -> TraceEvent {
 /// failure screen's Retry or quality pick starts, which continues it.
 pub fn requested(
     ps: &crate::route::PlaybackSession,
-    server: plx_plex::plex::ServerId,
+    server: ott_plex::plex::ServerId,
     origin: AttemptOrigin,
 ) -> u32 {
     resolve_replaced_attempt(ps);
@@ -964,7 +964,7 @@ pub fn requested(
     // Snapshot the server slot AND the connection together, in one store — see
     // `ATTEMPT_CONNECTION`'s doc for why `emit` must never re-read the live client, and why this
     // must not be three separate stores.
-    let (link, ip) = plx_plex::plex::client_for(server)
+    let (link, ip) = ott_plex::plex::client_for(server)
         .map(|c| (c.link(), c.ip_version()))
         .unwrap_or((None, None));
     ATTEMPT_CONNECTION.store(pack_connection(server.raw(), encode_link(link), encode_ip(ip)), Relaxed);
@@ -981,7 +981,7 @@ pub fn requested(
         .playback_trace
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    if plx_telemetry::telemetry::consent::allows_errors() {
+    if ott_telemetry::telemetry::consent::allows_errors() {
         trace.reset(
             generation,
             at,
@@ -999,7 +999,7 @@ pub fn requested(
 /// mid-attempt re-point without driving the whole consent/spool pipeline `emit` feeds.
 #[cfg(any(test, feature = "test-support"))]
 pub fn attempt_connection_snapshot_for_test(
-) -> (Option<plx_plex::plex::probe::Location>, Option<plx_plex::plex::IpVersion>) {
+) -> (Option<ott_plex::plex::probe::Location>, Option<ott_plex::plex::IpVersion>) {
     let (_, link, ip) = unpack_connection(ATTEMPT_CONNECTION.load(Relaxed));
     (decode_link(link), decode_ip(ip))
 }
@@ -1008,10 +1008,10 @@ fn emit(event: DiagEvent) {
     // One load, not three — see `ATTEMPT_CONNECTION`'s doc for why a concurrent `requested` must
     // never be observable as a torn mix of the old server slot and the new connection or back.
     let (server, link, ip) = unpack_connection(ATTEMPT_CONNECTION.load(Relaxed));
-    let sid = plx_plex::plex::ServerId::from_raw(server);
+    let sid = ott_plex::plex::ServerId::from_raw(server);
     let link = decode_link(link);
     let ip = decode_ip(ip);
-    plx_telemetry::diag::event_for_connection(event, sid, link, ip);
+    ott_telemetry::diag::event_for_connection(event, sid, link, ip);
 }
 
 /// Resolve an attempt before a newer Play overwrites its join key. Before first frame this is an
@@ -1170,14 +1170,14 @@ fn tick_with(ps: &crate::route::PlaybackSession, report_preview_failures: bool) 
             let kind = shape.kind.class();
             let trace = finish_trace(TraceEvent::Failed { kind });
             let context = error_context(ps);
-            plx_telemetry::telemetry::playback::report_error(kind, context, &trace);
+            ott_telemetry::telemetry::playback::report_error(kind, context, &trace);
             emit(DiagEvent::PlaybackFailed {
                 playback_id: ATTEMPT.load(Relaxed),
                 mode: mode(ps),
                 kind: shape.kind.code(),
                 video: video_codec_class(&crate::route::stream_vcodec(ps)),
                 audio: audio_codec_class(&crate::route::stream_acodec(ps)),
-                pipeline_error: plx_telemetry::telemetry::classes::PipelineErrorClass::from_number(
+                pipeline_error: ott_telemetry::telemetry::classes::PipelineErrorClass::from_number(
                     context.pipeline_error,
                 )
                 .code(),
@@ -1208,7 +1208,7 @@ fn tick_preview(
     let kind = super::error_now(ps).kind.class();
     let trace = finish_trace(TraceEvent::Failed { kind });
     if report_failure {
-        plx_telemetry::telemetry::playback::report_error(kind, error_context(ps), &trace);
+        ott_telemetry::telemetry::playback::report_error(kind, error_context(ps), &trace);
     }
 }
 
@@ -1466,45 +1466,45 @@ mod tests {
     /// attempt. A live `client_for(server)` read at emit time would have.
     #[test]
     fn requested_snapshots_the_connection_and_a_mid_attempt_repoint_does_not_change_it() {
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let o = plx_plex::plex::Origin::http("10.0.0.9", 32400);
-        let connection = plx_plex::plex::ConnectionFacts::new(
-            Some(plx_plex::plex::probe::Location::Local),
-            Some(plx_plex::plex::IpVersion::V4),
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let o = ott_plex::plex::Origin::http("10.0.0.9", 32400);
+        let connection = ott_plex::plex::ConnectionFacts::new(
+            Some(ott_plex::plex::probe::Location::Local),
+            Some(ott_plex::plex::IpVersion::V4),
         );
-        let sid = plx_plex::plex::register_pinned_with_client_id(
+        let sid = ott_plex::plex::register_pinned_with_client_id(
             "m1", &o, "tok", None, "cid", connection,
         );
         let ps = crate::route::PlaybackSession::default();
         requested(&ps, sid, AttemptOrigin::Fresh);
         assert_eq!(
             attempt_connection_snapshot_for_test(),
-            (Some(plx_plex::plex::probe::Location::Local), Some(plx_plex::plex::IpVersion::V4)),
+            (Some(ott_plex::plex::probe::Location::Local), Some(ott_plex::plex::IpVersion::V4)),
             "snapshotted at requested time"
         );
         // Mid-attempt re-point: a DIFFERENT origin for the same machine id, e.g. a roster refresh
         // finally reaching the LAN candidate — publishes a fresh `Client` with its own tier/ip.
-        let o2 = plx_plex::plex::Origin::http("10.0.0.20", 32400);
-        let repoint = plx_plex::plex::ConnectionFacts::new(
-            Some(plx_plex::plex::probe::Location::Relay),
-            Some(plx_plex::plex::IpVersion::V6),
+        let o2 = ott_plex::plex::Origin::http("10.0.0.20", 32400);
+        let repoint = ott_plex::plex::ConnectionFacts::new(
+            Some(ott_plex::plex::probe::Location::Relay),
+            Some(ott_plex::plex::IpVersion::V6),
         );
-        let repointed = plx_plex::plex::register_pinned_with_client_id(
+        let repointed = ott_plex::plex::register_pinned_with_client_id(
             "m1", &o2, "tok", None, "cid", repoint,
         );
         assert_eq!(repointed, sid, "re-pointed in place — same slot id");
         assert_eq!(
-            plx_plex::plex::client_for(sid).unwrap().link(),
-            Some(plx_plex::plex::probe::Location::Relay),
+            ott_plex::plex::client_for(sid).unwrap().link(),
+            Some(ott_plex::plex::probe::Location::Relay),
             "the live client really did change"
         );
         assert_eq!(
             attempt_connection_snapshot_for_test(),
-            (Some(plx_plex::plex::probe::Location::Local), Some(plx_plex::plex::IpVersion::V4)),
+            (Some(ott_plex::plex::probe::Location::Local), Some(ott_plex::plex::IpVersion::V4)),
             "the attempt's snapshot is untouched by the re-point"
         );
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
@@ -1535,7 +1535,7 @@ mod tests {
     /// playback that never presented.
     #[test]
     fn a_paused_session_with_no_picture_reports_no_playback_started() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = crate::route::PlaybackSession::IDLE;
         SAW_START.store(false, Relaxed);
         REBUFFER_COUNT.store(0, Relaxed);
@@ -1564,7 +1564,7 @@ mod tests {
     /// telemetry a viewer never experienced as one.
     #[test]
     fn a_claim_hold_is_not_a_rebuffer() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = crate::route::PlaybackSession::IDLE;
         REBUFFER_COUNT.store(0, Relaxed);
         SAW_START.store(true, Relaxed);
@@ -1602,7 +1602,7 @@ mod tests {
     /// actually asked for. A refusal has no delivery and no requested quality; the report must say so.
     #[test]
     fn a_refused_plan_reports_no_delivery_and_no_requested_quality() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for verdict in [
             crate::route::PlayVerdict::Server("Cannot convert this item.".into(), Default::default()),
             crate::route::PlayVerdict::Server(String::new(), Default::default()),
@@ -1626,7 +1626,7 @@ mod tests {
     /// `delivery` itself stays `unknown`, because nothing was installed.
     #[test]
     fn a_server_refusal_reports_its_codes_the_attempted_route_and_the_source_codecs() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         use crate::route::DecisionCodes as C;
         // (remux, hls) -> the attempt. Remux is checked after HLS, as `delivery_class` does.
         for (remux, hls, attempted) in [
@@ -1674,7 +1674,7 @@ mod tests {
     /// event holds none of them while still holding the closed fields.
     #[test]
     fn no_free_text_from_the_server_decision_reaches_the_serialized_event() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         use crate::route::DecisionCodes as C;
         let sentence = "Cannot convert /media/Private Films/Secret Title (2020)/secret.mkv on SERVER-NAME-9 \
                         token=abc123 http://192.168.1.50:32400/library";
@@ -1689,11 +1689,11 @@ mod tests {
             "x-secret-audio-tag",
         );
         let ctx = error_context(&ps);
-        let body = plx_telemetry::telemetry::playback::event_body(
+        let body = ott_telemetry::telemetry::playback::event_body(
             &"a".repeat(32),
             "0123456789abcdef",
             Some(&"e".repeat(32)),
-            plx_telemetry::telemetry::classes::FailureClass::DecisionRefused,
+            ott_telemetry::telemetry::classes::FailureClass::DecisionRefused,
             ctx,
             &[],
         );
@@ -1717,7 +1717,7 @@ mod tests {
     /// server codes and no attempted transcode, and a playback with a route is not a refusal.
     #[test]
     fn only_a_server_refusal_carries_the_refusal_block() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for verdict in [
             crate::route::PlayVerdict::DirectPlayDisabled,
             crate::route::PlayVerdict::Forced(crate::route::ForcedFailure::Video),
@@ -1776,7 +1776,7 @@ mod tests {
     /// it was derived from the absence of an encoder session, and a refusal has none.
     #[test]
     fn a_refused_plan_reports_mode_unknown_and_a_real_route_keeps_its_mode() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut refused = crate::route::PlaybackSession::default();
         crate::route::refuse_by_server_for_test(&mut refused, "", Default::default(), true, false, "", "");
         assert_eq!(mode(&refused), "unknown");
@@ -1794,7 +1794,7 @@ mod tests {
     /// spoke an error reports 0.
     #[test]
     fn a_type_18_callback_number_reaches_the_error_context() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = crate::route::PlaybackSession::default();
         super::super::SHARED.reset_session();
         assert_eq!(error_context(&ps).pipeline_error, 0, "no callback, nothing to report");
@@ -1812,7 +1812,7 @@ mod tests {
     /// recorded without raising it, and the next session starts with none.
     #[test]
     fn the_first_demux_exit_reaches_the_error_context_and_resets_per_session() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = crate::route::PlaybackSession::default();
         let shared = &super::super::SHARED;
         shared.reset_session();
@@ -1845,8 +1845,8 @@ mod tests {
     /// then).
     #[test]
     fn a_failed_quality_switch_to_original_names_the_attempted_route_and_the_unstarted_attempt() {
-        use plx_telemetry::telemetry::consent::{self, Consent};
-        let _g = plx_base::testlock::serial();
+        use ott_telemetry::telemetry::consent::{self, Consent};
+        let _g = ott_base::testlock::serial();
         let previous = consent::current();
         let mut enabled = Consent::default();
         enabled.errors = true;
@@ -1856,7 +1856,7 @@ mod tests {
         // The route the session had: HLS.
         let mut ps = crate::route::PlaybackSession::default();
         crate::route::install_transcode_for_test(&mut ps, false, true);
-        let generation = requested(&ps, plx_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
+        let generation = requested(&ps, ott_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
         let set = |state: S| {
             crate::player::SHARED.pb_state.store(state as u8, Relaxed);
             tick(&ps);
@@ -1911,7 +1911,7 @@ mod tests {
     /// The handled event a failure in `ps` would queue, as the telemetry serializer builds it.
     fn event_for(ps: &crate::route::PlaybackSession) -> serde_json::Value {
         let kind = crate::player::error_now(ps).kind.class();
-        serde_json::from_slice(&plx_telemetry::telemetry::playback::event_body(
+        serde_json::from_slice(&ott_telemetry::telemetry::playback::event_body(
             &"a".repeat(32),
             "0123456789abcdef",
             Some(&"e".repeat(32)),
@@ -1936,7 +1936,7 @@ mod tests {
     /// `playback.kind` tag is the typed verdict's `preview_not_direct`, not `unspecified`.
     #[test]
     fn a_preview_refused_for_not_being_a_direct_play_reports_kind_preview_not_direct() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             crate::player::preview::reset_for_test();
             clear_error_trace();
@@ -1957,7 +1957,7 @@ mod tests {
     /// (direct play) and groups apart.
     #[test]
     fn a_failed_preview_with_no_requested_step_reports_origin_preview_a_known_route_and_its_own_group() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             crate::player::preview::reset_for_test();
             clear_error_trace();
@@ -1966,7 +1966,7 @@ mod tests {
             ledger().begin(7, AttemptOrigin::QualityChange);
             ledger().reopen(7, AttemptOrigin::UserRetry);
             let ps = refused_preview();
-            let calls = plx_telemetry::telemetry::playback::report_calls_for_test();
+            let calls = ott_telemetry::telemetry::playback::report_calls_for_test();
             preview_requested();
             observe(&ps, S::Error);
 
@@ -1977,7 +1977,7 @@ mod tests {
             );
             assert!(matches!(steps.last().map(|s| s.event), Some(TraceEvent::Failed { .. })));
             assert_eq!(
-                plx_telemetry::telemetry::playback::report_calls_for_test() - calls,
+                ott_telemetry::telemetry::playback::report_calls_for_test() - calls,
                 1,
                 "the failure is reported once",
             );
@@ -2007,7 +2007,7 @@ mod tests {
     /// record of a picture.
     #[test]
     fn a_trailer_that_played_then_failed_does_not_claim_it_never_started() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             let ps = refused_preview();
             // A film played earlier in the session: its latch is up, the preview's picture is not.
@@ -2036,12 +2036,12 @@ mod tests {
     /// fingerprint is `["playback-error", code]`.
     #[test]
     fn a_film_failure_keeps_its_origin_and_the_playback_fingerprint() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             crate::player::preview::reset_for_test();
             let mut ps = crate::route::PlaybackSession::default();
             crate::route::refuse_for_test(&mut ps, crate::route::PlayVerdict::DirectPlayDisabled);
-            requested(&ps, plx_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
+            requested(&ps, ott_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
             observe(&ps, S::Resolving);
             observe(&ps, S::Error);
             assert_eq!(error_context(&ps).attempt_origin, AttemptOrigin::Fresh);
@@ -2058,24 +2058,24 @@ mod tests {
     /// preview request between them, are two reports.
     #[test]
     fn two_failed_previews_in_one_session_both_report() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             crate::player::preview::reset_for_test();
             clear_error_trace();
             let ps = refused_preview();
             let idle = crate::route::PlaybackSession::default();
-            let calls = plx_telemetry::telemetry::playback::report_calls_for_test();
+            let calls = ott_telemetry::telemetry::playback::report_calls_for_test();
 
             preview_requested();
             observe(&ps, S::Error);
-            assert_eq!(plx_telemetry::telemetry::playback::report_calls_for_test() - calls, 1);
+            assert_eq!(ott_telemetry::telemetry::playback::report_calls_for_test() - calls, 1);
 
             // The viewer browses on; the next trailer's resolve is in flight, then it fails too.
             observe(&idle, S::Resolving);
             preview_requested();
             observe(&ps, S::Error);
             assert_eq!(
-                plx_telemetry::telemetry::playback::report_calls_for_test() - calls,
+                ott_telemetry::telemetry::playback::report_calls_for_test() - calls,
                 2,
                 "the second trailer's failure is a report of its own",
             );
@@ -2088,18 +2088,18 @@ mod tests {
     /// film that had already ended read as failed in the funnel.
     #[test]
     fn a_failed_preview_leaves_the_films_latches_and_usage_events_alone() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             crate::player::preview::reset_for_test();
             let film = crate::route::PlaybackSession::default();
-            requested(&film, plx_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
+            requested(&film, ott_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
             // The film played and ended; its latches stay up until the next film request.
             SAW_START.store(true, Relaxed);
             let attempt = ATTEMPT.load(Relaxed);
             let ps = refused_preview();
-            let calls = plx_telemetry::telemetry::playback::report_calls_for_test();
+            let calls = ott_telemetry::telemetry::playback::report_calls_for_test();
 
-            let (_, events) = plx_telemetry::diag::test_events::capture(|| {
+            let (_, events) = ott_telemetry::diag::test_events::capture(|| {
                 preview_requested();
                 observe(&ps, S::Error);
             });
@@ -2108,7 +2108,7 @@ mod tests {
             assert!(SAW_START.load(Relaxed), "the film's start latch is untouched");
             assert_eq!(ATTEMPT.load(Relaxed), attempt);
             assert_eq!(
-                plx_telemetry::telemetry::playback::report_calls_for_test() - calls,
+                ott_telemetry::telemetry::playback::report_calls_for_test() - calls,
                 1,
                 "the handled error still reports",
             );
@@ -2116,7 +2116,7 @@ mod tests {
             // …and the film's own failure afterwards is still its own.
             SAW_START.store(false, Relaxed);
             observe(&film, S::Resolving);
-            let (_, events) = plx_telemetry::diag::test_events::capture(|| observe(&film, S::Error));
+            let (_, events) = ott_telemetry::diag::test_events::capture(|| observe(&film, S::Error));
             assert!(matches!(events.as_slice(), [DiagEvent::PlaybackFailed { playback_id, .. }] if *playback_id == attempt));
             assert!(SAW_FAIL.load(Relaxed));
         });
@@ -2127,7 +2127,7 @@ mod tests {
     /// by inference only). An asynchronous `type=18 num=601` before any picture is `async`.
     #[test]
     fn a_failed_play_reports_codecs_the_pipeline_error_class_and_an_async_refusal() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             let mut ps = crate::route::PlaybackSession::default();
             assert!(crate::route::set_stream_declaration_for_test(
@@ -2137,14 +2137,14 @@ mod tests {
                 24.0,
                 Default::default(),
                 false,
-                plx_platform::devcaps::dv::DvCapability::Supported,
+                ott_platform::devcaps::dv::DvCapability::Supported,
             ));
-            requested(&ps, plx_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
+            requested(&ps, ott_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
             super::super::SHARED.reset_session();
             let epoch = super::super::SHARED.begin_native_session().expect("session");
             super::super::sf_on_event(epoch, 18, 601, c"Resource Allocation Error".as_ptr());
             observe(&ps, S::Resolving);
-            let (_, events) = plx_telemetry::diag::test_events::capture(|| observe(&ps, S::Error));
+            let (_, events) = ott_telemetry::diag::test_events::capture(|| observe(&ps, S::Error));
             super::super::SHARED.retire_native_session(epoch);
             super::super::SHARED.reset_session();
             match events.as_slice() {
@@ -2162,7 +2162,7 @@ mod tests {
     /// A Load call that itself returned 0 is `sync` and records no pipeline number.
     #[test]
     fn a_synchronous_load_refusal_reports_refusal_sync_and_no_pipeline_error() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             let mut ps = crate::route::PlaybackSession::default();
             assert!(crate::route::set_stream_declaration_for_test(
@@ -2172,14 +2172,14 @@ mod tests {
                 24.0,
                 Default::default(),
                 false,
-                plx_platform::devcaps::dv::DvCapability::Supported,
+                ott_platform::devcaps::dv::DvCapability::Supported,
             ));
-            requested(&ps, plx_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
+            requested(&ps, ott_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
             super::super::SHARED.reset_session();
             let epoch = super::super::SHARED.begin_native_session().expect("session");
             assert!(super::super::SHARED.publish_native_load_failure(epoch));
             observe(&ps, S::Resolving);
-            let (_, events) = plx_telemetry::diag::test_events::capture(|| observe(&ps, S::Error));
+            let (_, events) = ott_telemetry::diag::test_events::capture(|| observe(&ps, S::Error));
             super::super::SHARED.retire_native_session(epoch);
             super::super::SHARED.reset_session();
             assert_eq!(super::super::SHARED.refusal_path(), super::super::shared::RefusalPath::None, "reset_session clears it");
@@ -2197,14 +2197,14 @@ mod tests {
     /// A trailer that reaches Playing is not the film's `started` either.
     #[test]
     fn a_playing_preview_neither_starts_nor_latches_the_films_attempt() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             crate::player::preview::reset_for_test();
             let film = crate::route::PlaybackSession::default();
-            requested(&film, plx_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
+            requested(&film, ott_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
             let mut ps = crate::route::PlaybackSession::default();
             crate::route::resolve_as_preview_for_test(&mut ps);
-            let (_, events) = plx_telemetry::diag::test_events::capture(|| {
+            let (_, events) = ott_telemetry::diag::test_events::capture(|| {
                 observe(&ps, S::Connecting);
                 observe(&ps, S::Playing);
             });
@@ -2217,24 +2217,24 @@ mod tests {
     /// the trace is still sealed so withdrawal's eraser has nothing to miss.
     #[test]
     fn with_preview_reporting_off_a_failed_preview_queues_nothing_but_seals_its_trace() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             crate::player::preview::reset_for_test();
             clear_error_trace();
             let film = crate::route::PlaybackSession::default();
-            requested(&film, plx_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
+            requested(&film, ott_plex::plex::ServerId::UNSET, AttemptOrigin::Fresh);
             clear_error_trace();
             let ps = refused_preview();
-            let calls = plx_telemetry::telemetry::playback::report_calls_for_test();
+            let calls = ott_telemetry::telemetry::playback::report_calls_for_test();
 
-            let (_, events) = plx_telemetry::diag::test_events::capture(|| {
+            let (_, events) = ott_telemetry::diag::test_events::capture(|| {
                 preview_requested();
                 crate::player::SHARED.pb_state.store(S::Error as u8, Relaxed);
                 tick_with(&ps, false);
             });
             assert!(events.is_empty(), "no usage event: {events:?}");
             assert_eq!(
-                plx_telemetry::telemetry::playback::report_calls_for_test(),
+                ott_telemetry::telemetry::playback::report_calls_for_test(),
                 calls,
                 "no error report",
             );
@@ -2248,7 +2248,7 @@ mod tests {
 
     /// Run `body` with error reporting consented, then put every latch back.
     fn consented<T>(body: impl FnOnce() -> T) -> T {
-        use plx_telemetry::telemetry::consent::{self, Consent};
+        use ott_telemetry::telemetry::consent::{self, Consent};
         let previous = consent::current();
         let mut enabled = Consent::default();
         enabled.errors = true;
@@ -2271,7 +2271,7 @@ mod tests {
         Lane, Lanes, LoadRefusal, OpenFacts, OpenRecovery, Recovered, RecoveryEffect, RecoveryEvent, Rung,
         StreamAudio,
     };
-    use plx_platform::devcaps::{Caps, Facet};
+    use ott_platform::devcaps::{Caps, Facet};
 
     /// A set whose table lists DTS at six channels, so refusing it narrows the attempt.
     fn dts_set() -> std::sync::Arc<Caps> {
@@ -2314,9 +2314,9 @@ mod tests {
     /// **Consent on: exactly one event per rescued play, with the closed fields and nothing else.**
     #[test]
     fn a_rescued_play_sends_one_event_with_the_closed_fields_when_consented() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
-            let _ = plx_telemetry::telemetry::playback::take_recovered_for_test();
+            let _ = ott_telemetry::telemetry::playback::take_recovered_for_test();
             let mut m = OpenRecovery::new(dts_set());
             drive_machine(
                 &mut m,
@@ -2330,7 +2330,7 @@ mod tests {
                     RecoveryEvent::FirstPicture,
                 ],
             );
-            let sent = plx_telemetry::telemetry::playback::take_recovered_for_test();
+            let sent = ott_telemetry::telemetry::playback::take_recovered_for_test();
             assert_eq!(sent.len(), 1, "one event for the play: {sent:?}");
             let v = &sent[0];
             assert_eq!(v["fingerprint"], serde_json::json!(["refusal_recovered", "facet", "dts"]));
@@ -2352,10 +2352,10 @@ mod tests {
     /// **Consent off: nothing is sent**, and nothing is built.
     #[test]
     fn a_rescued_play_sends_nothing_without_the_error_report_consent() {
-        use plx_telemetry::telemetry::consent::{self, Consent};
-        let _g = plx_base::testlock::serial();
+        use ott_telemetry::telemetry::consent::{self, Consent};
+        let _g = ott_base::testlock::serial();
         let previous = consent::current();
-        let _ = plx_telemetry::telemetry::playback::take_recovered_for_test();
+        let _ = ott_telemetry::telemetry::playback::take_recovered_for_test();
         for consent_state in [Consent::default(), {
             let mut c = Consent::default();
             c.usage = true;
@@ -2365,7 +2365,7 @@ mod tests {
             consent::install(consent_state);
             let mut m = OpenRecovery::new(dts_set());
             drive_machine(&mut m, [dts_refusal(), landed(), RecoveryEvent::LoadStarted, RecoveryEvent::FirstPicture]);
-            assert!(plx_telemetry::telemetry::playback::take_recovered_for_test().is_empty());
+            assert!(ott_telemetry::telemetry::playback::take_recovered_for_test().is_empty());
         }
         consent::install(previous.unwrap_or_default());
     }
@@ -2374,15 +2374,15 @@ mod tests {
     /// ladder ended on the read-out.
     #[test]
     fn a_play_with_no_refusal_or_no_rescue_sends_nothing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
-            let _ = plx_telemetry::telemetry::playback::take_recovered_for_test();
+            let _ = ott_telemetry::telemetry::playback::take_recovered_for_test();
             let mut m = OpenRecovery::new(dts_set());
             drive_machine(&mut m, [RecoveryEvent::FirstPicture, RecoveryEvent::FirstPicture]);
             let mut m = OpenRecovery::new(dts_set());
             // Refused, converted, refused again: the read-out, and no picture follows.
             drive_machine(&mut m, [dts_refusal(), landed(), RecoveryEvent::LoadStarted, dts_refusal()]);
-            assert!(plx_telemetry::telemetry::playback::take_recovered_for_test().is_empty());
+            assert!(ott_telemetry::telemetry::playback::take_recovered_for_test().is_empty());
         });
     }
 
@@ -2448,10 +2448,10 @@ mod tests {
     /// the count has to outlive both. A fresh Play afterwards starts again at the first.
     #[test]
     fn a_retry_press_reports_user_retry_as_the_second_open_and_a_fresh_play_starts_over() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             let ps = crate::route::PlaybackSession::default();
-            let sid = plx_plex::plex::ServerId::UNSET;
+            let sid = ott_plex::plex::ServerId::UNSET;
             requested(&ps, sid, AttemptOrigin::Fresh);
             observe(&ps, S::Connecting);
             observe(&ps, S::Error);
@@ -2484,10 +2484,10 @@ mod tests {
     /// The ordinal is bounded: a session that keeps failing reads `9+`, never a bigger number.
     #[test]
     fn the_attempt_ordinal_saturates_at_nine_plus() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             let ps = crate::route::PlaybackSession::default();
-            let sid = plx_plex::plex::ServerId::UNSET;
+            let sid = ott_plex::plex::ServerId::UNSET;
             requested(&ps, sid, AttemptOrigin::Fresh);
             let mut seen = vec![error_context(&ps).attempt_ordinal.code()];
             for _ in 0..12 {
@@ -2508,11 +2508,11 @@ mod tests {
     /// When the recovery cannot even start, the first open's failure stands, as itself.
     #[test]
     fn a_recovery_that_also_fails_emits_one_report_and_names_the_recovery() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             let ps = crate::route::PlaybackSession::default();
-            let sid = plx_plex::plex::ServerId::UNSET;
-            let before = plx_telemetry::telemetry::playback::report_calls_for_test();
+            let sid = ott_plex::plex::ServerId::UNSET;
+            let before = ott_telemetry::telemetry::playback::report_calls_for_test();
             let generation = requested(&ps, sid, AttemptOrigin::Fresh);
             observe(&ps, S::Connecting);
             // The first open failed; the recovery flight flies (Resolving), lands, and reopens.
@@ -2531,7 +2531,7 @@ mod tests {
             let ctx = error_context(&ps);
             assert_eq!((ctx.attempt_origin.code(), ctx.attempt_ordinal.code()), ("recovery", "2"));
             assert_eq!(
-                plx_telemetry::telemetry::playback::report_calls_for_test() - before,
+                ott_telemetry::telemetry::playback::report_calls_for_test() - before,
                 1,
                 "one report for the one failure the viewer saw",
             );
@@ -2550,10 +2550,10 @@ mod tests {
     /// the count of the playback now in force.
     #[test]
     fn a_stale_generation_note_does_not_touch_the_attempt() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         consented(|| {
             let ps = crate::route::PlaybackSession::default();
-            let sid = plx_plex::plex::ServerId::UNSET;
+            let sid = ott_plex::plex::ServerId::UNSET;
             let old = requested(&ps, sid, AttemptOrigin::Fresh);
             let current = requested(&ps, sid, AttemptOrigin::Fresh);
             assert_ne!(old, current);
@@ -2616,7 +2616,7 @@ mod tests {
     /// in the field) is reported as 0 rather than as itself.
     #[test]
     fn the_exact_http_status_rides_beside_the_class_and_only_when_it_is_one() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = crate::route::PlaybackSession::default();
         let status = &crate::player::SHARED.dg_http_status;
         for (raw, want) in [
@@ -2645,7 +2645,7 @@ mod tests {
     /// The other half: a failure on a playback that DID install a route keeps the real tags.
     #[test]
     fn an_installed_route_keeps_its_real_delivery_and_requested_quality() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let direct = crate::route::PlaybackSession::default();
         let ctx = error_context(&direct);
         assert_eq!((ctx.delivery.code(), ctx.requested), ("original_direct", QualityClass::Original));
@@ -2762,7 +2762,7 @@ mod tests {
         let snapshot = trace.finish(
             (ERROR_TRACE_MAX as i64 + 9) * 1_000,
             TraceEvent::Failed {
-                kind: plx_telemetry::telemetry::classes::FailureClass::OriginalRollback,
+                kind: ott_telemetry::telemetry::classes::FailureClass::OriginalRollback,
             },
         );
         assert_eq!(trace.steps.len(), ERROR_TRACE_MAX);
@@ -2773,7 +2773,7 @@ mod tests {
         assert!(matches!(
             snapshot.last().map(|s| s.event),
             Some(TraceEvent::Failed {
-                kind: plx_telemetry::telemetry::classes::FailureClass::OriginalRollback,
+                kind: ott_telemetry::telemetry::classes::FailureClass::OriginalRollback,
             })
         ));
         assert!(
@@ -2796,8 +2796,8 @@ mod tests {
     /// [`install_trace_eraser`] is what `app::enter_application` runs at boot.
     #[test]
     fn a_failed_preview_trace_is_erased_through_telemetrys_hook() {
-        use plx_telemetry::telemetry::consent::{self, Consent};
-        let _g = plx_base::testlock::serial();
+        use ott_telemetry::telemetry::consent::{self, Consent};
+        let _g = ott_base::testlock::serial();
         let previous = consent::current();
         let mut enabled = Consent::default();
         enabled.errors = true;
@@ -2806,10 +2806,10 @@ mod tests {
         clear_error_trace();
 
         let sealed = finish_trace(TraceEvent::Failed {
-            kind: plx_telemetry::telemetry::classes::FailureClass::OriginalRollback,
+            kind: ott_telemetry::telemetry::classes::FailureClass::OriginalRollback,
         });
         install_trace_eraser();
-        plx_telemetry::telemetry::playback::clear_error_trace();
+        ott_telemetry::telemetry::playback::clear_error_trace();
         let left = super::super::SHARED
             .playback_trace
             .lock()

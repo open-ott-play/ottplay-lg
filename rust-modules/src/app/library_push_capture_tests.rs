@@ -9,7 +9,7 @@ struct Row { top: &'static str, captured: bool, image: Option<f32>, content: Opt
 
 fn library_content(d: &Dispatcher<AppHost>) -> Option<(f32, f32, bool, i64, usize)> {
     let entry = d.nav.top_page()?;
-    let page = entry.inst.as_ref()?.screen.as_any()?.downcast_ref::<plx_screens::library::LibraryScreen>()?;
+    let page = entry.inst.as_ref()?.screen.as_any()?.downcast_ref::<ott_screens::library::LibraryScreen>()?;
     Some(page.probe_content())
 }
 
@@ -19,27 +19,27 @@ enum Case { First, Revisit, OtherKind }
 fn push_trace(case: Case) -> Vec<Row> {
     let revisit = case == Case::Revisit;
     struct Cleanup;
-    impl Drop for Cleanup { fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); } }
+    impl Drop for Cleanup { fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); } }
     let _cleanup = Cleanup;
     let _held = ImageHeld;
-    let session = plx_plex::plex::session::TempSession::new("library-push-capture");
+    let session = ott_plex::plex::session::TempSession::new("library-push-capture");
     session.watching("u-library-push-capture");
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("push-own", "127.0.0.1", 9, "synthetic", "fixture");
-    let shared = plx_plex::plex::register_for_test("push-shared", "127.0.0.1", 10, "synthetic", "fixture");
-    plx_plex::plex::set_current(sid);
-    let mut d = Dispatcher::<AppHost>::with_transition(Box::new(plx_ui::containers::transition::PageDip::new()));
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("push-own", "127.0.0.1", 9, "synthetic", "fixture");
+    let shared = ott_plex::plex::register_for_test("push-shared", "127.0.0.1", 10, "synthetic", "fixture");
+    ott_plex::plex::set_current(sid);
+    let mut d = Dispatcher::<AppHost>::with_transition(Box::new(ott_ui::containers::transition::PageDip::new()));
     let mut rig = Bridge::for_test(|| 0);
     // WARM: the section table, the listing and its shelves are all in the store before the press.
     rig.stores.browse.borrow_mut().seed_registered_table_for_test([sid, shared]);
     rig.refresh_browse_directory();
-    rig.browse_run(plx_data::stores::browse::BrowseCmd::SetCur(0));
+    rig.browse_run(ott_data::stores::browse::BrowseCmd::SetCur(0));
     rig.stores.browse.borrow_mut().seed_items_for_test(120);
     rig.stores.browse.borrow_mut().seed_shelves_for_test(0, &[], 4);
     if case == Case::OtherKind {
         // TV Shows is warm too (60 items) and is where the store points: the reader's last
         // library. They visit it, go Home, and press Movies.
-        rig.browse_run(plx_data::stores::browse::BrowseCmd::SetCur(1));
+        rig.browse_run(ott_data::stores::browse::BrowseCmd::SetCur(1));
         rig.stores.browse.borrow_mut().seed_items_for_test(60);
         rig.stores.browse.borrow_mut().seed_shelves_for_test(1, &[], 4);
     }
@@ -50,9 +50,9 @@ fn push_trace(case: Case) -> Vec<Row> {
     let mut ms = 0u32;
     let mut step = |d: &mut Dispatcher<AppHost>, rig: &mut Bridge, rows: Option<&mut Vec<Row>>| {
         ms += 16;
-        plx_machine::idle::frame_begin(0.016);
+        ott_machine::idle::frame_begin(0.016);
         super::frame(d, rig, Tick { ms, dt_us: 16_000 }, vec![]);
-        use plx_ui::containers::transition::PagePaint;
+        use ott_ui::containers::transition::PagePaint;
         let Some(paint) = dip.plan(d, ms) else { return };
         let transition = &d.nav.tabs.stack.transition;
         if let Some(rows) = rows {
@@ -90,7 +90,7 @@ fn push_trace(case: Case) -> Vec<Row> {
 /// fading in for the whole dip, then the finished grid in one frame.
 #[test]
 fn a_warm_library_push_captures_the_pressed_library_with_its_tiles() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut bad = Vec::new();
     for case in [Case::First, Case::Revisit, Case::OtherKind] {
         let rows = push_trace(case);
@@ -109,20 +109,20 @@ fn a_warm_library_push_captures_the_pressed_library_with_its_tiles() {
 /// The bridge side of a push: a warm store with Movies (section 0) and TV Shows (section 1),
 /// pointing at `current`. Returns the key of the section the store points at after
 /// `aim_library(kind)`.
-fn aimed(current: usize, kind: plx_data::browse::SecKind) -> i64 {
+fn aimed(current: usize, kind: ott_data::browse::SecKind) -> i64 {
     struct Cleanup;
-    impl Drop for Cleanup { fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); } }
+    impl Drop for Cleanup { fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); } }
     let _cleanup = Cleanup;
-    let session = plx_plex::plex::session::TempSession::new("library-push-aim");
+    let session = ott_plex::plex::session::TempSession::new("library-push-aim");
     session.watching("u-library-push-aim");
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("aim-own", "127.0.0.1", 9, "synthetic", "fixture");
-    let shared = plx_plex::plex::register_for_test("aim-shared", "127.0.0.1", 10, "synthetic", "fixture");
-    plx_plex::plex::set_current(sid);
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("aim-own", "127.0.0.1", 9, "synthetic", "fixture");
+    let shared = ott_plex::plex::register_for_test("aim-shared", "127.0.0.1", 10, "synthetic", "fixture");
+    ott_plex::plex::set_current(sid);
     let mut rig = Bridge::for_test(|| 0);
     rig.stores.browse.borrow_mut().seed_registered_table_for_test([sid, shared]);
     rig.refresh_browse_directory();
-    rig.browse_run(plx_data::stores::browse::BrowseCmd::SetCur(current));
+    rig.browse_run(ott_data::stores::browse::BrowseCmd::SetCur(current));
     rig.refresh_browse_directory();
     rig.aim_library(kind);
     rig.refresh_browse_directory();
@@ -134,8 +134,8 @@ fn aimed(current: usize, kind: plx_data::browse::SecKind) -> i64 {
 /// leaves it alone when it already points at one of that kind (the reader's last pick stays).
 #[test]
 fn aiming_a_library_moves_the_store_only_across_kinds() {
-    let _guard = plx_base::testlock::serial();
-    use plx_data::browse::SecKind::{Movie, Show};
+    let _guard = ott_base::testlock::serial();
+    use ott_data::browse::SecKind::{Movie, Show};
     let movies = aimed(0, Movie);
     let shows = aimed(1, Show);
     assert_ne!(movies, shows, "premise: the two sections are distinct");

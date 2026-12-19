@@ -96,7 +96,7 @@ fn outer(app: &mut App, id: u64, params: Value) -> Value {
 
 #[test]
 fn strict_policy_returns_typed_settings_refusal_at_both_dispatchers() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     let params = set_params(&get(&mut app, 1), NEW_LINK);
     app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), pin());
@@ -113,7 +113,7 @@ fn strict_policy_returns_typed_settings_refusal_at_both_dispatchers() {
 
 #[test]
 fn pending_kiosk_returns_typed_settings_refusal_without_a_second_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     let params = set_params(&get(&mut app, 1), NEW_LINK);
     app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), pin());
@@ -133,7 +133,7 @@ fn pending_kiosk_returns_typed_settings_refusal_without_a_second_write() {
 
 #[test]
 fn expired_settings_request_is_typed_and_does_not_admit_a_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     let params = set_params(&get(&mut app, 1), NEW_LINK);
     let mut inv = invocation(&mut app, 2, "player_settings", params.clone());
@@ -154,7 +154,7 @@ fn stage(app: &mut App, value: &str) -> (Value, Invocation, Saved, Job) {
     let runtime = app.ott.as_ref().unwrap();
     let mut candidate = runtime.attachment_candidate(&runtime.saved.profiles.profiles[0], value, None).unwrap();
     // Model only the existing command's revision stamp, never a successful disk write.
-    let stamp: String = plx_base::sha256::sha256(json!(inv.id).to_string().as_bytes())
+    let stamp: String = ott_base::sha256::sha256(json!(inv.id).to_string().as_bytes())
         .iter().map(|b| format!("{b:02x}")).collect();
     candidate.settings.insert("settingRevision:m3uMediaUrl".into(), json!(stamp));
     assert!(dispatch(app, &inv).is_none());
@@ -199,19 +199,19 @@ fn successful_change(value: &str, configured: bool) {
 
 #[test]
 fn attachment_set_ack_keeps_request_context_and_fresh_get_advances_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     successful_change(NEW_LINK, true);
 }
 
 #[test]
 fn attachment_clear_ack_records_durable_empty_value_and_keeps_request_context() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     successful_change("", false);
 }
 
 #[test]
 fn refused_settings_writer_delivers_typed_failure_without_saved_success() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     let saved = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let (_, inv, _, job) = stage(&mut app, NEW_LINK);
@@ -223,7 +223,7 @@ fn refused_settings_writer_delivers_typed_failure_without_saved_success() {
 
 #[test]
 fn uncertain_settings_writer_delivers_typed_failure_and_retains_reconciliation_gate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     let (_, inv, _, _refused) = stage(&mut app, NEW_LINK);
     let result = deliver(&mut app, &inv, Job::Uncertain(None, Some(inv.clone())));
@@ -235,7 +235,7 @@ fn uncertain_settings_writer_delivers_typed_failure_and_retains_reconciliation_g
 
 #[test]
 fn malformed_attachment_registry_is_a_typed_refusal_not_a_default_value() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     let runtime = app.ott.as_mut().unwrap();
     runtime.saved.settings.insert(crate::app::ott_m3u_attachment::SETTINGS_KEY.into(), json!({"version":99,"entries":[]}));

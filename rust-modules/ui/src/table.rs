@@ -36,17 +36,17 @@ pub enum Badge {
 /// only a source identity; normal artwork caches and fetch policy resolve it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RowArt {
-    Local(plx_machine::machine::PosterKey),
+    Local(ott_machine::machine::PosterKey),
     Http(String),
     Plex { server: u16, key: String },
 }
 impl Badge {
     pub fn text(&self) -> &str {
         match self {
-            Badge::Ad => plx_platform::i18n::msg::widgets_badge_ad(),
-            Badge::Forced => plx_platform::i18n::msg::widgets_badge_forced(),
-            Badge::Sdh => plx_platform::i18n::msg::widgets_badge_sdh(),
-            Badge::Cc => plx_platform::i18n::msg::widgets_badge_cc(),
+            Badge::Ad => ott_platform::i18n::msg::widgets_badge_ad(),
+            Badge::Forced => ott_platform::i18n::msg::widgets_badge_forced(),
+            Badge::Sdh => ott_platform::i18n::msg::widgets_badge_sdh(),
+            Badge::Cc => ott_platform::i18n::msg::widgets_badge_cc(),
             Badge::Text(s) => s.as_str(),
         }
     }
@@ -265,7 +265,7 @@ impl Row {
     fn readout(&self) -> Option<&str> {
         match (&self.value, self.toggle) {
             (Some(v), _) => Some(v.as_str()),
-            (None, Some(on)) => Some(if on { plx_platform::i18n::msg::widgets_toggle_on() } else { plx_platform::i18n::msg::widgets_toggle_off() }),
+            (None, Some(on)) => Some(if on { ott_platform::i18n::msg::widgets_toggle_on() } else { ott_platform::i18n::msg::widgets_toggle_off() }),
             (None, None) => None,
         }
     }
@@ -601,7 +601,7 @@ fn ticon_slot_w(icon: crate::icons::Icon) -> f32 {
 /// without one. The width the label may not use ([`trailing_reserved`]), where each run stands
 /// ([`trailing_stack`] at `text_right`) and the tests' read-out edge all read these items, so
 /// they cannot disagree.
-fn trailing_items(row: &Row, value_w: Option<f32>, measure: &dyn plx_machine::machine::Measure,
+fn trailing_items(row: &Row, value_w: Option<f32>, measure: &dyn ott_machine::machine::Measure,
     progress_w: Option<f32>) -> [Item; 4] {
     [
         value_w.map_or(Item::absent(), Item::new),
@@ -649,7 +649,7 @@ fn paint_progress(p: Painter, bar: Rect, fraction: f32, ink: [f32; 4]) {
 fn badge_spans<'a>(
     badges: &'a [Badge],
     x: f32,
-    measure: &'a dyn plx_machine::machine::Measure,
+    measure: &'a dyn ott_machine::machine::Measure,
 ) -> impl Iterator<Item = (&'a Badge, Span)> + 'a {
     let mut flow = Flow::new(x, BADGE_GAP);
     badges.iter().filter_map(move |b| {
@@ -658,7 +658,7 @@ fn badge_spans<'a>(
 }
 
 /// The badge run's width: the last chip's trailing edge when it starts at 0 (0 for no badges).
-fn badge_run_w(badges: &[Badge], measure: &dyn plx_machine::machine::Measure) -> f32 {
+fn badge_run_w(badges: &[Badge], measure: &dyn ott_machine::machine::Measure) -> f32 {
     badge_spans(badges, 0.0, measure).last().map_or(0.0, |(_, s)| s.x + s.w)
 }
 
@@ -843,7 +843,7 @@ impl TableView {
 
     /// The owner records its row data separately. These fields determine layout, the selected
     /// face and subsequent motion; no text/texture cache or renderer pointer is traversed.
-    pub fn write_motion(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn write_motion(&self, c: &mut ott_machine::machine::Canon) {
         let Self { sections: _, sel, list_focused, compact, classic, classic_catalogue, classic_choices, classic_menu, classic_clock, classic_page, tall, header_ink, hl_top, hl_bot, scroll, title: _, min_panel_w: _, rev: _, metrics: _, measure_rev: _, layout_stamp: _, catalogue_digits: _,
             #[cfg(any(test, feature = "test-support"))] row_visits: _,
         } = self;
@@ -966,7 +966,7 @@ impl TableView {
         Rect::new(frame.x, frame.y, frame.w, h)
     }
 
-    pub fn fit_layout(&self, measure: &dyn plx_machine::machine::Measure) {
+    pub fn fit_layout(&self, measure: &dyn ott_machine::machine::Measure) {
         let scale = measure.font_scale();
         let label = measure.cap_h(self.label_style().0);
         let value = measure.cap_h(self.value_style().0);
@@ -1216,7 +1216,7 @@ impl TableView {
 
     /// The title band's own run, upper-cased, and the x offset it starts at from the content's
     /// left edge: past the back glyph and the check-column→label [`GAP`].
-    fn title_run(&self, measure: &dyn plx_machine::machine::Measure) -> Option<(String, f32)> {
+    fn title_run(&self, measure: &dyn ott_machine::machine::Measure) -> Option<(String, f32)> {
         if self.is_classic_menu() { return None; }
         let title = self.title.as_ref()?;
         let glyph = measure.width_str(TITLE_BACK_GLYPH, theme::size::CAPTION, false);
@@ -1327,7 +1327,7 @@ impl TableView {
     /// those two layouts and is built from the same pieces (`row_runs`, [`trailing_reserved`],
     /// [`ROW_VALUE_GAP`], [`ACCESSORY_GAP`], the hug margin), so a panel of exactly this width can
     /// never elide a run the layout would have kept. Action menus size their panel with it.
-    pub fn measured_width(&self, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    pub fn measured_width(&self, measure: &dyn ott_machine::machine::Measure) -> f32 {
         self.fit_layout(measure);
         let h = fit::HEADROOM;
         let mut width: f32 = 0.0;
@@ -1377,7 +1377,7 @@ impl TableView {
     /// [`MENU_MAX_W`] is a localization CATCH, not a silent ellipsis: each menu's fit test grades
     /// its shipped languages at the cap, and [`Self::menu_cap_failure`] flags any draft whose
     /// `measured_width` exceeds it.
-    pub fn menu_panel_width(&self, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    pub fn menu_panel_width(&self, measure: &dyn ott_machine::machine::Measure) -> f32 {
         self.measured_width(measure).clamp(self.min_panel_w.min(MENU_MAX_W), MENU_MAX_W)
     }
 
@@ -1386,7 +1386,7 @@ impl TableView {
     /// so a panel never reads as a smaller thing than the control that opened it, and the Library's
     /// Sort & Filter and the Watchlist's size by the same rule. The control's width wins over
     /// content only up to [`MENU_MAX_W`].
-    pub fn menu_panel_width_from(&self, measure: &dyn plx_machine::machine::Measure, pill: Rect) -> f32 {
+    pub fn menu_panel_width_from(&self, measure: &dyn ott_machine::machine::Measure, pill: Rect) -> f32 {
         self.menu_panel_width_to(measure, pill, MENU_MAX_W)
     }
 
@@ -1394,7 +1394,7 @@ impl TableView {
     /// [`MENU_MAX_W`]: a list of USER-NAMED rows (the Library's "+N" libraries) is as wide as its
     /// widest row up to the safe width, so a name is read whole with room to spare and only
     /// marquees beyond it (the board: names are never faded or cut).
-    pub fn menu_panel_width_to(&self, measure: &dyn plx_machine::machine::Measure, pill: Rect, ceiling: f32) -> f32 {
+    pub fn menu_panel_width_to(&self, measure: &dyn ott_machine::machine::Measure, pill: Rect, ceiling: f32) -> f32 {
         self.measured_width(measure)
             .clamp(self.min_panel_w.min(ceiling), ceiling)
             .max(pill.w.min(ceiling))
@@ -1403,7 +1403,7 @@ impl TableView {
     /// Test-side half of the cap: `Err` names the offending width when this table would need a
     /// panel wider than [`MENU_MAX_W`] (`what` = language tag + menu/row context).
     #[cfg(any(test, feature = "test-support"))]
-    pub fn menu_cap_failure(&self, measure: &dyn plx_machine::machine::Measure, what: &str) -> Option<String> {
+    pub fn menu_cap_failure(&self, measure: &dyn ott_machine::machine::Measure, what: &str) -> Option<String> {
         let w = self.measured_width(measure);
         (w > MENU_MAX_W).then(|| format!("{what}: measured_width {w} > MENU_MAX_W {MENU_MAX_W}"))
     }
@@ -1420,7 +1420,7 @@ impl TableView {
     /// running wider than the measure predicts, the primary still claiming its share first) and
     /// report the secondary only if its own inflated width no longer fits.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn fit_report(&self, frame_w: f32, measure: &dyn plx_machine::machine::Measure, headroom: f32) -> Vec<FitIssue> {
+    pub fn fit_report(&self, frame_w: f32, measure: &dyn ott_machine::machine::Measure, headroom: f32) -> Vec<FitIssue> {
         let (size, bold) = self.label_style();
         let mut out = Vec::new();
         self.fit_notes(frame_w, measure);
@@ -1487,7 +1487,7 @@ impl TableView {
     /// fix; a caller that wants it too reads `fit_report` directly.
     #[cfg(any(test, feature = "test-support"))]
     pub fn app_fit_failures(&self, frame_w: f32, tag: &str) -> Vec<String> {
-        use plx_base::fontcov::advances::ShippedMeasure;
+        use ott_base::fontcov::advances::ShippedMeasure;
         use crate::fit::HEADROOM;
         self.fit_report(frame_w, &ShippedMeasure, HEADROOM)
             .iter()
@@ -1501,7 +1501,7 @@ impl TableView {
     /// panel that hugs its content must not elide any of it.
     #[cfg(any(test, feature = "test-support"))]
     pub fn app_fit_failures_hugged(&self, tag: &str) -> Vec<String> {
-        let w = self.menu_panel_width(&plx_base::fontcov::advances::ShippedMeasure);
+        let w = self.menu_panel_width(&ott_base::fontcov::advances::ShippedMeasure);
         self.app_fit_failures(w, &format!("{tag} @hugged {w}"))
     }
 
@@ -1509,11 +1509,11 @@ impl TableView {
     /// the panel's left, the same [`trailing_stack`] edge the draw uses.
     #[cfg(any(test, feature = "test-support"))]
     fn value_right_edge(&self, row: &Row, frame_w: f32) -> f32 {
-        let items = trailing_items(row, None, &plx_base::fontcov::advances::ShippedMeasure, self.progress_width(row, frame_w));
+        let items = trailing_items(row, None, &ott_base::fontcov::advances::ShippedMeasure, self.progress_width(row, frame_w));
         frame_w - SIDE - CONTENT_PAD - trailing_reserved(&items)
     }
 
-    fn widest_note_word<'a>(text: &'a str, measure: &dyn plx_machine::machine::Measure) -> (f32, &'a str) {
+    fn widest_note_word<'a>(text: &'a str, measure: &dyn ott_machine::machine::Measure) -> (f32, &'a str) {
         text.split(|c: char| c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{202f}'))
             .filter(|word| !word.is_empty())
             .map(|word| (measure.width_str(word, theme::size::CAPTION, false), word))
@@ -1530,7 +1530,7 @@ impl TableView {
     /// count [`Row::height_in`] reads back. `Row::height_in` has no measure, so this is the one
     /// place a note's height is decided; [`Self::draw`] runs it before it walks, and an owner that
     /// sizes its panel from [`Self::measured_height`] (the track menu) runs it first. Idempotent.
-    pub fn fit_notes(&self, frame_w: f32, measure: &dyn plx_machine::machine::Measure) {
+    pub fn fit_notes(&self, frame_w: f32, measure: &dyn ott_machine::machine::Measure) {
         self.fit_layout(measure);
         if self.uniform_classic_rows().is_some() { return; }
         let w = Self::note_column_w(frame_w);
@@ -1580,7 +1580,7 @@ impl TableView {
         if self.is_classic_list() { 10.0 } else { CONTENT_X }
     }
 
-    fn catalogue_number_width(&self, frame_w: f32, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn catalogue_number_width(&self, frame_w: f32, measure: &dyn ott_machine::machine::Measure) -> f32 {
         let digits = self.catalogue_max_digits();
         if digits == 0 { return 0.0; }
         // The Classic list occupies 720/1280 of the viewport, on either side.
@@ -1596,7 +1596,7 @@ impl TableView {
     fn catalogue_archive_width(row: &Row, frame_w: f32) -> f32 {
         if row.catalogue_archive.is_some() { 9.0*frame_w/720.0 } else { 0.0 }
     }
-    fn row_label_inset(&self, row: &Row, frame_w: f32, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn row_label_inset(&self, row: &Row, frame_w: f32, measure: &dyn ott_machine::machine::Measure) -> f32 {
         if self.is_classic_catalogue() {
             self.catalogue_number_width(frame_w, measure)
                 + measure.width_str("\u{a0}", self.label_style().0, false)
@@ -1612,7 +1612,7 @@ impl TableView {
             .then_some((40.0 * frame_w / 720.0).max(0.0))
     }
 
-    fn intrinsic_row_width(&self, row: &Row, content: f32, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn intrinsic_row_width(&self, row: &Row, content: f32, measure: &dyn ott_machine::machine::Measure) -> f32 {
         if !self.is_classic_catalogue() {
             return 2.0 * self.row_content_padding() + self.row_label_inset(row, 0.0, measure) + content;
         }
@@ -1628,7 +1628,7 @@ impl TableView {
     }
 
     /// The same label budget used by rendering and intrinsic-width checks.
-    pub fn label_width(&self, row: &Row, frame_w: f32, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    pub fn label_width(&self, row: &Row, frame_w: f32, measure: &dyn ott_machine::machine::Measure) -> f32 {
         self.row_columns(row, frame_w, measure).label_w
     }
 
@@ -1639,14 +1639,14 @@ impl TableView {
     /// every pixel left. When they do not, the LABEL is the primary read: it keeps its natural
     /// width up to [`fit::ROW_PRIMARY_SHARE`] of the row's text span and the value gives way first,
     /// elided to what is left (see [`fit::two_runs`]).
-    pub fn row_columns(&self, row: &Row, frame_w: f32, measure: &dyn plx_machine::machine::Measure) -> RowColumns {
+    pub fn row_columns(&self, row: &Row, frame_w: f32, measure: &dyn ott_machine::machine::Measure) -> RowColumns {
         self.row_columns_under(row, frame_w, measure, 1.0)
     }
 
     /// [`Self::row_columns`] with both natural widths divided by `headroom` — `1.0` renders, and
     /// [`Self::fit_report`] passes the device's headroom to model glyphs wider than the measure.
     /// The label is hugged with [`fit::HUG_MARGIN`] before dividing.
-    fn row_columns_under(&self, row: &Row, frame_w: f32, measure: &dyn plx_machine::machine::Measure, headroom: f32) -> RowColumns {
+    fn row_columns_under(&self, row: &Row, frame_w: f32, measure: &dyn ott_machine::machine::Measure, headroom: f32) -> RowColumns {
         let fixed = trailing_reserved(&trailing_items(row, None, measure, self.progress_width(row, frame_w)));
         let span = (frame_w - 2.0 * self.row_content_padding() - self.row_label_inset(row, frame_w, measure) - fixed).max(0.0);
         let (label, value) = self.row_runs(row, measure);
@@ -1664,7 +1664,7 @@ impl TableView {
     /// A row's two runs at their natural widths, exactly as [`Self::row_columns_under`] feeds them
     /// to [`fit::two_runs`] at headroom `1.0` and [`Self::measured_width`] sums them: the label
     /// hugged with [`fit::HUG_MARGIN`] (whole pixels), and the trailing value if it has one.
-    fn row_runs(&self, row: &Row, measure: &dyn plx_machine::machine::Measure) -> (f32, Option<f32>) {
+    fn row_runs(&self, row: &Row, measure: &dyn ott_machine::machine::Measure) -> (f32, Option<f32>) {
         let (size, bold) = self.label_style();
         (
             (measure.width_str(&row.label, size, bold) * fit::HUG_MARGIN).ceil(),
@@ -1675,7 +1675,7 @@ impl TableView {
     /// The width a server-header section guarantees its app-owned accessory text (hugged like a
     /// row label), `0` when the header is not a server one yielding to app text. Shared by
     /// [`Self::header_columns`] and [`Self::measured_width`].
-    fn accessory_floor(section: &Section, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn accessory_floor(section: &Section, measure: &dyn ott_machine::machine::Measure) -> f32 {
         let app_text = if !section.accessory_app_prefix.is_empty() {
             Some(section.accessory_app_prefix.as_str())
         } else if section.accessory_origin == Origin::App {
@@ -1699,7 +1699,7 @@ impl TableView {
     /// [`Section::accessory_app_prefix`]), the roles swap: the accessory is the primary, guaranteed
     /// at least that app text's width (hugged, like a row label), and the server header elides
     /// first. The accessory then elides only its server tail.
-    fn header_columns(section: &Section, frame_w: f32, measure: &dyn plx_machine::machine::Measure, headroom: f32) -> (f32, f32) {
+    fn header_columns(section: &Section, frame_w: f32, measure: &dyn ott_machine::machine::Measure, headroom: f32) -> (f32, f32) {
         let span = (frame_w - 2.0 * CONTENT_X).max(0.0);
         if section.accessory.is_empty() {
             return (span, 0.0);
@@ -2027,7 +2027,7 @@ impl TableView {
 
     /// Draw as a PANEL: a popover or menu whose `frame` is a real edge, so rows are scissored to it
     /// and fade out before the scissor can reach their ink ([`Self::bottom_edge_alpha`]).
-    pub fn draw(&self, p: Painter, frame: Rect, measure: &dyn plx_machine::machine::Measure) {
+    pub fn draw(&self, p: Painter, frame: Rect, measure: &dyn ott_machine::machine::Measure) {
         self.draw_in(p, frame, false, measure)
     }
 
@@ -2036,11 +2036,11 @@ impl TableView {
     /// unfaded (the fade at the safe-area line hid the rows a page scrolls to, with the margin
     /// below it empty). The TOP still dissolves ([`Self::top_edge_alpha`]), and layout, scrolling
     /// and hit rects are the same as [`Self::draw`]'s — only what is DRAWN below `frame` differs.
-    pub fn draw_page(&self, p: Painter, frame: Rect, measure: &dyn plx_machine::machine::Measure) {
+    pub fn draw_page(&self, p: Painter, frame: Rect, measure: &dyn ott_machine::machine::Measure) {
         self.draw_in(p, frame, true, measure)
     }
 
-    fn draw_in(&self, p: Painter, frame: Rect, page: bool, measure: &dyn plx_machine::machine::Measure) {
+    fn draw_in(&self, p: Painter, frame: Rect, page: bool, measure: &dyn ott_machine::machine::Measure) {
         let classic = self.classic.get();
         let white = if classic { crate::palette::color(crate::palette::Role::Text, theme::CLASSIC_TEXT) } else { crate::palette::color(crate::palette::Role::Text, theme::TEXT_PRIMARY) };
         let dimc = if classic { crate::palette::color(crate::palette::Role::Muted, theme::CLASSIC_SECONDARY) } else { crate::palette::color(crate::palette::Role::Muted, theme::TEXT_TERTIARY) };
@@ -2051,7 +2051,7 @@ impl TableView {
         let header_ink = if classic { crate::palette::color(crate::palette::Role::Muted, theme::CLASSIC_SECONDARY) } else { crate::palette::color(crate::palette::Role::Muted, self.header_ink) };
         if self.n_rows() == 0 {
             Label::new(
-                plx_platform::i18n::msg::widgets_tracks_empty_c().as_ptr(),
+                ott_platform::i18n::msg::widgets_tracks_empty_c().as_ptr(),
                 theme::size::BODY,
                 dimc,
             )
@@ -2141,7 +2141,7 @@ impl TableView {
                         let glyph = CString::new(TITLE_BACK_GLYPH).unwrap_or_default();
                         Label::new(glyph.as_ptr(), hsz, header_ink).v(VAlign::CapTop).draw(p, band);
                         let text_band = Rect::new(band.x + x0, band.y, (band.w - x0).max(0.0), band.h);
-                        let text = plx_gfx::text::elide_by(&title, text_band.w, false, |t| measure.width_str(t, hsz, false));
+                        let text = ott_gfx::text::elide_by(&title, text_band.w, false, |t| measure.width_str(t, hsz, false));
                         if let Ok(cs) = CString::new(text) {
                             Label::new(cs.as_ptr(), hsz, header_ink).v(VAlign::CapTop).draw(p, text_band);
                         }
@@ -2178,7 +2178,7 @@ impl TableView {
                         baseline - cap_top,
                     );
                     let (header_w, accessory_w) = Self::header_columns(sec, frame.w, measure, 1.0);
-                    let header_text = plx_gfx::text::elide_by(&sec.header.to_uppercase(), header_w, false, |t| {
+                    let header_text = ott_gfx::text::elide_by(&sec.header.to_uppercase(), header_w, false, |t| {
                         measure.width_str(t, hsz, false)
                     });
                     if let Ok(cs) = CString::new(header_text) {
@@ -2194,7 +2194,7 @@ impl TableView {
                         // (`TableView.prompt.md`). At CAPTION the two were the same size and a
                         // plex.tv handle read as loud as the machine it hangs off.
                         let asz = theme::size::MICRO;
-                        let a = plx_gfx::text::elide_by(&sec.accessory, accessory_w, false, |t| {
+                        let a = ott_gfx::text::elide_by(&sec.accessory, accessory_w, false, |t| {
                             measure.width_str(t, asz, false)
                         });
                         if let Ok(ac) = CString::new(a) {
@@ -2393,7 +2393,7 @@ impl TableView {
                 let (vsz, value_bold) = self.value_style();
                 let value_bold = i32::from(value_bold);
                 let value_w = self.row_columns(row, frame.w, measure).value_w;
-                let v = plx_gfx::text::elide_by(v, value_w, false, |t| {
+                let v = ott_gfx::text::elide_by(v, value_w, false, |t| {
                     measure.width_str(t, vsz, value_bold != 0)
                 });
                 if let Ok(vc) = std::ffi::CString::new(v) {
@@ -2436,7 +2436,7 @@ impl TableView {
             let text_w = self.label_width(row, frame.w, measure);
             let secondary = on_pill(dimc, crate::palette::color(crate::palette::Role::SelectionText, theme::CLASSIC_SECONDARY_ON_SELECTION));
             let split = (self.is_classic_catalogue() && !two_line
-                && !plx_gfx::text::needs_bidi_context(&row.label))
+                && !ott_gfx::text::needs_bidi_context(&row.label))
                 .then(|| row.secondary_label_start()).flatten();
             // Preserve the original whole-run path for any bidi context.
             // The suffix changes tone only: same face, advances, baseline and marquee.
@@ -2473,7 +2473,7 @@ impl TableView {
                     // own frame clip and restores it on drop
                     let _clip = crate::screen::ClipScope::open_in(p, Rect::new(label_x, sy, text_w, h));
                     // the shared placement rule: an Arabic or Hebrew label glides mirrored
-                    let rtl = plx_gfx::text::is_rtl_paragraph(&row.label);
+                    let rtl = ott_gfx::text::is_rtl_paragraph(&row.label);
                     let (run, follower) = crate::marquee::placements(full_w, text_w, off, rtl);
                     paint_label(&row.label, label_x + run, y);
                     paint_label(&row.label, label_x + follower, y);
@@ -2484,7 +2484,7 @@ impl TableView {
                     // from its rest beat rather than mid-glide
                     ROW_MARQUEE.with(|c| c.release());
                 }
-                let lbl = plx_gfx::text::elide_by(&row.label, text_w, false, |t| {
+                let lbl = ott_gfx::text::elide_by(&row.label, text_w, false, |t| {
                     measure.width_str(t, lsz, lbold != 0)
                 });
                 if let Ok(cs) = CString::new(lbl.as_str()) {
@@ -2515,7 +2515,7 @@ impl TableView {
                     p.rect(Rect::new(label_x, detail_y + (top + bottom) * 0.5 - 4.0, 8.0, 8.0),
                         4.0, color, color, 0.0);
                 }
-                let detail = plx_gfx::text::elide_by(&row.detail, (text_w - marker_w).max(0.0), false, |t| {
+                let detail = ott_gfx::text::elide_by(&row.detail, (text_w - marker_w).max(0.0), false, |t| {
                     measure.width_str(t, theme::size::CAPTION, false)
                 });
                 if let Ok(cd) = CString::new(detail) {
@@ -2648,7 +2648,7 @@ mod tests {
     #[test]
     fn table_motion_canonical_state_covers_hidden_spring_velocity_and_layout_flags() {
         fn hash(table: &super::TableView) -> u64 {
-            let mut c = plx_machine::machine::Canon::new();
+            let mut c = ott_machine::machine::Canon::new();
             table.write_motion(&mut c);
             c.finish()
         }
@@ -2727,7 +2727,7 @@ mod tests {
 
     #[test]
     fn large_table_actual_paint_visits_each_row_once_and_culls_offscreen_ink() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         const N: i32 = 10_049;
         let mut section = Section::new("");
         for i in 0..N { section = section.row(Row::new(format!("row {i}"))); }
@@ -2755,7 +2755,7 @@ mod tests {
 
     #[test]
     fn panel_width_reserves_a_notes_longest_unbroken_word_at_large_text() {
-        use plx_machine::machine::{FontScale, Measure, TypographyMeasure};
+        use ott_machine::machine::{FontScale, Measure, TypographyMeasure};
         let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
         measure.set_font_scale(FontScale::from_percent(200).unwrap());
         let mut plain = TableView::new();
@@ -2796,7 +2796,7 @@ mod tests {
 
     #[test]
     fn large_table_bulk_frames_keep_visible_work_bounded_and_match_hit_geometry() {
-        use plx_machine::machine::{FontScale, TypographyMeasure};
+        use ott_machine::machine::{FontScale, TypographyMeasure};
         const N: i32 = 10_049;
         let mut section = Section::new("Catalog");
         for i in 0..N {
@@ -2835,7 +2835,7 @@ mod tests {
 
     #[test]
     fn font_scale_keeps_rows_headers_and_hit_regions_in_one_layout() {
-        use plx_machine::machine::{FontScale, Measure, TypographyMeasure};
+        use ott_machine::machine::{FontScale, Measure, TypographyMeasure};
         for percent in [20, 100, 200] {
             let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(percent).expect("supported UI scale"));
@@ -2870,7 +2870,7 @@ mod tests {
 
     #[test]
     fn font_scale_scroll_keeps_selected_fields_save_and_cancel_visible() {
-        use plx_machine::machine::{FontScale, TypographyMeasure};
+        use ott_machine::machine::{FontScale, TypographyMeasure};
         let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
         measure.set_font_scale(FontScale::from_percent(200).expect("supported UI scale"));
         let mut table = TableView::new();
@@ -2895,7 +2895,7 @@ mod tests {
 
     #[test]
     fn font_scale_invalidates_height_cache_and_can_return_to_default() {
-        use plx_machine::machine::{FontScale, TypographyMeasure};
+        use ott_machine::machine::{FontScale, TypographyMeasure};
         let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
         let mut table = TableView::new();
         table.set_sections(vec![Section::new("Connection").row(Row::new("Save"))], 0, false);
@@ -3022,7 +3022,7 @@ mod tests {
 
     #[test]
     fn the_focus_pill_runs_between_rows_and_goes_quiet_at_rest() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut t = TableView::new();
         t.set_sections(
             vec![Section::new("").row(Row::new("One")).row(Row::new("Two"))],
@@ -3066,7 +3066,7 @@ mod tests {
     /// clip. This overflows a small frame on purpose and settles on the last row.
     #[test]
     fn scrolling_to_the_last_row_reveals_it_fully_above_the_bottom_pad() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut t = TableView::new();
         let mut sec = Section::new("S");
         for i in 0..20 {
@@ -3102,7 +3102,7 @@ mod tests {
     /// both a Settings-sized frame and a popover-sized one, with plain and two-line rows.
     #[test]
     fn no_row_is_drawn_cut_mid_glyph_at_the_bottom_edge() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for (frame_h, detail_every) in [(300.0f32, 2usize), (520.0, 3), (455.0, 0)] {
             let mut t = TableView::new();
             let mut sec = Section::new("S");
@@ -3168,8 +3168,8 @@ mod tests {
     /// beside its label, but never to nothing.
     #[test]
     fn row_columns_still_elides_an_unshortened_long_value() {
-        use plx_base::fontcov::advances::ShippedMeasure as M;
-        use plx_machine::machine::Measure;
+        use ott_base::fontcov::advances::ShippedMeasure as M;
+        use ott_machine::machine::Measure;
         use crate::route_screen::RouteLayout;
         let frame_w = RouteLayout::screen().sectioned_table().w;
         // Too long to fit beside its label.
@@ -3191,7 +3191,7 @@ mod tests {
     /// `fit_report` does not flag a short value that fits, and still flags one that does not.
     #[test]
     fn fit_report_does_not_flag_a_short_value_that_fits() {
-        use plx_base::fontcov::advances::ShippedMeasure as M;
+        use ott_base::fontcov::advances::ShippedMeasure as M;
         use crate::fit::HEADROOM;
         let frame_w = 700.0;
         let mut table = TableView::new();
@@ -3215,8 +3215,8 @@ mod tests {
     /// itself, flush — no empty column is held open. And a hugged panel must show every run whole.
     #[test]
     fn a_sections_values_share_a_right_edge_and_the_hugged_panel_elides_nothing() {
-        use plx_base::fontcov::advances::ShippedMeasure as M;
-        use plx_machine::machine::Measure;
+        use ott_base::fontcov::advances::ShippedMeasure as M;
+        use ott_machine::machine::Measure;
         let mut table = TableView::new();
         table.compact = false;
         let section = Section::new("")
@@ -3273,7 +3273,7 @@ mod tests {
     /// Spanish Subtitles note ran off the panel as one clipped line at a fixed `ROW_H`.
     #[test]
     fn a_long_note_wraps_and_its_row_grows_with_the_lines() {
-        use plx_base::fontcov::advances::ShippedMeasure as M;
+        use ott_base::fontcov::advances::ShippedMeasure as M;
         let t = note_table(ES_NOTE);
         let before = t.measured_height();
         t.fit_notes(620.0, &M);
@@ -3291,7 +3291,7 @@ mod tests {
     /// column does not.
     #[test]
     fn fit_report_covers_note_rows() {
-        use plx_base::fontcov::advances::ShippedMeasure as M;
+        use ott_base::fontcov::advances::ShippedMeasure as M;
         use crate::fit::HEADROOM;
         let ok = note_table(ES_NOTE).fit_report(620.0, &M, HEADROOM);
         assert!(ok.iter().all(|i| i.role != FitRole::Note), "a wrappable note fits: {ok:?}");
@@ -3416,7 +3416,7 @@ mod tests {
     /// **The fit gate reports a title that cannot fit**, at the width the localized text needs.
     #[test]
     fn fit_report_covers_the_title_band() {
-        use plx_base::fontcov::advances::ShippedMeasure as M;
+        use ott_base::fontcov::advances::ShippedMeasure as M;
         use crate::fit::HEADROOM;
         let mut t = TableView::new();
         t.set_sections(vec![Section::new("").row(Row::new("a"))], 0, false);
@@ -3455,30 +3455,30 @@ mod tests {
     /// glides (damage reported every frame it moves), drawn as a run and its follower.
     #[test]
     fn a_focused_overflowing_label_rests_then_scrolls_and_reports_while_it_moves() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let frame = Rect::new(0.0, 0.0, 500.0, 400.0);
         let t = marquee_table(0);
         ROW_MARQUEE.with(|c| c.release());
-        plx_machine::idle::frame_begin(1.0 / 60.0);
-        let _ = plx_machine::idle::take_local_damage();
+        ott_machine::idle::frame_begin(1.0 / 60.0);
+        let _ = ott_machine::idle::take_local_damage();
         let rest = row_text_xs(&t, frame, 0);
         assert_eq!(rest.len(), 2, "a run and its follower: {rest:?}");
-        assert_eq!(plx_machine::idle::take_local_damage(), 0, "resting is not damage");
+        assert_eq!(ott_machine::idle::take_local_damage(), 0, "resting is not damage");
         let x0 = rest.iter().copied().fold(f32::MAX, f32::min);
 
-        plx_machine::idle::frame_begin((crate::marquee::ROW.hold_ms + 500.0) / 1000.0);
+        ott_machine::idle::frame_begin((crate::marquee::ROW.hold_ms + 500.0) / 1000.0);
         let gliding = row_text_xs(&t, frame, 0);
         let x1 = gliding.iter().copied().fold(f32::MAX, f32::min);
         assert!(x1 < x0, "the run has moved left: {x0} -> {x1}");
-        assert!(plx_machine::idle::take_local_damage() > 0, "a gliding frame reports");
+        assert!(ott_machine::idle::take_local_damage() > 0, "a gliding frame reports");
     }
 
     /// **An Arabic release name scrolls mirrored**: it rests with its right edge (its first
     /// words) on the column's, its follower one gap to the left, and glides right.
     #[test]
     fn a_focused_right_to_left_label_rests_on_its_first_words_and_scrolls_right() {
-        let _serial = plx_base::testlock::serial();
-        use plx_machine::machine::Measure as _;
+        let _serial = ott_base::testlock::serial();
+        use ott_machine::machine::Measure as _;
         let frame = Rect::new(0.0, 0.0, 500.0, 400.0);
         let long = "مسلسل الهيبة الموسم الثالث الحلقة الأولى ترجمة عربية كاملة بجودة عالية";
         let mut t = TableView::new();
@@ -3495,7 +3495,7 @@ mod tests {
         };
         // the label's column: its left edge is where a Latin label rests, its width the row's
         ROW_MARQUEE.with(|c| c.release());
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         let col_x = row_text_xs(&marquee_table(0), frame, 0).into_iter().fold(f32::MAX, f32::min);
         let col_w = t.label_width(&Row::new(long).server_label(), frame.w, &crate::fixture::FixtureMeasure);
         ROW_MARQUEE.with(|c| c.release());
@@ -3505,7 +3505,7 @@ mod tests {
         assert!(w > col_w, "the fixture label overflows its column");
         assert!((rest[1].at.x + w - (col_x + col_w)).abs() < 0.01, "flush right: {rest:?} w {w} column {col_x}+{col_w}");
         assert!((rest[0].at.x + w + crate::marquee::GAP - rest[1].at.x).abs() < 0.01, "follower on the left");
-        plx_machine::idle::frame_begin((crate::marquee::ROW.hold_ms + 500.0) / 1000.0);
+        ott_machine::idle::frame_begin((crate::marquee::ROW.hold_ms + 500.0) / 1000.0);
         let moved = draw();
         assert!((moved[1].at.x - rest[1].at.x - 20.0).abs() < 0.01, "it glides right: {rest:?} -> {moved:?}");
         ROW_MARQUEE.with(|c| c.release());
@@ -3515,15 +3515,15 @@ mod tests {
     /// that is NOT focused, draw one still run and report nothing — a settled menu stays quiet.
     #[test]
     fn a_fitting_or_unfocused_label_draws_one_still_run_and_reports_nothing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let frame = Rect::new(0.0, 0.0, 500.0, 400.0);
         let t = marquee_table(1); // focus on "Off"; the long row is unfocused
         for _ in 0..3 {
-            plx_machine::idle::frame_begin(1.5);
-            let _ = plx_machine::idle::take_local_damage();
+            ott_machine::idle::frame_begin(1.5);
+            let _ = ott_machine::idle::take_local_damage();
             assert_eq!(row_text_xs(&t, frame, 1).len(), 1, "a fitting focused label: one run");
             assert_eq!(row_text_xs(&t, frame, 0).len(), 1, "an unfocused overflowing label: one elided run");
-            assert_eq!(plx_machine::idle::take_local_damage(), 0, "nothing animates, nothing reports");
+            assert_eq!(ott_machine::idle::take_local_damage(), 0, "nothing animates, nothing reports");
         }
     }
 
@@ -3546,7 +3546,7 @@ mod tests {
     /// and the row the pill is leaving brightens as it goes.
     #[test]
     fn a_rows_ink_follows_the_pill_not_the_selection() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut t = three_rows(0);
         assert_eq!((cover_of(&t, 0), cover_of(&t, 1)), (1.0, 0.0), "at rest the pill's row is inked, the others are not");
 
@@ -3587,7 +3587,7 @@ mod tests {
     /// scissor cutting a glyph; a page is not, and the fade there hid the rows it scrolled to.
     #[test]
     fn a_page_table_lets_rows_slide_off_the_bottom_screen_edge() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut t = TableView::new();
         let mut sec = Section::new("S");
         for i in 0..30 {
@@ -3634,7 +3634,7 @@ mod tests {
     #[test]
     fn a_rows_badge_run_stands_one_gap_apart() {
         let badges = [Badge::Forced, Badge::Sdh, Badge::Ad];
-        let m = &plx_base::fontcov::advances::ShippedMeasure;
+        let m = &ott_base::fontcov::advances::ShippedMeasure;
         let spans: Vec<Span> = badge_spans(&badges, 40.0, m).map(|(_, s)| s).collect();
         assert_eq!(spans.len(), 3);
         for pair in spans.windows(2) {
@@ -3651,9 +3651,9 @@ mod tests {
     /// chip's side padding, and the last chip's right edge lands on `text_right - trailing`.
     #[test]
     fn a_rows_painted_badges_stand_a_gap_apart_and_end_at_the_trailing_edge() {
-        let _serial = plx_base::testlock::serial();
-        use plx_machine::machine::Measure;
-        let m = &plx_base::fontcov::advances::ShippedMeasure;
+        let _serial = ott_base::testlock::serial();
+        use ott_machine::machine::Measure;
+        let m = &ott_base::fontcov::advances::ShippedMeasure;
         let frame = Rect::new(0.0, 0.0, 900.0, 300.0);
         let badges = [Badge::Forced, Badge::Sdh, Badge::Ad];
         let mut t = TableView::new();
@@ -3683,9 +3683,9 @@ mod tests {
     /// runs against the closed form (the chevron's ink width from `ink_x`), not against the stack.
     #[test]
     fn a_rows_painted_trailing_run_is_readout_then_badges_then_icon_ink_a_gap_apart() {
-        let _serial = plx_base::testlock::serial();
-        use plx_machine::machine::Measure;
-        let m = &plx_base::fontcov::advances::ShippedMeasure;
+        let _serial = ott_base::testlock::serial();
+        use ott_machine::machine::Measure;
+        let m = &ott_base::fontcov::advances::ShippedMeasure;
         let frame = Rect::new(0.0, 0.0, 900.0, 300.0);
         let mut t = TableView::new();
         let row = Row::new("a").value("All").badge(Badge::Forced).badge(Badge::Sdh).chevron(true);
@@ -3711,13 +3711,13 @@ mod tests {
 #[cfg(test)]
 mod classic_tests {
     use super::*;
-    use plx_machine::machine::{FontScale, Measure, TypographyMeasure};
+    use ott_machine::machine::{FontScale, Measure, TypographyMeasure};
     #[test]
     fn classic_paints_both_label_shapes_at_the_measured_body_style() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore(FontScale);
         impl Drop for Restore {
-            fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); }
+            fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); }
         }
         let _restore = Restore(crate::typography::current());
         for scale in [20, 100, 200] {
@@ -3817,7 +3817,7 @@ mod classic_navigation_tests {
 #[cfg(test)]
 mod preferred_page_tests {
     use super::*;
-    use plx_machine::machine::{FontScale, Measure, TypographyMeasure};
+    use ott_machine::machine::{FontScale, Measure, TypographyMeasure};
     fn table() -> TableView {
         let mut table = TableView::new();
         table.set_sections(vec![Section::new("")
@@ -3912,11 +3912,11 @@ mod preferred_page_tests {
 #[cfg(test)]
 mod catalogue_number_tests {
     use super::*;
-    use plx_machine::machine::{FontScale, Measure, TypographyMeasure};
+    use ott_machine::machine::{FontScale, Measure, TypographyMeasure};
 
     struct RestoreTypography(FontScale);
     impl Drop for RestoreTypography {
-        fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); }
+        fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); }
     }
     fn catalogue(pairs: &[(&str, &str)], frame: Rect, requested: usize) -> TableView {
         let mut table = TableView::new();
@@ -3943,7 +3943,7 @@ mod catalogue_number_tests {
 
     #[test]
     fn painted_ordinals_are_right_aligned_separately_after_reorder_and_filter() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = RestoreTypography(crate::typography::current());
         let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
         crate::typography::apply(100, &mut measure).unwrap();
@@ -3993,7 +3993,7 @@ mod catalogue_number_tests {
 
     #[test]
     fn hidden_numbers_remove_the_column_and_forms_ignore_ordinals() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = RestoreTypography(crate::typography::current());
         let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
         crate::typography::apply(100, &mut measure).unwrap();
@@ -4026,7 +4026,7 @@ mod catalogue_number_tests {
 
     #[test]
     fn thirty_rows_at_720p_use_the_same_small_font_for_number_title_and_value() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = RestoreTypography(crate::typography::current());
         let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
         crate::typography::apply(100, &mut measure).unwrap();
@@ -4049,11 +4049,11 @@ mod catalogue_number_tests {
 #[cfg(test)]
 mod classic_choice_tests {
     use super::*;
-    use plx_machine::machine::{FontScale, TypographyMeasure};
+    use ott_machine::machine::{FontScale, TypographyMeasure};
 
     #[test]
     fn compact_choices_share_density_and_hit_geometry_without_catalogue_admission() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let frame = Rect::new(780.0, 150.0, 1080.0, 810.0);
         for (scale, count, height) in [(100, 25, 32.0), (200, 12, 67.0)] {
             let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
@@ -4115,7 +4115,7 @@ mod classic_choice_tests {
 #[cfg(test)]
 mod classic_progress_tests {
     use super::*;
-    use plx_machine::machine::{FontScale, TypographyMeasure};
+    use ott_machine::machine::{FontScale, TypographyMeasure};
 
     fn table(frame: Rect, count: usize) -> TableView {
         let mut table = TableView::new();
@@ -4216,14 +4216,14 @@ mod classic_progress_tests {
         table.fit_layout(&crate::fixture::FixtureMeasure);
         let band = table.row_frame(frame, 0).unwrap();
         let rev = table.layout_rev();
-        let mut old = plx_machine::machine::Canon::new();
+        let mut old = ott_machine::machine::Canon::new();
         table.write_motion(&mut old);
         table.take_row_visits();
         assert!(table.set_classic_clock(Some(150)));
         assert!(!table.set_classic_clock(Some(150)));
         assert_eq!(table.take_row_visits(), 0, "a clock sample must never walk or rewrite rows");
         assert_eq!(table.layout_rev(), rev);
-        let mut new = plx_machine::machine::Canon::new();
+        let mut new = ott_machine::machine::Canon::new();
         table.write_motion(&mut new);
         assert_ne!(old.finish(), new.finish());
         assert_eq!(table.row_frame(frame, 0).unwrap(), band);
@@ -4236,7 +4236,7 @@ mod classic_progress_tests {
 
     #[test]
     fn actual_visible_bar_paint_keeps_slot_and_fade_when_selected_or_deselected() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let frame = Rect::new(0.0, 0.0, 720.0, 540.0);
         let mut table = table(frame, 80);
         let measure = crate::fixture::FixtureMeasure;
@@ -4313,11 +4313,11 @@ mod classic_progress_tests {
 #[cfg(test)]
 mod classic_secondary_tests {
     use super::*;
-    use plx_machine::machine::{FontScale, Measure, TypographyMeasure};
+    use ott_machine::machine::{FontScale, Measure, TypographyMeasure};
 
     struct RestoreTypography(FontScale);
     impl Drop for RestoreTypography {
-        fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); }
+        fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); }
     }
 
     #[test]
@@ -4336,7 +4336,7 @@ mod classic_secondary_tests {
 
     #[test]
     fn classic_secondary_paints_two_tones_without_changing_columns_or_hit_target() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = RestoreTypography(crate::typography::current());
         let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
         crate::typography::apply(100, &mut measure).unwrap();
@@ -4370,15 +4370,15 @@ mod classic_secondary_tests {
 
     #[test]
     fn mixed_direction_and_bidi_controls_keep_the_original_whole_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = RestoreTypography(crate::typography::current());
         let mut measure = TypographyMeasure::new(crate::fixture::FixtureMeasure);
         crate::typography::apply(100, &mut measure).unwrap();
         let frame = Rect::new(0.0, 0.0, 1080.0, 810.0);
         for title in ["News  חדשות 12", "News  الأخبار 12", "News  \u{202a}ABC\u{202c}",
             "News  \u{2068}ABC\u{2069}", "News  \u{200e}ABC"] {
-            assert!(!plx_gfx::text::is_rtl_paragraph(title), "the old first-strong guard missed this");
-            assert!(plx_gfx::text::needs_bidi_context(title));
+            assert!(!ott_gfx::text::is_rtl_paragraph(title), "the old first-strong guard missed this");
+            assert!(ott_gfx::text::needs_bidi_context(title));
             let mut table = TableView::new();
             table.set_classic(true);
             table.set_classic_catalogue(true);
@@ -4386,17 +4386,17 @@ mod classic_secondary_tests {
             table.set_sections(vec![Section::new("").row(Row::new(title))], 0, false);
             table.fit_layout(&measure);
             let before = crate::draw_census::capture_runs(|| table.draw(Painter::recording(), frame, &measure));
-            let mut original = plx_machine::machine::Canon::new();
+            let mut original = ott_machine::machine::Canon::new();
             table.write_motion(&mut original);
             table.row_mut(0).unwrap().set_secondary_label_start(Some(6));
             let after = crate::draw_census::capture_runs(|| table.draw(Painter::recording(), frame, &measure));
-            let mut styled = plx_machine::machine::Canon::new();
+            let mut styled = ott_machine::machine::Canon::new();
             table.write_motion(&mut styled);
             assert_eq!(after, before, "do not split independently shaped bidi paragraphs");
             assert_eq!(original.finish(), styled.finish(), "derived colour metadata is not a motion/state input");
             assert!(after.iter().any(|run| run.text == title));
         }
-        assert!(!plx_gfx::text::needs_bidi_context("News  Programme 12"));
+        assert!(!ott_gfx::text::needs_bidi_context("News  Programme 12"));
     }
 }
 
@@ -4405,7 +4405,7 @@ mod classic_menu_tests {
     use super::*;
     #[test]
     fn menu_opt_in_hides_only_chrome_and_detail_without_discarding_rows() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let measure = crate::fixture::FixtureMeasure;
         let frame = Rect::new(780.0, 150.0, 1080.0, 810.0);
         let mut table = TableView::new();
@@ -4459,7 +4459,7 @@ mod palette_tests {
     use super::*;
     #[test]
     fn existing_table_reads_new_palette_on_draw_in_both_modes_and_reset_restores_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore(crate::palette::Config);
         impl Drop for Restore { fn drop(&mut self) { crate::palette::project(self.0); } }
         let _restore = Restore(crate::palette::current());
@@ -4496,7 +4496,7 @@ mod detail_marker_tests {
     use super::*;
     #[test]
     fn accepted_marker_paints_before_detail_without_shifting_title_in_both_modes() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let measure = crate::fixture::FixtureMeasure;
         let frame = Rect::new(0.0, 0.0, 900.0, 300.0);
         for classic in [false, true] {

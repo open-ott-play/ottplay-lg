@@ -1,6 +1,6 @@
 //! Typed application OSD settings. Parsing never publishes a draft or reads global state.
 use super::Saved;
-use plx_appkit::player_hud::model::{OsdOpacity, PermanentClock};
+use ott_appkit::player_hud::model::{OsdOpacity, PermanentClock};
 use serde_json::{json, Value};
 
 #[derive(Clone, Copy)]

@@ -1,37 +1,37 @@
 //! The real HUD geometry controls focus eligibility and late event admission.
 use super::*;
-use plx_machine::machine::{Host, InputEvent, InputOwner, MachineId, PressId, Source, Tick, UiMode};
-use plx_ui::focus::FocusEngine;
-use plx_ui::screen::FocusTarget;
+use ott_machine::machine::{Host, InputEvent, InputOwner, MachineId, PressId, Source, Tick, UiMode};
+use ott_ui::focus::FocusEngine;
+use ott_ui::screen::FocusTarget;
 
 struct ModeHost;
 impl Host for ModeHost {
-    type Arg = plx_ui::fixture::FixtureArg;
+    type Arg = ott_ui::fixture::FixtureArg;
     type Fx = AppFx; type Msg = crate::registry::AppMsg; type Elem = u32;
-    type Views<'a> = (UiMode, &'a plx_media::route::PlaybackSession, plx_data::metadata::MetadataView<'a>);
-    type Init = plx_ui::fixture::FixtureArg; type Memory = crate::registry::PageMemory;
+    type Views<'a> = (UiMode, &'a ott_media::route::PlaybackSession, ott_data::metadata::MetadataView<'a>);
+    type Init = ott_ui::fixture::FixtureArg; type Memory = crate::registry::PageMemory;
     fn ui_mode(views: &Self::Views<'_>) -> UiMode { views.0 }
 }
 impl PlayerLike for ModeHost {
-    fn session<'a>(cx: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession { cx.views.1 }
+    fn session<'a>(cx: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession { cx.views.1 }
 }
 impl crate::registry::MetadataLike for ModeHost {
-    fn metadata<'a>(cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> { cx.views.2 }
+    fn metadata<'a>(cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> { cx.views.2 }
 }
 const ENTRY: EntryId = EntryId(81);
 
-fn context<'a>(mode: UiMode, ps: &'a plx_media::route::PlaybackSession,
-    meta: plx_data::metadata::MetadataView<'a>) -> Cx<'a, ModeHost> {
+fn context<'a>(mode: UiMode, ps: &'a ott_media::route::PlaybackSession,
+    meta: ott_data::metadata::MetadataView<'a>) -> Cx<'a, ModeHost> {
     Cx { views: (mode, ps, meta), tick: Tick { ms: 1_000, dt_us: 0 },
-        measure: &plx_ui::fixture::FixtureMeasure, focus: Default::default(),
+        measure: &ott_ui::fixture::FixtureMeasure, focus: Default::default(),
         press: Default::default(), owner: InputOwner::Entry(ENTRY) }
 }
 
 #[test]
 fn real_focus_engine_cannot_follow_links_to_hidden_classic_discs_or_tabs() {
-    let _lock = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    let _lock = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let cx = context(mode, &ps, meta.view());
         let page = PlayerScreen::new(ENTRY);
@@ -61,17 +61,17 @@ fn real_focus_engine_cannot_follow_links_to_hidden_classic_discs_or_tabs() {
 }
 
 fn deliver(page: &mut PlayerScreen, cx: &Cx<'_, ModeHost>, ev: ScreenEvent<ModeHost>) -> Vec<PlayerReq> {
-    let mut out = Vec::new(); let mut present = plx_machine::present::Present::new();
+    let mut out = Vec::new(); let mut present = ott_machine::present::Present::new();
     page.step(&ev, cx, &mut Effects::new(&mut out,
-        MachineId::Instance(plx_machine::machine::InstanceId(82)), &mut present));
+        MachineId::Instance(ott_machine::machine::InstanceId(82)), &mut present));
     out.into_iter().filter_map(|event| match event.fx { Fx::App(AppFx::Player(req)) => Some(req), _ => None }).collect()
 }
 
 #[test]
 fn late_classic_focus_click_activate_and_commit_do_not_target_hidden_controls() {
-    let _lock = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    let _lock = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     for elem in [player_hud::control_elem(player_hud::BTN_MORE), player_hud::ELEM_TAB_BASE] {
         for event in 0..5 {
             let mut page = PlayerScreen::new(ENTRY); page.hud.visible_at_press = true;
@@ -86,7 +86,7 @@ fn late_classic_focus_click_activate_and_commit_do_not_target_hidden_controls() 
                 3 => ScreenEvent::Input(InputEvent { kind: InputKind::Click { x: 0.0, y: 0.0, hit: Some(elem) },
                     at: cx.tick, source: Source::Sdl }),
                 _ => ScreenEvent::Input(InputEvent { kind: InputKind::Key {
-                    key: plx_machine::machine::Key::Ok, sym: 13, wcode: 0,
+                    key: ott_machine::machine::Key::Ok, sym: 13, wcode: 0,
                     edge: Edge::Down, at_edge: false }, at: cx.tick, source: Source::Sdl }),
             };
             assert!(deliver(&mut page, &cx, ev).is_empty(), "late event {event} for {elem}");
@@ -101,15 +101,15 @@ fn late_classic_focus_click_activate_and_commit_do_not_target_hidden_controls() 
 
 #[test]
 fn classic_contextual_skip_and_up_next_keep_geometry_focus_and_commit() {
-    let _lock = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
-    use plx_data::metadata::{Marker, MarkerKind};
+    let _lock = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
+    use ott_data::metadata::{Marker, MarkerKind};
     for kind in [MarkerKind::Intro, MarkerKind::Credits] {
         let mut page = PlayerScreen::new(ENTRY);
         page.slot = player_hud::slot_for(Some(Marker { kind, start_ms: 1_000, end_ms: 2_000,
             final_seg: kind == MarkerKind::Credits }), kind == MarkerKind::Credits,
-            plx_media::route::NextEpisodeMode::Countdown);
+            ott_media::route::NextEpisodeMode::Countdown);
         let mut cx = context(UiMode::Classic, &ps, meta.view());
         let mut groups = Vec::new(); page.groups(&cx, &mut groups);
         assert!(groups.iter().any(|g| g.id == GROUP_ROW));

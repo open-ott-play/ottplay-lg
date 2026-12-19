@@ -1,10 +1,10 @@
 //! Provider-independent doors to the existing native track menus. The menu is
 //! presented only after the real player page mounts, against the same source.
 use super::*;
-use plx_screens::player::overlay::OverlayKind;
+use ott_screens::player::overlay::OverlayKind;
 
 pub(super) struct Pending {
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
     origin: Option<InstanceId>,
     expires_ms: u64,
     tab: i32,
@@ -21,10 +21,10 @@ pub(super) fn open(runtime: &mut Runtime, app: &mut App, tab: i32) -> Result<(),
     if !playback_allowed(app) {
         return Err("Playback is suspended");
     }
-    if !plx_media::route::has_url(&app.player.session) || matches!(
-        plx_media::player::state(&app.player.session),
-        plx_media::player::PlaybackState::Idle | plx_media::player::PlaybackState::Error
-            | plx_media::player::PlaybackState::Resolving | plx_media::player::PlaybackState::Connecting
+    if !ott_media::route::has_url(&app.player.session) || matches!(
+        ott_media::player::state(&app.player.session),
+        ott_media::player::PlaybackState::Idle | ott_media::player::PlaybackState::Error
+            | ott_media::player::PlaybackState::Resolving | ott_media::player::PlaybackState::Connecting
     ) {
         return Err("Start a video to choose audio or subtitle settings");
     }
@@ -33,7 +33,7 @@ pub(super) fn open(runtime: &mut Runtime, app: &mut App, tab: i32) -> Result<(),
     }
     runtime.require_parental(parental::Target::Settings)?;
     runtime.native_controls = Some(Pending {
-        ticket: plx_media::route::play_request_ticket(),
+        ticket: ott_media::route::play_request_ticket(),
         origin: app.pages.top_page(),
         expires_ms: runtime.now_ms().saturating_add(5000),
         tab,
@@ -61,8 +61,8 @@ pub(super) fn after_tick(runtime: &mut Runtime, app: &mut App) {
         }
     }
     let Some(pending) = runtime.native_controls.as_mut() else { return };
-    if !playback_allowed(app) || !plx_media::route::play_request_is_current(pending.ticket)
-        || !plx_media::route::has_url(&app.player.session) || now >= pending.expires_ms
+    if !playback_allowed(app) || !ott_media::route::play_request_is_current(pending.ticket)
+        || !ott_media::route::has_url(&app.player.session) || now >= pending.expires_ms
     {
         runtime.native_controls = None;
         return;

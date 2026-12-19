@@ -15,7 +15,7 @@ use super::prefs_door_tests::Parked;
 use super::test_support::apply_plan;
 use super::test_support::*;
 use super::*;
-use plx_plex::plex::session::{self as session, Session, SubtitleOffsetEntry};
+use ott_plex::plex::session::{self as session, Session, SubtitleOffsetEntry};
 
 fn signed_in(token: &str) -> Session {
     Session { client_id: "cid-1".into(), account_token: token.into(), ..Default::default() }
@@ -36,7 +36,7 @@ fn key(machine_id: &str, rating_key: &str) -> (String, String) {
 
 /// A playback of `rk` on a registered server `machine`, the way the existing resume test builds one.
 fn playing(ps: &mut PlaybackSession, machine: &str, rk: &str) -> ServerId {
-    let sid = plx_plex::plex::register_for_test(machine, "10.0.0.9", 32400, "tok", "cid-memory");
+    let sid = ott_plex::plex::register_for_test(machine, "10.0.0.9", 32400, "tok", "cid-memory");
     apply_plan(ps, Plan::default(), rk);
     swap_cur_sid_for_test(ps, sid);
     sid
@@ -44,7 +44,7 @@ fn playing(ps: &mut PlaybackSession, machine: &str, rk: &str) -> ServerId {
 
 /// Leave the process as the next test expects it.
 fn tidy() {
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     crate::player::reset_subtitle();
     crate::player::set_subtitle_offset(0);
     unseed_memory_for_test::<SubtitleOffsetEntry>();
@@ -77,7 +77,7 @@ fn offset_replayed_before_its_write_lands_is_restored() {
     assert_eq!(crate::player::subtitle_offset_ms(), 1_800, "the replay restores the pick the file does not have yet");
 
     parked.release();
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(session::peek().subtitle_offset_for("", "machine-delta-1", "rk-replay"), Some(1_800), "and the write still lands");
     tidy();
 }
@@ -103,7 +103,7 @@ fn a_pick_whose_write_the_guard_drops_stays_recalled_and_never_reaches_the_file(
     persist_subtitle_offset(&ps, 1_800);
     session::save(&Session { client_id: "cid-2".into(), account_token: "acct".into(), ..Default::default() });
     parked.release();
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 
     assert_eq!(session::peek().client_id, "cid-2", "setup: the client id moved under the queued write");
     assert_eq!(
@@ -132,7 +132,7 @@ fn an_offset_reset_to_original_is_forgotten_before_its_write_lands() {
     seed_memory_for_test::<SubtitleOffsetEntry>(&session::peek());
     let sid = playing(&mut ps, "machine-forget", "rk-forget");
     persist_subtitle_offset(&ps, 900);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 
     let parked = Parked::new();
     persist_subtitle_offset(&ps, 0);
@@ -141,7 +141,7 @@ fn an_offset_reset_to_original_is_forgotten_before_its_write_lands() {
     assert_eq!(crate::player::subtitle_offset_ms(), 0, "Original is not restored as 900");
     assert_eq!(recall::<SubtitleOffsetEntry>("", &key("machine-forget", "rk-forget")), None);
     parked.release();
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(session::peek().subtitle_offset_for("", "machine-forget", "rk-forget"), None);
     tidy();
 }
@@ -150,7 +150,7 @@ fn an_offset_reset_to_original_is_forgotten_before_its_write_lands() {
 /// next boot, and a profile's entry is not another profile's.
 #[test]
 fn restore_install_rows_seeds_the_mirror_from_the_record() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("memory-restore");
     unseed_memory_for_test::<SubtitleOffsetEntry>();
     let mut record = signed_in("acct");
@@ -191,7 +191,7 @@ fn the_door_stamps_its_writes_adopts_legacy_records_and_drops_another_accounts()
     assert_eq!(session::peek().client_id, "cid-1");
     seed_memory_for_test::<SubtitleOffsetEntry>(&session::peek());
     let _sid = playing(&mut ps, "machine-so", "rk-new");
-    let stamp = plx_plex::plex::grant::account_key("acct");
+    let stamp = ott_plex::plex::grant::account_key("acct");
 
     assert_eq!(recall::<SubtitleOffsetEntry>("", &key("machine-so", "rk-legacy")).map(|e| e.offset_ms), Some(700),
         "the legacy record is the account's own");
@@ -203,7 +203,7 @@ fn the_door_stamps_its_writes_adopts_legacy_records_and_drops_another_accounts()
     _session.seated("", "acct");
 
     persist_subtitle_offset(&ps, 1_800);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 
     let stored = session::peek().prefs.subtitle_offsets.clone();
     assert_eq!(stored.len(), 1, "the foreign record is pruned and the legacy one adopted in place: {stored:?}");
@@ -231,7 +231,7 @@ fn a_retune_or_a_forget_reaches_the_stamped_record_the_restore_seeded() {
     assert_eq!(session::peek().client_id, "cid-1");
     seed_memory_for_test::<SubtitleOffsetEntry>(&session::peek());
     let _sid = playing(&mut ps, "machine-x", "rk-k");
-    let stamp = plx_plex::plex::grant::account_key("acct");
+    let stamp = ott_plex::plex::grant::account_key("acct");
     assert_eq!(
         recall::<SubtitleOffsetEntry>("", &key("machine-x", "rk-k")).map(|e| e.offset_ms),
         Some(900),
@@ -253,7 +253,7 @@ fn a_retune_or_a_forget_reaches_the_stamped_record_the_restore_seeded() {
     );
     persist_subtitle_offset(&ps, 1_200);
     parked.release();
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 
     let stored = session::peek().prefs.subtitle_offsets.clone();
     assert_eq!(stored.len(), 1, "one record in the file: {stored:?}");
@@ -267,14 +267,14 @@ fn a_retune_or_a_forget_reaches_the_stamped_record_the_restore_seeded() {
 /// remember into, and the refusal leaves the file alone.
 #[test]
 fn a_mirror_nobody_restored_refuses_a_write_and_answers_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("memory-unseeded");
     session::save(&signed_in("acct"));
     _session.seated("", "acct");
     unseed_memory_for_test::<SubtitleOffsetEntry>();
 
     assert!(!remember::<SubtitleOffsetEntry>("", key("m", "rk"), |_| Some(offset("m", "rk", 5))));
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(recall::<SubtitleOffsetEntry>("", &key("m", "rk")), None);
     assert_eq!(session::peek().subtitle_offset_for("", "m", "rk"), None, "and nothing was queued");
     tidy();
@@ -298,13 +298,13 @@ fn offset_tuned_while_unseated_is_not_saved() {
 
     crate::player::set_subtitle_offset(1_800);
     persist_subtitle_offset(&ps, 1_800);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(recall::<SubtitleOffsetEntry>("", &key("machine-unseated", "rk-unseated")), None, "not remembered");
     assert_eq!(session::peek().subtitle_offset_for("", "machine-unseated", "rk-unseated"), None, "and not written");
 
     session.seated("", "acct");
     persist_subtitle_offset(&ps, 1_800);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(
         session::peek().subtitle_offset_for("", "machine-unseated", "rk-unseated"),
         Some(1_800),
@@ -318,7 +318,7 @@ fn offset_tuned_while_unseated_is_not_saved() {
 /// (it is ahead of the file by the writes still queued, so reseeding would lose them).
 #[test]
 fn t6_the_mirror_is_reseeded_on_a_stamp_change_with_the_tenure_unchanged() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("memory-t6");
     session::save(&signed_in("acct-a"));
     _session.seated("", "acct-a");
@@ -349,7 +349,7 @@ fn t6_the_mirror_is_reseeded_on_a_stamp_change_with_the_tenure_unchanged() {
     assert!(remember::<SubtitleOffsetEntry>("", key("m", "ahead-b"), |_| Some(offset("m", "ahead-b", 400))));
     restore_install_rows(&account_b);
     assert_eq!(seen("ahead-b"), Some(400));
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     tidy();
 }
 
@@ -370,7 +370,7 @@ fn a_write_after_revocation_is_refused_and_the_mirror_entry_is_invisible() {
 
     // Remembered while signed in, and landed.
     persist_subtitle_offset(&ps, 700);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(recall::<SubtitleOffsetEntry>("", &key("machine-revoked", "rk-revoked")).map(|e| e.offset_ms), Some(700));
 
     session::revoke_cached_session();
@@ -385,7 +385,7 @@ fn a_write_after_revocation_is_refused_and_the_mirror_entry_is_invisible() {
     // A later sign-in proves the credentials again, but the mirror is not valid until a restore
     // reseeds it from the record; the refused pick never reached the file.
     session::save(&signed_in("acct"));
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(recall::<SubtitleOffsetEntry>("", &key("machine-revoked", "rk-new")), None, "still invisible before a restore");
     restore_install_rows(&session::peek());
     assert_eq!(recall::<SubtitleOffsetEntry>("", &key("machine-revoked", "rk-new")), None, "the refused pick was never written");
@@ -410,14 +410,14 @@ fn a_repick_keeps_the_entrys_other_keys_and_an_unchanged_one_writes_nothing() {
     let _sid = playing(&mut ps, "machine-ext", "rk-ext");
 
     persist_subtitle_offset(&ps, 250);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     let stored = serde_json::to_value(&session::peek().prefs.subtitle_offsets).unwrap();
     assert_eq!(stored[0]["items"][0]["offset_ms"], 250);
     assert_eq!(stored[0]["items"][0]["future"], "kept", "the entry's other keys survive a re-pick");
 
     let before = stored.clone();
     persist_subtitle_offset(&ps, 250);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(serde_json::to_value(&session::peek().prefs.subtitle_offsets).unwrap(), before);
     tidy();
 }

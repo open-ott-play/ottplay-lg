@@ -8,9 +8,9 @@ use super::test_support::{directory_policy_fixture, DirectoryPolicyCleanup};
 
 #[test]
 fn viewstate_optimistic_home_edit_keeps_the_frame_directory_policy() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test(
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test(
         "bridge-viewstate-directory", "127.0.0.1", 9, "synthetic", "fixture");
     let _cleanup = DirectoryPolicyCleanup;
     let mut rig = Bridge::for_test(|| 0);
@@ -20,11 +20,11 @@ fn viewstate_optimistic_home_edit_keeps_the_frame_directory_policy() {
     rig.stores.viewstate.borrow_mut().hold_inflight_for_test(sid, "held");
     let _ = rig.stores.take_notices();
 
-    assert!(rig.viewstate_run(plx_data::stores::viewstate::ViewStateCmd::Request {
+    assert!(rig.viewstate_run(ott_data::stores::viewstate::ViewStateCmd::Request {
         sid,
         rk: "alpha".into(),
-        write: plx_data::viewstate::Write::Watched,
-        scope: plx_data::viewstate::Scope::Leaf,
+        write: ott_data::viewstate::Write::Watched,
+        scope: ott_data::viewstate::Scope::Leaf,
         guid: String::new(),
     }).changed);
 
@@ -42,13 +42,13 @@ fn viewstate_optimistic_home_edit_keeps_the_frame_directory_policy() {
 
 #[test]
 fn separate_bridges_do_not_share_any_viewstate_owner_state_or_notice() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let first = Bridge::for_test(|| 0);
     let mut second = Bridge::for_test(|| 0);
 
     first.stores.viewstate.borrow_mut().seed_ownership_fixture_for_test();
     let before_reset = first.stores.viewstate.borrow().ownership_fixture_for_test();
-    let _ = second.viewstate_run(plx_data::stores::viewstate::ViewStateCmd::Reset);
+    let _ = second.viewstate_run(ott_data::stores::viewstate::ViewStateCmd::Reset);
     let after_reset = first.stores.viewstate.borrow().ownership_fixture_for_test();
 
     first.stores.viewstate.borrow_mut().seed_ownership_fixture_for_test();
@@ -68,13 +68,13 @@ fn separate_bridges_do_not_share_any_viewstate_owner_state_or_notice() {
 
 #[test]
 fn reset_fences_a_late_old_viewstate_worker_from_the_post_reset_request() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut bridge = Bridge::for_test(|| 0);
     bridge.stores.viewstate.borrow_mut().seed_post_reset_flight_for_test();
     let old_adapter = bridge.stores.viewstate.borrow().adapter_for_test();
     let finish_old_worker = bridge.stores.viewstate.borrow().late_completion_for_test();
 
-    let _ = bridge.viewstate_run(plx_data::stores::viewstate::ViewStateCmd::Reset);
+    let _ = bridge.viewstate_run(ott_data::stores::viewstate::ViewStateCmd::Reset);
     bridge.stores.viewstate.borrow_mut().seed_post_reset_flight_for_test();
     let new_adapter = bridge.stores.viewstate.borrow().adapter_for_test();
     assert!(!std::sync::Arc::ptr_eq(&old_adapter, &new_adapter),
@@ -86,8 +86,8 @@ fn reset_fences_a_late_old_viewstate_worker_from_the_post_reset_request() {
         "a completion from the retired adapter must not satisfy the replacement request");
 }
 
-fn person_open(sid: plx_plex::plex::ServerId, name: &str) -> plx_data::stores::person::PersonCmd {
-    plx_data::stores::person::PersonCmd::Open {
+fn person_open(sid: ott_plex::plex::ServerId, name: &str) -> ott_data::stores::person::PersonCmd {
+    ott_data::stores::person::PersonCmd::Open {
         sid,
         key: "person-key".into(),
         guid: "plex://person/person-guid".into(),
@@ -96,8 +96,8 @@ fn person_open(sid: plx_plex::plex::ServerId, name: &str) -> plx_data::stores::p
     }
 }
 
-fn person_item(sid: plx_plex::plex::ServerId, rk: &str, watched: bool) -> plx_data::pms::PmsMovie {
-    plx_data::pms::PmsMovie {
+fn person_item(sid: ott_plex::plex::ServerId, rk: &str, watched: bool) -> ott_data::pms::PmsMovie {
+    ott_data::pms::PmsMovie {
         sid,
         rk: rk.into(),
         watched,
@@ -106,11 +106,11 @@ fn person_item(sid: plx_plex::plex::ServerId, rk: &str, watched: bool) -> plx_da
     }
 }
 
-fn deliver_person(rig: &mut Bridge, command: plx_data::stores::person::PersonCmd) {
+fn deliver_person(rig: &mut Bridge, command: ott_data::stores::person::PersonCmd) {
     let parts = CxParts { tick: Tick::default(), press: Default::default(),
         focus: Default::default(), owner: InputOwner::Entry(EntryId(0)) };
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Store(StoreId::Person.ord()), &mut present);
     assert_eq!(Rig::<AppHost>::deliver(rig, MachineId::Store(StoreId::Person.ord()),
         &AppMsg::Store(StoreCmd::Person(command)), &parts, &mut fx), Handled::Yes);
@@ -118,15 +118,15 @@ fn deliver_person(rig: &mut Bridge, command: plx_data::stores::person::PersonCmd
 
 #[test]
 fn separate_bridges_do_not_share_any_person_owner_state_or_notice() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut first = Bridge::for_test(|| 0);
     let mut second = Bridge::for_test(|| 0);
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
 
     first.person_run(person_open(sid, "first-owner"));
     first.stores.person.seed_ownership_fixture_for_test();
     let before_reset = first.stores.person.ownership_fixture_for_test();
-    second.person_run(plx_data::stores::person::PersonCmd::Reset);
+    second.person_run(ott_data::stores::person::PersonCmd::Reset);
     let after_reset = first.stores.person.ownership_fixture_for_test();
 
     first.stores.person.seed_ownership_fixture_for_test();
@@ -148,14 +148,14 @@ fn separate_bridges_do_not_share_any_person_owner_state_or_notice() {
 
 #[test]
 fn person_reset_rotates_the_adapter_and_fences_a_late_old_worker() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut bridge = Bridge::for_test(|| 0);
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
     bridge.person_run(person_open(sid, "old-person"));
     let old_adapter = bridge.stores.person.adapter_for_test();
     let finish_old_worker = bridge.stores.person.late_completion_for_test();
 
-    bridge.person_run(plx_data::stores::person::PersonCmd::Reset);
+    bridge.person_run(ott_data::stores::person::PersonCmd::Reset);
     bridge.person_run(person_open(sid, "post-reset-person"));
     let new_adapter = bridge.stores.person.adapter_for_test();
     assert!(!std::sync::Arc::ptr_eq(&old_adapter, &new_adapter),
@@ -170,17 +170,17 @@ fn person_reset_rotates_the_adapter_and_fences_a_late_old_worker() {
 
 #[test]
 fn person_store_notifies_only_when_a_command_actually_changed_state() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut bridge = Bridge::for_test(|| 0);
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
     bridge.person_run(person_open(sid, "reader"));
     bridge.stores.person.install_for_test(vec![person_item(sid, "movie", false)], Vec::new());
     let _ = bridge.stores.person.take_notice();
     let gen_before = bridge.stores.person.gen();
 
-    let changed = bridge.person_run(plx_data::stores::person::PersonCmd::ApplyView {
-        at: plx_data::viewstate::ViewAt::leaf(sid, "no-such-item"),
-        edit: plx_data::viewstate::ViewEdit::Watched(true),
+    let changed = bridge.person_run(ott_data::stores::person::PersonCmd::ApplyView {
+        at: ott_data::viewstate::ViewAt::leaf(sid, "no-such-item"),
+        edit: ott_data::viewstate::ViewEdit::Watched(true),
     });
 
     assert!(!changed, "an unmatched ApplyView must report no change");
@@ -192,11 +192,11 @@ fn person_store_notifies_only_when_a_command_actually_changed_state() {
 
 #[test]
 fn person_reset_on_an_empty_store_still_notifies() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut bridge = Bridge::for_test(|| 0);
     let _ = bridge.stores.person.take_notice();
 
-    bridge.person_run(plx_data::stores::person::PersonCmd::Reset);
+    bridge.person_run(ott_data::stores::person::PersonCmd::Reset);
 
     assert!(bridge.stores.person.take_notice().is_some(),
         "Reset must still notify, even on an empty store, so a late owner picks up the rotation");
@@ -204,10 +204,10 @@ fn person_reset_on_an_empty_store_still_notifies() {
 
 #[test]
 fn addressed_person_store_command_changes_and_notifies_only_its_bridge() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut first = Bridge::for_test(|| 0);
     let mut second = Bridge::for_test(|| 0);
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
     first.person_run(person_open(sid, "first-reader"));
     second.person_run(person_open(sid, "second-reader"));
     first.stores.person.install_for_test(vec![person_item(sid, "movie", false)], Vec::new());
@@ -215,9 +215,9 @@ fn addressed_person_store_command_changes_and_notifies_only_its_bridge() {
     let _ = first.stores.take_notices();
     let _ = second.stores.take_notices();
 
-    deliver_person(&mut first, plx_data::stores::person::PersonCmd::ApplyView {
-        at: plx_data::viewstate::ViewAt::leaf(sid, "movie"),
-        edit: plx_data::viewstate::ViewEdit::Watched(true),
+    deliver_person(&mut first, ott_data::stores::person::PersonCmd::ApplyView {
+        at: ott_data::viewstate::ViewAt::leaf(sid, "movie"),
+        edit: ott_data::viewstate::ViewEdit::Watched(true),
     });
 
     assert!(first.person_view().current().unwrap().shelf(0)[0].watched,
@@ -230,9 +230,9 @@ fn addressed_person_store_command_changes_and_notifies_only_its_bridge() {
 
 #[test]
 fn profile_activation_clears_the_same_bridge_person_before_a_new_mount() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut bridge = Bridge::for_test(|| 0);
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
     bridge.person_run(person_open(sid, "outgoing-profile"));
     assert!(bridge.person_view().current().is_some());
 
@@ -244,9 +244,9 @@ fn profile_activation_clears_the_same_bridge_person_before_a_new_mount() {
 
 #[test]
 fn viewstate_optimistic_edit_mutates_only_its_bridge_person_store() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test(
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test(
         "bridge-person-viewstate", "127.0.0.1", 9, "synthetic", "fixture");
     let mut first = Bridge::for_test(|| 0);
     let mut second = Bridge::for_test(|| 0);
@@ -258,11 +258,11 @@ fn viewstate_optimistic_edit_mutates_only_its_bridge_person_store() {
         let _ = bridge.stores.take_notices();
     }
 
-    assert!(first.viewstate_run(plx_data::stores::viewstate::ViewStateCmd::Request {
+    assert!(first.viewstate_run(ott_data::stores::viewstate::ViewStateCmd::Request {
         sid,
         rk: "movie".into(),
-        write: plx_data::viewstate::Write::Watched,
-        scope: plx_data::viewstate::Scope::Leaf,
+        write: ott_data::viewstate::Write::Watched,
+        scope: ott_data::viewstate::Scope::Leaf,
         guid: String::new(),
     }).changed);
 
@@ -271,7 +271,7 @@ fn viewstate_optimistic_edit_mutates_only_its_bridge_person_store() {
         "ViewState's callback must address the Person owner beside its own queue");
     assert_eq!(first.stores.take_notices().iter().filter(|(id, _)| *id == StoreId::Person).count(), 1);
     assert_eq!(second.stores.take_notices().iter().filter(|(id, _)| *id == StoreId::Person).count(), 0);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Detail owns the press decision, but the Bridge owns the retained Browse directory needed
@@ -279,32 +279,32 @@ fn viewstate_optimistic_edit_mutates_only_its_bridge_person_store() {
 /// the screen must not regain a free ViewState facade that can bypass this owner.
 #[test]
 fn detail_watch_activation_dispatches_the_addressed_store_effect_in_the_press_frame() {
-    use plx_ui::dispatch::Tap;
+    use ott_ui::dispatch::Tap;
 
     struct ViewStateDispatch {
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         app_effects: usize,
         store_deliveries: usize,
     }
 
     impl Tap<AppHost> for ViewStateDispatch {
-        fn effect(&mut self, _: u64, stamped: &plx_machine::machine::Stamped<AppHost>) {
+        fn effect(&mut self, _: u64, stamped: &ott_machine::machine::Stamped<AppHost>) {
             match &stamped.fx {
                 Fx::App(AppFx::Store(StoreId::ViewState,
-                    StoreCmd::ViewState(plx_data::stores::viewstate::ViewStateCmd::Request {
+                    StoreCmd::ViewState(ott_data::stores::viewstate::ViewStateCmd::Request {
                         sid, rk, write, guid, ..
                     }))) => {
                     assert_eq!((*sid, rk.as_str(), *write, guid.as_str()),
-                        (self.sid, "movie", plx_data::viewstate::Write::Watched, "plex://movie"));
+                        (self.sid, "movie", ott_data::viewstate::Write::Watched, "plex://movie"));
                     self.app_effects += 1;
                 }
                 Fx::Deliver(MachineId::Store(ord), Delivery::Machine(AppMsg::Store(
-                    StoreCmd::ViewState(plx_data::stores::viewstate::ViewStateCmd::Request {
+                    StoreCmd::ViewState(ott_data::stores::viewstate::ViewStateCmd::Request {
                         sid, rk, write, guid, ..
                     })))) => {
                     assert_eq!(*ord, StoreId::ViewState.ord());
                     assert_eq!((*sid, rk.as_str(), *write, guid.as_str()),
-                        (self.sid, "movie", plx_data::viewstate::Write::Watched, "plex://movie"));
+                        (self.sid, "movie", ott_data::viewstate::Write::Watched, "plex://movie"));
                     self.store_deliveries += 1;
                 }
                 _ => {}
@@ -312,9 +312,9 @@ fn detail_watch_activation_dispatches_the_addressed_store_effect_in_the_press_fr
         }
     }
 
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test(
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test(
         "bridge-detail-viewstate", "127.0.0.1", 9, "synthetic", "fixture");
     let _cleanup = DirectoryPolicyCleanup;
     let route = AppArg::Content(ContentArg::Detail { sid, rk: "movie".into() });
@@ -323,7 +323,7 @@ fn detail_watch_activation_dispatches_the_addressed_store_effect_in_the_press_fr
     dispatcher.request(MachineId::Nav, NavOp::Root(route));
     dispatcher.frame_with(&mut rig, tick(0), Vec::new(), Vec::new(), &mut NoTap, false);
 
-    plx_data::metadata::set_current_for_test(rig.stores.metadata.state_mut(), Some(plx_data::metadata::Detail {
+    ott_data::metadata::set_current_for_test(rig.stores.metadata.state_mut(), Some(ott_data::metadata::Detail {
         sid,
         rk: "movie".into(),
         kind: "movie".into(),
@@ -359,37 +359,37 @@ fn detail_watch_activation_dispatches_the_addressed_store_effect_in_the_press_fr
 
 #[test]
 fn hubs_land_and_tick_keep_the_frame_directory_policy() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let own = plx_plex::plex::register_for_test(
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let own = ott_plex::plex::register_for_test(
         "bridge-hubs-own", "127.0.0.1", 9, "synthetic", "fixture");
-    let hidden = plx_plex::plex::register_for_test(
+    let hidden = ott_plex::plex::register_for_test(
         "bridge-hubs-hidden", "127.0.0.1", 10, "synthetic", "fixture");
     let _cleanup = DirectoryPolicyCleanup;
     let mut rig = Bridge::for_test(|| 0);
     rig.directory = directory_policy_fixture(own, hidden);
     let directory = rig.directory.clone();
 
-    let keys = plx_data::pms::registry_keys_for_test();
+    let keys = ott_data::pms::registry_keys_for_test();
     crate::app::adapters::stores::with_refused_hubs_launches_for_test(|| {
         let _ = rig.stores.hubs.run_with_directory(
-            plx_data::stores::hubs::HubsCmd::Reset, directory.view(), &keys);
+            ott_data::stores::hubs::HubsCmd::Reset, directory.view(), &keys);
         let parts = CxParts { tick: tick(0), press: Default::default(), focus: Default::default(),
             owner: InputOwner::Entry(EntryId(0)) };
         let mut present = Present::new();
         let mut effects = Vec::new();
         let mut fx = Effects::new(&mut effects, MachineId::Store(StoreId::Hubs.ord()), &mut present);
         assert_eq!(rig.deliver(MachineId::Store(StoreId::Hubs.ord()),
-            &AppMsg::Store(StoreCmd::Hubs(plx_data::stores::hubs::HubsCmd::RefetchHubs)),
+            &AppMsg::Store(StoreCmd::Hubs(ott_data::stores::hubs::HubsCmd::RefetchHubs)),
             &parts, &mut fx), Handled::Yes);
         drop(fx);
         assert!(effects.is_empty(), "a refused launch is settled by the next Hubs step");
         let mut fx = Effects::new(&mut effects, MachineId::Store(StoreId::Hubs.ord()), &mut present);
         assert_eq!(rig.deliver(MachineId::Store(StoreId::Hubs.ord()),
-            &AppMsg::StoreWork(plx_data::stores::StoreWork::Hubs), &parts, &mut fx), Handled::Yes);
+            &AppMsg::StoreWork(ott_data::stores::StoreWork::Hubs), &parts, &mut fx), Handled::Yes);
         drop(fx);
         assert_eq!(effects.iter().map(|effect| match &effect.fx {
-            Fx::App(AppFx::Session(plx_session::auth::SessionCmd::RequestEndpoint { sid })) => *sid,
+            Fx::App(AppFx::Session(ott_session::auth::SessionCmd::RequestEndpoint { sid })) => *sid,
             _ => panic!("Hubs recovery was not preserved as a Session effect"),
         }).collect::<Vec<_>>(), [own],
             "the command must use the retained directory before landing or ticking");
@@ -409,7 +409,7 @@ fn hubs_land_and_tick_keep_the_frame_directory_policy() {
         assert_eq!(rig.stores.take_notices(), [(StoreId::Hubs, generation)],
             "one changed landing owes exactly one Hubs notice");
         let retried = rig.stores.hubs.run_with_directory(
-            plx_data::stores::hubs::HubsCmd::Retry, directory.view(), &keys);
+            ott_data::stores::hubs::HubsCmd::Retry, directory.view(), &keys);
         assert!(retried.endpoints.iter().next().is_none(), "its refusals are settled by the next step");
         // The bare store starts nothing: the system's refusal of the retry's read is the answer.
         rig.stores.hubs.refuse_jobs_for_test();
@@ -418,9 +418,9 @@ fn hubs_land_and_tick_keep_the_frame_directory_policy() {
             "landing must keep the retained frame directory");
 
         let _ = rig.stores.hubs.run_with_directory(
-            plx_data::stores::hubs::HubsCmd::Reset, directory.view(), &keys);
+            ott_data::stores::hubs::HubsCmd::Reset, directory.view(), &keys);
         let _ = rig.stores.hubs.run_with_directory(
-            plx_data::stores::hubs::HubsCmd::RefetchHubs, directory.view(), &keys);
+            ott_data::stores::hubs::HubsCmd::RefetchHubs, directory.view(), &keys);
         rig.stores.hubs.refuse_jobs_for_test();
         // the refusal that refetch left is settled here, so the tick below is graded on its own
         let _ = rig.stores.hubs.tick_with_directory(0.0, directory.view(), &keys);
@@ -428,7 +428,7 @@ fn hubs_land_and_tick_keep_the_frame_directory_policy() {
         effects.clear();
         let mut fx = Effects::new(&mut effects, MachineId::Store(StoreId::Hubs.ord()), &mut present);
         assert_eq!(rig.deliver(MachineId::Store(StoreId::Hubs.ord()),
-            &AppMsg::StoreWork(plx_data::stores::StoreWork::Hubs), &parts, &mut fx), Handled::Yes);
+            &AppMsg::StoreWork(ott_data::stores::StoreWork::Hubs), &parts, &mut fx), Handled::Yes);
         drop(fx);
         assert!(effects.is_empty(),
             "tick must not admit the source excluded by this frame's retained directory");
@@ -439,15 +439,15 @@ fn hubs_land_and_tick_keep_the_frame_directory_policy() {
 
 #[test]
 fn search_capture_and_pump_keep_the_frame_directory_policy() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let own = plx_plex::plex::register_for_test(
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let own = ott_plex::plex::register_for_test(
         "bridge-search-own", "127.0.0.1", 9, "synthetic", "fixture");
-    let hidden = plx_plex::plex::register_for_test(
+    let hidden = ott_plex::plex::register_for_test(
         "bridge-search-hidden", "127.0.0.1", 10, "synthetic", "fixture");
     let _cleanup = DirectoryPolicyCleanup;
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::Reset);
+    rig.search_run(ott_data::stores::search::SearchCmd::Reset);
 
     let mut pages = Dispatcher::<AppHost>::new();
     rig.capture_views(&mut pages);
@@ -458,7 +458,7 @@ fn search_capture_and_pump_keep_the_frame_directory_policy() {
 
     let directory = directory_policy_fixture(own, hidden);
     rig.directory = directory.clone();
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("same frame".into()));
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("same frame".into()));
     let query_generation = rig.stores.search.query_gen();
     let _ = rig.stores.take_notices();
     let parts = CxParts { tick: tick(0), press: Default::default(), focus: Default::default(),
@@ -467,7 +467,7 @@ fn search_capture_and_pump_keep_the_frame_directory_policy() {
     let mut effects = Vec::new();
     let mut fx = Effects::new(&mut effects, MachineId::Store(StoreId::Search.ord()), &mut present);
     assert_eq!(rig.deliver(MachineId::Store(StoreId::Search.ord()),
-        &AppMsg::StoreWork(plx_data::stores::StoreWork::Search { dt_us: 0 }), &parts, &mut fx), Handled::Yes);
+        &AppMsg::StoreWork(ott_data::stores::StoreWork::Search { dt_us: 0 }), &parts, &mut fx), Handled::Yes);
     assert_eq!(rig.stores.search.query_gen(), query_generation,
         "the pump must not supersede against a different directory in the same frame");
     assert!(rig.stores.take_notices().is_empty(),
@@ -489,9 +489,9 @@ fn search_capture_and_pump_keep_the_frame_directory_policy() {
 /// when a fix changes the seam a test would otherwise call.
 #[test]
 fn separate_bridges_do_not_share_any_search_owner_state_or_notice() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let server = plx_plex::plex::register_for_test(
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let server = ott_plex::plex::register_for_test(
         "bridge-search-landing", "127.0.0.1", 11, "synthetic", "landing");
     let _cleanup = DirectoryPolicyCleanup;
     let mut first = Bridge::for_test(|| 0);
@@ -502,9 +502,9 @@ fn separate_bridges_do_not_share_any_search_owner_state_or_notice() {
     first.stores.search.pump(0.0);
     second.stores.search.pump(0.0);
 
-    first.search_run(plx_data::stores::search::SearchCmd::SetQuery("first-owner".into()));
+    first.search_run(ott_data::stores::search::SearchCmd::SetQuery("first-owner".into()));
     let before_reset = first.stores.search.query().to_string();
-    second.search_run(plx_data::stores::search::SearchCmd::Reset);
+    second.search_run(ott_data::stores::search::SearchCmd::Reset);
     let after_reset = first.stores.search.query().to_string();
 
     assert_eq!(before_reset, after_reset, "resetting Bridge B must not clear Bridge A's query");
@@ -514,13 +514,13 @@ fn separate_bridges_do_not_share_any_search_owner_state_or_notice() {
     // Bridge A searches again (Bridge B's Reset above only had to leave A's TEXT alone; a fresh
     // query is what actually arms a fetch) and land a row straight into A's adapter, at A's own
     // generation, bypassing the worker.
-    first.search_run(plx_data::stores::search::SearchCmd::SetQuery("landed-owner".into()));
+    first.search_run(ott_data::stores::search::SearchCmd::SetQuery("landed-owner".into()));
     let gen = first.stores.search.query_gen();
     let idx = server.raw() as usize;
-    let item = plx_data::search::Item::Media(plx_data::pms::PmsMovie {
+    let item = ott_data::search::Item::Media(ott_data::pms::PmsMovie {
         sid: server, rk: "landed-row".into(), title: "Landed row".into(), ..Default::default()
     });
-    plx_data::search::land_for_test(&first.stores.search.adapter_for_test(), idx, gen, item);
+    ott_data::search::land_for_test(&first.stores.search.adapter_for_test(), idx, gen, item);
 
     // Bridge B pumps FIRST: if the two owners shared an adapter, this is the call that would have
     // picked A's landing up.
@@ -531,7 +531,7 @@ fn separate_bridges_do_not_share_any_search_owner_state_or_notice() {
     assert!(first.stores.search.pump(0.0), "Bridge A's own pump must land its own row");
     let shelves = first.stores.search.snapshot().view().shelves().to_vec();
     assert!(shelves.iter().flat_map(|s| &s.items).any(|it| matches!(it,
-        plx_data::search::Item::Media(m) if m.rk == "landed-row")),
+        ott_data::search::Item::Media(m) if m.rk == "landed-row")),
         "Bridge A's pump must land the row addressed to its own adapter");
 
     let second_notices = second.stores.take_notices();
@@ -558,15 +558,15 @@ fn separate_bridges_do_not_share_any_search_owner_state_or_notice() {
 /// `reproduce-before-fixing`.
 #[test]
 fn search_reset_rotates_the_adapter_and_fences_a_late_old_worker() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let server = plx_plex::plex::register_for_test(
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let server = ott_plex::plex::register_for_test(
         "bridge-search-late-worker", "127.0.0.1", 12, "synthetic", "late-worker");
     let _cleanup = DirectoryPolicyCleanup;
     let mut bridge = Bridge::for_test(|| 0);
     let old_adapter = bridge.stores.search.adapter_for_test();
 
-    bridge.search_run(plx_data::stores::search::SearchCmd::Reset);
+    bridge.search_run(ott_data::stores::search::SearchCmd::Reset);
     let new_adapter = bridge.stores.search.adapter_for_test();
     assert!(!std::sync::Arc::ptr_eq(&old_adapter, &new_adapter),
         "reset must rotate the Search worker adapter");
@@ -577,10 +577,10 @@ fn search_reset_rotates_the_adapter_and_fences_a_late_old_worker() {
     // would still match, if it could reach the current adapter at all).
     let gen = bridge.stores.search.query_gen();
     let idx = server.raw() as usize;
-    let item = plx_data::search::Item::Media(plx_data::pms::PmsMovie {
+    let item = ott_data::search::Item::Media(ott_data::pms::PmsMovie {
         sid: server, rk: "late-row".into(), title: "Late row".into(), ..Default::default()
     });
-    plx_data::search::land_for_test(&old_adapter, idx, gen, item);
+    ott_data::search::land_for_test(&old_adapter, idx, gen, item);
 
     // The retired adapter is orphaned, not observed: `pump` only ever drains the CURRENT adapter,
     // so a worker that captured `old_adapter` before the reset has nothing left to land into.
@@ -602,32 +602,32 @@ fn search_reset_rotates_the_adapter_and_fences_a_late_old_worker() {
 ///    `land_for_test` + post-reset `pump` shape.
 #[test]
 fn metadata_reset_rotates_the_adapter_and_fences_a_late_old_worker() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test(
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test(
         "bridge-metadata-late-worker", "127.0.0.1", 15, "synthetic", "late-worker");
     let _cleanup = DirectoryPolicyCleanup;
     let mut bridge = Bridge::for_test(|| 0);
 
     // Seed the pre-reset profile's full owned state.
-    plx_data::metadata::set_current_for_test(bridge.stores.metadata.state_mut(), Some(plx_data::metadata::Detail {
+    ott_data::metadata::set_current_for_test(bridge.stores.metadata.state_mut(), Some(ott_data::metadata::Detail {
         sid, rk: "old-rk".into(), kind: "movie".into(), title: "Old Title".into(),
         guid: "plex://movie/old".into(), ..Default::default()
     }));
-    assert!(bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(plx_data::metadata::NowPlaying {
+    assert!(bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(ott_data::metadata::NowPlaying {
         ott: None,
         is_episode: false, is_real_episode: false, title: "Old Playing".into(), ep_title: String::new(),
         season: 0, index: 0, summary: String::new(), year: 0, dur_ms: 0, rating: String::new(),
         thumb: String::new(), detail_rk: "old-rk".into(),
     }))));
-    assert!(bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(plx_data::metadata::PlayingItem {
+    assert!(bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(ott_data::metadata::PlayingItem {
         part_id: 0,
         sid, rk: "old-rk".into(), show_rk: String::new(), kind: String::new(), audio: Vec::new(), subs: Vec::new(), video_fps: 0.0,
         width: 0, height: 0, bitrate: 0, dovi: Default::default(), markers: Vec::new(), chapters: Vec::new(), hdr: false,
     }))));
-    bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::AltInstall {
+    bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::AltInstall {
         sid, rk: "old-rk".into(),
-        copies: vec![plx_data::metadata::AltCopy { sid, rk: "old-rk".into(), ..Default::default() }],
+        copies: vec![ott_data::metadata::AltCopy { sid, rk: "old-rk".into(), ..Default::default() }],
     });
     assert!(!bridge.metadata_view().alt_copies(sid, "old-rk").is_empty(), "alt copies seeded");
     assert!(bridge.metadata_view().current().is_some());
@@ -635,9 +635,9 @@ fn metadata_reset_rotates_the_adapter_and_fences_a_late_old_worker() {
     assert!(bridge.metadata_view().playing().is_some());
 
     let old_adapter = bridge.stores.metadata.adapter_for_test();
-    let gen = plx_data::metadata::begin_detail_for_test(&old_adapter, sid, "late-rk");
+    let gen = ott_data::metadata::begin_detail_for_test(&old_adapter, sid, "late-rk");
 
-    assert!(bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::Reset));
+    assert!(bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::Reset));
 
     let new_adapter = bridge.stores.metadata.adapter_for_test();
     assert!(!std::sync::Arc::ptr_eq(&old_adapter, &new_adapter),
@@ -657,9 +657,9 @@ fn metadata_reset_rotates_the_adapter_and_fences_a_late_old_worker() {
     // one. Land its completion straight into the retired adapter, at the generation it reserved —
     // a witness state proves the completion is real and deliverable, not silently dropped for some
     // unrelated reason.
-    let mut witness = plx_data::metadata::MetadataState::default();
-    assert!(plx_data::metadata::land_detail_for_test(&mut witness, &old_adapter, sid, "late-rk", gen,
-        Some(plx_data::metadata::Detail { sid, rk: "late-rk".into(), title: "Late Title".into(), ..Default::default() })),
+    let mut witness = ott_data::metadata::MetadataState::default();
+    assert!(ott_data::metadata::land_detail_for_test(&mut witness, &old_adapter, sid, "late-rk", gen,
+        Some(ott_data::metadata::Detail { sid, rk: "late-rk".into(), title: "Late Title".into(), ..Default::default() })),
         "the pre-reset worker really completes onto the adapter it captured");
 
     // The live, post-reset store never touches the retired adapter, so its own pump has nothing
@@ -673,19 +673,19 @@ fn metadata_reset_rotates_the_adapter_and_fences_a_late_old_worker() {
 /// publication. Changing the process globals after A captured must not make A draw B's chip.
 #[test]
 fn two_bridges_keep_their_own_captured_profile_and_labels_for_a_scrim_lift() {
-    let _guard = plx_base::testlock::serial();
-    struct Restore(std::sync::Arc<plx_plex::plex::session::CurrentProfile>);
+    let _guard = ott_base::testlock::serial();
+    struct Restore(std::sync::Arc<ott_plex::plex::session::CurrentProfile>);
     impl Drop for Restore {
         fn drop(&mut self) {
-            plx_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation);
+            ott_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation);
         }
     }
-    let _restore = Restore(plx_plex::plex::session::current_snapshot());
+    let _restore = Restore(ott_plex::plex::session::current_snapshot());
     let mut a = Bridge::for_test(|| 0);
     let mut b = Bridge::for_test(|| 0);
     a.seed_chrome_for_test("Owner A", "A", &["Home", "Movies", ""]);
     b.seed_chrome_for_test("Owner B", "B", &["Home", "TV Shows", ""]);
-    plx_plex::plex::session::publish_profile_for_test(Some(plx_plex::plex::session::UserRef {
+    ott_plex::plex::session::publish_profile_for_test(Some(ott_plex::plex::session::UserRef {
         title: "Global B".into(),
         ..Default::default()
     }), 41);
@@ -695,7 +695,7 @@ fn two_bridges_keep_their_own_captured_profile_and_labels_for_a_scrim_lift() {
     let br = b.chrome.read(0.0);
     assert_eq!(ar.profile.name.to_bytes(), b"Owner A");
     assert_eq!(ar.profile.initial.to_bytes(), b"A");
-    assert_eq!(ar.labels.faces, [plx_ui::widgets::TabFace::Label("Home".into()), plx_ui::widgets::TabFace::Label("Movies".into()), plx_ui::widgets::TabFace::Icon(plx_ui::icons::Icon::Search)]);
+    assert_eq!(ar.labels.faces, [ott_ui::widgets::TabFace::Label("Home".into()), ott_ui::widgets::TabFace::Label("Movies".into()), ott_ui::widgets::TabFace::Icon(ott_ui::icons::Icon::Search)]);
     assert_eq!(br.profile.name.to_bytes(), b"Owner B");
-    assert_eq!(br.labels.faces, [plx_ui::widgets::TabFace::Label("Home".into()), plx_ui::widgets::TabFace::Label("TV Shows".into()), plx_ui::widgets::TabFace::Icon(plx_ui::icons::Icon::Search)]);
+    assert_eq!(br.labels.faces, [ott_ui::widgets::TabFace::Label("Home".into()), ott_ui::widgets::TabFace::Label("TV Shows".into()), ott_ui::widgets::TabFace::Icon(ott_ui::icons::Icon::Search)]);
 }

@@ -1,9 +1,9 @@
-//! **Home's placeholder count** (`plx_ui::placeholder`): the hero backdrop whose art has not
+//! **Home's placeholder count** (`ott_ui::placeholder`): the hero backdrop whose art has not
 //! arrived. The count is at the DRAW, never at the resolve — `bind` records the pending path and
 //! `Backdrop::draw` counts it, and only when the hero layer is on screen.
 
 use super::*;
-use plx_ui::placeholder::{self, Reason};
+use ott_ui::placeholder::{self, Reason};
 
 fn hero_with_art(art: &str) -> PmsMovie {
     PmsMovie { art: art.into(), ..Default::default() }

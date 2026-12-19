@@ -67,20 +67,20 @@ impl ErasureStop {
         if self.ticket.is_none() {
             let retired = self.retired.clone();
             let (sender, receiver) = mpsc::sync_channel(1);
-            if !plx_base::task::spawn_off_frame("ott-companion-erasure", move |off| {
+            if !ott_base::task::spawn_off_frame("ott-companion-erasure", move |off| {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     finish_retired(off, &retired, allowance)
                 }))
                 .unwrap_or(Err(FAILED));
                 let _ = sender.send(result);
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             }) {
                 return Err(Error("companion_erasure_worker_unavailable"));
             }
             self.ticket = Some(receiver);
         }
         let mut result = None;
-        plx_base::task::time::drain_for(
+        ott_base::task::time::drain_for(
             self.ticket.as_ref().expect("cleanup ticket"),
             allowance,
             |value| {
@@ -117,7 +117,7 @@ fn finish_retired(
         }
     }
     if let Some(worker) = retired.worker.take() {
-        plx_base::task::join("ott-companion-erased-owner", worker);
+        ott_base::task::join("ott-companion-erased-owner", worker);
     }
     if let Some(root) = &retired.root {
         erase_root(off, budget, root)?;
@@ -402,7 +402,7 @@ mod tests {
     #[test]
     fn replaced_parent_or_ancestor_cannot_report_success_for_the_old_root() {
         for replace_parent in [true, false] {
-            let base = plx_base::testscratch::process_dir(if replace_parent {
+            let base = ott_base::testscratch::process_dir(if replace_parent {
                 "companion-erase-parent-swap"
             } else {
                 "companion-erase-ancestor-swap"
@@ -448,7 +448,7 @@ mod tests {
 
     #[test]
     fn root_recreated_after_removal_is_not_proven_absent() {
-        let base = plx_base::testscratch::process_dir("companion-erase-root-recreated")
+        let base = ott_base::testscratch::process_dir("companion-erase-root-recreated")
             .canonicalize()
             .unwrap();
         let root = base.join("ott-companion");

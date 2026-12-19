@@ -1,6 +1,6 @@
 //! Selected-entry metadata is fetched off-frame and tagged for the runtime's generation check.
-use plx_base::task::OffFrame;
-use plx_data::ott::{
+use ott_base::task::OffFrame;
+use ott_data::ott::{
     favorites::Favorite, guide::{Context, Query, Request, ResultSet}, CatalogEntry, MediaLocator, ProviderKind, ProviderProfile,
 };
 use serde_json::{json, Value};
@@ -51,7 +51,7 @@ pub(super) fn start_local(
         let completion = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work.run(worker, &cancel)))
             .unwrap_or_else(|_| failed.failure(worker));
         if !cancel.load(Ordering::Acquire) && tx.send(Event::Local { generation, completion }).is_ok() {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     })
 }
@@ -62,7 +62,7 @@ pub(super) fn start(
     generation: u64,
     query: Query,
     row_request: Option<super::ott_runtime::row_guide::Request>,
-    hosted: Option<plx_data::ott::hosted_epg::Config>,
+    hosted: Option<ott_data::ott::hosted_epg::Config>,
     cancel: Arc<AtomicBool>,
     tx: Sender<Event>,
     done: Arc<AtomicBool>,
@@ -71,14 +71,14 @@ pub(super) fn start(
         if run(&profile, &entry, generation, &cancel, &tx, || {
             metadata(worker, &profile, &entry, generation, query, row_request, hosted.as_ref(), &cancel)
         }) {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     })
 }
 
 enum FavoriteSource {
     Managed(ProviderProfile, super::adapters::session::ManagedRead),
-    Classic(ProviderProfile, super::ott_plex::ClassicRead),
+    Classic(ProviderProfile, super::plex_source::ClassicRead),
     Profile(ProviderProfile, Option<super::ott_runtime::LocalFavoritePermit>),
     M3uAttachment(super::ott_m3u_attachment::Receipt),
 }
@@ -92,7 +92,7 @@ impl FavoriteSource {
     }
 
     fn inspect(&self, worker: &OffFrame, favorite: &Favorite, entry: &CatalogEntry,
-        generation: u64, query: Query, hosted: Option<&plx_data::ott::hosted_epg::Config>, cancel: &AtomicBool) -> Fetched {
+        generation: u64, query: Query, hosted: Option<&ott_data::ott::hosted_epg::Config>, cancel: &AtomicBool) -> Fetched {
         match self {
             Self::Profile(profile, _) | Self::Managed(profile, _) | Self::Classic(profile, _) => metadata(worker, profile, entry, generation, query, None, hosted, cancel),
             Self::M3uAttachment(receipt) => {
@@ -112,7 +112,7 @@ pub(super) fn start_favorite(
     local_proof: Option<super::ott_runtime::LocalFavoritePermit>,
     generation: u64,
     query: Query,
-    hosted: Option<plx_data::ott::hosted_epg::Config>,
+    hosted: Option<ott_data::ott::hosted_epg::Config>,
     cancel: Arc<AtomicBool>,
     tx: Sender<Event>,
     done: Arc<AtomicBool>,
@@ -142,7 +142,7 @@ pub(super) fn start_managed_favorite(
 }
 
 pub(super) fn start_classic_favorite(
-    profile: ProviderProfile, favorite: Favorite, read: super::ott_plex::ClassicRead,
+    profile: ProviderProfile, favorite: Favorite, read: super::plex_source::ClassicRead,
     generation: u64, query: Query, cancel: Arc<AtomicBool>, tx: Sender<Event>, done: Arc<AtomicBool>,
 ) -> bool {
     start_favorite_source(FavoriteSource::Classic(profile, read), favorite, generation, query, None, cancel, tx, done)
@@ -152,7 +152,7 @@ pub(super) fn start_classic_favorite(
 fn classic_favorite_machine<'a>(profile: &ProviderProfile, favorite: &'a Favorite) -> Result<&'a str, &'static str> {
     profile.validate().map_err(|_| "Invalid provider profile")?;
     match &favorite.locator {
-        plx_data::ott::favorites::Locator::Plex { server_id, .. }
+        ott_data::ott::favorites::Locator::Plex { server_id, .. }
             if profile.kind == ProviderKind::Plex && *server_id == profile.source => Ok(server_id),
         _ => Err("Favorite Plex source does not match"),
     }
@@ -160,7 +160,7 @@ fn classic_favorite_machine<'a>(profile: &ProviderProfile, favorite: &'a Favorit
 
 fn start_favorite_source(
     source: FavoriteSource, favorite: Favorite, generation: u64, query: Query,
-    hosted: Option<plx_data::ott::hosted_epg::Config>,
+    hosted: Option<ott_data::ott::hosted_epg::Config>,
     cancel: Arc<AtomicBool>, tx: Sender<Event>, done: Arc<AtomicBool>,
 ) -> bool {
     super::ott_worker::spawn("ott-fav-preview", done, move |worker| {
@@ -188,7 +188,7 @@ fn start_favorite_source(
             },
             |entry| source.inspect(worker, &favorite, entry, generation, query, hosted.as_ref(), &cancel),
         ) {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     })
 }
@@ -200,12 +200,12 @@ fn metadata(
     generation: u64,
     query: Query,
     row_request: Option<super::ott_runtime::row_guide::Request>,
-    hosted: Option<&plx_data::ott::hosted_epg::Config>,
+    hosted: Option<&ott_data::ott::hosted_epg::Config>,
     cancel: &AtomicBool,
 ) -> Fetched {
     let guide = match (&profile.kind, &entry.media) {
         (ProviderKind::M3u, MediaLocator::Http { .. }) => entry.duration_ms.is_none()
-            && plx_data::ott::m3u_source_kind(&profile.source) == Ok(plx_data::ott::M3uSourceKind::Playlist),
+            && ott_data::ott::m3u_source_kind(&profile.source) == Ok(ott_data::ott::M3uSourceKind::Playlist),
         (ProviderKind::Stalker, MediaLocator::StalkerApi { .. }) => true,
         (ProviderKind::Xtream, MediaLocator::Xtream { stream_kind, .. }) => stream_kind == "live",
         (ProviderKind::Stalker, MediaLocator::Stalker { stream_kind, .. }) => stream_kind == "itv",
@@ -264,13 +264,13 @@ pub(super) fn hydrate_plex(
 
 enum PlexRead<'a> {
     Managed(&'a super::adapters::session::ManagedRead),
-    Classic(&'a super::ott_plex::ClassicRead),
+    Classic(&'a super::plex_source::ClassicRead),
 }
 impl PlexRead<'_> {
     fn matches(&self, machine: &str) -> bool {
         match self { Self::Managed(read) => read.matches(machine), Self::Classic(read) => read.matches(machine) }
     }
-    fn metadata(&self, rating_key: &str) -> Option<plx_plex::plex::Metadata> {
+    fn metadata(&self, rating_key: &str) -> Option<ott_plex::plex::Metadata> {
         match self { Self::Managed(read) => read.metadata(rating_key), Self::Classic(read) => read.metadata(rating_key) }
     }
 }
@@ -304,8 +304,8 @@ fn hydrate_plex_with_read(
         if !read.matches(server_id) { return Err("Favorite Plex source does not match"); }
         read.metadata(rating_key)
     } else {
-        let sid = plx_plex::plex::id_of_machine(server_id).ok_or("Plex server is not connected")?;
-        let client = plx_plex::plex::client_for(sid).ok_or("Plex server authorization is unavailable")?;
+        let sid = ott_plex::plex::id_of_machine(server_id).ok_or("Plex server is not connected")?;
+        let client = ott_plex::plex::client_for(sid).ok_or("Plex server authorization is unavailable")?;
         client.metadata_bounded(rating_key)
     }.ok_or("Plex item metadata is unavailable")?;
     if cancel.load(Ordering::Acquire) {
@@ -318,7 +318,7 @@ fn hydrate_plex_with_read(
 /// multiview workers use this classification; portable labels cannot replace it.
 pub(super) fn apply_plex_metadata(
     mut entry: CatalogEntry,
-    item: plx_plex::plex::Metadata,
+    item: ott_plex::plex::Metadata,
 ) -> Result<CatalogEntry, &'static str> {
     let MediaLocator::Plex { rating_key, .. } = &entry.media else {
         return Err("Favorite Plex source does not match");
@@ -326,7 +326,7 @@ pub(super) fn apply_plex_metadata(
     if item.rating_key != *rating_key {
         return Err("Plex returned a different item");
     }
-    if item.summary.len() > plx_data::ott::MAX_METADATA_BYTES
+    if item.summary.len() > ott_data::ott::MAX_METADATA_BYTES
         || item.thumb.len() > 16384
         || item.art.len() > 16384
     {
@@ -447,13 +447,13 @@ mod attachment_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::ott::{MediaLocator, ProviderKind};
+    use ott_data::ott::{MediaLocator, ProviderKind};
     use serde_json::json;
     use std::sync::mpsc::{channel, TryRecvError};
 
     #[test]
     fn classic_favorite_gate_accepts_only_a_matching_plex_source_before_lookup() {
-        use plx_data::ott::favorites::Locator;
+        use ott_data::ott::favorites::Locator;
         let mut profile = profile();
         profile.kind = ProviderKind::Plex;
         profile.source = "server-a".into();
@@ -551,7 +551,7 @@ mod tests {
         let result = Ok(ResultSet {
             context: request.context.clone(),
             query,
-            coverage: plx_data::ott::guide::Coverage::RequestedWindow,
+            coverage: ott_data::ott::guide::Coverage::RequestedWindow,
             programmes: Vec::new(),
         });
         Fetched::Guide { source_profile: profile(), request, result, row_guide: None }
@@ -694,13 +694,13 @@ mod tests {
     fn favorite() -> Favorite {
         Favorite {
             title: "Film".into(),
-            origin: plx_data::ott::favorites::Origin {
+            origin: ott_data::ott::favorites::Origin {
                 provider: "vportal".into(),
                 profile: "Home".into(),
                 subprofile: None,
                 source_alias: "Home".into(),
             },
-            locator: plx_data::ott::favorites::Locator::VPortal {
+            locator: ott_data::ott::favorites::Locator::VPortal {
                 id_field: "id".into(),
                 id: "42".into(),
             },

@@ -7,15 +7,15 @@ use super::super::local_integration;
 struct Registry;
 impl Registry {
     fn new() -> Self {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
         Self
     }
 }
 impl Drop for Registry {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
 
@@ -28,7 +28,7 @@ struct SourceFixture {
 fn session(app: &mut App, epoch: u64) {
     let mut init = app.bridge.snapshot_session_init();
     init.epoch = epoch;
-    init.phase = plx_session::auth::Phase::Ready;
+    init.phase = ott_session::auth::Phase::Ready;
     init.apply_pending = false;
     init.pending_commit = None;
     init.persistence_warning = None;
@@ -63,7 +63,7 @@ fn source_fixture(kind: ProviderKind) -> SourceFixture {
                 kind, source: "https://progressive.invalid/list.m3u".into(),
                 source_alias: String::new(), enabled: true,
             };
-            runtime.catalog = plx_data::ott::parse_m3u(
+            runtime.catalog = ott_data::ott::parse_m3u(
                 "#EXTM3U\n#EXTINF:-1 tvg-id=\"selected\" group-title=\"Channels\",Selected\nhttps://progressive.invalid/selected.m3u8\n",
                 &profile).unwrap();
             runtime.saved.profiles.profiles = vec![profile.clone()];
@@ -71,11 +71,11 @@ fn source_fixture(kind: ProviderKind) -> SourceFixture {
             runtime.provider = kind;
         }
         ProviderKind::Plex => {
-            let origin = plx_plex::plex::Origin::parse("https://progressive-plex.invalid:443").unwrap();
-            let sid = plx_plex::plex::register_pinned_with_client_id(
+            let origin = ott_plex::plex::Origin::parse("https://progressive-plex.invalid:443").unwrap();
+            let sid = ott_plex::plex::register_pinned_with_client_id(
                 "progressive-plex-machine", &origin, "synthetic-token", None,
                 "synthetic-client", Default::default());
-            assert!(plx_plex::plex::set_current(sid));
+            assert!(ott_plex::plex::set_current(sid));
             session(&mut f.app, 10);
             assert!(classic_source::ensure_server_catalog(&mut runtime, &mut f.app, sid).unwrap());
             let profile = runtime.effective_profile().unwrap();
@@ -113,11 +113,11 @@ fn queue(f: &mut Fixture) -> Pending {
     let entry = request.entry.as_ref().unwrap();
     let source = match &entry.media {
         MediaLocator::Http { url } => ReadySource::External(
-            plx_media::ff::ExternalSource::Http(url.clone()), unsupported_info(), None),
+            ott_media::ff::ExternalSource::Http(url.clone()), unsupported_info(), None),
         MediaLocator::Local { .. } => {
-            let source = transient::open_video_source(&plx_base::task::OffFrame::for_test(),
+            let source = transient::open_video_source(&ott_base::task::OffFrame::for_test(),
                 request.local_read.as_ref(), &request.profile, entry, &request.cancel).unwrap();
-            assert!(matches!(&source, plx_media::ff::ExternalSource::HeldLocal(_)));
+            assert!(matches!(&source, ott_media::ff::ExternalSource::HeldLocal(_)));
             ReadySource::External(source, unsupported_info(), None)
         }
         MediaLocator::Plex { server_id, rating_key } => ReadySource::Plex {
@@ -134,18 +134,18 @@ fn deliver(f: &mut Fixture, pending: Pending, expected_starts: usize) {
     let entry = request.entry.unwrap();
     let expected_profile = request.profile.clone();
     let expected_entry = entry.clone();
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     f.app.ott.as_ref().unwrap().tx.send(Job::Play(request.generation,
         request.profile, Ok((entry, source)))).unwrap_or_else(|_| panic!("resolver receiver"));
-    let clock = plx_base::task::time::ClockSample::capture_main(f.app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(f.app.adapters.player.mt()).unwrap();
     let mut starts = 0;
     tick_with_start(&mut f.app, clock, |_, _, profile, entry, source| {
         starts += 1;
         assert_eq!(profile, expected_profile);
         assert_eq!(entry, expected_entry, "the resolver retains its originally selected row");
         match (&entry.media, source) {
-            (MediaLocator::Http { url }, ReadySource::External(plx_media::ff::ExternalSource::Http(actual), _, None)) => assert_eq!(*url, actual),
-            (MediaLocator::Local { .. }, ReadySource::External(plx_media::ff::ExternalSource::HeldLocal(_), _, None)) => {}
+            (MediaLocator::Http { url }, ReadySource::External(ott_media::ff::ExternalSource::Http(actual), _, None)) => assert_eq!(*url, actual),
+            (MediaLocator::Local { .. }, ReadySource::External(ott_media::ff::ExternalSource::HeldLocal(_), _, None)) => {}
             (MediaLocator::Plex { server_id, rating_key }, ReadySource::Plex { server_id: actual_server, rating_key: actual_key }) => {
                 assert_eq!(*server_id, actual_server);
                 assert_eq!(*rating_key, actual_key);
@@ -155,8 +155,8 @@ fn deliver(f: &mut Fixture, pending: Pending, expected_starts: usize) {
         Err("fixture admission stop")
     });
     assert_eq!(starts, expected_starts);
-    assert!(plx_media::route::play_request_is_current(ticket));
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(ott_media::route::play_request_is_current(ticket));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
     assert!(f.app.bridge.metadata_view().now_playing().is_none());
     assert!(!f.app.ott.as_ref().unwrap().saving);
 }
@@ -176,7 +176,7 @@ fn later(entry: &CatalogEntry) -> CatalogEntry {
 
 #[test]
 fn remote_progressive_append_finish_and_metadata_preserve_m3u_local_plex_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let _reset = ResetMedia;
     for kind in [ProviderKind::M3u, ProviderKind::Local, ProviderKind::Plex] {
@@ -224,7 +224,7 @@ fn remote_progressive_append_finish_and_metadata_preserve_m3u_local_plex_selecti
 
 #[test]
 fn remote_progressive_changed_locator_source_generation_and_stop_refuse_old_result() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let _reset = ResetMedia;
     for kind in [ProviderKind::M3u, ProviderKind::Local, ProviderKind::Plex] {
@@ -290,7 +290,7 @@ fn remote_progressive_changed_locator_source_generation_and_stop_refuse_old_resu
 
 #[test]
 fn remote_progressive_superseded_result_preserves_new_m3u_local_plex_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let _reset = ResetMedia;
     for kind in [ProviderKind::M3u, ProviderKind::Local, ProviderKind::Plex] {

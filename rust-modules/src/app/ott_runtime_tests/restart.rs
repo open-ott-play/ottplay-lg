@@ -12,7 +12,7 @@ impl std::ops::DerefMut for RestartFixture {
 impl Drop for RestartFixture {
     fn drop(&mut self) {
         // Use the normal typed stop to cancel any queued deferred native start.
-        plx_media::player::stop_bufferfeed(&mut self.0.player.session, &mut self.0.adapters.player);
+        ott_media::player::stop_bufferfeed(&mut self.0.player.session, &mut self.0.adapters.player);
     }
 }
 
@@ -20,7 +20,7 @@ fn restart_fixture() -> RestartFixture {
     let mut app = transport_fixture();
     app.running = true;
     assert!(lifecycle::set_transport_paused(&mut app.adapters.player, false));
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
     RestartFixture(app)
 }
 
@@ -56,7 +56,7 @@ fn overdue_native_restart(app: &mut App) {
 
 #[test]
 fn accepted_restart_commits_fallback_before_saved_file_arrives() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = restart_fixture();
     defer_native_restart(&mut app);
@@ -70,7 +70,7 @@ fn accepted_restart_commits_fallback_before_saved_file_arrives() {
 
 #[test]
 fn accepted_restart_reanchors_eof_after_canceling_staged_restore() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = restart_fixture();
     late_batch(&mut app);
@@ -86,7 +86,7 @@ fn accepted_restart_reanchors_eof_after_canceling_staged_restore() {
 
 #[test]
 fn rejected_native_restart_preserves_the_staged_restore() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = restart_fixture();
     late_batch(&mut app);
@@ -107,7 +107,7 @@ fn rejected_native_restart_preserves_the_staged_restore() {
 
 #[test]
 fn rejected_restart_preserves_a_real_deferred_channel_command() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = restart_fixture();
     app.ott.as_mut().unwrap().catalog.entries.clear();
@@ -139,7 +139,7 @@ fn rejected_restart_preserves_a_real_deferred_channel_command() {
 
 #[test]
 fn newer_explicit_ott_selection_is_not_advertised_or_canceled_by_restart() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = restart_fixture();
     let (generation, cancel) = {
@@ -160,26 +160,26 @@ fn newer_explicit_ott_selection_is_not_advertised_or_canceled_by_restart() {
 
 #[test]
 fn newer_native_selection_is_not_advertised_or_restarted_as_the_old_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (_servers, sid) = ResetNativeServers::fixture();
     let mut app = restart_fixture();
     defer_native_restart(&mut app);
-    plx_media::route::install_plex_request_for_test(&mut app.player.session, sid, "42");
+    ott_media::route::install_plex_request_for_test(&mut app.player.session, sid, "42");
     assert!(!restart_offered(&mut app));
     assert_eq!(remote_restart(&mut app)["status"], "rejected");
-    assert_eq!(plx_media::route::playback_request_identity(&app.player.session), Some((sid, "42")));
+    assert_eq!(ott_media::route::playback_request_identity(&app.player.session), Some((sid, "42")));
     assert!(app.ott.as_ref().unwrap().continuity.pending_restore().is_some(),
         "the refusal must not manufacture new OTT playback intent");
 }
 
 #[test]
 fn accepted_restart_preserves_pause_and_blocks_late_restore_and_eof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = restart_fixture();
-    assert!(plx_media::player::pause(&mut app.adapters.player));
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Paused);
+    assert!(ott_media::player::pause(&mut app.adapters.player));
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Paused);
     defer_native_restart(&mut app);
     assert_eq!(remote_restart(&mut app)["status"], "ok");
     assert!(lifecycle::viewer_paused());
@@ -193,26 +193,26 @@ fn accepted_restart_preserves_pause_and_blocks_late_restore_and_eof() {
 
 #[test]
 fn first_failed_native_resolve_offers_restart_without_an_installed_predecessor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (_servers, sid) = ResetNativeServers::fixture();
     let mut app = app_fixture();
     app.running = true;
     // ResetMedia leaves the shared route controller Stable. Use the real empty
     // teardown to establish initial Idle; it has no Engine or URL to touch.
-    plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-    plx_media::route::install_plex_request_for_test(&mut app.player.session, sid, "first-failed");
-    plx_media::route::fail_initial_resolve_spawn_for_test(&mut app.player.session);
+    ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+    ott_media::route::install_plex_request_for_test(&mut app.player.session, sid, "first-failed");
+    ott_media::route::fail_initial_resolve_spawn_for_test(&mut app.player.session);
 
     assert!(crate::app::ott_runtime::playback_allowed(&app));
-    assert_eq!(plx_media::route::cur_sid(&app.player.session), plx_plex::plex::ServerId::UNSET);
-    assert!(plx_media::route::cur_rk(&app.player.session).is_empty());
-    assert!(plx_media::route::external_source(&app.player.session).is_none());
+    assert_eq!(ott_media::route::cur_sid(&app.player.session), ott_plex::plex::ServerId::UNSET);
+    assert!(ott_media::route::cur_rk(&app.player.session).is_empty());
+    assert!(ott_media::route::external_source(&app.player.session).is_none());
     assert!(!app.adapters.player.is_live());
-    assert!(plx_media::route::can_retry_current_play(&app.player.session));
-    assert!(!plx_media::route::play_pending());
-    assert!(plx_media::route::play_resolution_failed(&app.player.session));
-    assert_eq!(plx_media::player::state(&app.player.session), plx_media::player::PlaybackState::Error,
+    assert!(ott_media::route::can_retry_current_play(&app.player.session));
+    assert!(!ott_media::route::play_pending());
+    assert!(ott_media::route::play_resolution_failed(&app.player.session));
+    assert_eq!(ott_media::player::state(&app.player.session), ott_media::player::PlaybackState::Error,
         "Error must be derived from real failed-spawn settlement, not swapped into pump state");
     assert!(restart_offered(&mut app),
         "the first failed retained request is retryable; there is no older installed source to protect");
@@ -220,29 +220,29 @@ fn first_failed_native_resolve_offers_restart_without_an_installed_predecessor()
 
 #[test]
 fn first_panicked_native_resolve_offers_restart_after_its_default_plan_lands() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (_servers, sid) = ResetNativeServers::fixture();
     let mut app = app_fixture();
     app.running = true;
-    plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-    plx_media::route::install_plex_request_for_test(&mut app.player.session, sid, "first-panicked");
-    plx_media::route::land_initial_resolve_panic_for_test(
+    ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+    ott_media::route::install_plex_request_for_test(&mut app.player.session, sid, "first-panicked");
+    ott_media::route::land_initial_resolve_panic_for_test(
         &mut app.player.session, app.bridge.metadata_mut(),
     );
 
     assert!(crate::app::ott_runtime::playback_allowed(&app));
-    assert_eq!(plx_media::route::cur_sid(&app.player.session), plx_plex::plex::ServerId::UNSET);
-    assert_eq!(plx_media::route::cur_rk(&app.player.session), "first-panicked",
+    assert_eq!(ott_media::route::cur_sid(&app.player.session), ott_plex::plex::ServerId::UNSET);
+    assert_eq!(ott_media::route::cur_rk(&app.player.session), "first-panicked",
         "the real default-plan installer retains the attempted rating key");
-    assert_eq!(plx_media::route::playback_request_identity(&app.player.session), Some((sid, "first-panicked")));
-    assert!(!plx_media::route::has_url(&app.player.session));
-    assert!(plx_media::route::external_source(&app.player.session).is_none());
+    assert_eq!(ott_media::route::playback_request_identity(&app.player.session), Some((sid, "first-panicked")));
+    assert!(!ott_media::route::has_url(&app.player.session));
+    assert!(ott_media::route::external_source(&app.player.session).is_none());
     assert!(!app.adapters.player.is_live());
-    assert!(plx_media::route::can_retry_current_play(&app.player.session));
-    assert!(!plx_media::route::play_pending());
-    assert!(plx_media::route::play_resolution_failed(&app.player.session));
-    assert_eq!(plx_media::player::state(&app.player.session), plx_media::player::PlaybackState::Error,
+    assert!(ott_media::route::can_retry_current_play(&app.player.session));
+    assert!(!ott_media::route::play_pending());
+    assert!(ott_media::route::play_resolution_failed(&app.player.session));
+    assert_eq!(ott_media::player::state(&app.player.session), ott_media::player::PlaybackState::Error,
         "the default failed plan must derive Error without replacing the pump state");
     assert!(restart_offered(&mut app),
         "a failed initial plan has no older installed source to protect from retry");
@@ -253,20 +253,20 @@ fn first_panicked_native_resolve_offers_restart_after_its_default_plan_lands() {
 fn failed_live_restart_fixture() -> RestartFixture {
     struct Accepted;
     impl playback::PlaybackResources for Accepted {
-        fn request_movie(&mut self, _: &mut plx_media::route::PlaybackSession,
-            _: &mut plx_data::stores::metadata::MetadataStore, _: &plx_data::pms::PmsMovie,
-            _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-        fn request_episode(&mut self, _: &mut plx_media::route::PlaybackSession,
-            _: &mut plx_data::stores::metadata::MetadataStore, _: &str,
-            _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-        fn describe_movie(&mut self, _: &mut plx_data::stores::metadata::MetadataStore,
-            _: plx_plex::plex::ServerId, _: &str) { panic!("external source only") }
-        fn prepare_start(&mut self, _: &mut plx_media::route::PlaybackSession,
-            _: &mut plx_media::player::adapter::PlayerAdapter, _: i64) -> bool { true }
+        fn request_movie(&mut self, _: &mut ott_media::route::PlaybackSession,
+            _: &mut ott_data::stores::metadata::MetadataStore, _: &ott_data::pms::PmsMovie,
+            _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+        fn request_episode(&mut self, _: &mut ott_media::route::PlaybackSession,
+            _: &mut ott_data::stores::metadata::MetadataStore, _: &str,
+            _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+        fn describe_movie(&mut self, _: &mut ott_data::stores::metadata::MetadataStore,
+            _: ott_plex::plex::ServerId, _: &str) { panic!("external source only") }
+        fn prepare_start(&mut self, _: &mut ott_media::route::PlaybackSession,
+            _: &mut ott_media::player::adapter::PlayerAdapter, _: i64) -> bool { true }
     }
-    plx_media::player::SHARED.reset_session();
-    plx_media::player::TX.reset();
-    plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+    ott_media::player::SHARED.reset_session();
+    ott_media::player::TX.reset();
+    ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     let mut app = ready_app_fixture();
     app.running = true;
     assert!(lifecycle::set_transport_paused(&mut app.adapters.player, false));
@@ -305,13 +305,13 @@ fn failed_live_restart_fixture() -> RestartFixture {
     info.duration_ns = 0;
     // A real successful playlist inspection supplies this typed source. Passing
     // a raw Http(.m3u8) correctly fails admission as an uninspected playlist.
-    info.resolved_source = Some(plx_media::ff::ExternalSource::Hls(
+    info.resolved_source = Some(ott_media::ff::ExternalSource::Hls(
         "https://restart.invalid/live.m3u8".into()));
     app.ott.as_ref().unwrap().tx.send(Job::Play(generation, profile,
-        Ok((entry, ReadySource::External(plx_media::ff::ExternalSource::Http(
+        Ok((entry, ReadySource::External(ott_media::ff::ExternalSource::Http(
             "https://restart.invalid/live.m3u8".into()), info, None)))))
         .unwrap_or_else(|_| panic!("fixture receiver disappeared"));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(&mut app, clock, |runtime, app, profile, entry, source|
         start_resolved_with(runtime, app, profile, entry, source, &mut Accepted));
     {
@@ -323,28 +323,28 @@ fn failed_live_restart_fixture() -> RestartFixture {
     // Its native callback epoch owns the same closed failure seen on the TV;
     // no decoder producer or loaded HostSink object exists in this fixture.
     assert_eq!(unsafe {
-        plx_platform::tv::sink::VideoSink::ready(&plx_media::player::ffi_host::HostSink,
+        ott_platform::tv::sink::VideoSink::ready(&ott_media::player::ffi_host::HostSink,
             app.adapters.player.mt())
     }, 0);
-    let transaction = plx_media::route::pending_route_start().unwrap();
-    let attempt = plx_media::route::claim_route_start_attempt(transaction).unwrap();
-    assert!(plx_media::route::settle_route_start(&mut app.player.session, attempt,
-        plx_media::route::RouteStartResult::Started));
-    let epoch = plx_media::player::SHARED.begin_native_session().unwrap();
-    assert!(plx_media::player::SHARED.mark_native_load_returned(epoch, None).is_some());
-    let mut engine = plx_media::player::engine::engine_after_reload_for_test();
+    let transaction = ott_media::route::pending_route_start().unwrap();
+    let attempt = ott_media::route::claim_route_start_attempt(transaction).unwrap();
+    assert!(ott_media::route::settle_route_start(&mut app.player.session, attempt,
+        ott_media::route::RouteStartResult::Started));
+    let epoch = ott_media::player::SHARED.begin_native_session().unwrap();
+    assert!(ott_media::player::SHARED.mark_native_load_returned(epoch, None).is_some());
+    let mut engine = ott_media::player::engine::engine_after_reload_for_test();
     engine.route_start = attempt;
     engine.native_epoch = epoch;
     app.adapters.player.install(engine);
-    assert!(plx_media::player::SHARED.note_io_failure_for(epoch,
-        plx_media::player::report::IoFailureDetails::Hls {
-            exit: plx_telemetry::telemetry::classes::DemuxExitClass::HlsTransportFailed,
+    assert!(ott_media::player::SHARED.note_io_failure_for(epoch,
+        ott_media::player::report::IoFailureDetails::Hls {
+            exit: ott_telemetry::telemetry::classes::DemuxExitClass::HlsTransportFailed,
             outcome: None,
         }));
-    plx_media::player::SHARED.demux_io_failed.store(true, Ordering::Release);
+    ott_media::player::SHARED.demux_io_failed.store(true, Ordering::Release);
     let mut runtime = app.ott.take().unwrap();
     assert!(runtime.playing.as_ref().is_some_and(|playing| playing_matches(playing, &app)));
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Error);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Error);
     runtime.reconcile_failure(&mut app);
     runtime.reconcile_owner(&mut app);
     assert!(runtime.playing.is_none());
@@ -352,11 +352,11 @@ fn failed_live_restart_fixture() -> RestartFixture {
     assert!(!app.adapters.player.is_live());
     // Stop clears the playable URL and native work, but intentionally retains
     // the bound external descriptor as session metadata for ownership checks.
-    assert!(plx_media::route::external_source(&app.player.session).is_some());
-    assert!(!plx_media::route::has_url(&app.player.session));
-    assert!(plx_media::route::pending_route_start().is_none());
+    assert!(ott_media::route::external_source(&app.player.session).is_some());
+    assert!(!ott_media::route::has_url(&app.player.session));
+    assert!(ott_media::route::pending_route_start().is_none());
     assert!(!app.adapters.player.release_has_queued_start());
-    assert_eq!(plx_media::player::state(&app.player.session), plx_media::player::PlaybackState::Idle);
+    assert_eq!(ott_media::player::state(&app.player.session), ott_media::player::PlaybackState::Idle);
     assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
     app.ott = Some(runtime);
     RestartFixture(app)
@@ -364,7 +364,7 @@ fn failed_live_restart_fixture() -> RestartFixture {
 
 #[test]
 fn explicit_restart_of_retired_live_channel_queues_fresh_exact_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = failed_live_restart_fixture();
     // CLI restart also works from the catalogue, not only the fullscreen HUD.
@@ -373,7 +373,7 @@ fn explicit_restart_of_retired_live_channel_queues_fresh_exact_admission() {
     let before = app.ott.as_ref().unwrap();
     let saved = serde_json::to_value(&before.saved).unwrap();
     let generation = before.play_generation;
-    let retired_source = plx_media::route::external_source(&app.player.session);
+    let retired_source = ott_media::route::external_source(&app.player.session);
     assert!(restart_offered(&mut app), "retired decoder is not a lost current channel");
     assert_eq!(remote_restart(&mut app)["status"], "ok");
     let runtime = app.ott.as_ref().unwrap();
@@ -386,11 +386,11 @@ fn explicit_restart_of_retired_live_channel_queues_fresh_exact_admission() {
     assert_eq!(runtime.resolver_next.as_ref().unwrap().entry.as_ref().unwrap().id, "first");
     assert!(runtime.failed_playback.is_none());
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
-    assert_eq!(plx_media::route::external_source(&app.player.session), retired_source,
+    assert_eq!(ott_media::route::external_source(&app.player.session), retired_source,
         "accepting a resolve must not replace the retained source metadata");
-    assert!(!plx_media::route::has_url(&app.player.session),
+    assert!(!ott_media::route::has_url(&app.player.session),
         "accepting a new resolve must not reinstall a retired native URL");
-    assert!(plx_media::route::pending_route_start().is_none());
+    assert!(ott_media::route::pending_route_start().is_none());
     assert!(!app.adapters.player.release_has_queued_start());
     assert!(!app.adapters.player.is_live());
     assert_eq!(runtime.resolver_launches_for_test, 0);
@@ -398,7 +398,7 @@ fn explicit_restart_of_retired_live_channel_queues_fresh_exact_admission() {
 
 #[test]
 fn retired_live_restart_rejects_changed_owner_or_suspended_intent_without_work() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for mutation in 0..8 {
         let mut app = failed_live_restart_fixture();
@@ -411,7 +411,7 @@ fn retired_live_restart_rejects_changed_owner_or_suspended_intent_without_work()
             4 => app.ott_standby = true,
             // There is intentionally no Engine after terminal cleanup. Model
             // retained viewer intent, not a fabricated native Pause success.
-            5 => plx_media::player::transport::set_paused(true),
+            5 => ott_media::player::transport::set_paused(true),
             6 => app.ott.as_mut().unwrap().persistence_uncertain = true,
             7 => { app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), json!({"version":999})); },
             _ => unreachable!(),
@@ -425,15 +425,15 @@ fn retired_live_restart_rejects_changed_owner_or_suspended_intent_without_work()
         assert_eq!(runtime.play_generation, generation);
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
         assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
-        assert!(!plx_media::route::has_url(&app.player.session));
-        assert!(plx_media::route::pending_route_start().is_none());
+        assert!(!ott_media::route::has_url(&app.player.session));
+        assert!(ott_media::route::pending_route_start().is_none());
         assert!(!app.adapters.player.release_has_queued_start());
     }
 }
 
 #[test]
 fn retired_live_restart_rechecks_parental_policy_before_consuming_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = failed_live_restart_fixture();
     // Enrichment may mark a previously admitted row as protected without
@@ -449,7 +449,7 @@ fn retired_live_restart_rechecks_parental_policy_before_consuming_failure() {
 
 #[test]
 fn retired_live_restart_cannot_cancel_a_newer_admitted_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = failed_live_restart_fixture();
     explicit_play(&mut app, "first");
@@ -469,7 +469,7 @@ fn retired_live_restart_cannot_cancel_a_newer_admitted_selection() {
 
 #[test]
 fn retired_live_restart_revalidates_same_strict_pin_instead_of_denying_all_kiosks() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = failed_live_restart_fixture();
     let runtime = app.ott.as_mut().unwrap();
@@ -487,6 +487,6 @@ fn retired_live_restart_revalidates_same_strict_pin_instead_of_denying_all_kiosk
     assert_eq!(request.id, "first");
     assert!(!request.advance_on_failure);
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
     assert!(!app.adapters.player.is_live());
 }

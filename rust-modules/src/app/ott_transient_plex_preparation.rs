@@ -16,7 +16,7 @@ enum Phase {
 #[derive(Clone)]
 pub(in crate::app) struct PlexKioskPreparation {
     work: Preparation,
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
     phase: Phase,
 }
 impl PlexKioskPreparation {
@@ -50,12 +50,12 @@ fn fields_current(runtime: &Runtime, proof: &PlexKioskPreparation) -> bool {
             .any(|p| p == &proof.work.profile && p.enabled)
         && source_current(runtime, &proof.work)
         && proof.work.authority.matches(proof.work.client)
-        && plx_plex::plex::client_for(proof.work.authority.server)
+        && ott_plex::plex::client_for(proof.work.authority.server)
             .is_some_and(|client| proof.work.authority.matches(client))
 }
 fn intent_current(runtime: &Runtime, app: &App, proof: &PlexKioskPreparation) -> bool {
     if !fields_current(runtime, proof)
-        || !plx_media::route::play_request_is_current(proof.ticket)
+        || !ott_media::route::play_request_is_current(proof.ticket)
         || lifecycle::viewer_paused()
         || app.player.pending_exit.is_some()
     {
@@ -175,7 +175,7 @@ pub(super) fn failed(runtime: &mut Runtime, candidate: &PlexCandidate, error: Wi
         return;
     };
     let outcome = if fields_current(runtime, &proof)
-        && plx_media::route::play_request_is_current(proof.ticket)
+        && ott_media::route::play_request_is_current(proof.ticket)
     {
         failure(error)
     } else {
@@ -189,7 +189,7 @@ pub(super) fn failed(runtime: &mut Runtime, candidate: &PlexCandidate, error: Wi
 pub(super) fn invalid_error(runtime: &Runtime, candidate: &PlexCandidate) -> WireError {
     if let Some(proof) = receipt(candidate) {
         if fields_current(runtime, &proof)
-            && plx_media::route::play_request_is_current(proof.ticket)
+            && ott_media::route::play_request_is_current(proof.ticket)
             && runtime.source_work_allowed()
             && !lifecycle::viewer_paused()
             && !proof.work.cancel.load(Ordering::Acquire)
@@ -213,7 +213,7 @@ pub(super) fn native_finished(
     let addressed = native.is_none_or(|native| {
         native.generation == runtime.play_generation
             && native.before == proof.ticket
-            && plx_media::route::play_request_is_current(native.after)
+            && ott_media::route::play_request_is_current(native.after)
     });
     if addressed {
         if let Some(native) = native {
@@ -222,7 +222,7 @@ pub(super) fn native_finished(
     }
     let current = addressed
         && fields_current(runtime, &proof)
-        && plx_media::route::play_request_is_current(proof.ticket)
+        && ott_media::route::play_request_is_current(proof.ticket)
         && !lifecycle::viewer_paused()
         && app.player.pending_exit.is_none();
     let outcome = if !current {

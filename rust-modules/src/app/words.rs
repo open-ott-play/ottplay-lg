@@ -14,7 +14,7 @@
 //! the single failure every rule in here exists to prevent.
 
 use super::bridge;
-use plx_screens::registry::AppArg;
+use ott_screens::registry::AppArg;
 
 /// The heartbeat's `route=` WORD for a route — the string `tests/run.py` selects samples by
 /// (`LOOP_RE`/`FPS_RE`) against `manifest.json`'s `route` field, and the one the focus
@@ -23,7 +23,7 @@ use plx_screens::registry::AppArg;
 /// a route renamed here without its scenes following would otherwise fail on the device as
 /// "never entered this screen", which reads exactly like a total regression.
 pub(crate) fn route_word(route: &AppArg) -> &'static str {
-    use plx_screens::registry::ContentArg;
+    use ott_screens::registry::ContentArg;
     match route {
         AppArg::Ott => "ott",
         AppArg::Login => "login",
@@ -73,8 +73,8 @@ pub(crate) fn route_word(route: &AppArg) -> &'static str {
 /// `app::bridge`'s argument tests, which used to keep a second copy of the same list.
 #[cfg(test)]
 pub(crate) fn every_route() -> [AppArg; 15] {
-    use plx_screens::registry::ContentArg;
-    let sid = plx_plex::plex::ServerId::UNSET;
+    use ott_screens::registry::ContentArg;
+    let sid = ott_plex::plex::ServerId::UNSET;
     [
         AppArg::Ott,
         AppArg::Login,
@@ -90,7 +90,7 @@ pub(crate) fn every_route() -> [AppArg; 15] {
         AppArg::Content(ContentArg::Person {
             sid, key: String::new(), guid: String::new(), name: String::new(), thumb: String::new(),
         }),
-        AppArg::Content(ContentArg::Collection(plx_plex::plex::collections::CollectionRef::by_tag(sid, 0, 1, ""))),
+        AppArg::Content(ContentArg::Collection(ott_plex::plex::collections::CollectionRef::by_tag(sid, 0, 1, ""))),
         AppArg::Content(ContentArg::Catalog { hex: [0; 12] }),
         AppArg::Search,
         AppArg::Watchlist,
@@ -110,7 +110,7 @@ pub(crate) fn every_route() -> [AppArg; 15] {
 /// all beside the bridge's: the player with nothing over it prints ` overlay=none`, which is a
 /// statement about the ROUTE that the container cannot make. (Five arms stood here, one per
 /// `Route::Player { overlay }` value, until phase 9 made the panels surfaces.)
-pub(crate) fn overlay_word(pages: &plx_ui::dispatch::Dispatcher<bridge::AppHost>, route: &AppArg) -> Option<&'static str> {
+pub(crate) fn overlay_word(pages: &ott_ui::dispatch::Dispatcher<bridge::AppHost>, route: &AppArg) -> Option<&'static str> {
     bridge::overlay_word(pages).or(matches!(route, AppArg::Player).then_some(NO_OVERLAY))
 }
 
@@ -120,7 +120,7 @@ pub(crate) const NO_OVERLAY: &str = "none";
 /// The heartbeat's ` overlay=<word>` suffix, prefix and all, empty when there is none. The prefix
 /// is built HERE rather than baked into every word because the words are the SCREENS' own and a
 /// screen has no business knowing what the heartbeat's grammar looks like.
-pub(crate) fn overlay_suffix(pages: &plx_ui::dispatch::Dispatcher<bridge::AppHost>, route: &AppArg) -> String {
+pub(crate) fn overlay_suffix(pages: &ott_ui::dispatch::Dispatcher<bridge::AppHost>, route: &AppArg) -> String {
     overlay_word(pages, route).map_or(String::new(), |w| format!(" overlay={w}"))
 }
 
@@ -186,15 +186,15 @@ mod heartbeat_word_tests {
     /// nothing", so a trigger that silently failed to reach Favourites still produced a scene that
     /// passed, measuring the wrong screen.
     const FAMILY_INNER: [&str; 6] = [
-        plx_screens::registry::word::PRIVACY,
-        plx_screens::registry::word::LEGAL,
-        plx_screens::registry::word::ONBOARD,
-        plx_screens::registry::word::PLAYBACK,
-        plx_screens::registry::word::AUDIO,
-        plx_screens::registry::word::PICKER,
+        ott_screens::registry::word::PRIVACY,
+        ott_screens::registry::word::LEGAL,
+        ott_screens::registry::word::ONBOARD,
+        ott_screens::registry::word::PLAYBACK,
+        ott_screens::registry::word::AUDIO,
+        ott_screens::registry::word::PICKER,
     ];
 
-    /// **Every caller holds `plx_base::testlock::serial()` for its whole body**, because deriving
+    /// **Every caller holds `ott_base::testlock::serial()` for its whole body**, because deriving
     /// this alphabet is not a read: [`overlay_words`] goes through
     /// `bridge::every_surface_word`, which mounts each surface by running real
     /// `bridge::frame`s — and a frame pumps every store. `browse`'s pump ends in `sync_roster`,
@@ -215,7 +215,7 @@ mod heartbeat_word_tests {
 
     #[test]
     fn every_manifest_route_word_is_one_the_heartbeat_prints() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let routes = route_words();
         let overlays = overlay_alphabet();
         for s in scenes() {
@@ -245,7 +245,7 @@ mod heartbeat_word_tests {
     /// is the player's.
     #[test]
     fn the_tables_are_derived_and_the_two_alphabets_stay_apart() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let routes = route_words();
         let overlays = overlay_alphabet();
         assert_eq!(
@@ -266,15 +266,15 @@ mod heartbeat_word_tests {
         // ONE word is in both alphabets, and it names one screen mounted on two stacks. Any other
         // overlap is a route and a surface that would be indistinguishable in a `route=` field.
         let both: Vec<&str> = overlays.iter().copied().filter(|w| routes.contains(w)).collect();
-        assert_eq!(both, [plx_screens::registry::word::ONBOARD]);
+        assert_eq!(both, [ott_screens::registry::word::ONBOARD]);
         // …and the two menus that became surfaces in phase 10 are on the overlay side ONLY. Both
         // MOVED between the tables in the commits that deleted their routes, and each moved with
         // its `manifest.json` scene's re-key (`home-acct-glass`, `item-menu`); a word left behind
         // in the route alphabet would have let a scene keep selecting on a `route=` the app can no
         // longer print, which fails on the television as "never entered this screen".
         for w in [
-            plx_screens::registry::word::ACCOUNT,
-            plx_screens::registry::word::ITEM_MENU,
+            ott_screens::registry::word::ACCOUNT,
+            ott_screens::registry::word::ITEM_MENU,
         ] {
             assert!(overlays.contains(&w), "{w:?} is a surface's own name");
             assert!(!routes.contains(&w), "{w:?} has no `route_word` arm any more");
@@ -284,7 +284,7 @@ mod heartbeat_word_tests {
         // container says nothing and the ROUTE decides, which is exactly the state every BARE
         // playback frame is in. It is the one word no screen owns, which is why it is added by
         // `overlay_words` rather than derived.
-        let empty = plx_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
+        let empty = ott_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
         assert_eq!(overlay_word(&empty, &AppArg::Player), Some(NO_OVERLAY));
         assert_eq!(overlay_word(&empty, &AppArg::Home), None);
         assert_eq!(super::overlay_suffix(&empty, &AppArg::Player), " overlay=none");
@@ -295,7 +295,7 @@ mod heartbeat_word_tests {
         // The player's panels are `OverlayKind::word` through `Screen::name`, so they arrive
         // in the derived alphabet with everything else — asserted here because it is the one place
         // a reader can see that the panel words and the family words come from ONE source now.
-        use plx_screens::player::overlay::OverlayKind;
+        use ott_screens::player::overlay::OverlayKind;
         for kind in OverlayKind::ALL {
             assert!(
                 overlays.contains(&kind.word()),
@@ -315,7 +315,7 @@ mod heartbeat_word_tests {
     /// route that exists.
     #[test]
     fn the_manifest_uses_a_subset_of_the_derived_alphabets() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let routes = route_words();
         let overlays = overlay_alphabet();
         let mut used_overlays = 0;
@@ -349,10 +349,10 @@ mod heartbeat_word_tests {
     /// thread, under the guard, and is therefore deterministic.
     #[test]
     fn deriving_the_surface_alphabet_cannot_mutate_an_unrelated_browse_owner() {
-        let _guard = plx_base::testlock::serial();
-        let stores = plx_data::stores::Stores::default();
+        let _guard = ott_base::testlock::serial();
+        let stores = ott_data::stores::Stores::default();
         stores.browse.borrow_mut().seed_two_source_table_for_test();
-        let mut directory = plx_data::stores::browse::DirectorySnapshot::default();
+        let mut directory = ott_data::stores::browse::DirectorySnapshot::default();
         stores.capture_browse(&mut directory);
         assert_eq!(
             directory.view().section_count(),

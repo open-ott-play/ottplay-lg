@@ -545,7 +545,7 @@ pub mod advances {
         })
     }
 
-    /// The text measure over the shipped faces' real advances: `plx_machine::machine::Measure` is
+    /// The text measure over the shipped faces' real advances: `ott_machine::machine::Measure` is
     /// implemented for it beside the trait, in `machine/src/machine.rs` (the lowest layer that names both
     /// the trait and this type), and the share of a column a line may fill under it is
     /// `ui::fit::HEADROOM`, which the callers name.
@@ -846,7 +846,7 @@ mod tests {
     // `appfont-hebrew.ttf` / `appfont-hebrew-bold.ttf` (Noto Sans Hebrew), fetched UNMODIFIED by
     // tools/fetch-noto-rtl.py. Coverage was never the hard part of right-to-left text: these faces
     // are never handed to SDL2_ttf. Their runs are shaped by the bundled libass-plx (FriBidi for
-    // the order, HarfBuzz for joining and marks, `plx_gfx::rtl`), and THAT is graded by the native
+    // the order, HarfBuzz for joining and marks, `ott_gfx::rtl`), and THAT is graded by the native
     // tests `make check-ass` runs. What is asserted here is the cheap half: the files carry every
     // letter the languages that write with them need.
     const RTL_BLOCKS: &[(&str, &str, u32, u32)] = &[

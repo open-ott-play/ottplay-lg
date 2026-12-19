@@ -1,9 +1,9 @@
 //! Tier 2 card-screen conformance (shared-card-sections plan, section 4): the black-box
-//! cases of `plx_ui::cards::conformance` run against today's screens. Every failing case is listed
+//! cases of `ott_ui::cards::conformance` run against today's screens. Every failing case is listed
 //! in `ci/allow/cards-conformance.txt` with its reason; the list only shrinks. A listed case that
 //! now passes fails the suite, as does an unlisted failure. Each screen implements
 //! `CardHarness` in a child module of its own file (it reads that screen's private geometry).
-use plx_ui::cards::conformance::{check_expected, run_all, Mount, Outcome};
+use ott_ui::cards::conformance::{check_expected, run_all, Mount, Outcome};
 
 const EXPECTED: &str = include_str!("../../../ci/allow/cards-conformance.txt");
 
@@ -61,8 +61,8 @@ fn card_screens_match_the_expected_failure_list() {
 /// Library All grid must; the rest report `Unsupported` until their harness can shift.
 #[test]
 fn cards_arriving_in_the_tick_of_a_focus_change_keep_the_view_in_place() {
-    use plx_ui::cards::conformance::shifted_under_a_focus_change;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::cards::conformance::shifted_under_a_focus_change;
+    let _guard = ott_base::testlock::serial();
     let mut bad = Vec::new();
     for (screen, mount) in table() {
         let outcome = shifted_under_a_focus_change(mount);

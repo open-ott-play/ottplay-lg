@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::stores::Stores;
-use plx_plex::plex::notify::PlayState;
-use plx_plex::plex::{self, GrantEvidence};
+use ott_plex::plex::notify::PlayState;
+use ott_plex::plex::{self, GrantEvidence};
 
 /// Every connection the store asked for, in order, and whether the next ask is refused.
 #[derive(Default)]
@@ -41,7 +41,7 @@ impl Connector for Fake {
 
 /// The registry is process-global: hold its lock for the test and empty it on the way out.
 struct Rig {
-    _lock: plx_base::testlock::Serial,
+    _lock: ott_base::testlock::Serial,
     store: NotifyStore,
     fake: Fake,
     sid: ServerId,
@@ -55,7 +55,7 @@ impl Drop for Rig {
 
 /// One server registered with `token`, described as `evidence` (or not at all).
 fn rig_with(token: &str, evidence: Option<GrantEvidence>) -> Rig {
-    let lock = plx_base::testlock::serial();
+    let lock = ott_base::testlock::serial();
     plex::reset_servers_for_test();
     let sid = plex::register_for_test("machine-a", "127.0.0.1", 9, token, "cid-own");
     if let Some(evidence) = evidence {
@@ -452,7 +452,7 @@ fn enabled_const_connects_to_an_owned_server() {
     // The shipped constant is true, and the store built the way production builds it (its flag from
     // the constant) opens exactly one connection to an owned server.
     assert!(NOTIFY_ENABLED, "notifications ship ON for owned servers (docs/pms-api.md §9)");
-    let lock = plx_base::testlock::serial();
+    let lock = ott_base::testlock::serial();
     plex::reset_servers_for_test();
     let sid = plex::register_for_test("machine-a", "127.0.0.1", 9, "tok", "cid-own");
     plex::describe_server(sid, "Server A", "", GrantEvidence::ours());
@@ -537,7 +537,7 @@ fn pings_and_ignored_are_not_output_but_plays_are() {
 
 #[test]
 fn library_changes_are_output_per_server_beside_the_plays() {
-    use plx_plex::plex::notify::{LibraryEntry, LibraryKind, LibraryState};
+    use ott_plex::plex::notify::{LibraryEntry, LibraryKind, LibraryState};
     let mut r = rig();
     r.pump_n(1);
     let link = r.fake.link(0);

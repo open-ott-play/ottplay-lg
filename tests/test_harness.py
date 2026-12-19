@@ -54,7 +54,7 @@ import serve_fixtures  # noqa: E402
 import focusfp_check  # noqa: E402
 
 _FIXTURE_GEN_SPEC = importlib.util.spec_from_file_location(
-    "plx_make_fixtures", os.path.join(TESTS_DIR, "fixtures", "make_fixtures.py"))
+    "ott_make_fixtures", os.path.join(TESTS_DIR, "fixtures", "make_fixtures.py"))
 fixturegen = importlib.util.module_from_spec(_FIXTURE_GEN_SPEC)
 _FIXTURE_GEN_SPEC.loader.exec_module(fixturegen)
 
@@ -6241,7 +6241,7 @@ class DepGates(unittest.TestCase):
                 f.write(original)
 
     def _store_file(self, relpath):
-        """The private copy's path of a store module: the data layer's crate (`plx_data`, Split 9)
+        """The private copy's path of a store module: the data layer's crate (`ott_data`, Split 9)
         holds stores/, browse/, pms.rs, metadata.rs, search.rs, person.rs and viewstate.rs; any other
         relative path is the application crate's. A path that exists in neither fails the caller's
         open(), loudly."""
@@ -6629,8 +6629,8 @@ impl PersonOwnerGateFixture {
         """A frame-thread blocking exception is a ledger entry in ci/allow/blocking.txt. RED: a new
         production `allow_blocking(` that the list does not name must fail `blocking`, naming the
         file and the enclosing fn."""
-        body = ("pub fn sneaky() {\n    let _b = plx_base::task::allow_blocking("
-                "const { &plx_base::task::BlockingLabel::new(\"x\") });\n}\n")
+        body = ("pub fn sneaky() {\n    let _b = ott_base::task::allow_blocking("
+                "const { &ott_base::task::BlockingLabel::new(\"x\") });\n}\n")
         r = self._plant("_check_deps_selftest_blocking.rs", body)
         out = r.stdout + r.stderr
         self.assertNotEqual(r.returncode, 0, out)
@@ -6644,7 +6644,7 @@ impl PersonOwnerGateFixture {
             "_check_deps_selftest_blocking_ok.rs",
             "// allow_blocking(label) is documented here\n"
             "pub fn allow_blocking(label: &str) {}\n"
-            "#[cfg(test)]\nmod tests {\n    fn t() { let _b = plx_base::task::allow_blocking(L); }\n}\n",
+            "#[cfg(test)]\nmod tests {\n    fn t() { let _b = ott_base::task::allow_blocking(L); }\n}\n",
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("ok — blocking", r.stdout)
@@ -6653,7 +6653,7 @@ impl PersonOwnerGateFixture {
         """The call-site grep cannot see `use ...::allow_blocking as x; x(..)` or `let f =
         allow_blocking;`. RED: a production mention of the bare identifier that is not a call, the
         `fn` definition or the listed re-export must fail `blocking`."""
-        body = ("use plx_base::task::allow_blocking as sneak;\n\npub fn sneaky() {\n"
+        body = ("use ott_base::task::allow_blocking as sneak;\n\npub fn sneaky() {\n"
                 "    let _f = sneak;\n}\n")
         r = self._plant("_check_deps_selftest_blocking_alias.rs", body)
         out = r.stdout + r.stderr
@@ -6701,10 +6701,10 @@ impl PersonOwnerGateFixture {
         belongs to the fn around the closure, and a call on the same line as its `fn` belongs to
         that fn. The same test passes on the pre-refactor script."""
         name = "_check_deps_selftest_blocking_shapes.rs"
-        body = ("pub fn two() {\n    let _a = plx_base::task::allow_blocking(L1);\n"
-                "    let _b = plx_base::task::allow_blocking(L2);\n}\n"
-                "pub fn closure() {\n    let f = || { let _c = plx_base::task::allow_blocking(L3); };\n    f();\n}\n"
-                "pub fn one_liner() { let _d = plx_base::task::allow_blocking(L4); }\n")
+        body = ("pub fn two() {\n    let _a = ott_base::task::allow_blocking(L1);\n"
+                "    let _b = ott_base::task::allow_blocking(L2);\n}\n"
+                "pub fn closure() {\n    let f = || { let _c = ott_base::task::allow_blocking(L3); };\n    f();\n}\n"
+                "pub fn one_liner() { let _d = ott_base::task::allow_blocking(L4); }\n")
         r = self._plant(name, body)
         out = r.stdout + r.stderr
         self.assertNotEqual(r.returncode, 0, out)
@@ -6719,11 +6719,11 @@ impl PersonOwnerGateFixture {
         and spelling, in every spelling the base layer offers -- qualified, bare after a `use`, the
         typed command worker's `submit_ticket` -- and naming the ledger file its area owns."""
         name = "_check_deps_selftest_workers.rs"
-        body = ("use plx_base::task::spawn_off_frame;\nuse plx_base::storage_worker::submit;\n\n"
-                "pub fn qualified() {\n    let _ = plx_base::task::spawn_small(\"x\", || {});\n}\n"
+        body = ("use ott_base::task::spawn_off_frame;\nuse ott_base::storage_worker::submit;\n\n"
+                "pub fn qualified() {\n    let _ = ott_base::task::spawn_small(\"x\", || {});\n}\n"
                 "pub fn bare() {\n    let _ = spawn_off_frame(\"y\", |_| {});\n    let _ = submit(|| ());\n}\n"
                 "pub fn typed(w: &Worker) {\n    let _ = w.submit_ticket(1);\n}\n"
-                "pub fn task_spawn() {\n    let _ = plx_base::task::spawn(\"z\", || {});\n}\n")
+                "pub fn task_spawn() {\n    let _ = ott_base::task::spawn(\"z\", || {});\n}\n")
         r = self._plant(name, body, crate_dir="data")
         out = r.stdout + r.stderr
         self.assertNotEqual(r.returncode, 0, out)
@@ -6740,16 +6740,16 @@ impl PersonOwnerGateFixture {
         getters, the qualified `session::peek`, and a bare `peek` only because this file imports it
         from session -- `it.peek()` on any other value is not one."""
         name = "_check_deps_selftest_globals.rs"
-        body = ("use plx_plex::plex::session::peek;\n\n"
+        body = ("use ott_plex::plex::session::peek;\n\n"
                 "pub fn reads() {\n"
-                "    let _a = plx_plex::plex::client_for(plx_plex::plex::session::current_server());\n"
-                "    let _b = plx_plex::plex::session::peek();\n"
-                "    let _c = plx_net::net::keypin::revision();\n"
-                "    let _d = plx_plex::plex::grant::offers();\n"
+                "    let _a = ott_plex::plex::client_for(ott_plex::plex::session::current_server());\n"
+                "    let _b = ott_plex::plex::session::peek();\n"
+                "    let _c = ott_net::net::keypin::revision();\n"
+                "    let _d = ott_plex::plex::grant::offers();\n"
                 "    let _e = peek();\n"
                 "    let _f = it.peek();\n"
-                "    let _g = plx_plex::plex::session::current_snapshot();\n"
-                "    let _h = plx_net::net::keypin::blocked_for(1);\n}\n")
+                "    let _g = ott_plex::plex::session::current_snapshot();\n"
+                "    let _h = ott_net::net::keypin::blocked_for(1);\n}\n")
         r = self._plant(name, body, crate_dir="screens")
         out = r.stdout + r.stderr
         self.assertNotEqual(r.returncode, 0, out)
@@ -6839,8 +6839,8 @@ impl PersonOwnerGateFixture {
         body = ("// spawn_small(\"c\", f) and client_for(x) are documented here\n"
                 "/// `session::peek()` and keypin::revision() in a doc line\n"
                 "pub fn fine() {\n    let _s = \"spawn_small( client_for( keypin::revision( cfg!(not(test))\";\n}\n"
-                "#[cfg(test)]\nmod tests {\n    fn t() {\n        plx_base::task::spawn_small(\"t\", || {});\n"
-                "        let _ = client_for(plx_plex::plex::session::current_server());\n    }\n}\n"
+                "#[cfg(test)]\nmod tests {\n    fn t() {\n        ott_base::task::spawn_small(\"t\", || {});\n"
+                "        let _ = client_for(ott_plex::plex::session::current_server());\n    }\n}\n"
                 "#[cfg(any(test, feature = \"test-support\"))]\npub fn seam() { let _ = client_for(1); }\n"
                 "#[cfg(test)]\nfn only_test() { let _ = cfg!(not(test)); }\n")
         r = self._plant(name, body, crate_dir="data")
@@ -6883,16 +6883,16 @@ impl PersonOwnerGateFixture {
         crate = "screens"
         r = self._plant_many({
             "_check_deps_selftest_renamed.rs": (
-                "use plx_net::net::keypin::revision as rev;\n"
-                "use plx_net::net::keypin::blocked_for as blocked;\n"
-                "use plx_plex::plex::grant::offers as house_offers;\n\n"
+                "use ott_net::net::keypin::revision as rev;\n"
+                "use ott_net::net::keypin::blocked_for as blocked;\n"
+                "use ott_plex::plex::grant::offers as house_offers;\n\n"
                 "pub fn renamed() {\n    let _ = (rev(), blocked(1), house_offers());\n}\n"),
             "_check_deps_selftest_bare.rs": (
-                "use plx_net::net::keypin::revision;\nuse plx_net::net::keypin::{self, blocked_for};\n"
-                "use plx_plex::plex::grant::offers;\n\n"
+                "use ott_net::net::keypin::revision;\nuse ott_net::net::keypin::{self, blocked_for};\n"
+                "use ott_plex::plex::grant::offers;\n\n"
                 "pub fn bare() {\n    let _ = (revision(), blocked_for(1), offers());\n    let _ = it.revision();\n}\n"),
             "_check_deps_selftest_globbed.rs": (
-                "use plx_net::net::keypin::*;\n\npub fn globbed() {\n    let _ = revision();\n}\n"),
+                "use ott_net::net::keypin::*;\n\npub fn globbed() {\n    let _ = revision();\n}\n"),
         }, crate)
         out = r.stdout + r.stderr
         self.assertNotEqual(r.returncode, 0, out)
@@ -6914,34 +6914,34 @@ impl PersonOwnerGateFixture {
         `client_for` does. Qualified, bare-after-an-import (singly, in a group, through a glob) and the
         rename that would hide the calls are all caught; the writers (`set_paused`, `set_transport_paused`)
         and a file that merely has a local named `paused` are not registry reads. An import that only
-        ENDS in one of the module names (`plx_appkit::scrub_preview::*`, `plx_ui::hud_transport::{..}`) is not
+        ENDS in one of the module names (`ott_appkit::scrub_preview::*`, `ott_ui::hud_transport::{..}`) is not
         an import of `preview` / `transport`, so a `paused` local beside it is no site either."""
         crate = "screens"
         r = self._plant_many({
             "_check_deps_selftest_qualified.rs": (
                 "pub fn qualified() {\n"
-                "    let _ = plx_media::player::transport::paused();\n"
-                "    let _ = plx_media::player::transport::viewer_paused();\n"
-                "    let _ = plx_media::player::preview::paused();\n}\n"),
+                "    let _ = ott_media::player::transport::paused();\n"
+                "    let _ = ott_media::player::transport::viewer_paused();\n"
+                "    let _ = ott_media::player::preview::paused();\n}\n"),
             "_check_deps_selftest_renamed.rs": (
-                "use plx_media::player::transport::paused as is_paused;\n"
-                "use plx_media::player::transport::viewer_paused as vp;\n"
-                "use plx_media::player::preview::paused as pv;\n\n"
+                "use ott_media::player::transport::paused as is_paused;\n"
+                "use ott_media::player::transport::viewer_paused as vp;\n"
+                "use ott_media::player::preview::paused as pv;\n\n"
                 "pub fn renamed() {\n    let _ = (is_paused(), vp(), pv());\n}\n"),
             "_check_deps_selftest_bare.rs": (
-                "use plx_media::player::transport::{self, viewer_paused};\n"
-                "use plx_media::player::preview::paused;\n\n"
+                "use ott_media::player::transport::{self, viewer_paused};\n"
+                "use ott_media::player::preview::paused;\n\n"
                 "pub fn bare() {\n    let _ = (viewer_paused(), paused());\n    let _ = it.paused();\n}\n"),
             "_check_deps_selftest_globbed.rs": (
-                "use plx_media::player::transport::*;\n\npub fn globbed() {\n    let _ = paused();\n}\n"),
+                "use ott_media::player::transport::*;\n\npub fn globbed() {\n    let _ = paused();\n}\n"),
             "_check_deps_selftest_writers.rs": (
-                "use plx_media::player::transport::{self, set_paused, set_transport_paused};\n\n"
+                "use ott_media::player::transport::{self, set_paused, set_transport_paused};\n\n"
                 "pub fn writes(paused: bool) {\n    set_paused(paused);\n    set_transport_paused(None, paused);\n}\n"),
             "_check_deps_selftest_scrub_glob.rs": (
-                "use plx_appkit::scrub_preview::*;\n\n"
+                "use ott_appkit::scrub_preview::*;\n\n"
                 "pub fn scrub_glob(x: u8) -> bool {\n    let paused = x > 0;\n    paused\n}\n"),
             "_check_deps_selftest_suffix_group.rs": (
-                "use plx_ui::hud_transport::{self, paused_label};\nuse plx_ui::my_preview::{paused};\n\n"
+                "use ott_ui::hud_transport::{self, paused_label};\nuse ott_ui::my_preview::{paused};\n\n"
                 "pub fn suffix_group(x: u8) -> bool {\n    let paused = x > 0;\n    paused\n}\n"),
         }, crate)
         out = r.stdout + r.stderr
@@ -6979,28 +6979,28 @@ impl PersonOwnerGateFixture {
         r = self._plant_many({
             "_check_deps_selftest_qualified.rs": (
                 "pub fn qualified() {\n"
-                "    let _ = plx_platform::devcaps::caps();\n"
-                "    let _ = plx_plex::plex::is_dp_audio(\"dca\", 6);\n"
-                "    let _ = plx_plex::plex::transcoder::is_dp_audio_track(\"dca\", 6, 48_000);\n"
-                "    let _ = plx_plex::plex::is_dp_audio_with(&c, \"dca\", 6);\n"
-                "    let _ = plx_plex::plex::is_dp_audio_track_with(&c, \"dca\", 6, 48_000);\n}\n"),
+                "    let _ = ott_platform::devcaps::caps();\n"
+                "    let _ = ott_plex::plex::is_dp_audio(\"dca\", 6);\n"
+                "    let _ = ott_plex::plex::transcoder::is_dp_audio_track(\"dca\", 6, 48_000);\n"
+                "    let _ = ott_plex::plex::is_dp_audio_with(&c, \"dca\", 6);\n"
+                "    let _ = ott_plex::plex::is_dp_audio_track_with(&c, \"dca\", 6, 48_000);\n}\n"),
             "_check_deps_selftest_renamed.rs": (
-                "use plx_platform::devcaps as dc;\n"
-                "use plx_platform::devcaps::caps as device_caps;\n"
-                "use plx_plex::plex::is_dp_audio as dp;\n\n"
+                "use ott_platform::devcaps as dc;\n"
+                "use ott_platform::devcaps::caps as device_caps;\n"
+                "use ott_plex::plex::is_dp_audio as dp;\n\n"
                 "pub fn renamed() {\n    let _ = (dc::caps(), device_caps(), dp(\"dca\", 6));\n}\n"),
             "_check_deps_selftest_bare.rs": (
-                "use plx_platform::devcaps::{self, caps};\n"
-                "use plx_plex::plex::{is_dp_audio_track, is_dp_audio_with};\n\n"
+                "use ott_platform::devcaps::{self, caps};\n"
+                "use ott_plex::plex::{is_dp_audio_track, is_dp_audio_with};\n\n"
                 "pub fn bare() {\n    let _ = caps();\n    let _ = it.caps();\n"
                 "    let _ = is_dp_audio_track(\"dca\", 6, 0);\n    let _ = is_dp_audio_with(&c, \"dca\", 6);\n}\n"),
             "_check_deps_selftest_globbed.rs": (
-                "use plx_platform::devcaps::*;\nuse plx_plex::plex::*;\n\n"
+                "use ott_platform::devcaps::*;\nuse ott_plex::plex::*;\n\n"
                 "pub fn globbed() {\n    let _ = (caps(), is_dp_audio(\"dca\", 6));\n}\n"),
             "_check_deps_selftest_no_import.rs": (
                 "pub fn no_import(caps: &Caps) -> usize {\n    let n = caps.audio.len();\n    helper::caps(n)\n}\n"),
             "_check_deps_selftest_taken.rs": (
-                "use plx_platform::devcaps::Caps;\n\n"
+                "use ott_platform::devcaps::Caps;\n\n"
                 "pub fn taken(caps: &Caps) -> bool {\n    caps.hevc\n}\n"),
         }, crate)
         out = r.stdout + r.stderr
@@ -7052,46 +7052,46 @@ impl PersonOwnerGateFixture {
             # the `client_for` read gets the file past the candidate prefilter (a bare `active()` alone holds
             # none of its tokens), so the scan really reads the file and the bare `active()` is graded
             f.write("\nfn planted_active() -> bool {\n    let _ = it.active();\n    active()\n}\n"
-                    "pub fn real() { let _ = plx_plex::plex::client_for(0); }\n")
+                    "pub fn real() { let _ = ott_plex::plex::client_for(0); }\n")
         r = self._plant_many({
             "stores/_check_deps_selftest_qualified.rs": (
                 "pub fn qualified() {\n"
-                "    let _ = plx_plex::plex::server_ids();\n"
-                "    let _ = plx_plex::plex::server_roster_gen();\n"
-                "    let _ = plx_plex::plex::server_facts_gen();\n"
-                "    let _ = plx_plex::plex::server_probe_result(1);\n"
-                "    let _ = plx_plex::plex::session::peek_settled();\n"
-                "    let _ = plx_plex::plex::session::current_gen();\n"
+                "    let _ = ott_plex::plex::server_ids();\n"
+                "    let _ = ott_plex::plex::server_roster_gen();\n"
+                "    let _ = ott_plex::plex::server_facts_gen();\n"
+                "    let _ = ott_plex::plex::server_probe_result(1);\n"
+                "    let _ = ott_plex::plex::session::peek_settled();\n"
+                "    let _ = ott_plex::plex::session::current_gen();\n"
                 "    let _ = crate::stores::tape::active();\n}\n"),
             "stores/_check_deps_selftest_renamed.rs": (
-                "use plx_plex::plex::server_ids as ids;\n"
-                "use plx_plex::plex::session::peek_settled as settled;\n"
-                "use plx_plex::plex::session::current_gen as generation;\n"
+                "use ott_plex::plex::server_ids as ids;\n"
+                "use ott_plex::plex::session::peek_settled as settled;\n"
+                "use ott_plex::plex::session::current_gen as generation;\n"
                 "use crate::stores::tape::active as armed;\n"
                 "use crate::stores::tape as controlled;\n\n"
                 "pub fn renamed() {\n    let _ = (ids(), settled(), generation(), armed());\n}\n"),
             "stores/_check_deps_selftest_bare.rs": (
-                "use plx_plex::plex::{server_ids, server_probe_result};\n"
-                "use plx_plex::plex::session::{self, current_gen, peek_settled};\n"
+                "use ott_plex::plex::{server_ids, server_probe_result};\n"
+                "use ott_plex::plex::session::{self, current_gen, peek_settled};\n"
                 "use crate::stores::tape::{self, active};\n\n"
                 "pub fn bare() {\n    let _ = (server_ids(), server_probe_result(1), current_gen(), peek_settled());\n"
                 "    let _ = active();\n    let _ = it.active();\n    let _ = it.server_ids();\n}\n"),
             "stores/_check_deps_selftest_globbed.rs": (
-                "use crate::stores::tape::*;\nuse plx_plex::plex::session::*;\n\n"
+                "use crate::stores::tape::*;\nuse ott_plex::plex::session::*;\n\n"
                 "pub fn globbed() {\n    let _ = (active(), current_gen());\n}\n"),
             "stores/_check_deps_selftest_no_import.rs": (
-                "use plx_media::player::claim_hold::active as _unused;\n"
-                "use plx_media::player::subside::{self, active};\n\n"
+                "use ott_media::player::claim_hold::active as _unused;\n"
+                "use ott_media::player::subside::{self, active};\n\n"
                 "pub struct Pane {\n    active: bool,\n}\nimpl Pane {\n"
                 "    pub fn active(&self) -> bool {\n        self.active\n    }\n}\n"
                 "fn local() -> bool {\n    true\n}\n"
                 "pub fn no_import(p: &Pane, current_gen: u32) -> bool {\n"
                 "    let _ = (p.active(), current_gen, helper::active(), local());\n    active()\n}\n"
-                "pub fn real() { let _ = plx_plex::plex::client_for(0); }\n"),
+                "pub fn real() { let _ = ott_plex::plex::client_for(0); }\n"),
             "stores/_check_deps_selftest_defines.rs": (
                 "fn active() -> bool {\n    true\n}\n\n"
                 "pub fn defines() -> bool {\n    active()\n}\n"
-                "pub fn real() { let _ = plx_plex::plex::client_for(0); }\n"),
+                "pub fn real() { let _ = ott_plex::plex::client_for(0); }\n"),
         }, crate)
         out = r.stdout + r.stderr
         self.assertNotEqual(r.returncode, 0, out)
@@ -7130,24 +7130,24 @@ impl PersonOwnerGateFixture {
                          "`stores/tape.rs` is the registry, not a machine: its own bare `active()` is no site\n" + out)
 
     def test_a_bare_name_that_ends_a_braced_import_is_still_imported(self):
-        """RED: `use plx_base::task::{self, spawn};` imports `spawn` as surely as `{spawn, self}` does, and
+        """RED: `use ott_base::task::{self, spawn};` imports `spawn` as surely as `{spawn, self}` does, and
         so for `submit` and `peek`; the import pattern used to eat the closing `}` of a group whose
         LAST item was the name and then wanted another one, so every such call went unseen. A group
         that merely contains a longer name (`{self, spawn_small}`) imports no bare `spawn`."""
         crate = "data"
         r = self._plant_many({
             "_check_deps_selftest_last.rs": (
-                "use plx_base::task::{self, spawn};\n\npub fn last() {\n    let _ = spawn(\"x\", || {});\n}\n"),
+                "use ott_base::task::{self, spawn};\n\npub fn last() {\n    let _ = spawn(\"x\", || {});\n}\n"),
             "_check_deps_selftest_alone.rs": (
-                "use plx_base::task::{spawn};\n\npub fn alone() {\n    let _ = spawn(\"x\", || {});\n}\n"),
+                "use ott_base::task::{spawn};\n\npub fn alone() {\n    let _ = spawn(\"x\", || {});\n}\n"),
             "_check_deps_selftest_submit.rs": (
-                "use plx_base::storage_worker::{self, submit};\n\npub fn queued() {\n    let _ = submit(|| ());\n}\n"),
+                "use ott_base::storage_worker::{self, submit};\n\npub fn queued() {\n    let _ = submit(|| ());\n}\n"),
             "_check_deps_selftest_peek.rs": (
-                "use plx_plex::plex::session::{self, peek};\n\npub fn peeks() {\n    let _ = peek();\n}\n"),
+                "use ott_plex::plex::session::{self, peek};\n\npub fn peeks() {\n    let _ = peek();\n}\n"),
             "_check_deps_selftest_peek_alone.rs": (
-                "use plx_plex::plex::session::{peek};\n\npub fn peeks_alone() {\n    let _ = peek();\n}\n"),
+                "use ott_plex::plex::session::{peek};\n\npub fn peeks_alone() {\n    let _ = peek();\n}\n"),
             "_check_deps_selftest_other.rs": (
-                "use plx_base::task::{self, spawn_small};\nuse plx_plex::plex::session::{self, peek_all};\n\n"
+                "use ott_base::task::{self, spawn_small};\nuse ott_plex::plex::session::{self, peek_all};\n\n"
                 "pub fn other() {\n    let _ = spawn(\"x\", || {});\n    let _ = peek();\n}\n"),
         }, crate)
         out = r.stdout + r.stderr
@@ -7209,12 +7209,12 @@ impl PersonOwnerGateFixture {
         unnamed fn `?`. The production fn after the test items is still graded."""
         name = "_check_deps_selftest_where.rs"
         body = ("#[cfg(test)]\nfn helper<T>(x: T)\nwhere\n    T: Clone,\n{\n"
-                "    plx_base::task::spawn_small(\"t\", || {});\n    let _ = cfg!(not(test));\n}\n\n"
+                "    ott_base::task::spawn_small(\"t\", || {});\n    let _ = cfg!(not(test));\n}\n\n"
                 "#[cfg(test)]\npub(crate) fn wrapped(\n    a: u8,\n) -> u8\nwhere\n    u8: Copy,\n{\n"
-                "    let _ = plx_plex::plex::client_for(1);\n    a\n}\n\n"
+                "    let _ = ott_plex::plex::client_for(1);\n    a\n}\n\n"
                 "#[cfg(test)]\nimpl<T> Marker for Vec<T>\nwhere\n    T: Clone,\n{\n"
-                "    fn method(&self) {\n        plx_base::task::spawn_small(\"i\", || {});\n    }\n}\n\n"
-                "pub fn production() {\n    plx_base::task::spawn_small(\"p\", || {});\n}\n")
+                "    fn method(&self) {\n        ott_base::task::spawn_small(\"i\", || {});\n    }\n}\n\n"
+                "pub fn production() {\n    ott_base::task::spawn_small(\"p\", || {});\n}\n")
         r = self._plant(name, body, crate_dir="data")
         out = r.stdout + r.stderr
         key = f"rust-modules/data/src/{name}"
@@ -7223,11 +7223,11 @@ impl PersonOwnerGateFixture {
         self.assertEqual(out.count(key), 1, out)
 
     def test_forks_ledger_names_a_path_qualified_macro_item_and_counts_an_inline_cfg_test(self):
-        """RED: `#[cfg(..)]` on `plx_base::devtrig::latched_flag!(..);` is an item named for its macro, like
+        """RED: `#[cfg(..)]` on `ott_base::devtrig::latched_flag!(..);` is an item named for its macro, like
         an unqualified `cache!` is, not the unnamed `?`. And `cfg!(test)` still counts as a fork whatever it
         evaluates to: `if cfg!(test) {..} else {..}` compiles an arm production runs and a test does not."""
         name = "_check_deps_selftest_macro.rs"
-        body = ("#[cfg(not(test))]\nplx_base::devtrig::latched_flag!(\n    /// `/tmp/plxnative-planted`\n"
+        body = ("#[cfg(not(test))]\nott_base::devtrig::latched_flag!(\n    /// `/tmp/plxnative-planted`\n"
                 "    fn planted_armed = \"planted\";\n);\n\n"
                 "pub fn inline_test() -> bool {\n    if cfg!(test) { true } else { false }\n}\n")
         r = self._plant(name, body, crate_dir="plex")
@@ -7256,9 +7256,9 @@ impl PersonOwnerGateFixture {
         outright, naming file and line. A getter or worker named WITHOUT a call (`let f =
         client_for;`) is no alias -- the name is on the line -- so it is a site of its own."""
         name = "_check_deps_selftest_ledger_alias.rs"
-        body = ("use plx_base::task::spawn_small as go;\nuse plx_plex::plex::client_for as cf;\n\n"
-                "pub fn f() {\n    let _a = go;\n    let _b = plx_base::task::spawn_off_frame;\n"
-                "    let _c = plx_plex::plex::current_server;\n}\n")
+        body = ("use ott_base::task::spawn_small as go;\nuse ott_plex::plex::client_for as cf;\n\n"
+                "pub fn f() {\n    let _a = go;\n    let _b = ott_base::task::spawn_off_frame;\n"
+                "    let _c = ott_plex::plex::current_server;\n}\n")
         r = self._plant(name, body, crate_dir="data")
         out = r.stdout + r.stderr
         self.assertNotEqual(r.returncode, 0, out)
@@ -7351,20 +7351,20 @@ impl PersonOwnerGateFixture {
         self.assertIn("ok — tmppath", out)
 
     def test_cards_gate_catches_a_screen_assembling_its_own_strip(self):
-        """Shared-card-sections L1: a screen draws card sections with `plx_ui::cards::{Shelf, Grid}`.
-        `card_row` / `poster_grid` are `pub(crate)`, so the gate polices what `plx_ui::cards`
+        """Shared-card-sections L1: a screen draws card sections with `ott_ui::cards::{Shelf, Grid}`.
+        `card_row` / `poster_grid` are `pub(crate)`, so the gate polices what `ott_ui::cards`
         re-exports. RED: a file in `screens/` outside ci/allow/cards.txt that calls a tile painter
         through the re-export surface (qualified, or imported by name), names an L0 type, or names
         `AvatarRow` outside the profile picker must fail `cards`."""
         r = self._plant(
             "_check_deps_selftest_cards_strip.rs",
-            "pub fn draw_row() {\n    plx_ui::cards::paint_visible(p, rect, 1.0, true);\n}\n"
-            "use plx_ui::cards::{paint_visible, RowStyle};\n"
+            "pub fn draw_row() {\n    ott_ui::cards::paint_visible(p, rect, 1.0, true);\n}\n"
+            "use ott_ui::cards::{paint_visible, RowStyle};\n"
             "pub struct Mine(CardRow);\n"
             "pub struct Pop(GridPop);\n"
             "pub struct Bands(GridBands);\n"
             "pub fn scale() -> f32 { press::scale() }\n"
-            "pub struct Avatars(plx_ui::cards::AvatarRow);\n",
+            "pub struct Avatars(ott_ui::cards::AvatarRow);\n",
             crate_dir="screens",
         )
         out = r.stdout + r.stderr
@@ -7376,7 +7376,7 @@ impl PersonOwnerGateFixture {
     def test_cards_gate_allows_the_shared_component(self):
         r = self._plant(
             "_check_deps_selftest_cards_ok.rs",
-            "pub struct Mine(plx_ui::cards::Shelf);\n",
+            "pub struct Mine(ott_ui::cards::Shelf);\n",
             crate_dir="screens",
         )
         out = r.stdout + r.stderr
@@ -7388,7 +7388,7 @@ impl PersonOwnerGateFixture {
         `player/`, `port.rs` and `tv/` that reaches `tv::sink::installed()` must fail `sink`."""
         r = self._plant(
             "_check_deps_selftest_sink_out.rs",
-            "pub fn pause_it() {\n    let _ = plx_platform::tv::sink::installed();\n}\n",
+            "pub fn pause_it() {\n    let _ = ott_platform::tv::sink::installed();\n}\n",
         )
         out = r.stdout + r.stderr
         self.assertNotEqual(r.returncode, 0, out)
@@ -7399,7 +7399,7 @@ impl PersonOwnerGateFixture {
         """GREEN: the same call from a file under `player/` leaves `sink` (and the script) green."""
         r = self._plant(
             "player/_check_deps_selftest_sink_in.rs",
-            "pub fn pause_it() {\n    let _ = plx_platform::tv::sink::installed();\n}\n",
+            "pub fn pause_it() {\n    let _ = ott_platform::tv::sink::installed();\n}\n",
         )
         out = r.stdout + r.stderr
         self.assertEqual(r.returncode, 0, out)
@@ -7430,7 +7430,7 @@ impl PersonOwnerGateFixture {
         r = self._plant(
             "_check_deps_selftest_textmeasure_impl.rs",
             "struct SelftestMeasure;\n\n"
-            "impl plx_machine::machine::Measure for SelftestMeasure {\n"
+            "impl ott_machine::machine::Measure for SelftestMeasure {\n"
             "    fn width(&self, s: &std::ffi::CStr, sz: i32, bold: bool) -> f32 {\n"
             "        crate::text::text_width(s.as_ptr(), sz, bold as i32)\n"
             "    }\n"
@@ -7462,7 +7462,7 @@ impl PersonOwnerGateFixture {
         the function no longer exists to call."""
         r = self._plant(
             "_check_deps_selftest_dt_fn.rs",
-            "pub fn read_it() -> f32 {\n    plx_machine::idle::dt()\n}\n",
+            "pub fn read_it() -> f32 {\n    ott_machine::idle::dt()\n}\n",
         )
         out = r.stdout + r.stderr
         self.assertNotEqual(r.returncode, 0, out)
@@ -7497,7 +7497,7 @@ impl PersonOwnerGateFixture {
             return {tuple(line.split("\t")[:2]) for line in r.stdout.splitlines() if line}
 
     def test_heap_static_gate_refuses_a_static_mut_that_owns_heap_in_any_crate(self):
-        """The class behind `TAB_CACHE` (`plx_ui`'s test abort, 2026-10-20): a `static mut` that owns
+        """The class behind `TAB_CACHE` (`ott_ui`'s test abort, 2026-10-20): a `static mut` that owns
         heap and is replaced frees memory another thread is using. The gate reads the TYPE, so it
         sees the heap through a struct the declaration only names (`KeyMemo`, `GroundProbe`), a
         type alias, a multi-line declaration and a qualified path, in any crate, tests included."""
@@ -7508,7 +7508,7 @@ impl PersonOwnerGateFixture {
                 "static mut MEMO: Option<Memo> = None;\n"
                 "static mut PROBE: Probe<4> = Probe::new();\n"
                 "static mut ALIASED: Names = Names::new();\n"
-                "static mut SPLIT: Option<\n    plx_base::Holder,\n> = None;\n"
+                "static mut SPLIT: Option<\n    ott_base::Holder,\n> = None;\n"
                 "static mut ARRAY: [Option<Memo>; 4] = [None, None, None, None];\n"
                 "struct Memo { map: HashMap<u32, Vec<u8>> }\n"
                 "struct Probe<const N: usize> { ready: Option<Vec<u8>> }\n"

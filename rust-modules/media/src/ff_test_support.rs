@@ -91,7 +91,7 @@ pub(super) fn with_counting_listener(
     std::thread::scope(|sc| {
         sc.spawn(|| {
             while !stop.load(Ordering::Acquire) {
-                match plx_base::testnet::accept(&srv) {
+                match ott_base::testnet::accept(&srv) {
                     Ok((s, _)) => {
                         accepts.fetch_add(1, Ordering::AcqRel);
                         let (rq, st) = (&requests, &stop);
@@ -241,8 +241,8 @@ pub(super) fn opened_stream_with_aborted_lane(
 ) -> (Box<HttpStream>, Box<AuQueue>, CString, CString) {
     let ip = CString::new("127.0.0.1").unwrap();
     let path = CString::new("/library/parts/1/file.mkv").unwrap();
-    let mut hs = plx_net::stream::http_stream_boxed();
-    let rv = plx_net::stream::http_open(
+    let mut hs = ott_net::stream::http_stream_boxed();
+    let rv = ott_net::stream::http_open(
         &mut *hs,
         ip.as_ptr(),
         port as c_int,
@@ -269,9 +269,9 @@ pub(super) fn opened_stream_with_aborted_lane(
 /// test — `curlio`'s one-source registry is a process-global these two contend on with
 /// `curlio`'s own suite, in another module, which is exactly what `testlock` is for. `None`
 /// on a host with no libcurl at all, where these two would be grading nothing.
-pub(super) fn curl_gate() -> Option<plx_base::testlock::Serial> {
-    let g = plx_base::testlock::serial();
-    if plx_net::net::global_init() && crate::curlio::available() {
+pub(super) fn curl_gate() -> Option<ott_base::testlock::Serial> {
+    let g = ott_base::testlock::serial();
+    if ott_net::net::global_init() && crate::curlio::available() {
         Some(g)
     } else {
         None
@@ -296,7 +296,7 @@ pub(super) fn serve_file(body: Vec<u8>, stop: &'static AtomicBool) -> (u16, std:
     srv.set_nonblocking(true).unwrap();
     let h = std::thread::spawn(move || {
         while !stop.load(Ordering::Acquire) {
-            let Ok((mut s, _)) = plx_base::testnet::accept(&srv) else {
+            let Ok((mut s, _)) = ott_base::testnet::accept(&srv) else {
                 std::thread::yield_now();
                 continue;
             };

@@ -6,7 +6,7 @@ fn browse_tools_do_not_extend_the_media_list_and_back_restores_selection() {
     screen.install(snapshot(1, &["first", "second"]));
     let selected = screen.form.selected_id().cloned();
     assert!(screen.form.index_of(&"nav:providers".into()).is_none());
-    assert!(screen.header(&plx_ui::fixture::FixtureMeasure).unwrap().stops.iter()
+    assert!(screen.header(&ott_ui::fixture::FixtureMeasure).unwrap().stops.iter()
         .any(|(key, _)| *key == screen.keys["nav:browse"]));
     let changes = effects(|fx| screen.open_browse(fx));
     assert!(!changes.iter().any(|x| matches!(x.fx, Fx::App(_))));
@@ -25,7 +25,7 @@ fn visible_favorite_action_uses_the_same_selected_identity_as_hold_ok() {
     screen.install(snapshot(1, &["first", "second"]));
     let key = screen.keys["item:second"];
     deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: key }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: key }, by: ott_ui::screen::By::Dir });
     effects(|fx| screen.open_browse(fx));
     let favorite = screen.keys["nav:favorite"];
     let changes = effects(|fx| screen.activate(favorite, false, fx));
@@ -50,7 +50,7 @@ fn disabled_media_is_never_selected_previewed_or_activated() {
         assert!(!effects(|fx| screen.activate(disabled, hold, fx)).iter().any(|x| matches!(x.fx, Fx::App(_))));
     }
     deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: disabled }, by: plx_ui::screen::By::Pointer });
+        to: FocusKey { entry: EntryId(1), elem: disabled }, by: ott_ui::screen::By::Pointer });
     assert_eq!(screen.media, None);
     deliver(&mut screen, key_event(Key::Right));
     assert!(!screen.reading);
@@ -88,7 +88,7 @@ fn an_open_editor_keeps_the_full_route_frame_and_excludes_header_input() {
     screen.install(snapshot(1, &["first"]));
     effects(|fx| screen.open_browse(fx));
     editor(&mut screen, "draft");
-    assert!(screen.header(&plx_ui::fixture::FixtureMeasure).is_none());
+    assert!(screen.header(&ott_ui::fixture::FixtureMeasure).is_none());
     assert_eq!(screen.route().content, RouteLayout::screen().content);
     for id in ["edit:value", "edit:save", "edit:cancel"] {
         assert!(screen.form.index_of(&id.into()).is_some(), "{id}");
@@ -119,7 +119,7 @@ fn successful_search_leaves_browse_and_shows_the_filtered_list() {
 fn repeated_focus_queries_reuse_the_same_header_layout() {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["first"]));
-    for _ in 0..20 { assert!(screen.header(&plx_ui::fixture::FixtureMeasure).is_some()); }
+    for _ in 0..20 { assert!(screen.header(&ott_ui::fixture::FixtureMeasure).is_some()); }
     assert_eq!(screen.header_cache.builds(), 1);
 }
 
@@ -130,7 +130,7 @@ fn empty_search_recovery_and_header_have_disjoint_focus_keys() {
     view.search = Some(OttSearch { query: "no match".into(), scope: "Home".into() });
     screen.install(Arc::new(view));
     assert!(screen.form.index_of(&"nav:search".into()).is_some());
-    let header = screen.header(&plx_ui::fixture::FixtureMeasure).unwrap();
+    let header = screen.header(&ott_ui::fixture::FixtureMeasure).unwrap();
     for (key, _) in &header.stops { assert!(screen.form.index_of_key(RowKey(*key)).is_none()); }
 }
 
@@ -143,7 +143,7 @@ fn browse_item_actions_do_not_retarget_when_the_original_subject_disappears() {
         let play = screen.keys["nav:play"];
         let favorite = screen.keys["nav:favorite"];
         deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-            to: FocusKey { entry: EntryId(1), elem: play }, by: plx_ui::screen::By::Dir });
+            to: FocusKey { entry: EntryId(1), elem: play }, by: ott_ui::screen::By::Dir });
         let mut update = (*screen.snapshot).clone();
         update.revision += 1;
         if disable { update.rows[0].enabled = false; } else { update.rows.remove(0); }

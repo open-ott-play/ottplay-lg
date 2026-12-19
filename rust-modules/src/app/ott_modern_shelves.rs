@@ -1,9 +1,9 @@
 //! Category shelves borrow the current All projection; they do not own another
 //! catalogue, source selection or playback order.
 use super::{OttAction, OttRow, Runtime};
-use plx_data::ott::MAX_CATALOG_ENTRIES;
-use plx_machine::machine::UiMode;
-use plx_screens::ott::OttShelf;
+use ott_data::ott::MAX_CATALOG_ENTRIES;
+use ott_machine::machine::UiMode;
+use ott_screens::ott::OttShelf;
 use std::collections::{HashMap, HashSet};
 
 /// Display-only identity, never a provider category or a command target.
@@ -15,7 +15,7 @@ pub(super) fn context(runtime: &Runtime) -> String {
     let identity = serde_json::json!([
         runtime.remote.runtime(), runtime.generation, runtime.effective_profile(), runtime.provider,
     ]);
-    plx_data::ott::favorites_wire::hash(identity.to_string().as_bytes())
+    ott_data::ott::favorites_wire::hash(identity.to_string().as_bytes())
 }
 
 pub(super) fn eligible(runtime: &Runtime) -> bool {
@@ -93,7 +93,7 @@ fn complete(count: usize, mut shelves: Vec<OttShelf>) -> Vec<OttShelf> {
     drop(identities);
     shelves.retain(|shelf| !shelf.rows.is_empty());
     shelves.insert(0, OttShelf { id: ALL_SHELF_ID.into(),
-        title: plx_platform::i18n::msg::browse_library_all().into(), rows: (0..count).collect() });
+        title: ott_platform::i18n::msg::browse_library_all().into(), rows: (0..count).collect() });
     shelves
 }
 

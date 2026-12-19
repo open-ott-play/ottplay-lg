@@ -6,16 +6,16 @@ use super::*;
 struct AcceptedResources { starts: usize, reject_next: bool }
 
 impl playback::PlaybackResources for AcceptedResources {
-    fn request_movie(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &plx_data::pms::PmsMovie,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-    fn request_episode(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &str,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-    fn describe_movie(&mut self, _: &mut plx_data::stores::metadata::MetadataStore,
-        _: plx_plex::plex::ServerId, _: &str) { panic!("external source only") }
-    fn prepare_start(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_media::player::adapter::PlayerAdapter, _: i64) -> bool {
+    fn request_movie(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &ott_data::pms::PmsMovie,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+    fn request_episode(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &str,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+    fn describe_movie(&mut self, _: &mut ott_data::stores::metadata::MetadataStore,
+        _: ott_plex::plex::ServerId, _: &str) { panic!("external source only") }
+    fn prepare_start(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_media::player::adapter::PlayerAdapter, _: i64) -> bool {
         self.starts += 1;
         !std::mem::take(&mut self.reject_next)
     }
@@ -24,9 +24,9 @@ impl playback::PlaybackResources for AcceptedResources {
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -77,11 +77,11 @@ fn inspected_source(runtime: &Runtime, entry: &CatalogEntry) -> ReadySource {
     let source = match &entry.media {
         MediaLocator::Local { relative_path } => {
             let root = runtime.local_inventory.sources[0].descriptor();
-            plx_media::ff::ExternalSource::Local(
+            ott_media::ff::ExternalSource::Local(
                 std::path::Path::new(root.canonical_path.as_deref().unwrap()).join(relative_path))
         }
-        MediaLocator::Http { url } => plx_media::ff::ExternalSource::Http(
-            plx_data::ott::http_url(url).unwrap()),
+        MediaLocator::Http { url } => ott_media::ff::ExternalSource::Http(
+            ott_data::ott::http_url(url).unwrap()),
         _ => panic!("external fixture source"),
     };
     ReadySource::External(source, info, None)
@@ -123,15 +123,15 @@ fn assert_owned_player_preserving_refresh(app: &App, id: &str, refresh_before: b
 
 #[test]
 fn complete_single_local_item_retains_player_across_two_eofs() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_root, mut app, mut resources) = setup(true, false, true);
     let origin = bridge::player(&app.pages).unwrap().origin.unwrap();
     for _ in 0..2 {
-        let before = plx_media::route::playback_identity(&app.player.session);
+        let before = ott_media::route::playback_identity(&app.player.session);
         assert!(finish_catalog_playback(&mut app));
         admit_pending(&mut app, &mut resources);
         assert_owned_player(&app, "first");
-        assert!(plx_media::route::playback_identity(&app.player.session) != before);
+        assert!(ott_media::route::playback_identity(&app.player.session) != before);
         assert!(bridge::player(&app.pages).unwrap().origin.unwrap().entry == origin.entry);
     }
     assert_eq!(resources.starts, 3);
@@ -141,7 +141,7 @@ fn complete_single_local_item_retains_player_across_two_eofs() {
 
 #[test]
 fn complete_two_local_items_advance_and_wrap_with_a_page_owner() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_root, mut app, mut resources) = setup(true, true, true);
     for expected in ["second", "first"] {
         assert!(finish_catalog_playback(&mut app));
@@ -154,7 +154,7 @@ fn complete_two_local_items_advance_and_wrap_with_a_page_owner() {
 
 #[test]
 fn m3u_external_successor_retains_the_original_return_target() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_root, mut app, mut resources) = setup(false, true, true);
     let origin = bridge::player(&app.pages).unwrap().origin.unwrap();
     assert!(finish_catalog_playback(&mut app));
@@ -165,7 +165,7 @@ fn m3u_external_successor_retains_the_original_return_target() {
 
 #[test]
 fn back_during_successor_resolution_rejects_the_late_admission() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_root, mut app, _resources) = setup(true, true, true);
     let origin = bridge::player(&app.pages).unwrap().origin.unwrap();
     assert!(finish_catalog_playback(&mut app));
@@ -182,12 +182,12 @@ fn back_during_successor_resolution_rejects_the_late_admission() {
     assert!(bridge::player(&app.pages).is_none());
     assert!(app.ott.as_ref().unwrap().playing.is_none());
     assert!(app.ott.as_ref().unwrap().play_target.is_none());
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
 }
 
 #[test]
 fn partial_local_eof_waits_without_wrapping_or_leaving_the_player() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_root, mut app, resources) = setup(true, false, false);
     assert!(finish_catalog_playback(&mut app));
     settle_pages(&mut app);
@@ -200,27 +200,27 @@ fn partial_local_eof_waits_without_wrapping_or_leaving_the_player() {
 
 #[test]
 fn explicit_exit_still_returns_and_retires_the_native_source() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_root, mut app, _) = setup(true, false, true);
     let origin = bridge::player(&app.pages).unwrap().origin.unwrap();
     exit_through_content(&mut app);
     assert!(app.pages.nav.top_page().unwrap().id == origin.entry);
     assert!(bridge::player(&app.pages).is_none());
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
     assert!(app.refresh_hubs);
 }
 
 #[test]
 fn refused_successor_preparation_retires_old_owner_and_keeps_back_available() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_root, mut app, mut resources) = setup(true, true, true);
     let origin = bridge::player(&app.pages).unwrap().origin.unwrap();
-    let previous = plx_media::route::playback_identity(&app.player.session);
+    let previous = ott_media::route::playback_identity(&app.player.session);
     assert!(finish_catalog_playback(&mut app));
     resources.reject_next = true;
     assert_eq!(try_admit_pending(&mut app, &mut resources), Err("Native playback could not start"));
     assert!(app.ott.as_ref().unwrap().playing.is_none(), "no previous item may remain reported as playing");
-    assert!(plx_media::route::playback_identity(&app.player.session) != previous);
+    assert!(ott_media::route::playback_identity(&app.player.session) != previous);
     assert!(matches!(app.route(), AppArg::Player), "failure must retain an escapable Player owner");
     assert!(bridge::player(&app.pages).unwrap().origin.unwrap().entry == origin.entry);
     assert!(!app.refresh_hubs);
@@ -229,7 +229,7 @@ fn refused_successor_preparation_retires_old_owner_and_keeps_back_available() {
     assert!(app.pages.nav.top_page().unwrap().id == origin.entry);
     assert!(bridge::player(&app.pages).is_none());
     assert!(app.ott.as_ref().unwrap().playing.is_none());
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
     assert!(app.refresh_hubs);
 }
 

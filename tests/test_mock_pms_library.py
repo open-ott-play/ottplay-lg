@@ -555,7 +555,7 @@ class SectionHubsFlag(unittest.TestCase):
         self.assertEqual(len(linked), 40)
         self.assertEqual(len({h["hubIdentifier"] for h in hubs}), 170)
         for h in linked:
-            # the shape plx_plex's promoted_collection_link accepts: section 1, a rating key, and
+            # the shape ott_plex's promoted_collection_link accepts: section 1, a rating key, and
             # a listing key naming that same collection
             _, _, section, rk, _ = h["hubIdentifier"].split(".")
             self.assertEqual(section, "1")

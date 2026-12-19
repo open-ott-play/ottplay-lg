@@ -16,7 +16,7 @@ fn native_mode_language_and_geometry_share_durable_revision_without_losing_field
     base.settings.insert("unrelated".into(), json!(true));
     let auto = Field::Mode.candidate(&base, &json!("auto")).unwrap();
     let language = Field::Language.candidate(&auto, &json!("es-419")).unwrap();
-    let sized = super::super::Edit::Size(plx_plex::plex::session::SubtitleSize::Small)
+    let sized = super::super::Edit::Size(ott_plex::plex::session::SubtitleSize::Small)
         .candidate(&language).unwrap();
     assert_eq!(read(&sized).unwrap(), HlsSubtitlePolicy { mode: HlsSubtitleMode::Auto, language: "es-419".into() });
     assert_eq!(revision(&sized), Ok(3));

@@ -1,7 +1,7 @@
 //! Library shelf physical-hold engine item capture.
 
 use super::*;
-use plx_ui::screen::Focusable;
+use ott_ui::screen::Focusable;
 #[allow(unused_imports)]
 use super::test_support::*;
 use super::test_support::{frame};
@@ -11,28 +11,28 @@ const RECOMMENDED: AppArg = AppArg::LibraryRecommended { section: 0 };
 
 #[test]
 fn shelf_physical_hold_captures_engine_item_deck_flag_and_bridge_rest_opener() {
-    let _guard = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("library-shelf-hold");
+    let _guard = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("library-shelf-hold");
     session.watching("u-library-shelf-hold");
     struct Cleanup;
     impl Drop for Cleanup {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _cleanup = Cleanup;
     for row in 0..2 {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let own =
-            plx_plex::plex::register_for_test("shelf-own", "127.0.0.1", 9, "synthetic", "fixture");
+            ott_plex::plex::register_for_test("shelf-own", "127.0.0.1", 9, "synthetic", "fixture");
         let shared =
-            plx_plex::plex::register_for_test("shelf-shared", "127.0.0.1", 10, "synthetic", "fixture");
-        plx_plex::plex::set_current(own);
+            ott_plex::plex::register_for_test("shelf-shared", "127.0.0.1", 10, "synthetic", "fixture");
+        ott_plex::plex::set_current(own);
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
         rig.stores.browse.borrow_mut().seed_registered_table_for_test([own, shared]);
         rig.refresh_browse_directory();
-        rig.browse_run(plx_data::stores::browse::BrowseCmd::SetCur(0));
+        rig.browse_run(ott_data::stores::browse::BrowseCmd::SetCur(0));
         {
             let mut browse = rig.stores.browse.borrow_mut();
             browse.seed_items_for_test(12);
@@ -51,7 +51,7 @@ fn shelf_physical_hold_captures_engine_item_deck_flag_and_bridge_rest_opener() {
                 .unwrap()
                 .as_any()
                 .unwrap()
-                .downcast_ref::<plx_screens::library::RecommendedScreen>()
+                .downcast_ref::<ott_screens::library::RecommendedScreen>()
                 .unwrap()
                 .probe_viewport(d.focus())
         };
@@ -117,7 +117,7 @@ fn shelf_physical_hold_captures_engine_item_deck_flag_and_bridge_rest_opener() {
         assert!(d.input.press.is_live());
         let mut requests = Vec::new();
         let mut saw_scaled_press = false;
-        let rect = |r: plx_ui::Rect| [r.x, r.y, r.w, r.h];
+        let rect = |r: ott_ui::Rect| [r.x, r.y, r.w, r.h];
         for n in i + 1..i + 80 {
             frame(&mut d, &mut rig, RECOMMENDED, tick(n), vec![]);
             assert_eq!(d.focus(), Some(key));
@@ -131,11 +131,11 @@ fn shelf_physical_hold_captures_engine_item_deck_flag_and_bridge_rest_opener() {
                 .screen
                 .as_any()
                 .unwrap()
-                .downcast_ref::<plx_screens::library::RecommendedScreen>()
+                .downcast_ref::<ott_screens::library::RecommendedScreen>()
                 .unwrap();
             let parts = CxParts {
                 tick: tick(n),
-                press: plx_machine::machine::PressRead {
+                press: ott_machine::machine::PressRead {
                     scale: d.input.press.scale(),
                     is_long: d.input.press.was_long(),
                     held_ms: None,
@@ -145,7 +145,7 @@ fn shelf_physical_hold_captures_engine_item_deck_flag_and_bridge_rest_opener() {
                 owner: InputOwner::Entry(key.entry),
             };
             let cx = parts.cx::<AppHost>(
-                rig.views_with(plx_media::route::idle_session_for_test()),
+                rig.views_with(ott_media::route::idle_session_for_test()),
                 &rig.measure,
             );
             let placed = page.place(&key.elem, &cx, At::Drawn).unwrap();

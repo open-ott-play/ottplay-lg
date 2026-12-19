@@ -1,7 +1,7 @@
 //! Explicit synthetic PMS descriptor for the existing managed import path.
 //! This is input validation only: it never publishes credentials, a grant or a session.
 use super::{checked_file_at, overlap, private_directory, read_bounded, same_directory};
-use plx_base::sha256::sha256;
+use ott_base::sha256::sha256;
 use serde::Deserialize;
 use std::{fs::File, os::unix::fs::MetadataExt, path::{Path, PathBuf}};
 

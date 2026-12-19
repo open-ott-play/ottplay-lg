@@ -49,13 +49,13 @@ fn has_row(app: &App, id: &str) -> bool {
 
 #[test]
 fn contextual_move_uses_highlight_instead_of_playing_and_publishes_focus_after_ack() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {
-            plx_media::player::SHARED.reset_session();
-            plx_media::player::TX.reset();
-            plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+            ott_media::player::SHARED.reset_session();
+            ott_media::player::TX.reset();
+            ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
         }
     }
     let _reset = Reset;
@@ -65,14 +65,14 @@ fn contextual_move_uses_highlight_instead_of_playing_and_publishes_focus_after_a
     for _ in 0..24 {
         app.loop_t += 16;
         bridge::frame(&mut app.pages, &mut app.bridge,
-            plx_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 }, Vec::new());
+            ott_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 }, Vec::new());
     }
     app.ott.as_mut().unwrap().reply = app.pages.top_page();
     let playing = app.ott.as_ref().unwrap().playing.clone().unwrap();
     let ids = app.ott.as_ref().unwrap().ordered_ids();
     let selected = ids[0].clone();
     assert_ne!(selected, playing.selection_id);
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let play_generation = app.ott.as_ref().unwrap().play_generation;
     open_at(&mut app, &selected);
     let runtime = app.ott.as_ref().unwrap();
@@ -94,12 +94,12 @@ fn contextual_move_uses_highlight_instead_of_playing_and_publishes_focus_after_a
     assert!(runtime.playing.as_ref().unwrap().identity == playing.identity);
     assert_eq!(runtime.playing.as_ref().unwrap().selection_id, playing.selection_id);
     assert_eq!(runtime.play_generation, play_generation);
-    assert!(plx_media::route::play_request_ticket() == ticket);
+    assert!(ott_media::route::play_request_ticket() == ticket);
 }
 
 #[test]
 fn legacy_open_is_list_only_even_for_singleton_and_empty_saved_categories() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for count in [0, 1] {
         let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
         let runtime = app.ott.as_mut().unwrap();
@@ -119,7 +119,7 @@ fn legacy_open_is_list_only_even_for_singleton_and_empty_saved_categories() {
 
 #[test]
 fn contextual_open_rejects_nonmember_and_stale_owner_without_a_writer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let outside = app.ott.as_ref().unwrap().organization_rows("Other")[0].1.id.clone();
     let context = app.ott.as_ref().unwrap().local_order_key().unwrap();
@@ -136,7 +136,7 @@ fn contextual_open_rejects_nonmember_and_stale_owner_without_a_writer() {
 
 #[test]
 fn category_picker_holds_original_item_excludes_all_and_retires_old_nonce() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let ids = app.ott.as_ref().unwrap().ordered_ids();
     let revision = open_at(&mut app, &ids[0]);
@@ -164,7 +164,7 @@ fn category_picker_holds_original_item_excludes_all_and_retires_old_nonce() {
 
 #[test]
 fn remove_changes_only_membership_and_focus_moves_to_next_survivor_after_ack() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let before = app.ott.as_ref().unwrap().saved.clone();
     let raw = app.ott.as_ref().unwrap().catalog.clone();
@@ -188,7 +188,7 @@ fn remove_changes_only_membership_and_focus_moves_to_next_survivor_after_ack() {
 
 #[test]
 fn failed_context_write_is_retryable_and_late_success_cannot_publish_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let ids = app.ott.as_ref().unwrap().ordered_ids();
     open_at(&mut app, &ids[0]);
@@ -215,7 +215,7 @@ fn failed_context_write_is_retryable_and_late_success_cannot_publish_focus() {
 
 #[test]
 fn alphabetical_toggle_uses_the_captured_source_and_shared_saved_ack() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let ids = app.ott.as_ref().unwrap().ordered_ids();
     open_at(&mut app, &ids[0]);
@@ -232,7 +232,7 @@ fn alphabetical_toggle_uses_the_captured_source_and_shared_saved_ack() {
 
 #[test]
 fn local_context_depends_on_durable_profile_and_picker_back_keeps_the_item() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for permanent in [false, true] {
         let (_directory, mut app) = fixture(permanent);
         let id = app.ott.as_ref().unwrap().ordered_ids()[0].clone();
@@ -261,7 +261,7 @@ fn local_context_depends_on_durable_profile_and_picker_back_keeps_the_item() {
 
 #[test]
 fn stale_or_pending_category_picker_can_close_without_applying_or_reopening() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for pending in [false, true] {
         let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
         let id = app.ott.as_ref().unwrap().ordered_ids()[0].clone();
@@ -292,7 +292,7 @@ fn stale_or_pending_category_picker_can_close_without_applying_or_reopening() {
 
 #[test]
 fn alphabetical_mode_refuses_manual_moves_until_as_is_is_acknowledged() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let id = app.ott.as_ref().unwrap().ordered_ids()[0].clone();
     open_at(&mut app, &id);
@@ -319,7 +319,7 @@ fn alphabetical_mode_refuses_manual_moves_until_as_is_is_acknowledged() {
 
 #[test]
 fn captured_open_key_is_not_reusable_after_source_authority_aba() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let runtime = app.ott.as_mut().unwrap();
     let context = runtime.local_order_key().unwrap();
@@ -337,7 +337,7 @@ fn captured_open_key_is_not_reusable_after_source_authority_aba() {
 
 #[test]
 fn all_view_offers_add_and_sort_but_cannot_remove_or_move_members() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     app.ott.as_mut().unwrap().saved.category.clear();
     let id = app.ott.as_ref().unwrap().ordered_ids()[0].clone();
@@ -353,7 +353,7 @@ fn all_view_offers_add_and_sort_but_cannot_remove_or_move_members() {
 
 #[test]
 fn idempotent_add_returns_to_the_captured_item_without_an_organization_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let id = app.ott.as_ref().unwrap().ordered_ids()[0].clone();
     open_at(&mut app, &id);
@@ -393,7 +393,7 @@ fn permanent_local_categories() -> (local_integration::TempDir, Box<App>, String
 
 #[test]
 fn permanent_local_logical_operations_preserve_files_grant_provider_and_raw_catalog() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app, category, destination) = permanent_local_categories();
     let runtime = app.ott.as_ref().unwrap();
     let before = runtime.saved.clone();
@@ -410,7 +410,7 @@ fn permanent_local_logical_operations_preserve_files_grant_provider_and_raw_cata
         file
     }).collect();
     let ids = runtime.ordered_ids();
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     for (action, operation) in [
         ("up", Operation::MoveMember { category: category.clone(), item: ids[0].clone(), direction: Direction::Up }),
         ("remove", Operation::RemoveMember { category: category.clone(), item: ids[0].clone() }),
@@ -447,12 +447,12 @@ fn permanent_local_logical_operations_preserve_files_grant_provider_and_raw_cata
     assert!(grant.is_live());
     for file in &files { assert_eq!(std::fs::read(file).unwrap(), b"x"); }
     assert_eq!(std::fs::read_dir(&path).unwrap().count(), files.len());
-    assert!(plx_media::route::play_request_ticket() == ticket);
+    assert!(ott_media::route::play_request_ticket() == ticket);
 }
 
 #[test]
 fn local_context_requires_one_exact_saved_profile_and_supports_empty_or_singleton() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for count in [0, 1] {
         let (_directory, mut app) = fixture(true);
         let runtime = app.ott.as_mut().unwrap();
@@ -484,7 +484,7 @@ fn invalidate_local_context(runtime: &mut Runtime, case: usize) {
         1 => {
             let descriptor = runtime.local_inventory.sources[0].descriptor().clone();
             let replacement = crate::app::ott_local_root::LocalSource::acquire_authorized(
-                &plx_base::task::OffFrame::for_test(), descriptor, &mut || true).unwrap();
+                &ott_base::task::OffFrame::for_test(), descriptor, &mut || true).unwrap();
             runtime.local_inventory.install(vec![replacement], runtime.generation);
         }
         2 => runtime.cancel = Arc::new(AtomicBool::new(false)),
@@ -501,7 +501,7 @@ fn invalidate_local_context(runtime: &mut Runtime, case: usize) {
 
 #[test]
 fn local_grant_cancel_and_saved_aba_fence_context_before_write_and_after_ack() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for case in 0..4 {
         for pending in [false, true] {
             let (_directory, mut app, category, _) = permanent_local_categories();

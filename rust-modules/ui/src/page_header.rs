@@ -35,7 +35,7 @@
 
 use std::ffi::CString;
 
-use plx_machine::machine::{EntryId, FocusKey, GroupId, Measure};
+use ott_machine::machine::{EntryId, FocusKey, GroupId, Measure};
 
 use super::breadcrumb::{self, Crumb};
 use super::hstack::{Align, Flow, HStack, Item};
@@ -53,6 +53,8 @@ pub const TEXT_X1: f32 = 1771.0;
 pub const OVERHANG: f32 = 20.0;
 /// Top of the header row, and its height.
 pub const TOP: f32 = 148.0;
+/// Television Plex places the page tabs in the upper-left shell, above the compact browse row.
+pub const PLEX_TOP: f32 = 32.0;
 pub const HEIGHT: f32 = 56.0;
 /// The header block: the row and the air under it. The first row of posters under a header stands
 /// this far below the row's top, at [`GRID_TOP`].
@@ -107,6 +109,18 @@ pub struct HeaderItem {
     /// x (a count of another digit count) leaves at the old x and arrives at the new, instead of
     /// being cut (a row for ANOTHER library shows only the controls that library has).
     pub value_slot: Option<String>,
+    /// Plex's library header uses the same row model for its two compact bands. Zero is the
+    /// legacy header row; one is the compact Browse/filter row.
+    pub row: u8,
+    /// Compact chips have a 48px hit/paint band with a small horizontal inset.
+    pub compact: bool,
+    /// Paint a quiet dark capsule behind this item (used by the Plex filter row).
+    pub surface: bool,
+    /// Paint the surface as a circular overflow disc.
+    pub disc: bool,
+    /// Screen-owned element identity. The library header uses this for Plex chips that are not
+    /// library-name slots; existing callers leave it unset and retain their old mapping.
+    pub elem: Option<u32>,
 }
 
 /// What the header is built from.
@@ -165,7 +179,7 @@ impl HeaderLayout {
     /// row. A caller that shifts the items (a scrolled page, the single-library nudge) shifts them
     /// all, so this is the one place the capsules' `top` is read from.
     pub fn top(&self) -> f32 {
-        self.items.first().map_or(TOP, |item| item.plate.y)
+        self.items.first().map_or(if theme::plex_ui() { PLEX_TOP } else { TOP }, |item| item.plate.y)
     }
 }
 
@@ -247,6 +261,8 @@ impl PageHeader {
     pub fn layout(&self, width: f32, measure: &dyn Measure) -> HeaderLayout {
         let x1 = TEXT_X1 + (width - 1920.0);
         let cluster_x0 = x1 - self.cluster_w;
+        let top = if theme::plex_ui() { PLEX_TOP } else { TOP };
+        let left_x = if theme::plex_ui() { 127.0 } else { TEXT_X0 };
         let mut items = Vec::new();
         let mut glyph = None;
         if let Some(crumb) = &self.spec.crumb {
@@ -256,21 +272,41 @@ impl PageHeader {
             items.push(ItemRect { slot: Slot::CrumbPage, text: placed.page_text, plate: placed.page_plate, focusable: false });
             glyph = Some(placed.glyph);
         }
-        let mut place = |slot, x: f32, w: f32, focusable: bool| {
-            let text = Rect::new(x, TOP, w, HEIGHT);
-            let plate = Rect::new(x - OVERHANG, TOP, w + 2.0 * OVERHANG, HEIGHT);
+        let mut place = |slot, x: f32, w: f32, focusable: bool, item: &HeaderItem| {
+            let row = match slot {
+                Slot::Left(i) => self.spec.left.get(i).map_or(0, |it| it.row),
+                Slot::Right(i) => self.spec.right.get(i).map_or(0, |it| it.row),
+                _ => 0,
+            };
+            let compact = item.compact || row != 0;
+            let h = if compact { 48.0 } else { HEIGHT };
+            let y = if row == 1 { PLEX_TOP + 100.0 } else { top };
+            let inset = if compact { 12.0 } else { 0.0 };
+            let text = Rect::new(x + inset, y, (w - 2.0 * inset).max(0.0), h);
+            let plate = if compact { Rect::new(x, y, w, h) }
+                else { Rect::new(x - OVERHANG, y, w + 2.0 * OVERHANG, h) };
             items.push(ItemRect { slot, text, plate, focusable });
         };
         // The left names (then the "+N"), leading at the text edge, one `GAP` apart.
-        let mut names: Vec<Item> = self.spec.left.iter().map(|it| Item::new(run_w(it, measure))).collect();
-        if self.spec.overflow > 0 {
-            let more = HeaderItem { label: format!("+{}", self.spec.overflow), ..Default::default() };
-            names.push(Item::new(run_w(&more, measure)));
-        }
-        for span in HStack::new(&names, GAP, Align::Leading(TEXT_X0)).placed() {
-            match self.spec.left.get(span.i) {
-                Some(it) => place(Slot::Left(span.i), span.x, span.w, it.focusable && !it.title),
-                None => place(Slot::Overflow, span.x, span.w, true),
+        for row in 0..=1u8 {
+            let indices: Vec<usize> = self.spec.left.iter().enumerate().filter_map(|(i, it)| (it.row == row).then_some(i)).collect();
+            let mut names: Vec<Item> = indices.iter().map(|&i| {
+                let it = &self.spec.left[i];
+                Item::new(if it.compact { run_w(it, measure) + 24.0 } else { run_w(it, measure) })
+            }).collect();
+            if row == 0 && self.spec.overflow > 0 {
+                let more = HeaderItem { label: format!("+{}", self.spec.overflow), ..Default::default() };
+                names.push(Item::new(run_w(&more, measure)));
+            }
+            for span in HStack::new(&names, if row == 1 { 12.0 } else { GAP }, Align::Leading(left_x)).placed() {
+                if span.i == indices.len() {
+                    let more = HeaderItem { label: format!("+{}", self.spec.overflow), ..Default::default() };
+                    place(Slot::Overflow, span.x, span.w, true, &more);
+                } else {
+                    let index = indices[span.i];
+                    let it = &self.spec.left[index];
+                    place(Slot::Left(index), span.x, span.w, it.focusable && !it.title, it);
+                }
             }
         }
         // The right cluster's items sit flush to the right edge, each placed by the text it DRAWS
@@ -282,7 +318,7 @@ impl PageHeader {
         // other, so it moves with the live cluster's width.
         let cluster = cluster_items(&self.spec.right, measure);
         for span in HStack::new(&cluster, GAP, Align::Trailing(x1)).placed() {
-            place(Slot::Right(span.i), span.x, span.w, self.spec.right[span.i].focusable);
+            place(Slot::Right(span.i), span.x, span.w, self.spec.right[span.i].focusable, &self.spec.right[span.i]);
         }
         HeaderLayout {
             items,
@@ -330,11 +366,11 @@ impl PageHeader {
     /// `layout.items` (`-1`: none; focus off the row closes the pop). The span a capsule follows is
     /// the item's plate, the same geometry the row is laid out and hit-tested with.
     ///
-    /// **Decoration, not layout** ([`plx_machine::idle::decorative`]): the capsules and the pop move
+    /// **Decoration, not layout** ([`ott_machine::idle::decorative`]): the capsules and the pop move
     /// nothing but themselves, so they wake the present gate and never hold a pushed page's
     /// snapshot, which the page-freeze keeps until the page's LAYOUT stops moving.
     pub fn step(layout: &HeaderLayout, selected: i32, focused: i32, capsules: &mut TabStrip, pop: &mut CtlPop<1>, dt: f32) {
-        plx_machine::idle::decorative(|| {
+        ott_machine::idle::decorative(|| {
             capsules.update(selected, focused, |i| layout.items.get(i).map(|r| (r.plate.x, r.plate.w)), SelMark::Travels, dt);
             pop.step((focused >= 0).then_some(0), dt);
         });
@@ -365,6 +401,28 @@ impl PageHeader {
     /// other face as `draw` paints it.
     pub fn draw_with(&self, p: Painter, layout: &HeaderLayout, capsules: &TabStrip, pop: f32, lifted: Option<usize>, swap: &HeaderSwap) {
         let ground = TabGround::Bare { pop, focus: lifted.is_none() };
+        if theme::plex_ui() {
+            let top = layout.top();
+            p.rect(Rect::new(127.0, top, 640.0, HEIGHT), 0.0,
+                [0.0, 0.0, 0.0, 0.9], [0.0, 0.0, 0.0, 0.9], 0.0);
+        }
+        // Quiet filter capsules are part of the row's layout, not an independent overlay, so
+        // their hit boxes, focus plates and paint remain derived from the same ItemRect.
+        for r in &layout.items {
+            let item = match r.slot {
+                Slot::Left(i) => self.spec.left.get(i),
+                Slot::Right(i) => self.spec.right.get(i),
+                _ => None,
+            };
+            if !theme::plex_ui() || item.is_none_or(|it| !it.surface) { continue; }
+            let item = item.expect("surface item");
+            let color = if item.selected_plate {
+                crate::palette::color(crate::palette::Role::Selection, theme::TAB_PLATE_SELECTED)
+            } else {
+                crate::palette::color(crate::palette::Role::Surface, theme::CLASSIC_BACKGROUND)
+            };
+            p.rrect(r.plate, r.plate.h * 0.5, r.plate.h * 0.5, color);
+        }
         capsules.draw(p, layout.top(), HEIGHT, ground);
         if let Some(glyph) = layout.glyph {
             icons::draw(p, Icon::Chevron, glyph, crate::palette::color(crate::palette::Role::Muted, breadcrumb::GLYPH_INK));
@@ -838,10 +896,10 @@ impl HeaderSwap {
         self.clock = Xfade::new();
     }
 
-    /// One frame of the swap's clock: **decoration, not layout** ([`plx_machine::idle::decorative`]).
+    /// One frame of the swap's clock: **decoration, not layout** ([`ott_machine::idle::decorative`]).
     pub fn step(&mut self, dt: f32) {
         if !self.running { return; }
-        plx_machine::idle::decorative(|| { self.clock.tick(dt, true); });
+        ott_machine::idle::decorative(|| { self.clock.tick(dt, true); });
         if !self.clock.is_swapping() { self.end(); }
     }
 
@@ -1058,15 +1116,15 @@ mod tests;
 #[cfg(test)]
 mod classic_footer_tests {
     use super::*;
-    use plx_machine::machine::FontScale;
+    use ott_machine::machine::FontScale;
 
     #[test]
     fn classic_footer_keeps_action_identity_and_uses_keycap_label_geometry() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore(FontScale);
-        impl Drop for Restore { fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); } }
+        impl Drop for Restore { fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); } }
         let _restore = Restore(crate::typography::current());
-        plx_gfx::text::set_ui_typography(FontScale::from_percent(100).unwrap());
+        ott_gfx::text::set_ui_typography(FontScale::from_percent(100).unwrap());
         let measure = crate::fixture::FixtureMeasure;
         let page = PageHeader::new(PageHeaderSpec { left: vec![
             HeaderItem { label: "Description".into(), focusable: true, ..Default::default() },

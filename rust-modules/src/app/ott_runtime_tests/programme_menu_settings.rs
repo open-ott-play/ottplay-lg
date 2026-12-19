@@ -34,9 +34,9 @@ fn action_ending(app: &App, suffix: &str) -> OttAction {
 
 #[test]
 fn menu_settings_group_cancel_save_back_return_to_same_menu_and_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         for exit in ["cancel", "save", "back"] {
             let mut app = catalog_app();
             prepare(&mut app);
@@ -82,7 +82,7 @@ fn menu_settings_group_cancel_save_back_return_to_same_menu_and_selection() {
 
 #[test]
 fn native_menu_settings_does_not_load_a_catalogue_or_adopt_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let (mut app, _) = native_catalog_app();
@@ -105,7 +105,7 @@ fn native_menu_settings_does_not_load_a_catalogue_or_adopt_playback() {
 
 #[test]
 fn protected_menu_settings_opens_real_pin_without_publishing_protected_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     prepare(&mut app);
@@ -132,7 +132,7 @@ fn protected_menu_settings_opens_real_pin_without_publishing_protected_rows() {
 
 #[test]
 fn replaced_native_source_retires_only_its_menu_settings_pair() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let (mut app, sid) = native_catalog_app();
@@ -157,14 +157,14 @@ fn replaced_native_source_retires_only_its_menu_settings_pair() {
 
 #[test]
 fn settings_pending_mount_rejects_replacement_without_exposing_groups() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let (mut app, sid) = native_catalog_app();
     prepare(&mut app);
     open_more(&mut app);
     let menu = input_owner(&app);
-    let request = plx_screens::registry::PlayerCatalogRequest {
+    let request = ott_screens::registry::PlayerCatalogRequest {
         owner: menu, source: route::playback_identity(&app.player.session).unwrap(),
     };
     crate::app::ott_runtime::open_player_settings(&mut app, request).unwrap();
@@ -185,14 +185,14 @@ fn settings_pending_mount_rejects_replacement_without_exposing_groups() {
 
 #[test]
 fn stale_or_covered_more_settings_request_cannot_open_or_change_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for stale_source in [false, true] {
         let (mut app, sid) = native_catalog_app();
         prepare(&mut app);
         open_more(&mut app);
-        let request = plx_screens::registry::PlayerCatalogRequest {
+        let request = ott_screens::registry::PlayerCatalogRequest {
             owner: input_owner(&app), source: route::playback_identity(&app.player.session).unwrap(),
         };
         if stale_source {
@@ -213,7 +213,7 @@ fn stale_or_covered_more_settings_request_cannot_open_or_change_source() {
 
 #[test]
 fn grouped_pending_write_and_failure_keep_the_retained_menu_offer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     prepare(&mut app);
@@ -255,11 +255,11 @@ fn grouped_pending_write_and_failure_keep_the_retained_menu_offer() {
 
 #[test]
 fn more_settings_language_returns_to_its_group_then_the_same_menu() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     prepare(&mut app);
-    app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Classic);
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
     let saved = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let identity = route::playback_identity(&app.player.session);
     open_more(&mut app);
@@ -277,7 +277,7 @@ fn more_settings_language_returns_to_its_group_then_the_same_menu() {
     let language = action_ending(&app, ":language");
     surface_action(&mut app, language);
     let surface = app.pages.nav.modals.surfaces.iter().find(|surface|
-        matches!(surface.entry.arg, AppArg::Settings(plx_screens::family::SettingsPage::Language)))
+        matches!(surface.entry.arg, AppArg::Settings(ott_screens::family::SettingsPage::Language)))
         .expect("the ordinary Language page covers the Settings surface").entry.id;
     assert_eq!(crate::app::ott_runtime::current_ui_owner(&app), None);
     assert_eq!(app.ott.as_ref().unwrap().reply, Some(panel));
@@ -287,7 +287,7 @@ fn more_settings_language_returns_to_its_group_then_the_same_menu() {
     idle(&mut app);
     assert!(app.pages.nav.entry_of_instance(menu).is_some());
     assert!(app.pages.nav.entry_of_instance(panel).is_some());
-    app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(surface));
+    app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(surface));
     idle(&mut app);
     retire_closing_surfaces(&mut app);
     assert_eq!(input_owner(&app), panel);
@@ -311,9 +311,9 @@ fn more_settings_language_returns_to_its_group_then_the_same_menu() {
 
 #[test]
 fn every_osd_picker_back_stays_in_player_settings_then_returns_to_same_menu() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         let mut app = catalog_app();
         prepare(&mut app);
         app.bridge.apply_ui_mode(mode);

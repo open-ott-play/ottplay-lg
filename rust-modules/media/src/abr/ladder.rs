@@ -172,9 +172,9 @@ impl Rung {
         LADDER.into_iter().find(|r| r.kbps() == kbps)
     }
 
-    pub fn ceiling(self) -> plx_plex::plex::Ceiling {
+    pub fn ceiling(self) -> ott_plex::plex::Ceiling {
         let (width, height) = self.raster();
-        plx_plex::plex::Ceiling {
+        ott_plex::plex::Ceiling {
             max_kbps: i64::from(self.kbps()),
             max_w: i64::from(width),
             max_h: i64::from(height),
@@ -203,7 +203,7 @@ impl Rung {
     /// Recover the controller's starting rung from the exact ceiling stored in the playback
     /// route. Auto owns only these canonical values; an arbitrary/manual ceiling is not an ABR
     /// state and therefore has no answer here.
-    pub fn from_ceiling(ceiling: plx_plex::plex::Ceiling) -> Option<Self> {
+    pub fn from_ceiling(ceiling: ott_plex::plex::Ceiling) -> Option<Self> {
         LADDER
             .iter()
             .copied()
@@ -217,7 +217,7 @@ impl Rung {
 /// a given rung means holding that rung for minutes, and nothing in the app could do that.
 /// the application's `dev::playback_quality_override` cannot serve, for two independent reasons — a non-Auto
 /// quality returns `None` from `route::hls_abr_control` before a controller is ever constructed,
-/// so it measures a different transport path entirely; and [`plx_plex::plex::session::PlaybackQuality`]
+/// so it measures a different transport path entirely; and [`ott_plex::plex::session::PlaybackQuality`]
 /// has no mid-1080p points, while the ladder this pins has eight of them.
 ///
 /// The value is the actuator's REQUEST rate (`Rung::kbps`) — 320, 720, 2000, 4000, 6000, 8000,
@@ -228,9 +228,9 @@ impl Rung {
 ///
 /// Compiled out with `devtriggers`, so a release build cannot be pinned at all. A typed trigger
 /// (its value is a [`Rung`]), so it is parsed here, beside the one consumer, from the base-layer
-/// `plx_base::devtrig::read` rather than living with the primitives.
+/// `ott_base::devtrig::read` rather than living with the primitives.
 pub fn abr_pin() -> Option<Rung> {
-    let raw = plx_base::devtrig::read("abrpin")?;
+    let raw = ott_base::devtrig::read("abrpin")?;
     let kbps: u32 = raw.trim().parse().ok()?;
     Rung::from_request_kbps(kbps)
 }

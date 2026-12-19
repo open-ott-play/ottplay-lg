@@ -1,5 +1,5 @@
-use plx_net::net::origin::Origin;
-use plx_net::stream::redirect::{resolve_location, Target};
+use ott_net::net::origin::Origin;
+use ott_net::stream::redirect::{resolve_location, Target};
 
 /// Uses the same strict RFC3986 resolver as the native media transport.
 pub fn http_url(value: &str) -> Option<String> {

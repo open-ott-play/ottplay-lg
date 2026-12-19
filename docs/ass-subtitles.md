@@ -28,18 +28,18 @@ libunibreak (Unicode line breaking, so a line with no spaces, as in Chinese or J
 still wrap). libass carries one local patch, `ci/patches/libass-0001-grow-font-faces.patch`,
 which lets each font hold more than the upstream ten faces; it is pinned by digest in
 `ci/dependencies.json` and the build fails unless it applied. The
-application loads its own `libass-plx` by absolute path. Only the versioned `plx_ass_*` facade is
+application loads its own `libass-plx` by absolute path. Only the versioned `ott_ass_*` facade is
 exported; dependency symbols cannot collide with the firmware's font stack. `src/ass.c` reads
 libass structures through the same headers used to compile that library. No firmware libass or
 new Starfish API is required. Pins, checksums, license notices and corresponding source archives
 are part of the normal package/source-bundle workflow.
 
-The facade's ABI is 4 (`plx_ass_abi_version()`; `include/ass.h`). Two callers check it and refuse any
-other number: `player/ass.rs` for the subtitles, and `plx_gfx::rtl` for the UI's Arabic and Hebrew
-text through the `plx_ass_text_*` calls ABI 4 added (`src/ass_text.c`). Besides the load/render calls
-it sets track features (`plx_ass_set_features`, Unicode line breaking), the libass cache bounds
-(`plx_ass_set_cache_limits`) and extra line spacing (`plx_ass_set_line_spacing`), reports counters
-(`plx_ass_stats`), and replaces the loaded track in place (`plx_ass_replace_track`). The renderer
+The facade's ABI is 4 (`ott_ass_abi_version()`; `include/ass.h`). Two callers check it and refuse any
+other number: `player/ass.rs` for the subtitles, and `ott_gfx::rtl` for the UI's Arabic and Hebrew
+text through the `ott_ass_text_*` calls ABI 4 added (`src/ass_text.c`). Besides the load/render calls
+it sets track features (`ott_ass_set_features`, Unicode line breaking), the libass cache bounds
+(`ott_ass_set_cache_limits`) and extra line spacing (`ott_ass_set_line_spacing`), reports counters
+(`ott_ass_stats`), and replaces the loaded track in place (`ott_ass_replace_track`). The renderer
 scans its fonts (`ass_set_fonts`) only on its first load; a replaced track keeps every opened face
 and does not extract its own `[Fonts]` section again. The engine uses the replace for two
 cases: sliding the window of a long sidecar script, and a restyle (a Text-origin source whose

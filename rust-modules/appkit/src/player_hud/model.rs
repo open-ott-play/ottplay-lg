@@ -16,7 +16,7 @@
 //! `state.rs` and `motion.rs`: those run at input and Tick time, and moving them onto a model sampled
 //! at prepare time would shift them by a frame.
 
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
 
 /// Playback background strength relative to the native theme: level 7 preserves
 /// every original alpha exactly. This is not a percentage of final composited pixels.
@@ -48,7 +48,7 @@ impl PermanentClock {
 
 /// The image-subtitle cue lookup [`HudModel::bitmap_by_key`] injects: the canvas size and the
 /// rects of the selected track's display set with this `start_ns` key.
-pub type BitmapLookup = fn(i64) -> Option<(i32, i32, Vec<plx_media::player::SubRect>)>;
+pub type BitmapLookup = fn(i64) -> Option<(i32, i32, Vec<ott_media::player::SubRect>)>;
 
 /// Every global the HUD's presentation reads, sampled once for the frame. The doc comment of each
 /// field quotes the exact expression `src/app/run.rs` samples it with.
@@ -64,51 +64,51 @@ pub struct HudModel {
     /// Completed main-HLS media bytes / media duration, sampled by the app.
     /// Decimal bits/s; None is unknown, never a manifest/network estimate.
     pub measured_media_bps: Option<u64>,
-    /// `plx_media::player::TX.paused.load(Relaxed)`: the viewer is logically paused. Drives the
+    /// `ott_media::player::TX.paused.load(Relaxed)`: the viewer is logically paused. Drives the
     /// title's reveal and the playbar's state mark.
     pub paused: bool,
-    /// `plx_media::player::TX.scrub_ns.load(Relaxed)`: the live scrub preview's target, -1 when no
+    /// `ott_media::player::TX.scrub_ns.load(Relaxed)`: the live scrub preview's target, -1 when no
     /// scrub is in progress.
     pub scrub_ns: i64,
-    /// `plx_media::player::playpos_ns()`: the PUBLISHED playhead.
+    /// `ott_media::player::playpos_ns()`: the PUBLISHED playhead.
     pub playpos_ns: i64,
-    /// `plx_media::player::seek_display_ns()`: the target a loading seek freezes the playhead at,
+    /// `ott_media::player::seek_display_ns()`: the target a loading seek freezes the playhead at,
     /// -1 when none.
     pub seek_display_ns: i64,
-    /// `plx_media::player::duration_ns()`.
+    /// `ott_media::player::duration_ns()`.
     pub duration_ns: i64,
-    /// `plx_media::player::loading(ps)`: a seek is resolving (the playbar shows `seek_display_ns`).
+    /// `ott_media::player::loading(ps)`: a seek is resolving (the playbar shows `seek_display_ns`).
     pub loading: bool,
-    /// `plx_media::route::subtitle_size()`: the viewer's caption size pick.
+    /// `ott_media::route::subtitle_size()`: the viewer's caption size pick.
     pub sub_size: SubtitleSize,
-    /// `plx_media::route::subtitle_position()`: the viewer's caption position pick.
+    /// `ott_media::route::subtitle_position()`: the viewer's caption position pick.
     pub sub_position: SubtitlePosition,
-    /// `plx_media::player::subtitle_tone()`: the caption ink's tone.
+    /// `ott_media::player::subtitle_tone()`: the caption ink's tone.
     pub sub_tone: SubtitleTone,
-    /// `plx_media::player::desired_sub_idx()`: the selected subtitle track, -1 when off.
+    /// `ott_media::player::desired_sub_idx()`: the selected subtitle track, -1 when off.
     pub sub_sel: i32,
-    /// `plx_media::player::active_bitmap_key(plx_media::player::playpos_ns())`: the `start_ns` key
+    /// `ott_media::player::active_bitmap_key(ott_media::player::playpos_ns())`: the `start_ns` key
     /// of the selected track's image cue active now, `None` between cues.
     pub bitmap_key: Option<i64>,
     /// `Controls::now(ps)`: which of the Previous/Next pair the playing episode has, and whether
     /// Previous restarts. The enabled predicates of `Previous` and `Next` read it
     /// ([`super::command::HudCommand::enabled`]).
     pub controls: super::state::Controls,
-    /// `plx_appkit::chapters_panel::has_chapters(meta)`: the playing item has chapters.
+    /// `ott_appkit::chapters_panel::has_chapters(meta)`: the playing item has chapters.
     pub chapters: bool,
-    /// `plx_appkit::info_panel::detail_rk(meta).is_some()`: the playing item has a ratingKey to
+    /// `ott_appkit::info_panel::detail_rk(meta).is_some()`: the playing item has a ratingKey to
     /// open the page of (`go_to_detail`).
     pub detail: bool,
-    /// `plx_media::player::bitmap_by_key`: the lookup `draw_subtitle_bitmap` calls when the key
+    /// `ott_media::player::bitmap_by_key`: the lookup `draw_subtitle_bitmap` calls when the key
     /// changes. Injected so this module never names the player.
     pub bitmap_by_key: BitmapLookup,
     /// The accepted, unclipped picture destination, sampled by the app. Authored subtitles
     /// follow this rectangle; generated text remains in screen space. Not a libass raster size.
-    pub video_presentation: plx_media::player::video_geometry::Viewport,
+    pub video_presentation: ott_media::player::video_geometry::Viewport,
 }
 
 /// The lookup an idle model carries: no cue.
-fn no_bitmap(_key: i64) -> Option<(i32, i32, Vec<plx_media::player::SubRect>)> {
+fn no_bitmap(_key: i64) -> Option<(i32, i32, Vec<ott_media::player::SubRect>)> {
     None
 }
 
@@ -138,7 +138,7 @@ impl Default for HudModel {
             detail: false,
             bitmap_key: None,
             bitmap_by_key: no_bitmap,
-            video_presentation: plx_media::player::video_geometry::Viewport {
+            video_presentation: ott_media::player::video_geometry::Viewport {
                 x: 0, y: 0, width: 1920, height: 1080,
             },
         }
@@ -168,20 +168,20 @@ pub struct NowPlayingContext<'a> {
     pub context: &'a str,
     pub description: &'a str,
     pub next: Option<&'a str>,
-    pub archive: Option<&'a plx_data::metadata::OttArchivePlaying>,
+    pub archive: Option<&'a ott_data::metadata::OttArchivePlaying>,
 }
 
 /// Shared clock inputs for both footer presentations. Missing times stay absent;
 /// a decoder duration or wall-clock sample alone never supplies a start time.
 pub(super) fn programme_start_times(
-    info: &plx_data::metadata::OttNowPlaying,
+    info: &ott_data::metadata::OttNowPlaying,
     wall_now_s: Option<i64>,
 ) -> (Option<i64>, Option<i64>) {
     if let Some(live) = &info.live {
         let (current, next) = live.guide.as_ref()
             .map(|guide| guide.at(wall_now_s.unwrap_or(guide.now_s)))
             .unwrap_or((None, None));
-        let start = |row: Option<&plx_data::metadata::OttGuideProgramme>| row
+        let start = |row: Option<&ott_data::metadata::OttGuideProgramme>| row
             .filter(|row| !row.title.trim().is_empty())
             .and_then(|row| row.start_s.checked_mul(1000))
             .filter(|ms| *ms > 0);
@@ -199,7 +199,7 @@ pub(super) fn programme_start_times(
 /// Read at most the two retained guide facts at the supplied runtime wall-clock sample.
 /// No guide availability implies a live seek window, and no finite duration implies a film.
 pub fn now_playing_context(
-    playing: &plx_data::metadata::NowPlaying,
+    playing: &ott_data::metadata::NowPlaying,
     wall_now_s: Option<i64>,
 ) -> NowPlayingContext<'_> {
     let ott = playing.ott.as_ref();
@@ -249,7 +249,7 @@ fn distinct_context<'a>(context: &'a str, title: &str) -> &'a str {
 #[cfg(test)]
 mod now_playing_tests {
     use super::*;
-    use plx_data::metadata::{NowPlaying, OttArchivePlaying, OttGuideProgramme,
+    use ott_data::metadata::{NowPlaying, OttArchivePlaying, OttGuideProgramme,
         OttLivePlaying, OttNextPlaying, OttNowNext, OttNowPlaying};
 
     fn video() -> NowPlaying {

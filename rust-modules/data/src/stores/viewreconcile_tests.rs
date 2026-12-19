@@ -99,16 +99,16 @@ impl Drop for Pms {
         self.truth.release.store(true, Ordering::SeqCst);
         self.stop.store(true, Ordering::SeqCst);
         if let Some(t) = self.thread.take() { let _ = t.join(); }
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// A Stores whose Library grid holds item `1` of the server, neither watched nor unwatched.
 fn library_holding_item(pms: &Pms) -> (Stores, ServerId) {
-    assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("reconcile", "127.0.0.1", pms.port, "token", "reconcile-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+    assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("reconcile", "127.0.0.1", pms.port, "token", "reconcile-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
     let stores = Stores::default();
     stores.browse.borrow_mut().seed_registered_table_for_test([sid, sid]);
     stores.browse.borrow_mut().seed_items_for_test(1);
@@ -155,7 +155,7 @@ fn settled(stores: &Stores) -> bool {
 /// tile returns to unwatched.
 #[test]
 fn a_refused_scrobble_reads_back_and_the_grid_tile_returns_to_unwatched() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     pms.truth.refuse_scrobble.store(true, Ordering::SeqCst);
     let (mut stores, sid) = library_holding_item(&pms);
@@ -169,7 +169,7 @@ fn a_refused_scrobble_reads_back_and_the_grid_tile_returns_to_unwatched() {
 
 #[test]
 fn a_taken_scrobble_reads_back_and_the_tile_stays_watched() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library_holding_item(&pms);
     press(&mut stores, sid, Write::Watched);
@@ -187,7 +187,7 @@ fn a_taken_scrobble_reads_back_and_the_tile_stays_watched() {
 /// server from before the press. The press's own write queues a second read, which settles it.
 #[test]
 fn a_read_back_overtaken_by_a_press_is_dropped_and_the_item_asked_again() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     pms.truth.hold_next_read.store(true, Ordering::SeqCst);
     let (mut stores, sid) = library_holding_item(&pms);
@@ -240,7 +240,7 @@ fn reset_forgets_the_queue_and_the_flights() {
 /// owner has a write queued or out; it waits in the queue and goes when the burst is idle.
 #[test]
 fn a_read_is_not_sent_while_a_write_is_queued_so_the_press_survives_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library_holding_item(&pms);
     press(&mut stores, sid, Write::Watched);
@@ -277,12 +277,12 @@ fn tile_resume(stores: &Stores) -> i64 {
 
 /// Two servers holding the same title (`1` on each); the Library grid shows A's copy.
 fn two_servers(a: &Pms, b: &Pms) -> (Stores, ServerId, ServerId) {
-    assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-    plx_plex::plex::reset_servers_for_test();
-    let sid_a = plx_plex::plex::register_for_test("reconcile-a", "127.0.0.1", a.port, "token", "reconcile-a");
-    let sid_b = plx_plex::plex::register_for_test("reconcile-b", "127.0.0.1", b.port, "token", "reconcile-b");
+    assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+    ott_plex::plex::reset_servers_for_test();
+    let sid_a = ott_plex::plex::register_for_test("reconcile-a", "127.0.0.1", a.port, "token", "reconcile-a");
+    let sid_b = ott_plex::plex::register_for_test("reconcile-b", "127.0.0.1", b.port, "token", "reconcile-b");
     for sid in [sid_a, sid_b] {
-        plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+        ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
     }
     let stores = Stores::default();
     stores.browse.borrow_mut().seed_registered_table_for_test([sid_a, sid_b]);
@@ -294,7 +294,7 @@ fn two_servers(a: &Pms, b: &Pms) -> (Stores, ServerId, ServerId) {
 /// read-back that follows confirms it.
 #[test]
 fn a_stop_patches_the_resume_point_before_the_read_back_is_asked() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     pms.truth.hold_next_read.store(true, Ordering::SeqCst);
     let (mut stores, sid) = library_holding_item(&pms);
@@ -311,7 +311,7 @@ fn a_stop_patches_the_resume_point_before_the_read_back_is_asked() {
 /// would be the server's old resume point and would undo what the viewer watched.
 #[test]
 fn a_stop_the_server_refused_patches_the_tile_and_reads_nothing_back() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library_holding_item(&pms);
     let directory = DirectorySnapshot::default();
@@ -329,14 +329,14 @@ fn a_stop_the_server_refused_patches_the_tile_and_reads_nothing_back() {
 /// (`take_landed_views`), not a read-back through the reconcile worker, which stays unasked.
 #[test]
 fn a_stop_the_server_refused_still_owes_the_detail_pages_a_re_read() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library_holding_item(&pms);
     let directory = DirectorySnapshot::default();
     let _ = stores.stops_landed(vec![stop(sid, 30_000, true, false)], directory.view(), &crate::pms::registry_keys_for_test());
     let owed = stores.take_landed_views();
     assert_eq!(owed.len(), 1, "one page re-read for the one refused stop");
-    assert!(plx_plex::plex::same_item((owed[0].0, &owed[0].1), (sid, "1")));
+    assert!(ott_plex::plex::same_item((owed[0].0, &owed[0].1), (sid, "1")));
     assert!(stores.take_landed_views().is_empty(), "owed once");
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert_eq!(pms.truth.reads.load(Ordering::SeqCst), 0, "and no read-back undoes the patch");
@@ -348,7 +348,7 @@ fn a_stop_the_server_refused_still_owes_the_detail_pages_a_re_read() {
 /// for the owing way still owes the page.
 #[test]
 fn a_quiet_read_back_publishes_facts_but_owes_no_detail_page() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     pms.truth.view_offset.store(30_000, Ordering::SeqCst);
     let (mut stores, sid) = library_holding_item(&pms);
@@ -366,7 +366,7 @@ fn a_quiet_read_back_publishes_facts_but_owes_no_detail_page() {
 /// leave, then goes out once.
 #[test]
 fn the_read_back_of_a_stop_waits_while_the_network_is_held() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library_holding_item(&pms);
     let directory = DirectorySnapshot::default();
@@ -388,7 +388,7 @@ fn the_read_back_of_a_stop_waits_while_the_network_is_held() {
 /// B's copy of the title is scrobbled too, and A is NOT scrobbled a second time.
 #[test]
 fn an_end_of_stream_scrobbles_the_other_servers_copy_but_not_the_origin_again() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (a, b) = (serve(), serve());
     a.truth.watched.lock().unwrap().insert("1".into()); // what A holds once the stream has ended
     let (mut stores, sid_a, _sid_b) = two_servers(&a, &b);
@@ -408,7 +408,7 @@ fn an_end_of_stream_scrobbles_the_other_servers_copy_but_not_the_origin_again() 
 #[test]
 fn after_an_end_of_stream_the_other_servers_search_tile_reads_watched() {
     use crate::search::{Item, Kind, Shelf};
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (a, b) = (serve(), serve());
     a.truth.watched.lock().unwrap().insert("1".into());
     b.truth.view_offset.store(7_000, Ordering::SeqCst);
@@ -444,7 +444,7 @@ fn after_an_end_of_stream_the_other_servers_search_tile_reads_watched() {
 /// A rewatch (already watched when the play began) does not inflate the other servers' counts.
 #[test]
 fn a_rewatch_does_not_fan_out() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (a, b) = (serve(), serve());
     a.truth.watched.lock().unwrap().insert("1".into());
     let (mut stores, sid_a, _sid_b) = two_servers(&a, &b);
@@ -461,7 +461,7 @@ fn a_rewatch_does_not_fan_out() {
 /// A stop in the middle of a film (still unwatched on the read-back) is not an end of stream.
 #[test]
 fn a_stop_in_the_middle_does_not_fan_out() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (a, b) = (serve(), serve());
     let (mut stores, sid_a, _sid_b) = two_servers(&a, &b);
     let directory = DirectorySnapshot::default();
@@ -479,7 +479,7 @@ fn a_stop_in_the_middle_does_not_fan_out() {
 /// the other server's copy is then scrobbled.
 #[test]
 fn a_flight_sent_before_the_candidate_does_not_settle_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (a, b) = (serve(), serve());
     a.truth.hold_next_read.store(true, Ordering::SeqCst);
     let (mut stores, sid, _sid_b) = two_servers(&a, &b);
@@ -511,14 +511,14 @@ fn a_flight_sent_before_the_candidate_does_not_settle_it() {
 /// record.
 #[test]
 fn a_write_pressed_under_another_profile_is_dropped_and_retired_not_sent_as_the_new_one() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library_holding_item(&pms);
     stores.viewstate.borrow_mut().hold_inflight_for_test(sid, "held"); // the press must queue behind it
     press_as(&mut stores, sid, Write::Watched, 5);
     assert_eq!(stores.view_ledger.since(0).len(), 1, "the press is in the ledger until its fate is known");
     // the switch: the SAME slot and client object, the new profile's token, a new profile identity
-    plx_plex::plex::client_for(sid).unwrap().set_token("the-next-profiles-token");
+    ott_plex::plex::client_for(sid).unwrap().set_token("the-next-profiles-token");
     let land_held = stores.viewstate.borrow().late_completion_for_test();
     land_held();
     let directory = DirectorySnapshot::default();
@@ -541,7 +541,7 @@ fn a_write_pressed_under_another_profile_is_dropped_and_retired_not_sent_as_the_
 /// out; the other server's no longer does, so it hears nothing at all: no lookup, no scrobble.
 #[test]
 fn a_fanout_target_whose_key_moved_after_the_step_gets_no_request() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (a, b) = (serve(), serve());
     let (mut stores, sid_a, sid_b) = two_servers(&a, &b);
     let directory = DirectorySnapshot::default();
@@ -549,7 +549,7 @@ fn a_fanout_target_whose_key_moved_after_the_step_gets_no_request() {
         sid: sid_a, rk: "1".into(), write: Write::Watched, scope: Scope::Leaf, guid: String::new(),
     }, directory.view(), &crate::pms::registry_keys_for_test(), 0).changed);
     // the switch lands between the step and the worker
-    plx_plex::plex::client_for(sid_b).unwrap().set_token("the-next-profiles-token");
+    ott_plex::plex::client_for(sid_b).unwrap().set_token("the-next-profiles-token");
     super::rig::start_jobs(&mut stores);
 
     drive(&mut stores, |s| {
@@ -570,14 +570,14 @@ fn a_fanout_target_whose_key_moved_after_the_step_gets_no_request() {
 /// its ledger entry, and nothing is sent under the next profile's token.
 #[test]
 fn a_write_whose_client_was_re_tokened_while_the_profile_still_reads_the_old_one_is_dropped_and_retired() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library_holding_item(&pms);
     stores.viewstate.borrow_mut().hold_inflight_for_test(sid, "held");
     press_as(&mut stores, sid, Write::Watched, 5);
     assert_eq!(stores.view_ledger.since(0).len(), 1, "the press is in the ledger until its fate is known");
     // the swap has landed, the new profile's identity has not: same slot, new token, same profile
-    plx_plex::plex::client_for(sid).unwrap().set_token("the-next-profiles-token");
+    ott_plex::plex::client_for(sid).unwrap().set_token("the-next-profiles-token");
     let land_held = stores.viewstate.borrow().late_completion_for_test();
     land_held();
     let directory = DirectorySnapshot::default();

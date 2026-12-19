@@ -8,15 +8,15 @@ use super::*;
 pub(super) fn owned(runtime: &mut Runtime, app: &App) -> Option<Result<(), &'static str>> {
     let playing = runtime.playing.as_ref()?;
     let identity = playing.identity.as_ref()?;
-    if !plx_media::route::playback_identity_matches(&app.player.session, identity) { return None; }
+    if !ott_media::route::playback_identity_matches(&app.player.session, identity) { return None; }
     let matches = if let Some(source) = playing.source.as_ref() {
-        plx_media::route::playback_request_identity(&app.player.session).is_none()
-            && plx_media::route::external_source(&app.player.session).as_ref() == Some(source)
+        ott_media::route::playback_request_identity(&app.player.session).is_none()
+            && ott_media::route::external_source(&app.player.session).as_ref() == Some(source)
     } else {
         matches!((&playing.entry.media,
-            plx_media::route::playback_request_identity(&app.player.session)),
+            ott_media::route::playback_request_identity(&app.player.session)),
             (MediaLocator::Plex { server_id, rating_key }, Some((sid, key)))
-                if key == rating_key && plx_plex::plex::id_of_machine(server_id) == Some(sid))
+                if key == rating_key && ott_plex::plex::id_of_machine(server_id) == Some(sid))
     };
     if !matches { return Some(Err("Native playback source changed before Load")); }
     if playing.requires_server_lease && !runtime.active_lease.as_ref().is_some_and(HeldLease::is_playback) {
@@ -61,7 +61,7 @@ fn revalidate(runtime: &mut Runtime, app: &App, expected: PlaybackRequest,
             Some(transient::TransientMedia::Local(session)) if session.profile == *profile
                 && runtime.local_source_read_is_current(&session.read) => true,
             Some(transient::TransientMedia::Plex(session)) if session.profile == *profile
-                && plx_plex::plex::client_for(session.authority.server)
+                && ott_plex::plex::client_for(session.authority.server)
                     .is_some_and(|client| session.authority.matches(client)) => false,
             _ => return Err("Temporary source authority changed before native Load"),
         }
@@ -91,11 +91,11 @@ fn revalidate(runtime: &mut Runtime, app: &App, expected: PlaybackRequest,
 /// its own cancellation ticket and may still finish; only the old playing
 /// lease and attachment are retired in that case.
 pub(super) fn retire_denied(runtime: &mut Runtime, app: &mut App,
-    identity: &plx_media::route::PlaybackIdentity,
-    ticket: plx_media::route::PlayRequestTicket)
+    identity: &ott_media::route::PlaybackIdentity,
+    ticket: ott_media::route::PlayRequestTicket)
 {
-    if !plx_media::route::play_request_is_current(ticket)
-        || !plx_media::route::playback_identity_matches(&app.player.session, identity)
+    if !ott_media::route::play_request_is_current(ticket)
+        || !ott_media::route::playback_identity_matches(&app.player.session, identity)
         || !runtime.playing.as_ref().is_some_and(|playing| playing.identity.as_ref() == Some(identity))
     { return; }
     if runtime.play_target.is_some() || runtime.pending_play.is_some()

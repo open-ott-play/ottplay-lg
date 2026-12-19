@@ -1,9 +1,9 @@
 use super::*;
-use plx_machine::machine::{FontScale, TypographyMeasure};
-use plx_ui::fixture::FixtureMeasure;
+use ott_machine::machine::{FontScale, TypographyMeasure};
+use ott_ui::fixture::FixtureMeasure;
 
-fn playing(title: &str) -> plx_data::metadata::NowPlaying {
-    plx_data::metadata::NowPlaying { ott: None, is_episode: false, is_real_episode: false,
+fn playing(title: &str) -> ott_data::metadata::NowPlaying {
+    ott_data::metadata::NowPlaying { ott: None, is_episode: false, is_real_episode: false,
         title: title.into(), ep_title: String::new(), season: 0, index: 0,
         summary: String::new(), year: 0, dur_ms: 0, rating: String::new(),
         thumb: String::new(), detail_rk: String::new() }
@@ -60,7 +60,7 @@ fn measured_information_never_crosses_the_rail_at_large_type() {
         let base = super::super::classic::geometry(ControlSlot::Discs(Controls::NONE), &motion, 1, &measure);
         let plan = compose(base, ControlSlot::Discs(Controls::NONE), &motion,
             Some(BTN_AUDIO), "Audio", Some(&playing), None, &measure);
-        assert!(plan.title.y >= plx_ui::consts::MARGIN_Y);
+        assert!(plan.title.y >= ott_ui::consts::MARGIN_Y);
         assert!(plan.title.y + plan.title.h <= plan.detail.y + 0.01);
         assert!(plan.detail.y + plan.detail.h < plan.geometry.row.y);
         assert!(contains(plan.panel, plan.title));
@@ -86,9 +86,9 @@ fn missing_metadata_does_not_reserve_empty_information_rows() {
 fn classic_geometry_does_not_depend_on_modern_focus_or_metadata() {
     let motion = HudMotion::new(); let slot = ControlSlot::Discs(Controls::NONE);
     let a = super::super::classic::geometry_in_mode(slot, &motion, 1, &FixtureMeasure,
-        plx_machine::machine::UiMode::Classic, None, None, None);
+        ott_machine::machine::UiMode::Classic, None, None, None);
     let b = super::super::classic::geometry_in_mode(slot, &motion, 1, &FixtureMeasure,
-        plx_machine::machine::UiMode::Classic, Some(BTN_MORE), Some(&playing("")), Some(123));
+        ott_machine::machine::UiMode::Classic, Some(BTN_MORE), Some(&playing("")), Some(123));
     assert_eq!(a,b);
 }
 
@@ -106,8 +106,8 @@ fn modern_timeline_requires_positive_decoder_duration_even_with_metadata() {
 
 #[test]
 fn modern_composition_keeps_skip_and_up_next_action_geometry() {
-    let marker = plx_data::metadata::Marker {
-        start_ms: 0, end_ms: 10_000, kind: plx_data::metadata::MarkerKind::Intro,
+    let marker = ott_data::metadata::Marker {
+        start_ms: 0, end_ms: 10_000, kind: ott_data::metadata::MarkerKind::Intro,
         final_seg: false,
     };
     let motion = HudMotion::new();
@@ -128,8 +128,8 @@ fn modern_composition_keeps_skip_and_up_next_action_geometry() {
 #[test]
 fn every_shipped_focused_caption_fits_with_its_actual_leading_icon() {
     let motion = HudMotion::new();
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         for percent in [100, 150, 200] {
             let mut measure = TypographyMeasure::new(FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(percent).unwrap());
@@ -164,16 +164,16 @@ fn every_shipped_focused_caption_fits_with_its_actual_leading_icon() {
 
 #[test]
 fn up_next_large_type_keeps_information_in_the_safe_region() {
-    let marker = plx_data::metadata::Marker {
-        start_ms: 0, end_ms: 10_000, kind: plx_data::metadata::MarkerKind::Credits,
+    let marker = ott_data::metadata::Marker {
+        start_ms: 0, end_ms: 10_000, kind: ott_data::metadata::MarkerKind::Credits,
         final_seg: true,
     };
     let slot = ControlSlot::UpNext(marker);
     let motion = HudMotion::new();
     let mut metadata = playing(&"Long current programme name ".repeat(16));
     metadata.summary = "Full description remains in the metadata; this excerpt yields space to the real Up Next controls.".into();
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         for percent in [100, 150, 200] {
             let mut measure = TypographyMeasure::new(FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(percent).unwrap());
@@ -182,7 +182,7 @@ fn up_next_large_type_keeps_information_in_the_safe_region() {
             let next = crate::up_next::layout_peek(&motion, &measure);
             for line in [plan.context, plan.title, plan.detail] {
                 if line.h > 0.0 {
-                    assert!(line.y >= plx_ui::consts::MARGIN_Y, "{language:?}/{percent}: {line:?}");
+                    assert!(line.y >= ott_ui::consts::MARGIN_Y, "{language:?}/{percent}: {line:?}");
                     assert!(line.y + line.h < next.still.y);
                 }
             }
@@ -223,10 +223,10 @@ fn focused_caption_survives_rounding_at_an_integer_pill_boundary() {
 
 fn footer_playing() -> NowPlaying {
     let mut value = playing("Current episode");
-    value.ott = Some(plx_data::metadata::OttNowPlaying {
+    value.ott = Some(ott_data::metadata::OttNowPlaying {
         live: None, archive: None, collection_label: "Series / Season 2".into(),
         confirmed_start_unix_ms: Some(1_000),
-        next: Some(plx_data::metadata::OttNextPlaying {
+        next: Some(ott_data::metadata::OttNextPlaying {
             title: "Next episode".into(), estimated_start_unix_ms: Some(61_000),
         }),
         art: None,
@@ -236,8 +236,8 @@ fn footer_playing() -> NowPlaying {
 
 #[test]
 fn modern_footer_draws_typed_ordinal_and_live_clocks_then_retires_stale_guide() {
-    let _serial = plx_base::testlock::serial();
-    use plx_data::metadata::{OttGuideProgramme, OttLivePlaying, OttNowNext};
+    let _serial = ott_base::testlock::serial();
+    use ott_data::metadata::{OttGuideProgramme, OttLivePlaying, OttNowNext};
     let mut value = footer_playing();
     let programme = |title: &str, start_s, end_s| OttGuideProgramme {
         title: title.into(), description: String::new(), start_s, end_s,
@@ -255,7 +255,7 @@ fn modern_footer_draws_typed_ordinal_and_live_clocks_then_retires_stale_guide() 
         (200, "Next programme", None), (300, "Channel A", None)] {
         let base = super::super::classic::geometry(slot, &motion, 1, &FixtureMeasure);
         let layout = compose(base, slot, &motion, None, "", Some(&value), Some(now), &FixtureMeasure);
-        let runs = plx_ui::draw_census::capture_runs(|| draw_information(Painter::recording(),
+        let runs = ott_ui::draw_census::capture_runs(|| draw_information(Painter::recording(),
             &layout, Some(&value), Some(now), &mut clocks, &FixtureMeasure, Busy::None, TransportMark::None));
         for expected in ["3450", "Channel A", title] {
             assert!(runs.iter().any(|run| run.text == expected), "missing {expected}: {runs:?}");
@@ -276,7 +276,7 @@ fn modern_footer_draws_typed_ordinal_and_live_clocks_then_retires_stale_guide() 
     live.ordinal = None; live.guide = None; live.channel_title = "123 Channel A".into();
     let base = super::super::classic::geometry(slot, &motion, 1, &FixtureMeasure);
     let layout = compose(base, slot, &motion, None, "", Some(&value), None, &FixtureMeasure);
-    let runs = plx_ui::draw_census::capture_runs(|| draw_information(Painter::recording(),
+    let runs = ott_ui::draw_census::capture_runs(|| draw_information(Painter::recording(),
         &layout, Some(&value), None, &mut clocks, &FixtureMeasure, Busy::None, TransportMark::None));
     assert!(clocks.current().is_empty() && clocks.next().is_empty());
     assert!(runs.iter().any(|run| run.text == "123 Channel A"));
@@ -285,7 +285,7 @@ fn modern_footer_draws_typed_ordinal_and_live_clocks_then_retires_stale_guide() 
 
 #[test]
 fn modern_footer_keeps_episode_identity_and_only_confirmed_finite_clocks() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut value = footer_playing();
     value.title = "Series title".into(); value.ep_title = "Current episode".into();
     value.is_episode = true; value.is_real_episode = true;
@@ -298,7 +298,7 @@ fn modern_footer_keeps_episode_identity_and_only_confirmed_finite_clocks() {
             info.next.as_mut().unwrap().estimated_start_unix_ms = None;
         }
         let layout = compose(base, slot, &motion, None, "", Some(&value), None, &FixtureMeasure);
-        let runs = plx_ui::draw_census::capture_runs(|| draw_information(Painter::recording(),
+        let runs = ott_ui::draw_census::capture_runs(|| draw_information(Painter::recording(),
             &layout, Some(&value), None, &mut clocks, &FixtureMeasure, Busy::None, TransportMark::None));
         for expected in ["Series / Season 2", "Current episode", "Next episode"] {
             assert!(runs.iter().any(|run| run.text == expected), "missing {expected}: {runs:?}");
@@ -314,7 +314,7 @@ fn modern_footer_keeps_episode_identity_and_only_confirmed_finite_clocks() {
 
 #[test]
 fn modern_clock_rows_preserve_complete_labels_and_the_reserved_line_count() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for percent in [20, 100, 200] {
         let mut measure = TypographyMeasure::new(FixtureMeasure);
         measure.set_font_scale(FontScale::from_percent(percent).unwrap());
@@ -333,7 +333,7 @@ fn modern_clock_rows_preserve_complete_labels_and_the_reserved_line_count() {
                 assert!(contains(frame, clock_frame)); assert!(contains(frame, title_frame));
                 assert!(clock_frame.x + clock_frame.w <= title_frame.x);
             }
-            let runs = plx_ui::draw_census::capture_runs(|| draw_clocked_text(Painter::recording(),
+            let runs = ott_ui::draw_census::capture_runs(|| draw_clocked_text(Painter::recording(),
                 frame, clock, view, 2, &measure));
             let clock_count = usize::from(!clock.is_empty());
             assert_eq!(runs.iter().filter(|run| run.text == clock).count(), clock_count);
@@ -344,8 +344,8 @@ fn modern_clock_rows_preserve_complete_labels_and_the_reserved_line_count() {
 
 #[test]
 fn modern_live_footer_has_real_clock_raster_and_read_only_broadcast_rail() {
-    let _serial = plx_base::testlock::serial();
-    use plx_data::metadata::{OttGuideProgramme, OttLivePlaying, OttNowNext};
+    let _serial = ott_base::testlock::serial();
+    use ott_data::metadata::{OttGuideProgramme, OttLivePlaying, OttNowNext};
     let mut playing = footer_playing();
     let info = playing.ott.as_mut().unwrap();
     info.live = Some(OttLivePlaying { channel_title: "Channel A".into(), ordinal: Some(7),
@@ -353,7 +353,7 @@ fn modern_live_footer_has_real_clock_raster_and_read_only_broadcast_rail() {
             title: "Current programme".into(), description: "Description".into(), start_s: 100, end_s: 200 }), next: None }) });
     let model = HudModel { wall_now_s: Some(150), video_raster: (3840,2160), ..HudModel::default() };
     assert!(shows_timeline(&model, Some(&playing)));
-    let domain = super::super::classic::rail_domain(plx_machine::machine::UiMode::Modern, &model, Some(&playing));
+    let domain = super::super::classic::rail_domain(ott_machine::machine::UiMode::Modern, &model, Some(&playing));
     assert!(domain.is_read_only());
     assert_eq!(domain.seek_duration(0), 0);
     let motion = HudMotion::new(); let slot = ControlSlot::Discs(Controls::NONE);
@@ -361,7 +361,7 @@ fn modern_live_footer_has_real_clock_raster_and_read_only_broadcast_rail() {
     let plan = compose(base, slot, &motion, None, "", Some(&playing), Some(150), &FixtureMeasure);
     let mut clocks = super::super::ott_footer::ClockLabels::default();
     clocks.refresh_raster(model.video_raster);
-    let runs = plx_ui::draw_census::capture_runs(|| draw_information(Painter::recording(), &plan,
+    let runs = ott_ui::draw_census::capture_runs(|| draw_information(Painter::recording(), &plan,
         Some(&playing), Some(150), &mut clocks, &FixtureMeasure, Busy::None, TransportMark::None));
     for label in ["7", "Channel A", "Current programme", "+1"] {
         assert!(runs.iter().any(|run| run.text == label), "missing {label}: {runs:?}");
@@ -373,7 +373,7 @@ fn modern_live_footer_has_real_clock_raster_and_read_only_broadcast_rail() {
 
 #[test]
 fn modern_footer_keeps_proven_ordinal_while_loading_buffering_or_seeking() {
-    use plx_data::metadata::OttLivePlaying;
+    use ott_data::metadata::OttLivePlaying;
     let mut playing = footer_playing();
     playing.ott.as_mut().unwrap().live = Some(OttLivePlaying {
         channel_title: "123 Channel A".into(), ordinal: Some(3450), guide: None,
@@ -384,18 +384,18 @@ fn modern_footer_keeps_proven_ordinal_while_loading_buffering_or_seeking() {
     let layout = compose(base, slot, &motion, None, "", Some(&playing), Some(150), &FixtureMeasure);
     let mut clocks = super::super::ott_footer::ClockLabels::default();
     for (busy, displayed_ns, expected_mark, numbered) in [
-        (Busy::Readout(plx_ui::widgets::StatusKind::Working, c"Preparing"), 10, TransportMark::None, true),
-        (Busy::Readout(plx_ui::widgets::StatusKind::Working, c"Connecting"), 10, TransportMark::None, true),
-        (Busy::Readout(plx_ui::widgets::StatusKind::Working, c"Buffering"), 10, TransportMark::None, true),
+        (Busy::Readout(ott_ui::widgets::StatusKind::Working, c"Preparing"), 10, TransportMark::None, true),
+        (Busy::Readout(ott_ui::widgets::StatusKind::Working, c"Connecting"), 10, TransportMark::None, true),
+        (Busy::Readout(ott_ui::widgets::StatusKind::Working, c"Buffering"), 10, TransportMark::None, true),
         (Busy::None, 10, TransportMark::None, true),
         (Busy::Transport, 10, TransportMark::Working, true),
         (Busy::Transport, 5, TransportMark::Rewind, true),
         (Busy::Transport, 15, TransportMark::FastForward, true),
-        (Busy::Readout(plx_ui::widgets::StatusKind::Failed, c"Playback failed"), 10, TransportMark::None, true),
+        (Busy::Readout(ott_ui::widgets::StatusKind::Failed, c"Playback failed"), 10, TransportMark::None, true),
     ] {
         let mark = crate::player_hud::transport_mark(false, busy, false, displayed_ns, 10, None);
         assert_eq!(mark, expected_mark);
-        let runs = plx_ui::draw_census::capture_runs(|| draw_information(Painter::recording(),
+        let runs = ott_ui::draw_census::capture_runs(|| draw_information(Painter::recording(),
             &layout, Some(&playing), Some(150), &mut clocks, &FixtureMeasure, busy, mark));
         assert!(runs.iter().any(|run| run.text == "123 Channel A"), "missing title for {busy:?}");
         assert_eq!(runs.iter().any(|run| run.text == "3450"), numbered, "{busy:?}: {runs:?}");

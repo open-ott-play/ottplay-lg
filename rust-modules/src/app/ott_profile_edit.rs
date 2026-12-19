@@ -7,7 +7,7 @@ use super::ui_projection::row;
 /// It contains no authority to activate the newly saved source.
 pub(super) struct SaveOnly {
     editor: EditorSession,
-    profiles: plx_data::ott::ProviderProfiles,
+    profiles: ott_data::ott::ProviderProfiles,
     active: Option<ProviderProfile>,
 }
 
@@ -85,7 +85,7 @@ impl Runtime {
         self.edit_profile_original = original;
         self.edit_profile = Some(profile);
         self.open_setting_editor(app, OttEditor {
-            kind: plx_screens::ott::OttEditorKind::Setting, session: 0,
+            kind: ott_screens::ott::OttEditorKind::Setting, session: 0,
             title: "Source address or folder".into(), key: "profile.source".into(),
             value, secret: false, limit: 16384, text_policy: OttTextPolicy::Literal,
         })?;
@@ -115,7 +115,7 @@ impl Runtime {
                 MachineId::Nav,
                 Fx::Deliver(
                     MachineId::Instance(instance),
-                    Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttEditor(
+                    Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttEditor(
                         Arc::new(editor),
                     ))),
                 ),

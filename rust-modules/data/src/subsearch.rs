@@ -33,10 +33,10 @@
 //! `&'static Client` itself and only if the registry still holds that client
 //! (`plex/CLAUDE.md`'s rule), so a worker cannot search a server the viewer has left. Which client
 //! a server holds arrives as [`ClientKeys`], filled by the host right before the pump.
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::subtitles::{SubtitleAddOutcome, SubtitleSearchOutcome};
-use plx_plex::plex::{Client, ClientKey, ClientKeys, ServerId, SubtitleSearch};
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::subtitles::{SubtitleAddOutcome, SubtitleSearchOutcome};
+use ott_plex::plex::{Client, ClientKey, ClientKeys, ServerId, SubtitleSearch};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
@@ -193,7 +193,7 @@ impl Open {
 /// `"dut"` — a stable grouping key, and exactly the kind of 3-letter code that 500s the server.
 pub fn fold_language(lang: &str) -> Option<String> {
     let code = crate::metadata::two_letter_code(lang)?;
-    plx_plex::plex::subtitles::query_language(&code)
+    ott_plex::plex::subtitles::query_language(&code)
 }
 
 /// The language a search opens on: the viewer's subtitle preference, else the first of their other
@@ -233,7 +233,7 @@ impl<'a> SubSearchView<'a> {
     /// (the last one searched), and a search that belongs to a different item — the previous
     /// episode's — must read as nothing open, never as this item's results.
     pub fn snapshot_for(self, sid: ServerId, rk: &str) -> SubSearchSnapshot {
-        let mine = self.open.filter(|o| plx_plex::plex::same_item((o.sid, &o.rk), (sid, rk)));
+        let mine = self.open.filter(|o| ott_plex::plex::same_item((o.sid, &o.rk), (sid, rk)));
         match mine {
             None => SubSearchSnapshot::idle(self.gen),
             Some(o) => SubSearchSnapshot {
@@ -292,7 +292,7 @@ impl SubSearchState {
         match cmd {
             SubSearchCmd::Open { sid, rk, lang } => {
                 if let Some(open) = self.open.as_ref()
-                    .filter(|o| plx_plex::plex::same_item((o.sid, &o.rk), (sid, &rk))) {
+                    .filter(|o| ott_plex::plex::same_item((o.sid, &o.rk), (sid, &rk))) {
                     // the same item: keep the answer unless the language really changed
                     if fold_language(&lang).unwrap_or_default() == open.lang { return false; }
                     return self.run(adapter, SubSearchCmd::SetLanguage(lang));
@@ -338,7 +338,7 @@ impl SubSearchState {
     /// owed. `keys` is the registry's answer as of this call. The request is NOT started here: the
     /// owner takes it (`SubSearchStore::take_jobs`) and owes it to a runner in the same turn.
     pub fn pump_with_gate(&mut self, adapter: &Arc<SubSearchAdapter>,
-        gate: &plx_machine::landgate::Gate, keys: &ClientKeys) -> bool {
+        gate: &ott_machine::landgate::Gate, keys: &ClientKeys) -> bool {
         if self.retry_cd > 0 { self.retry_cd -= 1; }
         let mut changed = false;
         let mail = crate::stores::take_landing_owed(gate, crate::stores::StoreId::SubtitleSearch,
@@ -346,7 +346,7 @@ impl SubSearchState {
         if let Some(mail) = mail {
             // every landing repaints, the failure branch included — a spinner already answered
             // must not wait for the next keypress
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
             if mail.gen == self.generation { changed |= self.apply(mail.what); }
         }
         // A launch the runner refused freed its claim in the call that refused it, and said so:
@@ -621,7 +621,7 @@ fn subtitle_rows(client: &Client, rk: &str) -> Option<Vec<StreamRow>> {
 
 /// Project the agent's rows into hits, best score first. The sort is STABLE, so the server's own
 /// order survives among equal scores. A row without a key cannot be downloaded and is dropped.
-pub fn hits_of(rows: &[plx_plex::plex::Stream]) -> Vec<SubHit> {
+pub fn hits_of(rows: &[ott_plex::plex::Stream]) -> Vec<SubHit> {
     let mut hits: Vec<SubHit> = rows.iter()
         .filter(|s| s.stream_type == 3 && !s.key.is_empty())
         .map(|s| SubHit {
@@ -781,7 +781,7 @@ mod tests {
         let old = state.generation();
         assert!(state.run(&adapter, SubSearchCmd::SetLanguage("en".into())));
         adapter.land_for_test(old, Landing::Search(Ok(vec![hit("/library/streams/9", "old", 1)])));
-        state.pump_with_gate(&adapter, &plx_machine::landgate::Gate::default(), &ClientKeys::default());
+        state.pump_with_gate(&adapter, &ott_machine::landgate::Gate::default(), &ClientKeys::default());
         assert_eq!(state.view().status(), SearchStatus::Searching, "the stale answer is dropped");
         assert!(state.view().hits().is_empty());
         assert!(!adapter.busy_for_test(), "the take still released the claim");
@@ -796,7 +796,7 @@ mod tests {
         let (mut state, adapter) = opened("nl");
         let generation = state.generation();
         adapter.fetch.claim(generation);
-        let gate = plx_machine::landgate::Gate::default();
+        let gate = ott_machine::landgate::Gate::default();
         gate.arm_dump(std::time::Duration::from_secs(20));
         let worker = Arc::clone(&adapter);
         let join = std::thread::spawn(move || {
@@ -822,7 +822,7 @@ mod tests {
         let current = state.generation();
         assert_ne!(stale, current);
         adapter.fetch.claim(current); // request B is out
-        let gate = plx_machine::landgate::Gate::default();
+        let gate = ott_machine::landgate::Gate::default();
         gate.arm_dump(std::time::Duration::from_secs(20));
         let worker = Arc::clone(&adapter);
         let join = std::thread::spawn(move || {
@@ -922,7 +922,7 @@ mod tests {
     /// Best match first, but the server's order survives among ties.
     #[test]
     fn hits_rank_by_score_and_drop_rows_without_a_key() {
-        let rows: Vec<plx_plex::plex::Stream> = serde_json::from_str::<plx_plex::plex::Envelope>(
+        let rows: Vec<ott_plex::plex::Stream> = serde_json::from_str::<ott_plex::plex::Envelope>(
             r#"{"MediaContainer":{"Stream":[
                 {"id":1,"key":"/library/streams/1","streamType":3,"score":"479","title":"a"},
                 {"id":2,"key":"/library/streams/2","streamType":3,"score":"2301","title":"b"},
@@ -940,7 +940,7 @@ mod tests {
         assert!(state.run(&adapter, SubSearchCmd::Close));
         assert_eq!(state.view().status(), SearchStatus::Idle);
         adapter.land_for_test(gen, Landing::Search(Ok(vec![])));
-        assert!(!state.pump_with_gate(&adapter, &plx_machine::landgate::Gate::default(), &ClientKeys::default()));
+        assert!(!state.pump_with_gate(&adapter, &ott_machine::landgate::Gate::default(), &ClientKeys::default()));
     }
 }
 

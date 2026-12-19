@@ -2,8 +2,8 @@
 //! No new owner: effects and receipts use the shared route controller.
 use super::*;
 use crate::ff::inspect::TrackKind;
-use plx_base::task::{MainThread, time::Deadline};
-use plx_data::metadata::{self, PlayingItem};
+use ott_base::task::{MainThread, time::Deadline};
+use ott_data::metadata::{self, PlayingItem};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrackIntentTicket(pub(super) u64);
@@ -266,21 +266,21 @@ pub(super) fn supersede_pending_plex_track(ps: &mut PlaybackSession) {
 pub fn has_temporary_track_selection(ps: &PlaybackSession) -> bool { ps.temporary_tracks.any() }
 
 #[derive(Clone, Copy, Debug)]
-pub struct PlexTrackLoadGuard { deadline: Deadline, intent: TrackIntentTicket, worker_epochs: Option<(u64, u64, u64, u64)>, source: Option<plx_plex::plex::DirectSourceWitness> }
+pub struct PlexTrackLoadGuard { deadline: Deadline, intent: TrackIntentTicket, worker_epochs: Option<(u64, u64, u64, u64)>, source: Option<ott_plex::plex::DirectSourceWitness> }
 // The intent is minted once for this immutable guard. Identity equality must
 // not sample a clock; duplicate queued starts retain the first complete guard.
 impl PartialEq for PlexTrackLoadGuard { fn eq(&self, other: &Self) -> bool { self.intent == other.intent } }
 impl Eq for PlexTrackLoadGuard {}
 impl PlexTrackLoadGuard {
     pub(super) fn retained_retry(deadline: Deadline, intent: TrackIntentTicket,
-        source: plx_plex::plex::DirectSourceWitness) -> Self {
+        source: ott_plex::plex::DirectSourceWitness) -> Self {
         Self { deadline, intent, worker_epochs: None, source: Some(source) }
     }
     pub fn allows_main(&self, main: &MainThread) -> bool {
         self.source.is_none_or(|source| source.current())
             && track_intent_is_current(self.intent) && !self.deadline.on_main(main).remaining().is_zero()
     }
-    pub fn allows(&self, worker: &plx_base::task::OffFrame) -> bool {
+    pub fn allows(&self, worker: &ott_base::task::OffFrame) -> bool {
         if self.source.is_some_and(|source| !source.current()) { return false; }
         let c = PLAYER_CONTROL.lock().unwrap_or_else(|e| e.into_inner());
         c.desired_revision == self.intent.0
@@ -330,14 +330,14 @@ mod tests {
             reset_player_control_for_test(&PlaybackSession::IDLE);
             crate::player::reset_audio_track();
             crate::player::reset_subtitle();
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     fn fixture() -> (PlaybackSession, PlayingItem, Reset) {
         let mut item = PlayingItem::with_subs(vec![metadata::Stream {
             id: 303, index: 3, codec: "srt".into(), ..Default::default()
         }]);
-        item.sid = plx_plex::plex::register_for_test("direct-retry-route", "127.0.0.1", 1, "test-token", "test-client");
+        item.sid = ott_plex::plex::register_for_test("direct-retry-route", "127.0.0.1", 1, "test-token", "test-client");
         item.rk = "bound-leaf".into();
         item.part_id = 77;
         item.audio = vec![
@@ -346,12 +346,12 @@ mod tests {
         ];
         let mut ps = PlaybackSession::IDLE;
         install_plex_track_fixture_for_test(&mut ps, item.sid, &item.rk, 77, CarriedAudio::from_stream(&item.audio[1], 0));
-        assert!(qualify_plex_direct_retry_fixture_for_test(&mut ps, plx_plex::plex::client_for(item.sid).unwrap()));
+        assert!(qualify_plex_direct_retry_fixture_for_test(&mut ps, ott_plex::plex::client_for(item.sid).unwrap()));
         reset_player_control_for_test(&ps);
         (ps, item, Reset)
     }
     fn main() -> MainThread { unsafe { MainThread::assume() } }
-    fn deadline() -> Deadline { Deadline::after(&plx_base::task::OffFrame::for_test(), Duration::from_secs(60)) }
+    fn deadline() -> Deadline { Deadline::after(&ott_base::task::OffFrame::for_test(), Duration::from_secs(60)) }
     fn audio(ps: &PlaybackSession, item: &PlayingItem) -> PlexTrackChoice {
         let tracks = PlexTracks::capture(ps, item).expect("complete bound fixture");
         tracks.rows()[0].choice.clone().expect("fixture AAC is directly playable")
@@ -362,7 +362,7 @@ mod tests {
 
     #[test]
     fn plex_tracks_bind_part_and_container_ordinals_without_guessing_empty_metadata() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (ps, mut item, _reset) = fixture();
         let tracks = PlexTracks::capture(&ps, &item).unwrap();
         assert!(matches!(&tracks.rows()[0].choice.as_ref().unwrap().pick, Pick::Audio(a) if a.sid == 202 && a.ordinal == 1));
@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn unsupported_external_rows_do_not_hide_the_bound_native_audio() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (ps, mut item, _reset) = fixture();
         item.subs.push(metadata::Stream { id: 304, index: -1, codec: "srt".into(), external: true,
             key: "/library/streams/304".into(), ..Default::default() });
@@ -387,11 +387,11 @@ mod tests {
 
     #[test]
     fn expired_plex_selection_is_atomic_and_does_not_cross_the_intent_boundary() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _reset) = fixture();
         let choice = audio(&ps, &item);
         let before = PlexTracks::capture(&ps, &item);
-        let expired = Deadline::after(&plx_base::task::OffFrame::for_test(), Duration::ZERO);
+        let expired = Deadline::after(&ott_base::task::OffFrame::for_test(), Duration::ZERO);
         assert_eq!(apply_plex_track_request(&mut ps, &choice, expired, &main()).unwrap_err(), PlexTrackApplyError::Expired);
         assert_eq!(PlexTracks::capture(&ps, &item), before);
         assert!(!pending_user_route_intent(UserRouteIntent::NativeAudioReload));
@@ -399,7 +399,7 @@ mod tests {
 
     #[test]
     fn temporary_audio_and_opposite_kind_manual_selection_preserve_provenance() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _queued = HeldSelectionQueue::new();
         let (mut ps, item, _reset) = fixture();
         let request = admit(&mut ps, &item);
@@ -427,7 +427,7 @@ mod tests {
 
     #[test]
     fn temporary_selection_survives_rollback_and_retry_refuses_before_server_effects() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _reset) = fixture();
         let off = PlexTracks::capture(&ps, &item).unwrap().subtitle_off().unwrap();
         assert!(apply_plex_track_request(&mut ps, &off, deadline(), &main()).unwrap().is_none());
@@ -439,10 +439,10 @@ mod tests {
         let mut next = PlaybackSession::IDLE;
         begin_track_selection(&mut next, Some(retry));
         assert!(next.temporary_tracks.subtitle);
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut env = ResolveEnv::snapshot(&ps, store.view(), item.sid, &item.rk);
         apply_retry(&mut env, retry);
-        let plan = build_stream(&plx_base::task::OffFrame::for_test(), &item.rk, "/library/parts/77/file.mkv", "h264", "aac", &env);
+        let plan = build_stream(&ott_base::task::OffFrame::for_test(), &item.rk, "/library/parts/77/file.mkv", "h264", "aac", &env);
         assert_eq!(plan.verdict, Some(PlayVerdict::TemporaryTracksNeedDirectPlay));
         assert!(plan.url.is_empty());
         assert_eq!(retry.resume_ns, 7_000_000_000);
@@ -452,7 +452,7 @@ mod tests {
 
     #[test]
     fn queued_cancellation_restores_the_previous_audio_and_does_not_steal_a_newer_intent() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _reset) = fixture();
         let request = admit(&mut ps, &item);
         assert!(cancel_plex_track_request(&mut ps, &request));
@@ -465,13 +465,13 @@ mod tests {
 
     #[test]
     fn claimed_policy_cancellation_revokes_the_existing_media_worker_guard() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _reset) = fixture();
         let request = admit(&mut ps, &item);
         let action = claim_route_action().unwrap();
         assert!(finish_route_action(&mut ps, &action, RouteApplyResult::Prepared));
         let guard = plex_track_load_guard(&ps).unwrap();
-        let worker = plx_base::task::OffFrame::for_test();
+        let worker = ott_base::task::OffFrame::for_test();
         assert!(guard.allows(&worker));
         assert!(cancel_plex_track_request(&mut ps, &request));
         assert!(!guard.allows(&worker));
@@ -484,7 +484,7 @@ mod tests {
 
     #[test]
     fn rejected_manual_conversion_keeps_the_pending_request_and_intent() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _reset) = fixture();
         let request = admit(&mut ps, &item);
         let before = track_intent_ticket();
@@ -495,7 +495,7 @@ mod tests {
     }
     #[test]
     fn a_deferred_start_keeps_its_original_guard_after_manual_same_target_intent() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _queued = HeldSelectionQueue::new();
         let (mut ps, item, _reset) = fixture();
         let _request = admit(&mut ps, &item);
@@ -515,19 +515,19 @@ mod tests {
             crate::player::release::ReleaseEffect::Start(start) => Some(start), _ => None,
         }).expect("the real release machine returns the original request");
         assert!(!delayed.track_guard.unwrap().allows_main(&main()));
-        assert!(!delayed.track_guard.unwrap().allows(&plx_base::task::OffFrame::for_test()));
+        assert!(!delayed.track_guard.unwrap().allows(&ott_base::task::OffFrame::for_test()));
     }
 
     #[test]
     fn a_later_suspend_revokes_the_post_teardown_media_worker_epoch() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _reset) = fixture();
         let _request = admit(&mut ps, &item);
         let action = claim_route_action().unwrap();
         assert!(finish_route_action(&mut ps, &action, RouteApplyResult::Prepared));
         let attempt = claim_route_start_attempt(begin_route_start().unwrap()).unwrap();
         let guard = plex_track_load_guard(&ps).unwrap().bind_worker(attempt).unwrap();
-        let worker = plx_base::task::OffFrame::for_test();
+        let worker = ott_base::task::OffFrame::for_test();
         assert!(guard.allows(&worker));
         let intent = track_intent_ticket();
         begin_engine_teardown(true);
@@ -537,7 +537,7 @@ mod tests {
 
     #[test]
     fn synchronous_native_abort_retires_only_its_own_deadline() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _reset) = fixture();
         let _request = admit(&mut ps, &item);
         let action = claim_route_action().unwrap();

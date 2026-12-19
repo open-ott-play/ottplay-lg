@@ -49,7 +49,7 @@ fn read_pcm_full(
     let _pcm = PcmRestore::install();
     let mut video = crate::aq::aq_new(video_bytes);
     let mut audio = crate::aq::aq_new(audio_bytes);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let result = external_hls::demux(
         &format!("{}/{name}", http.url),
         "mp2",
@@ -81,7 +81,7 @@ fn read_pcm_full(
             }
         }
     }
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *video);
     crate::aq::aq_destroy(&mut *audio);
     assert!(result.is_ok(), "MP2 embedded HLS failed: {result:?}");
@@ -95,9 +95,9 @@ fn read_pcm_full(
 #[test]
 #[ignore = "requires an explicitly provided private H264/MP2 recovery-point TS and host FFmpeg"]
 fn private_zero_recovery_hls_mp2_reaches_both_playback_queues() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let fixture = std::env::var_os("OTTPLAY_HLS_RECOVERY_TS")
         .expect("set OTTPLAY_HLS_RECOVERY_TS to an authorized local TS fixture");
@@ -122,9 +122,9 @@ fn private_zero_recovery_hls_mp2_reaches_both_playback_queues() {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg/libx264/MP2; synthetic localhost only"]
 fn embedded_hls_mp2_decodes_pcm_with_continuity_discontinuity_and_seek() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     for rate in [48_000, 44_100] {
         let rate_arg = rate.to_string();
@@ -186,7 +186,7 @@ fn embedded_hls_mp2_decodes_pcm_with_continuity_discontinuity_and_seek() {
         assert_eq!((&*info.video_codec, &*info.audio_codec), ("h264", "mp2"));
         assert!(info.tracks.audio[0].decoder_available);
         let selected = hls_audio::Selection::new(&info.tracks, 0).unwrap();
-        let mut caps = plx_platform::devcaps::Caps::assumed();
+        let mut caps = ott_platform::devcaps::Caps::assumed();
         assert!(!hls_mp2::supported(&info.tracks.audio[0], &caps));
         caps.audio.push_str(",pcm");
         caps.audio_channels.insert("pcm".into(), 2);
@@ -218,7 +218,7 @@ fn embedded_hls_mp2_decodes_pcm_with_continuity_discontinuity_and_seek() {
             source.clone(),
             "Fixture",
             "M3U",
-            plx_platform::devcaps::assumed_shared()
+            ott_platform::devcaps::assumed_shared()
         )
         .is_err());
         crate::route::reset_player_control_for_test(&refused);
@@ -345,4 +345,90 @@ fn embedded_hls_mp2_decodes_pcm_with_continuity_discontinuity_and_seek() {
             "in-flight seek must discard the first segment's decoder/filter history"
         );
     }
+}
+
+
+#[test]
+#[ignore = "requires bundled host FFmpeg and ffmpeg/libx265/MP2; synthetic localhost only"]
+fn embedded_hevc_mp2_is_inspected_routed_and_decoded_to_pcm() {
+    let _serial = ott_base::testlock::serial();
+    let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
+    assert!(ott_net::net::global_init());
+    crate::curlio::boot();
+    let dir = Scratch::new();
+    let generated = std::process::Command::new("ffmpeg")
+        .args([
+            "-v", "error", "-nostdin", "-y",
+            "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+            "-t", "3", "-c:v", "libx265", "-preset", "ultrafast", "-x265-params",
+            "pools=1:frame-threads=1:log-level=error:keyint=12:min-keyint=12:open-gop=1:repeat-headers=1",
+            "-c:a", "mp2", "-ac", "2", "-ar", "48000", "-b:a", "192k",
+            "-hls_time", "1", "-hls_playlist_type", "vod", "-hls_segment_filename",
+        ])
+        .arg(dir.0.join("part-%d.ts"))
+        .args(["-y"])
+        .arg(dir.0.join("all.m3u8"))
+        .output()
+        .unwrap();
+    assert!(generated.status.success(), "fixture: {}", String::from_utf8_lossy(&generated.stderr));
+    let http = HttpFixture::start(dir.0.clone());
+    let url = format!("{}/all.m3u8", http.url);
+    let info = inspect::http(&url, Arc::new(AtomicBool::new(false))).unwrap();
+    assert_eq!((&*info.video_codec, &*info.audio_codec), ("hevc", "mp2"));
+    assert!(info.tracks.audio[0].decoder_available);
+    let source = info.resolved_source.clone().unwrap();
+    let mut caps = ott_platform::devcaps::Caps::assumed();
+    caps.hevc = true;
+    caps.audio.push_str(",pcm");
+    caps.audio_channels.insert("pcm".into(), 2);
+    let mut session = crate::route::PlaybackSession::IDLE;
+    crate::route::reset_player_control_for_test(&session);
+    crate::route::request_external_source(
+        &mut session, &info, source, "Fixture", "HLS", Arc::new(caps),
+    ).unwrap();
+    assert_eq!(crate::route::stream_acodec(&session), "mp2");
+    assert_eq!(crate::route::stream_pcm(&session),
+        Some(Ok(crate::route::PcmFormat::STEREO_48K)));
+    crate::route::reset_player_control_for_test(&crate::route::PlaybackSession::IDLE);
+    let selected = hls_audio::Selection::new(&info.tracks, 0).unwrap();
+    let _pcm = PcmRestore::install();
+    SHARED.reset_session();
+    let mut video = crate::aq::aq_new(8 * 1024 * 1024);
+    let mut audio = crate::aq::aq_new(4 * 1024 * 1024);
+    let mut hs = ott_net::stream::http_stream_boxed();
+    let result = external_hls::demux_video(&url, "hevc", "mp2", Some(&selected),
+        &mut *video, &mut *audio, &mut *hs, None);
+    let mut videos = 0;
+    let mut audios = 0;
+    let mut last_stamp = None;
+    for queue in [&mut *video, &mut *audio] {
+        loop {
+            let node = crate::aq::aq_pop(queue, std::ptr::null_mut());
+            if node.is_null() { break; }
+            unsafe {
+                let (es, key, pts, len, data) = crate::aq::au_fields(node);
+                let bytes = std::slice::from_raw_parts(data, len as usize);
+                if es == 1 {
+                    if videos == 0 {
+                        assert_eq!(key, 1);
+                        assert!(bytes.windows(5).any(|nal| nal == [0, 0, 1, 64, 1]),
+                            "HEVC entry must carry VPS");
+                    }
+                    videos += 1;
+                } else if es == 2 {
+                    assert!(len > 0 && len % 4 == 0, "stereo S16 frame alignment");
+                    assert!(last_stamp.is_none_or(|previous| pts >= previous));
+                    last_stamp = Some(pts);
+                    audios += 1;
+                }
+                libc::free(node.cast());
+            }
+        }
+    }
+    ott_net::stream::http_close(&mut *hs);
+    crate::aq::aq_destroy(&mut *video);
+    crate::aq::aq_destroy(&mut *audio);
+    assert!(result.is_ok(), "HEVC/MP2 HLS failed: {result:?}");
+    assert!(videos > 10 && audios > 10);
 }

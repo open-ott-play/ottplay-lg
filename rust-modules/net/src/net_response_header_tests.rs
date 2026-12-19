@@ -89,7 +89,7 @@ fn served(reply: &'static str, headers: &[String]) -> (Option<Resp>, String) {
 
 #[test]
 fn a_real_response_carries_its_etag_in_resp() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (got, _) = served(
         "HTTP/1.1 200 OK\r\netag: W/\"v7\"\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}", &[]);
@@ -99,7 +99,7 @@ fn a_real_response_carries_its_etag_in_resp() {
 
 #[test]
 fn a_response_without_one_has_none() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (got, _) = served("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", &[]);
     assert_eq!(got.expect("answered").etag, None);
@@ -107,7 +107,7 @@ fn a_response_without_one_has_none() {
 
 #[test]
 fn if_none_match_rides_the_caller_headers_and_a_304_comes_back_empty_with_the_validator() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (got, head) = served(
         "HTTP/1.1 304 Not Modified\r\nETag: W/\"v7\"\r\nConnection: close\r\n\r\n",

@@ -1,7 +1,7 @@
 //! Real editor and public preference completion regressions without IO.
 //! Writer acknowledgements are injected; isolated-process durable IO is qualified separately.
 use super::*;
-use plx_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
+use ott_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
 
 fn open_remote_group(runtime: &mut Runtime) {
     let row = runtime.view().rows.into_iter().find(|row| row.id == "settings.open:remote")
@@ -41,7 +41,7 @@ fn mounted() -> App {
 
 fn visible(app: &App) -> bool {
     app.pages.nav.top_page().unwrap().inst.as_ref().unwrap().screen
-        .as_any().unwrap().downcast_ref::<plx_screens::ott::OttScreen>()
+        .as_any().unwrap().downcast_ref::<ott_screens::ott::OttScreen>()
         .unwrap().handles_private_text()
 }
 
@@ -96,7 +96,7 @@ fn pending_address(app: &mut App, session: &EditorSession, value: &str) -> Saved
 
 fn address_snapshot(candidate: &Saved) -> public_preferences::Snapshot {
     public_preferences::Snapshot {
-        value: plx_platform::storage::public_preferences::Preferences {
+        value: ott_platform::storage::public_preferences::Preferences {
             remote_address: Some(remote_settings::saved_address(candidate).unwrap().unwrap().into()),
             ..Default::default()
         }, revision: 1, epoch: 1,
@@ -121,7 +121,7 @@ fn first_run_open_body_action(app: &mut App, action: OttAction) {
 
 #[test]
 fn first_run_settings_row_preserves_provider_and_setup_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.loaded = true;
     let providers = [ProviderKind::M3u, ProviderKind::Xtream, ProviderKind::Stalker,
@@ -134,13 +134,13 @@ fn first_run_settings_row_preserves_provider_and_setup_selection() {
         assert_eq!(&choices[..6], &["m3u","xtream","stalker","vportal","local","plex"]);
         assert_eq!(choices.len(),ProviderKind::all().len());
         assert!(choices.contains(&"edem"));
-        for id in plx_data::ott::OperatorId::ALL {assert!(choices.contains(&id.canonical_id()));}
+        for id in ott_data::ott::OperatorId::ALL {assert!(choices.contains(&id.canonical_id()));}
         assert_eq!(view.selected_row.as_deref(), Some(provider.canonical_id()));
         let settings = view.rows.last().unwrap();
         assert_eq!(settings.id, "action/settings");
         assert_eq!(settings.action, OttAction::ShowSettings);
         assert!(settings.enabled);
-        assert_eq!(settings.title, plx_platform::i18n::msg::settings_title());
+        assert_eq!(settings.title, ott_platform::i18n::msg::settings_title());
         assert_eq!(view.rows.iter().filter(|row| row.action == OttAction::ShowSettings).count(), 1);
 
         runtime.page = "profiles";
@@ -159,7 +159,7 @@ fn first_run_settings_row_preserves_provider_and_setup_selection() {
 
 #[test]
 fn first_run_settings_uses_global_enabled_profiles_and_never_pollutes_media_lists() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.loaded = true;
     runtime.saved.profiles.profiles.push(ProviderProfile {
@@ -192,8 +192,8 @@ fn first_run_settings_uses_global_enabled_profiles_and_never_pollutes_media_list
 
 #[test]
 fn first_run_body_settings_reaches_remote_editor_in_classic_and_modern() {
-    let _serial = plx_base::testlock::serial();
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    let _serial = ott_base::testlock::serial();
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         for through_profiles in [false, true] {
             let mut app = mounted();
             {
@@ -210,7 +210,7 @@ fn first_run_body_settings_reaches_remote_editor_in_classic_and_modern() {
                 first_run_key(&mut app, Key::Ok);
                 assert_eq!(app.ott.as_ref().unwrap().page, "profiles");
                 assert_eq!(app.ott.as_ref().unwrap().view().selected_row.as_deref(),
-                    Some(if mode == plx_machine::machine::UiMode::Classic { "m3u-slot/1" } else { "action/profile.add" }));
+                    Some(if mode == ott_machine::machine::UiMode::Classic { "m3u-slot/1" } else { "action/profile.add" }));
             }
             let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
             first_run_open_body_action(&mut app, OttAction::ShowSettings);
@@ -234,7 +234,7 @@ fn first_run_body_settings_reaches_remote_editor_in_classic_and_modern() {
 
 #[test]
 fn first_run_settings_action_preserves_unready_parental_and_kiosk_gates() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for page in ["providers", "profiles"] {
         for gate in ["unloaded", "uncertain", "parental", "strict"] {
             let mut app = mounted();
@@ -285,7 +285,7 @@ fn first_run_settings_action_preserves_unready_parental_and_kiosk_gates() {
 
 #[test]
 fn saved_remote_address_survives_new_runtime_and_loaded_reopen_before_pairing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let first = edit_address(&mut app);
     let _held = app.ott.as_mut().unwrap().remote.hold_transport_for_test();
@@ -317,7 +317,7 @@ fn saved_remote_address_survives_new_runtime_and_loaded_reopen_before_pairing() 
 
 #[test]
 fn failed_or_uncertain_remote_address_save_never_starts_discovery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for uncertain in [false, true] {
         let mut app = mounted();
         let session = edit_address(&mut app);
@@ -339,7 +339,7 @@ fn failed_or_uncertain_remote_address_save_never_starts_discovery() {
 
 #[test]
 fn retired_remote_editor_durable_result_cannot_start_pairing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let session = edit_address(&mut app);
     let candidate = pending_address(&mut app, &session, "https://control.invalid/retired");
@@ -355,7 +355,7 @@ fn retired_remote_editor_durable_result_cannot_start_pairing() {
 
 #[test]
 fn unready_remote_address_submit_retains_editor_and_does_not_discover() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let session = edit_address(&mut app);
     let mut runtime = app.ott.take().unwrap();
@@ -376,7 +376,7 @@ fn unready_remote_address_submit_retains_editor_and_does_not_discover() {
 
 #[test]
 fn invalid_remote_address_cannot_enter_the_durable_candidate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let runtime = runtime_fixture();
     for invalid in ["https://user:secret@control.invalid", "https://control.invalid?token=secret",
         "http://public.invalid", "https://control.invalid/../other"] {
@@ -389,7 +389,7 @@ fn invalid_remote_address_cannot_enter_the_durable_candidate() {
 
 #[test]
 fn saved_address_remains_when_remote_bootstrap_cannot_begin_pairing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let session = edit_address(&mut app);
     let candidate = pending_address(&mut app, &session, "https://control.invalid/saved");
@@ -407,7 +407,7 @@ fn saved_address_remains_when_remote_bootstrap_cannot_begin_pairing() {
 
 #[test]
 fn remote_address_reopens_with_last_submitted_address_after_pairing_cancel() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let address = format!(
         "https://control.invalid/{}/service",
@@ -463,7 +463,7 @@ fn remote_address_reopens_with_last_submitted_address_after_pairing_cancel() {
 
 #[test]
 fn current_remote_discovery_and_pairing_status_is_not_hidden_by_old_player_status() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     open_remote_group(&mut runtime);
@@ -484,7 +484,7 @@ fn current_remote_discovery_and_pairing_status_is_not_hidden_by_old_player_statu
 
 #[test]
 fn pairing_code_and_protected_storage_refusal_keep_priority_over_remote_status() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     open_remote_group(&mut runtime);
@@ -496,13 +496,13 @@ fn pairing_code_and_protected_storage_refusal_keep_priority_over_remote_status()
     runtime.persistence_uncertain = true;
     assert_eq!(
         runtime.view().status,
-        plx_platform::i18n::msg::ott_profile_restart_in(plx_platform::i18n::current())
+        ott_platform::i18n::msg::ott_profile_restart_in(ott_platform::i18n::current())
     );
 }
 
 #[test]
 fn inactive_remote_status_does_not_hide_current_player_error() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     runtime.status = "Current player error".into();
@@ -514,7 +514,7 @@ fn inactive_remote_status_does_not_hide_current_player_error() {
 
 #[test]
 fn discovered_command_servers_show_their_addresses_before_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     open_remote_group(&mut runtime);
@@ -549,7 +549,7 @@ fn discovered_command_servers_show_their_addresses_before_selection() {
 
 #[test]
 fn command_server_find_entry_matches_profile_and_shows_unavailable_reason() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     runtime.remote_snapshot = json!({"find_configured":false,
@@ -569,7 +569,7 @@ fn command_server_find_entry_matches_profile_and_shows_unavailable_reason() {
 
 #[test]
 fn command_server_choices_forward_captured_tokens_and_disclose_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     runtime.remote_snapshot = json!({"find_configured":true, "servers":[
@@ -590,7 +590,7 @@ fn command_server_choices_forward_captured_tokens_and_disclose_identity() {
 
 #[test]
 fn command_server_find_status_survives_old_connection_health() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     runtime.status = "Unrelated catalog status".into();
@@ -611,7 +611,7 @@ fn command_server_find_status_survives_old_connection_health() {
 
 #[test]
 fn stale_discovery_choice_error_is_visible_and_find_can_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     let mut runtime = app.ott.take().unwrap();
     runtime.loaded = true;
@@ -644,8 +644,8 @@ fn stale_discovery_choice_error_is_visible_and_find_can_retry() {
 
 
 fn helper_save_refusal() -> private::Error {
-    use plx_platform::storage::StoreError;
-    use plx_platform::storage::wire::failure::{HelperFailure, Stage};
+    use ott_platform::storage::StoreError;
+    use ott_platform::storage::wire::failure::{HelperFailure, Stage};
     private::Error::HelperFailed {
         source: StoreError::HelperUnavailable,
         failure: HelperFailure::new(Stage::RuntimeAbsent, Some(2)),
@@ -674,8 +674,8 @@ fn retry_unchanged_address(app: &mut App, session: &EditorSession, value: &str) 
 
 #[test]
 fn typed_remote_save_refusal_preserves_draft_and_reports_safe_stage_and_code() {
-    use plx_platform::storage::{CommitStage, StoreError};
-    let _serial = plx_base::testlock::serial();
+    use ott_platform::storage::{CommitStage, StoreError};
+    let _serial = ott_base::testlock::serial();
     for (error, diagnostic) in [
         (helper_save_refusal(), "storage: helper · no runtime dir (2)"),
         (private::Error::Store(StoreError::Io { stage: CommitStage::Write, errno: -13 }),
@@ -706,7 +706,7 @@ fn typed_remote_save_refusal_preserves_draft_and_reports_safe_stage_and_code() {
 
 #[test]
 fn typed_remote_save_refusal_for_retired_editor_cannot_reopen_or_pair() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let session = edit_address(&mut app);
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -728,7 +728,7 @@ fn typed_remote_save_refusal_for_retired_editor_cannot_reopen_or_pair() {
 
 #[test]
 fn successful_remote_save_retry_clears_typed_refusal_and_starts_existing_pairing_path() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let session = edit_address(&mut app);
     let address = "https://control.invalid/retry";
@@ -762,7 +762,7 @@ fn successful_remote_save_retry_clears_typed_refusal_and_starts_existing_pairing
 
 #[test]
 fn manual_multi_server_rows_bound_domain_labels_without_changing_choices() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     let domains = [
@@ -810,7 +810,7 @@ fn manual_multi_server_rows_bound_domain_labels_without_changing_choices() {
 
 #[test]
 fn settings_admission_refusal_releases_the_real_pending_draft() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for gate in ["unloaded", "uncertain", "strict", "revoked"] {
         let mut app = mounted();
         let session = edit_address(&mut app);
@@ -854,7 +854,7 @@ fn settings_admission_refusal_releases_the_real_pending_draft() {
 
 #[test]
 fn settings_admission_does_not_ack_a_writer_duplicate_or_foreign_submission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for envelope in ["duplicate", "wrong-key", "old-session", "foreign-owner"] {
         let mut app = mounted();
         let session = edit_address(&mut app);
@@ -891,9 +891,9 @@ fn settings_admission_does_not_ack_a_writer_duplicate_or_foreign_submission() {
 
 #[test]
 fn discovery_failure_diagnostic_is_visible_in_settings_status_and_find_row() {
-    let _serial = plx_base::testlock::serial();
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    let _serial = ott_base::testlock::serial();
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         let mut runtime = runtime_fixture();
         runtime.page = "settings";
         open_remote_group(&mut runtime);
@@ -916,7 +916,7 @@ fn discovery_failure_diagnostic_is_visible_in_settings_status_and_find_row() {
 
 #[test]
 fn discovery_diagnostic_does_not_replace_protected_failure_or_outlive_find_status() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     open_remote_group(&mut runtime);
@@ -934,7 +934,7 @@ fn discovery_diagnostic_does_not_replace_protected_failure_or_outlive_find_statu
 
 #[test]
 fn discovery_result_replacement_changes_the_row_input_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     let catalog = |name: &str| serde_json::to_vec(&json!({"version":1,"servers":[{
@@ -962,7 +962,7 @@ fn discovery_result_replacement_changes_the_row_input_identity() {
 
 #[test]
 fn discovered_server_choices_follow_find_and_clear_on_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     runtime.remote_snapshot = runtime.remote.snapshot();
@@ -999,7 +999,7 @@ fn discovered_server_choices_follow_find_and_clear_on_retry() {
 
 #[test]
 fn manual_server_choices_follow_address_when_find_is_unavailable() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.page = "settings";
     let body = serde_json::to_vec(&json!({"version":1,"servers":[

@@ -5,7 +5,7 @@
 use super::*;
 use crate::app::ott_kiosk_stored::{self as stored, Stored};
 use crate::app::ott_local_session as local;
-use plx_data::ott::favorites::{Locator, Origin};
+use ott_data::ott::favorites::{Locator, Origin};
 
 fn row(id: &str) -> CatalogEntry {
     let mut entry = synthetic_entry();
@@ -130,7 +130,7 @@ fn admit(app: &mut App, resources: &mut AcceptedResources) {
         .as_ref()
         .unwrap();
     let source = transient::open_video_source(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         Some(read),
         &profile,
         &entry,
@@ -143,7 +143,7 @@ fn admit(app: &mut App, resources: &mut AcceptedResources) {
     info.audio_channels = 2;
     info.audio_sample_rate = 48_000;
     info.audio_bit_depth = 16;
-    let before = plx_media::route::play_request_ticket();
+    let before = ott_media::route::play_request_ticket();
     let _ = runtime.play_ticket.take();
     let _ = runtime.resolver_next.take();
     let generation = runtime.play_generation;
@@ -159,7 +159,7 @@ fn admit(app: &mut App, resources: &mut AcceptedResources) {
     let native = NativeStartReceipt {
         generation,
         before,
-        after: plx_media::route::play_request_ticket(),
+        after: ott_media::route::play_request_ticket(),
     };
     if let Some(reply) = transient::finish_native(&mut runtime, app, Ok(()), Some(&native)) {
         assert_eq!(reply["status"], "ok");
@@ -229,7 +229,7 @@ fn assert_saved(app: &App, saved: &Value) {
 }
 
 fn next(app: &mut App, resources: &mut AcceptedResources, id: &str) {
-    let previous = plx_media::route::playback_identity(&app.player.session);
+    let previous = ott_media::route::playback_identity(&app.player.session);
     assert!(finish_catalog_playback(app));
     assert_eq!(
         app.ott
@@ -242,7 +242,7 @@ fn next(app: &mut App, resources: &mut AcceptedResources, id: &str) {
     );
     admit(app, resources);
     assert_ne!(
-        plx_media::route::playback_identity(&app.player.session),
+        ott_media::route::playback_identity(&app.player.session),
         previous
     );
 }
@@ -271,7 +271,7 @@ fn batch(app: &mut App, ids: &[&str], finished: bool) {
 
 #[test]
 fn strict_restored_folder_loops_all_rows_with_empty_or_mixed_global_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mixed in [false, true] {
         let _reset = Reset;
         let (_directory, mut app, root) = fixture(mixed);
@@ -301,7 +301,7 @@ fn strict_restored_folder_loops_all_rows_with_empty_or_mixed_global_favorites() 
 
 #[test]
 fn strict_partial_folder_waits_for_real_batches_and_only_wraps_after_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root) = fixture(true);
     let mut resources = AcceptedResources::default();
@@ -410,7 +410,7 @@ fn designate(app: &mut App) {
 
 #[test]
 fn designation_clears_prior_favorites_completeness_without_replacing_local_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // Both a direct Local row and an outside Favorite may be installed while
     // the retained folder's A-only catalogue is still incomplete.
     for borrowed in [false, true] {
@@ -490,7 +490,7 @@ fn designation_clears_prior_favorites_completeness_without_replacing_local_grant
 
 #[test]
 fn off_nonstrict_and_wrong_folder_policies_do_not_override_global_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in 0..3 {
         let _reset = Reset;
         let (_directory, mut app, root) = fixture(true);
@@ -530,7 +530,7 @@ fn off_nonstrict_and_wrong_folder_policies_do_not_override_global_favorites() {
 
 #[test]
 fn stale_or_revoked_folder_grant_never_gains_the_strict_folder_order() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in 0..3 {
         let _reset = Reset;
         let (_directory, mut app, root) = fixture(true);
@@ -586,7 +586,7 @@ fn stale_or_revoked_folder_grant_never_gains_the_strict_folder_order() {
 
 #[test]
 fn accepted_folder_scope_survives_real_lifecycle_generation_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root) = fixture(true);
     let mut resources = AcceptedResources::default();
@@ -613,7 +613,7 @@ fn accepted_folder_scope_survives_real_lifecycle_generation_change() {
 
 #[test]
 fn ordinary_borrowed_favorites_keep_their_own_eof_order_and_saved_document() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root) = fixture(false);
     let mut ids = Vec::new();
@@ -634,7 +634,7 @@ fn ordinary_borrowed_favorites_keep_their_own_eof_order_and_saved_document() {
     // The regular checkpoint is the production boundary that marks a borrowed
     // non-Local row without transferring ownership of its old folder grant.
     app.ott.as_mut().unwrap().saving = true;
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .playpos_ns
         .store(1_000_000_000, Ordering::Release);
     let mut runtime = app.ott.take().unwrap();
@@ -661,7 +661,7 @@ fn ordinary_borrowed_favorites_keep_their_own_eof_order_and_saved_document() {
 
 #[test]
 fn staged_folder_admission_rejects_stale_owner_receipt_ticket_and_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for changed in 0..7 {
         let _reset = Reset;
         let (_directory, mut app, root) = fixture(false);
@@ -680,7 +680,7 @@ fn staged_folder_admission_rejects_stale_owner_receipt_ticket_and_policy() {
             1 => runtime.play_target.as_mut().unwrap().transient_owner = Some(local::OwnerToken(99)),
             2 => runtime.play_target.as_mut().unwrap().local_selection = Some(accepted),
             3 => runtime.local_inventory.sources[0].withdraw(),
-            4 => plx_media::route::cancel_play(&mut app.player.session),
+            4 => ott_media::route::cancel_play(&mut app.player.session),
             5 => runtime.navigation_epoch = runtime.navigation_epoch.wrapping_add(1),
             _ => {
                 let mut other = root.clone();
@@ -700,7 +700,7 @@ mod favorite_toggle;
 
 #[test]
 fn accepted_same_folder_row_rearms_after_stop_but_checkpoint_does_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root) = fixture(false);
     let mut resources = AcceptedResources::default();

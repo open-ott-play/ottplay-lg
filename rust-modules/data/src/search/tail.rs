@@ -1,7 +1,7 @@
 //! A result row's hits past its first twelve: one [`Lane`] per (source, kind), read in windows.
 //!
 //! The first paint is `/hubs/search?limit=12`, the *preview*. A lane is that preview plus what
-//! `/library/search?searchTypes=<kind>` ([`plx_plex::plex::Client::search_typed`]) holds past it.
+//! `/library/search?searchTypes=<kind>` ([`ott_plex::plex::Client::search_typed`]) holds past it.
 //! A hit's *depth* is its index in its own server's list for that kind; the merged row is the
 //! round robin by depth (`search::merge_refs`), so a window of depths `[lo, lo + span)` over every
 //! lane is a window of the merged row, and a lane only ever holds the depths of that window (plus
@@ -35,7 +35,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use plx_plex::plex::{MediaContainer, PageReq, SearchKind, SearchResult, ServerId};
+use ott_plex::plex::{MediaContainer, PageReq, SearchKind, SearchResult, ServerId};
 
 use super::{same_tag, tag_hit, Item, Kind, Projection};
 
@@ -163,7 +163,7 @@ impl Lane {
     /// Read this lane by limit growth from now on, starting again from its preview: the typed
     /// listing's offsets no longer mean anything, and the hub list is one list in one order.
     fn into_growth(&mut self) {
-        plx_base::eventlog::log("search: a typed listing moved under its lane, growing the limit");
+        ott_base::eventlog::log("search: a typed listing moved under its lane, growing the limit");
         let p = self.preview.len();
         self.growth = true;
         self.rows.clear();
@@ -226,7 +226,7 @@ impl Lane {
         if rows.is_empty() && !self.probed && p > 0 {
             // a kind the server does not list answers empty, which is not the end of the row
             self.growth = true;
-            plx_base::eventlog::log("search: typed listing answered nothing for a non-empty preview, growing the limit");
+            ott_base::eventlog::log("search: typed listing answered nothing for a non-empty preview, growing the limit");
             return Some(());
         }
         let mut at = 0;

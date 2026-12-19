@@ -1,7 +1,7 @@
 //! Standard OTT rows for on-device scenes. Row keys are process-local receipts,
 //! never URLs or provider identities; captured handles cannot retarget a slot.
 use super::*;
-use plx_data::ott::multiview::{AudioPolicy, Layout, SlotId};
+use ott_data::ott::multiview::{AudioPolicy, Layout, SlotId};
 
 const KEY: &str = "localmv.open";
 const PAGE: &str = "multiview-local";
@@ -112,7 +112,7 @@ pub(super) fn entry(runtime: &Runtime) -> OttRow {
         && (runtime.multiview.layout().is_none() || runtime.multiview_local.active())
         && runtime.loaded
         && !runtime.saving
-        && (runtime.multiview_local.active() || plx_media::local_multiview::available())
+        && (runtime.multiview_local.active() || ott_media::local_multiview::available())
         && input_policy::navigation(runtime).is_ok()
         && matches!(
             runtime.track_selection_kiosk(),
@@ -319,7 +319,7 @@ fn issue(
 }
 
 pub(super) fn can_open_window(runtime: &Runtime, app: &App) -> bool {
-    use plx_machine::machine::InputOwner;
+    use ott_machine::machine::InputOwner;
     runtime.page != PAGE
         && entry(runtime).enabled
         && runtime.multiview_local.owns_ui(runtime, app)
@@ -351,7 +351,7 @@ pub(super) fn open_window(
 
 fn dismiss_window_panel(app: &mut App) {
     if let Some(entry) = bridge::ott_catalog_surface(&app.pages) {
-        app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(entry));
+        app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(entry));
     }
 }
 
@@ -580,9 +580,9 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn window_panel_returns_to_the_same_grid_and_selects_only_its_bound_slot() {
-        use plx_appkit::multiview_chrome::Event;
-        use plx_machine::machine::Tick;
-        let _serial = plx_base::testlock::serial();
+        use ott_appkit::multiview_chrome::Event;
+        use ott_machine::machine::Tick;
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         app.running = true;
         bridge::show_page(&mut app.pages, AppArg::Player);
@@ -596,7 +596,7 @@ mod tests {
         settle(&mut app);
         let player = app.pages.top_page().unwrap();
         let mut runtime = Box::new(Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test()));
-        runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
+        runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
         runtime.remote = Remote::disabled_for_test("dev_window_menu", "fixture");
         runtime.loaded = true;
         runtime.state_load = StateLoad::Idle;
@@ -692,12 +692,12 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn parent_focus_returns_to_the_same_window_or_video_controls() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let app = crate::app::run::lifecycle_regression_tests::app();
         let ninth = SlotId::new(8).unwrap();
         for (from, expected) in [(Page::Sources(ninth, PAGE_SIZE), 1), (Page::Slots, 2)] {
             let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
-            runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
+            runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
             runtime.page = PAGE;
             let mut offered = pending(Page::Root);
             offered.profile_epoch = runtime.multiview_local_profile_epoch;
@@ -718,11 +718,11 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn stale_stop_rows_cannot_queue_transport_or_change_the_ordinary_source() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         for stale in ["expired", "profile", "authority", "scene", "serial"] {
             let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
-            runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
+            runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
             runtime.page = PAGE;
             let mut offered = pending(Page::Slots);
             offered.profile_epoch = runtime.multiview_local_profile_epoch;
@@ -748,7 +748,7 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn back_leaves_a_retired_parent_without_starting_or_restoring_video() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         for page in [Page::Slots, Page::Sources(SlotId::SLOT_0, PAGE_SIZE)] {
             let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());

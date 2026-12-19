@@ -40,7 +40,7 @@
 //!   `show`). Each row is stamped with the source's `ServerId`, which is what makes a card open on
 //!   the machine it came from.
 //! * **[`K_ROLES`]** — the character names, `GET /library/metadata/{that source's shelf keys}` in
-//!   [`ROLES_CHUNK`]-key batches ([`plx_plex::plex::Client::metadata_many`]). It exists because
+//!   [`ROLES_CHUNK`]-key batches ([`ott_plex::plex::Client::metadata_many`]). It exists because
 //!   the shelf listing does NOT carry them: its rows have a `Role[]` whose entries hold only
 //!   `tag`. It is the ONE fetch here
 //!   that DEPENDS on another — it can only be addressed once that source's shelves have landed, and
@@ -57,7 +57,7 @@
 //!   reason and then some, since a person's CAREER is not a fact any server has an opinion about.
 //!   What the servers contribute to it is the availability JOIN, and that rides on the [`K_MEDIA`]
 //!   answers this page already makes — so it adds one request per person, not one per source. The
-//!   screen is `plx_ui::filmography`; the display model it draws is [`filmography`].
+//!   screen is `ott_ui::filmography`; the display model it draws is [`filmography`].
 //!
 //! Every fetch's plumbing is indexed by ONE flat key ([`fx`]/[`un_fx`]): its mailbox and its
 //! single-flight claim as one [`Fetch`] ([`FETCH`]), its retry countdown beside them ([`RETRY_CD`],
@@ -78,9 +78,9 @@
 //! source, resolved rather than given; [`Person::guid`] is the `tagKey` and is the ONLY thing
 //! plex.tv answers to — the numeric id 404s there (`"Invalid value provided for metadataId!"`).
 //! Keep all three; do not collapse them.
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::{ClientKey, ClientKeys, Hub, ServerId, Tag};
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::{ClientKey, ClientKeys, Hub, ServerId, Tag};
 use crate::pms::{parse_item, PmsMovie};
 use std::panic::catch_unwind;
 use std::sync::Arc;
@@ -193,7 +193,7 @@ pub struct Person {
     /// [`Person::key`] means anything on. A personId is server-local exactly like a ratingKey
     /// (docs/shared-servers.md §1), so `key` alone names a person on no machine in particular once
     /// a share is registered; the pair is the identity, compared through
-    /// [`plx_plex::plex::same_item`]. `guid` needs no such scoping: it is plex.tv's, and global.
+    /// [`ott_plex::plex::same_item`]. `guid` needs no such scoping: it is plex.tv's, and global.
     ///
     /// It is NOT "the server this page reads" any more — that is every entry of [`Person::srcs`].
     /// What it still decides is the header (`Art::Person` fetches the headshot from it) and the
@@ -258,7 +258,7 @@ pub struct Person {
     /// The filmography as plex.tv sent it — every department, in the provider's own order, with
     /// nothing folded, sorted or joined. The DISPLAY model is [`filmography`], derived on demand,
     /// because its availability column is a function of the sources and changes under it.
-    credits: Vec<plx_plex::plex::discover::CreditGroup>,
+    credits: Vec<ott_plex::plex::discover::CreditGroup>,
     /// the credits fetch has ANSWERED at least once — including the answer "no credits", which is
     /// an empty vector — or was REFUSED in-process (`Landing::Refused`), which leaves the vector
     /// empty. [`Person::profiled`]'s twin, and the gate the Filmography entry row is
@@ -559,11 +559,11 @@ enum Landing {
     /// One source's own `personId`. `Some("")` = answered, and this server has never heard of them.
     Resolve(Option<String>),
     Media(Option<MediaLanding>),
-    Profile(Option<plx_plex::plex::discover::PersonProfile>),
+    Profile(Option<ott_plex::plex::discover::PersonProfile>),
     /// The whole filmography, ungrouped and unsorted — the display model is derived on the main
     /// thread by [`filmography`], because the AVAILABILITY half of it changes every time a source
     /// lands and cannot be baked into a worker's answer.
-    Credits(Option<Vec<plx_plex::plex::discover::CreditGroup>>),
+    Credits(Option<Vec<ott_plex::plex::discover::CreditGroup>>),
     Roles(Option<RolesLanding>),
     /// The two plex.tv reads only ([`F_PROFILE`], [`F_CREDITS`]): the read was REFUSED in-process
     /// before a request existed (`plex::discover::person_profile_refused`: a dev-token boot with no
@@ -730,7 +730,7 @@ impl PersonState {
 /// that explicit boundary prevents an open page retaining a revoked share or missing a new one.
 fn sources(origin: ServerId, key: &str, name: &str) -> Vec<Src> {
     let mut out: Vec<Src> = Vec::new();
-    for sid in plx_plex::plex::server_ids().chain(std::iter::once(origin)) {
+    for sid in ott_plex::plex::server_ids().chain(std::iter::once(origin)) {
         if fx(sid, K_RESOLVE).is_none() || out.iter().any(|s| s.sid == sid) {
             continue;
         }
@@ -780,7 +780,7 @@ fn sources(origin: ServerId, key: &str, name: &str) -> Vec<Src> {
 /// Hubs are matched on either `hubIdentifier` or `type` because `/hubs/search` sends the same token
 /// in both (`docs/plex-openapi.json`'s own example), and `Hub::directory` is keyed by that word.
 /// The person hubs of a `/hubs/search` answer (`actor`, `director`), in the order they are named.
-fn person_hubs(mc: &plx_plex::plex::MediaContainer) -> impl Iterator<Item = &Hub> {
+fn person_hubs(mc: &ott_plex::plex::MediaContainer) -> impl Iterator<Item = &Hub> {
     crate::search::Kind::Person.hubs().iter().flat_map(move |h| {
         mc.hub
             .iter()
@@ -799,7 +799,7 @@ fn person_hubs(mc: &plx_plex::plex::MediaContainer) -> impl Iterator<Item = &Hub
 fn resolve_grown(
     name: &str,
     guid: &str,
-    mut search: impl FnMut(i64) -> Option<plx_plex::plex::MediaContainer>,
+    mut search: impl FnMut(i64) -> Option<ott_plex::plex::MediaContainer>,
 ) -> Option<String> {
     let mut limit = RESOLVE_LIMIT;
     loop {
@@ -818,7 +818,7 @@ fn resolve_grown(
 }
 
 pub fn resolve_local(
-    mc: &plx_plex::plex::MediaContainer,
+    mc: &ott_plex::plex::MediaContainer,
     name: &str,
     guid: &str,
 ) -> Option<String> {
@@ -963,7 +963,7 @@ fn open(
     if state
         .current
         .as_ref()
-        .is_some_and(|p| plx_plex::plex::same_item((p.sid, p.key.as_str()), (sid, key)))
+        .is_some_and(|p| ott_plex::plex::same_item((p.sid, p.key.as_str()), (sid, key)))
     {
         return;
     }
@@ -988,7 +988,7 @@ fn open(
         profile_tried: false,
         credits: Vec::new(),
         credited: false,
-        roster_gen: plx_plex::plex::server_roster_gen(),
+        roster_gen: ott_plex::plex::server_roster_gen(),
     });
     // A page with NO source at all has already answered — see `resettle`'s fold. Deriving it
     // here rather than hardcoding `landed: false` is what keeps that rule in one place.
@@ -1029,7 +1029,7 @@ fn open(
 /// `None` at compile time without `devtriggers`).
 #[allow(unused_variables)]
 fn seed_dev_profile(p: &mut Person) {
-    let Some(text) = plx_base::devtrig::read("personbio") else {
+    let Some(text) = ott_base::devtrig::read("personbio") else {
         return;
     };
     p.bio = if text.is_empty() {
@@ -1052,7 +1052,7 @@ fn seed_dev_profile(p: &mut Person) {
     }
     p.profiled = true;
     #[cfg(feature = "devtriggers")]
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "person: DEV bio seeded ({}B) — /tmp/plxnative-personbio",
         p.bio.len()
     ));
@@ -1178,7 +1178,7 @@ impl PersonState {
     /// are separate tape streams, a take for one slot needs the admission evidence of an earlier
     /// pump (`tape::person_completion` is keyed by slot and generation), and the admissions stay in
     /// emission order.
-    pub fn pump_with_gate(&mut self, adapter: &Arc<PersonAdapter>, gate: &plx_machine::landgate::Gate,
+    pub fn pump_with_gate(&mut self, adapter: &Arc<PersonAdapter>, gate: &ott_machine::landgate::Gate,
         keys: &ClientKeys, input: &PersonInput) -> bool {
         let mut session_changed = false;
         // Publication can change while the durable Session remains untouched. Compare
@@ -1229,7 +1229,7 @@ impl PersonState {
                 }
                 // Every landing repaints, failures included: a shelf or stopped spinner must not
                 // wait for the next keypress to become visible.
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
                 if reply.gen == self.generation {
                     changed |= apply_landing(self, i, reply.what);
                 }
@@ -1250,12 +1250,12 @@ impl PersonState {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn pump(&mut self, adapter: &Arc<PersonAdapter>, keys: &ClientKeys, input: &PersonInput) -> bool {
-        self.pump_with_gate(adapter, plx_machine::landgate::fixture_gate(), keys, input)
+        self.pump_with_gate(adapter, ott_machine::landgate::fixture_gate(), keys, input)
     }
 }
 
 /// `/tmp/plxnative-personcredits[=<rows>]` — **stand in for the plex.tv FILMOGRAPHY record**, so
-/// `plx_ui::filmography` can be reached headlessly.
+/// `ott_ui::filmography` can be reached headlessly.
 ///
 /// It exists for exactly [`seed_dev_profile`]'s reason and the argument is not repeated here: the
 /// credits come from `discover.provider.plex.tv`, an automated boot leaves `Session::account_token`
@@ -1277,7 +1277,7 @@ impl PersonState {
 fn seed_dev_credits(state: &mut PersonState) -> bool {
     let arg = if crate::stores::tape::active() {
         crate::stores::tape::credits().map(|v| v.to_string())
-    } else { plx_base::devtrig::read("personcredits") };
+    } else { ott_base::devtrig::read("personcredits") };
     let Some(arg) = arg else {
         return false;
     };
@@ -1321,10 +1321,10 @@ fn seed_dev_credits(state: &mut PersonState) -> bool {
                 String::new(),
             ),
         };
-        plx_plex::plex::discover::Credit {
+        ott_plex::plex::discover::Credit {
             order: i as i64,
             role: format!("Character {i}"),
-            item: Some(plx_plex::plex::discover::CreditItem {
+            item: Some(ott_plex::plex::discover::CreditItem {
                 kind: "movie".into(),
                 title,
                 // one row per department is deliberately UNDATED, which is the sort's own edge
@@ -1351,7 +1351,7 @@ fn seed_dev_credits(state: &mut PersonState) -> bool {
         ("Writer", 2),
     ]
         .iter()
-        .map(|(title, rows)| plx_plex::plex::discover::CreditGroup {
+        .map(|(title, rows)| ott_plex::plex::discover::CreditGroup {
             kind: title.to_lowercase(),
             title: title.to_string(),
             size: *rows as i64,
@@ -1365,7 +1365,7 @@ fn seed_dev_credits(state: &mut PersonState) -> bool {
     // is always `None`), but the log line's literal `/tmp/plxnative-personcredits` would still
     // have shipped in the bytes regardless of whether the branch ever ran.
     #[cfg(feature = "devtriggers")]
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "person: DEV credits seeded ({} groups, {} held) — /tmp/plxnative-personcredits",
         p.credits.len(),
         held.len()
@@ -1376,7 +1376,7 @@ fn seed_dev_credits(state: &mut PersonState) -> bool {
 /// Rebuild an open page's per-source projection at an exact registry identity boundary. Header
 /// profile facts survive; server-derived shelves and every old worker/mailbox do not.
 fn sync_roster(state: &mut PersonState, adapter: &PersonAdapter) -> bool {
-    let gen = plx_plex::plex::server_roster_gen();
+    let gen = ott_plex::plex::server_roster_gen();
     let Some((old, sid, key, name)) =
         state.current().map(|p| (p.roster_gen, p.sid, p.key.clone(), p.name.clone()))
     else {
@@ -1395,7 +1395,7 @@ fn sync_roster(state: &mut PersonState, adapter: &PersonAdapter) -> bool {
     p.landed = false;
     p.roster_gen = gen;
     resettle(p);
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     true
 }
 
@@ -1444,7 +1444,7 @@ fn apply_landing(state: &mut PersonState, i: usize, what: Landing) -> bool {
             p.birthplace = prof.birth_place;
             p.profiled = true;
             p.profile_tried = true;
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "person: profile guid={} roles='{}' born={} died={} bio={}B",
                 p.guid,
                 p.roles.join(", "),
@@ -1465,7 +1465,7 @@ fn apply_landing(state: &mut PersonState, i: usize, what: Landing) -> bool {
             }
             // The SLOT, never the handle or the address: a plex.tv username is the friend's, and
             // the event log is what users send us.
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "person: source {} resolve '{}' -> {}",
                 sid.raw(),
                 p.name,
@@ -1489,7 +1489,7 @@ fn apply_landing(state: &mut PersonState, i: usize, what: Landing) -> bool {
             ledger.patch(stamp, shelves.iter_mut().flat_map(|shelf| shelf.items.iter_mut()));
             {
                 let s = &mut p.srcs[si];
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "person: source {} '{}' movies={}/{} shows={}/{} joinable={}",
                     sid.raw(),
                     p.name,
@@ -1513,7 +1513,7 @@ fn apply_landing(state: &mut PersonState, i: usize, what: Landing) -> bool {
             true
         }
         Landing::Credits(Some(groups)) => {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "person: credits guid={} groups={} rows={}",
                 p.guid,
                 groups.len(),
@@ -1575,12 +1575,12 @@ fn apply_landing(state: &mut PersonState, i: usize, what: Landing) -> bool {
                 F_PROFILE if !(p.profiled && p.profile_tried) => {
                     p.profiled = true;
                     p.profile_tried = true;
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "person: profile guid={} not read (Discover access is refused for this profile)", p.guid));
                 }
                 F_CREDITS if !p.credited => {
                     p.credited = true;
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "person: credits guid={} not read (Discover access is refused for this profile)", p.guid));
                 }
                 _ => return false,
@@ -1598,7 +1598,7 @@ fn apply_landing(state: &mut PersonState, i: usize, what: Landing) -> bool {
 /// `CreditType.title` is the display name — **except** when the provider has none, where it repeats
 /// the raw slug (`"costume-makeup"`, live on Peter Sallis). A leading lower-case letter is what
 /// gives that away, so those are un-slugged and title-cased rather than printed as typed.
-pub fn roles_line(prof: &plx_plex::plex::discover::PersonProfile) -> Vec<String> {
+pub fn roles_line(prof: &ott_plex::plex::discover::PersonProfile) -> Vec<String> {
     prof.credit_types
         .iter()
         .filter_map(|c| {
@@ -1717,9 +1717,9 @@ fn maybe_spawn(state: &mut PersonState, adapter: &Arc<PersonAdapter>, i: usize,
         // used to be re-armed the backoff and spawned again every ~2 s for as long as the page was
         // open. It goes through the mailbox like any answer: the pump takes it on a later frame.
         if !controlled && (if profile {
-            plx_plex::plex::discover::person_profile_refused(&arg[0])
+            ott_plex::plex::discover::person_profile_refused(&arg[0])
         } else {
-            plx_plex::plex::discover::person_credits_refused(&arg[0])
+            ott_plex::plex::discover::person_credits_refused(&arg[0])
         }) {
             adapter.land(i, generation, Landing::Refused);
             return;
@@ -1794,11 +1794,11 @@ pub struct PersonInput {
 impl PersonInput {
     pub fn controlled() -> Self { Self { controlled: true, authority: None } }
 
-    pub fn live(profile: Arc<plx_plex::plex::session::CurrentProfile>,
+    pub fn live(profile: Arc<ott_plex::plex::session::CurrentProfile>,
         client_id: Option<&str>, credential: Option<String>) -> Self {
         let credential = credential.filter(|token| !token.trim().is_empty()
             && profile.user.as_ref().is_some_and(|user|
-                user.account_scope != plx_plex::plex::session::AccountScope::PmsOnly));
+                user.account_scope != ott_plex::plex::session::AccountScope::PmsOnly));
         Self { controlled: false, authority: Some(PersonAuthority {
             profile, client_id: client_id.unwrap_or_default().to_owned(), credential,
         }) }
@@ -1807,7 +1807,7 @@ impl PersonInput {
     fn refused(&self) -> bool {
         self.authority.as_ref().is_some_and(|authority|
             authority.profile.user.as_ref().is_some_and(|user|
-                user.account_scope == plx_plex::plex::session::AccountScope::PmsOnly))
+                user.account_scope == ott_plex::plex::session::AccountScope::PmsOnly))
     }
 
     fn identity(&self) -> Option<Identity> {
@@ -1827,7 +1827,7 @@ impl std::fmt::Debug for PersonInput {
 
 #[derive(Clone)]
 struct PersonAuthority {
-    profile: Arc<plx_plex::plex::session::CurrentProfile>,
+    profile: Arc<ott_plex::plex::session::CurrentProfile>,
     client_id: String,
     credential: Option<String>,
 }
@@ -1999,7 +1999,7 @@ fn person_addr(seq: u32) -> Addr {
 /// job (`None` for the two plex.tv reads). A read that unwinds still answers, as a FAILURE (`None`)
 /// and not as an empty biography / an empty filmography / a source silently written off / no
 /// captions, so the claim is always released by the take of its answer.
-pub fn finish_person_job(port: &PersonPort, addr: Addr, client: Option<&'static plx_plex::plex::Client>,
+pub fn finish_person_job(port: &PersonPort, addr: Addr, client: Option<&'static ott_plex::plex::Client>,
                          req: PersonReq, current: &PersonInput) {
     // The runner captures this immediately before entering the worker body.
     // A stale queued job releases only its own claim and sends no HTTP request.
@@ -2029,7 +2029,7 @@ pub fn finish_person_job(port: &PersonPort, addr: Addr, client: Option<&'static 
 }
 
 /// One per-server read, as its landing.
-fn local_landing(c: &plx_plex::plex::Client, sid: ServerId, kind: LocalKind, arg: Vec<String>, guid: &str,
+fn local_landing(c: &ott_plex::plex::Client, sid: ServerId, kind: LocalKind, arg: Vec<String>, guid: &str,
                  local: &str) -> Landing {
     match kind {
         LocalKind::Resolve => Landing::Resolve(
@@ -2080,26 +2080,26 @@ fn local_landing(c: &plx_plex::plex::Client, sid: ServerId, kind: LocalKind, arg
 /// WORKER THREAD: the blocking plex.tv biography request, using only the authorized credential
 /// captured in the job after the runner revalidated its publication. No persisted token fallback.
 #[cfg(not(any(test, feature = "test-support")))]
-fn fetch_profile(guid: &str, auth: &PersonAuthority) -> Option<plx_plex::plex::discover::PersonProfile> {
-    plx_plex::plex::account::AccountClient::new(&auth.client_id, auth.credential.as_deref()).person_profile(guid)
+fn fetch_profile(guid: &str, auth: &PersonAuthority) -> Option<ott_plex::plex::discover::PersonProfile> {
+    ott_plex::plex::account::AccountClient::new(&auth.client_id, auth.credential.as_deref()).person_profile(guid)
 }
 
 /// WORKER THREAD: the blocking plex.tv filmography request. [`fetch_profile`]'s twin in every
 /// respect — same captured authority, same host — so the two share a spawn arm.
 #[cfg(not(any(test, feature = "test-support")))]
-fn fetch_credits(guid: &str, auth: &PersonAuthority) -> Option<Vec<plx_plex::plex::discover::CreditGroup>> {
-    plx_plex::plex::account::AccountClient::new(&auth.client_id, auth.credential.as_deref()).person_credits(guid)
+fn fetch_credits(guid: &str, auth: &PersonAuthority) -> Option<Vec<ott_plex::plex::discover::CreditGroup>> {
+    ott_plex::plex::account::AccountClient::new(&auth.client_id, auth.credential.as_deref()).person_credits(guid)
 }
 
 /// HOST SUITE: [`fetch_profile`]'s cut, for its reason — this reaches libcurl.
 #[cfg(any(test, feature = "test-support"))]
-fn fetch_credits(_guid: &str, _auth: &PersonAuthority) -> Option<Vec<plx_plex::plex::discover::CreditGroup>> {
+fn fetch_credits(_guid: &str, _auth: &PersonAuthority) -> Option<Vec<ott_plex::plex::discover::CreditGroup>> {
     #[cfg(test)]
     transport_asks::CREDITS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     None
 }
 
-/// HOST SUITE: this is the crate's TLS seam. libcurl is bound at run time through `plx_base::dynlib!`
+/// HOST SUITE: this is the crate's TLS seam. libcurl is bound at run time through `ott_base::dynlib!`
 /// (nothing is linked, so a test that reaches this function still LINKS), which means a test that
 /// calls the real fetch would either take `dlopen`'s `None` branch where the host has no libcurl or,
 /// where it has one, put a real plex.tv request on the wire from a unit test. Neither is a test of
@@ -2110,7 +2110,7 @@ fn fetch_credits(_guid: &str, _auth: &PersonAuthority) -> Option<Vec<plx_plex::p
 /// [`PersonState::pump`] and [`roles_line`],
 /// which is where the logic worth testing actually lives.
 #[cfg(any(test, feature = "test-support"))]
-fn fetch_profile(_guid: &str, _auth: &PersonAuthority) -> Option<plx_plex::plex::discover::PersonProfile> {
+fn fetch_profile(_guid: &str, _auth: &PersonAuthority) -> Option<ott_plex::plex::discover::PersonProfile> {
     #[cfg(test)]
     transport_asks::PROFILE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     None
@@ -2118,7 +2118,7 @@ fn fetch_profile(_guid: &str, _auth: &PersonAuthority) -> Option<plx_plex::plex:
 
 /// HOST SUITE: how many times a job reached the plex.tv transport (the two cuts above). Atomics,
 /// because a runner's workers are real threads. A test that reads them holds
-/// `plx_base::testlock::serial()`.
+/// `ott_base::testlock::serial()`.
 #[cfg(test)]
 mod transport_asks {
     use std::sync::atomic::AtomicUsize;
@@ -2130,7 +2130,7 @@ mod transport_asks {
 /// only THIS person's credit in each — the full record's `Role[]` names every cast member, and the
 /// page wants one line, "what did *this* person play in it".
 ///
-/// Which tag IS this person is [`plx_plex::plex::Tag::is_person`]'s job — both id spaces, because the
+/// Which tag IS this person is [`ott_plex::plex::Tag::is_person`]'s job — both id spaces, because the
 /// local id is the `tagKey` guid whenever the credit row carried no number. `id` is the id local to
 /// **the server this response came from** ([`Src::local`]), never the origin's: they are different
 /// numbers for the same person, and filtering a share's response with ours matched nothing while
@@ -2139,7 +2139,7 @@ mod transport_asks {
 /// empty pairs, and `apply` reads a missing key as `""`. Naming their department instead would need
 /// the crew arrays this batch excludes, for a line the mockup does not ask for.
 pub fn roles_from(
-    mc: &plx_plex::plex::MediaContainer,
+    mc: &ott_plex::plex::MediaContainer,
     id: &str,
     guid: &str,
 ) -> Vec<(String, String)> {
@@ -2163,7 +2163,7 @@ pub fn roles_from(
 ///
 /// `sid` is the server the response came from, stamped onto every row — the fact that survives
 /// [`merge_shelves`] and lets a card three sources deep open on the right machine.
-pub fn split_by_type(mc: &plx_plex::plex::MediaContainer, sid: ServerId) -> [Shelf; NSHELF] {
+pub fn split_by_type(mc: &ott_plex::plex::MediaContainer, sid: ServerId) -> [Shelf; NSHELF] {
     let mut out: [Shelf; NSHELF] = Default::default();
     for it in &mc.metadata {
         let sh = match it.kind.as_str() {
@@ -2187,7 +2187,7 @@ pub fn split_by_type(mc: &plx_plex::plex::MediaContainer, sid: ServerId) -> [She
 /// A row with no `guid` contributes nothing: the join key is the metadata provider's global id, and
 /// a server old enough to send none simply cannot be joined. That is an ABSENCE of evidence — the
 /// route draws such a credit at full strength with no annotation — never a claim that nobody has it.
-pub fn guid_index(mc: &plx_plex::plex::MediaContainer) -> Vec<(String, String)> {
+pub fn guid_index(mc: &ott_plex::plex::MediaContainer) -> Vec<(String, String)> {
     mc.metadata
         .iter()
         .filter(|it| matches!(it.kind.as_str(), "movie" | "show"))
@@ -2212,13 +2212,13 @@ pub struct Credit {
     pub catalog_id: String,
     pub title: String,
     /// **The poster, as an ABSOLUTE URL on somebody else's host** — see
-    /// [`plx_plex::plex::discover::CreditItem::thumb`]. Carried through to the row rather than dropped
+    /// [`ott_plex::plex::discover::CreditItem::thumb`]. Carried through to the row rather than dropped
     /// because `posters` proxies exactly this through the current server's photo transcoder; the
     /// first version of the screen threw it away on an unverified claim that it could not.
     pub thumb: String,
     /// the character or job, `""` where the provider named none
     pub role: String,
-    /// `0` = the wire carried no year. See [`plx_plex::plex::discover::CreditItem::year`] for why that
+    /// `0` = the wire carried no year. See [`ott_plex::plex::discover::CreditItem::year`] for why that
     /// is not "upcoming".
     pub year: i32,
     /// **The library match**: which server holds this credit and under which `ratingKey`, or `None`
@@ -2233,7 +2233,7 @@ pub struct Department {
     /// the display name, un-slugged by [`pretty_department`]
     pub title: String,
     /// the department's OWN count — what the pill states. Not `rows.len()` where the provider gave
-    /// a size and sent fewer rows, and never [`plx_plex::plex::discover::CreditType`]'s number.
+    /// a size and sent fewer rows, and never [`ott_plex::plex::discover::CreditType`]'s number.
     pub total: usize,
     pub rows: Vec<Credit>,
 }
@@ -2252,7 +2252,7 @@ pub struct Department {
 /// missing claim to be unreleased, and the wire cannot tell the two apart until the model carries a
 /// release DATE beside the year.
 pub fn filmography(p: &Person) -> Vec<Department> {
-    let dept = |g: &plx_plex::plex::discover::CreditGroup| {
+    let dept = |g: &ott_plex::plex::discover::CreditGroup| {
         let raw = if g.title.is_empty() {
             &g.kind
         } else {
@@ -2281,12 +2281,12 @@ pub fn filmography(p: &Person) -> Vec<Department> {
     };
     // "Other" is the provider's own group name, so a group already called that folds with the thin
     // ones rather than sitting beside a second Other.
-    let is_thin = |g: &plx_plex::plex::discover::CreditGroup, d: &Department| {
+    let is_thin = |g: &ott_plex::plex::discover::CreditGroup, d: &Department| {
         d.total < FOLD || g.kind.eq_ignore_ascii_case("other")
     };
     let mut kept: Vec<Department> = Vec::new();
     let mut other = Department {
-        title: plx_platform::i18n::msg::browse_person_other().to_string(),
+        title: ott_platform::i18n::msg::browse_person_other().to_string(),
         total: 0,
         rows: Vec::new(),
     };
@@ -2323,7 +2323,7 @@ pub fn filmography(p: &Person) -> Vec<Department> {
 /// existing at all. Separate from [`filmography`] because the entry row is drawn every frame and
 /// that function folds, sorts and joins a few hundred rows; this walks a handful of group headers.
 ///
-/// It is the credits response's OWN count, never [`plx_plex::plex::discover::CreditType`]'s — see that
+/// It is the credits response's OWN count, never [`ott_plex::plex::discover::CreditType`]'s — see that
 /// type's doc for the two numbers and why spending the wrong one is a promise the list breaks.
 pub fn filmography_total(p: &Person) -> usize {
     p.credits
@@ -2384,7 +2384,7 @@ fn match_local(p: &Person, id: &str) -> Option<(ServerId, String)> {
 #[cfg(any(test, feature = "test-support"))]
 impl PersonState {
 pub fn install_credits_for_test(&mut self, groups: &[(&str, usize)]) {
-    use plx_plex::plex::discover::{Credit, CreditGroup, CreditItem};
+    use ott_plex::plex::discover::{Credit, CreditGroup, CreditItem};
     let Some(p) = self.current.as_mut() else {
         return;
     };
@@ -2541,7 +2541,7 @@ pub fn late_completion_for_test(
     let generation = self.generation;
     Box::new(move || {
         adapter.land(F_PROFILE, generation, Landing::Profile(Some(
-            plx_plex::plex::discover::PersonProfile {
+            ott_plex::plex::discover::PersonProfile {
                 summary: "late-old-worker".into(),
                 ..Default::default()
             },
@@ -2564,7 +2564,7 @@ pub struct OwnershipFixture {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_plex::plex::{Hub, MediaContainer, Metadata};
+    use ott_plex::plex::{Hub, MediaContainer, Metadata};
 
     include!("person_account_tests.rs");
 
@@ -2588,8 +2588,8 @@ mod tests {
     /// The registry's answer as of now, as the host fills it (`adapters::stores::refill_client_keys`).
     /// Test code only: the data layer's step reads no registry.
     fn registry_keys() -> ClientKeys {
-        ClientKeys::of(plx_plex::plex::server_ids()
-            .filter_map(|sid| plx_plex::plex::client_for(sid).map(|c| (sid, c))))
+        ClientKeys::of(ott_plex::plex::server_ids()
+            .filter_map(|sid| ott_plex::plex::client_for(sid).map(|c| (sid, c))))
     }
 
     /// A Roles landing recorded before chunking has no `incomplete` key. The tape check re-encodes
@@ -2657,7 +2657,7 @@ mod tests {
             let n = jobs.len();
             for (job, port) in jobs {
                 let client = job.req.server().map(|(sid, key)| {
-                    plx_plex::plex::client_for(sid).filter(|c| ClientKey::of(c) == key)
+                    ott_plex::plex::client_for(sid).filter(|c| ClientKey::of(c) == key)
                         .expect("the registry still holds the client the job names")
                 });
                 finish_person_job(&port, job.addr, client, job.req, &current_input());
@@ -2678,7 +2678,7 @@ mod tests {
             for i in 0..HIGH_BASE {
                 self.state.retry_cd[i] = RETRY_FRAMES;
             }
-            for sid in plx_plex::plex::server_ids() {
+            for sid in ott_plex::plex::server_ids() {
                 for k in 0..NKIND {
                     self.state.retry_cd[fx(sid, k).unwrap()] = RETRY_FRAMES;
                 }
@@ -2689,16 +2689,16 @@ mod tests {
 
     #[test]
     fn controlled_person_ignores_ambient_session_recovery() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         struct ResetTape;
         impl Drop for ResetTape {
             fn drop(&mut self) { crate::stores::tape::reset_for_test(); }
         }
         for replay in [false, true] {
-            let _session = plx_plex::plex::session::TempSession::new("controlled-person-recovery");
-            plx_plex::plex::reset_servers_for_test();
-            let saved = plx_plex::plex::session::peek();
-            plx_plex::plex::session::install_transient_for_test(true);
+            let _session = ott_plex::plex::session::TempSession::new("controlled-person-recovery");
+            ott_plex::plex::reset_servers_for_test();
+            let saved = ott_plex::plex::session::peek();
+            ott_plex::plex::session::install_transient_for_test(true);
             crate::stores::tape::init(None, replay);
             let _tape = ResetTape;
             let mut owner = Owner::default();
@@ -2709,12 +2709,12 @@ mod tests {
             let generation = owner.gen();
             // Minimized from ARM: the ambient cache recovered at frame 26 while
             // recording, but frame 20 on replay, retiring/reissuing Person work.
-            plx_plex::plex::session::save(&saved);
+            ott_plex::plex::session::save(&saved);
             // The step alone, with the outbox pinned empty: `run_jobs` hands a job to
             // `finish_person_job` and never to `tape::admit`, so the tape assertions below see
             // nothing a controlled step emitted. The outbox is where "no request" is observed.
             let changed = owner.step();
-            plx_machine::assert_fx!(owner.jobs(), []);
+            ott_machine::assert_fx!(owner.jobs(), []);
             assert_eq!(owner.gen(), generation,
                 "controlled Person must not retire recorded work on an ambient storage completion");
             assert!(!changed);
@@ -2728,12 +2728,12 @@ mod tests {
 
     #[test]
     fn session_refresh_retries_person_metadata_after_storage_recovers() {
-        let _g = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("person-session-refresh");
-        plx_plex::plex::reset_servers_for_test();
-        let saved = plx_plex::plex::session::peek();
-        plx_plex::plex::session::install_transient_for_test(true);
-        assert!(plx_plex::plex::session::peek_settled().is_none());
+        let _g = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("person-session-refresh");
+        ott_plex::plex::reset_servers_for_test();
+        let saved = ott_plex::plex::session::peek();
+        ott_plex::plex::session::install_transient_for_test(true);
+        assert!(ott_plex::plex::session::peek_settled().is_none());
         let mut owner = Owner::default();
         owner.open(S0, "1001", "", "Synthetic person", "");
         // Open no longer reads session authority: observe the unavailable input on a frame
@@ -2742,8 +2742,8 @@ mod tests {
         owner.state.current.as_mut().unwrap().profiled = true;
         owner.state.current.as_mut().unwrap().credited = true;
         let old_generation = owner.gen();
-        plx_plex::plex::session::save(&saved);
-        assert!(plx_plex::plex::session::peek_settled().is_some());
+        ott_plex::plex::session::save(&saved);
+        assert!(ott_plex::plex::session::peek_settled().is_some());
         assert!(owner.pump());
         assert!(owner.gen() > old_generation, "old credential-bound replies must be retired");
         assert!(!owner.current().unwrap().profiled);
@@ -2757,11 +2757,11 @@ mod tests {
     #[test]
     fn a_person_page_over_forty_servers_asks_them_four_at_a_time() {
         let mut owner = Owner::default();
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         owner.reset();
         let ids: Vec<ServerId> = (0..40)
-            .map(|n| plx_plex::plex::register_for_test(&format!("person-fan-{n}"), "127.0.0.1", 1, "t", "cid"))
+            .map(|n| ott_plex::plex::register_for_test(&format!("person-fan-{n}"), "127.0.0.1", 1, "t", "cid"))
             .collect();
         owner.open(ids[0], "7", "plex://person/7", "Actor", "");
         let mut asked = std::collections::BTreeSet::new();
@@ -2776,14 +2776,14 @@ mod tests {
         }
         assert_eq!(asked.len(), 40, "a wanted server was never asked");
         owner.reset();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn filmography_preserves_provider_identity_without_a_local_library_copy() {
         let mut owner = Owner::default();
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         owner.reset();
         owner.open(S0, "1001", "", "s00000001", "");
         owner.state.install_credits_for_test(&[("Actor", 4)]);
@@ -2794,17 +2794,17 @@ mod tests {
         assert!(rows.iter().all(|r| r.local.is_none()),
             "provider identity survives even when no PMS can supply a local ratingKey");
         owner.reset();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn an_open_person_rebuilds_exact_sources_when_the_profile_roster_changes() {
         let mut owner = Owner::default();
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         owner.reset();
-        let a = plx_plex::plex::register_for_test("person-a", "127.0.0.1", 1, "a", "cid");
-        let b = plx_plex::plex::register_for_test("person-b", "127.0.0.1", 2, "b", "cid");
+        let a = ott_plex::plex::register_for_test("person-a", "127.0.0.1", 1, "a", "cid");
+        let b = ott_plex::plex::register_for_test("person-b", "127.0.0.1", 2, "b", "cid");
         owner.open(a, "7", "plex://person/7", "Actor", "");
         assert_eq!(
             owner.current()
@@ -2822,8 +2822,8 @@ mod tests {
             old_gen,
             media(vec![movie_on(b, "4")], Vec::new()),
         );
-        plx_plex::plex::revoke_for_profile_switch();
-        let c = plx_plex::plex::register_for_test("person-c", "127.0.0.1", 3, "c", "cid");
+        ott_plex::plex::revoke_for_profile_switch();
+        let c = ott_plex::plex::register_for_test("person-c", "127.0.0.1", 3, "c", "cid");
         assert!(owner.sync_roster());
         assert_eq!(
             owner.current()
@@ -2845,7 +2845,7 @@ mod tests {
             .all(|s| s.items.is_empty()));
 
         owner.reset();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// A filmography read goes out, the user presses Mark Watched on one of its tiles, and the read
@@ -2856,10 +2856,10 @@ mod tests {
     fn a_filmography_read_in_flight_across_a_watched_edit_lands_watched() {
         use crate::viewstate::{ViewAt, ViewEdit};
         let mut owner = Owner::default();
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         owner.reset();
-        let a = plx_plex::plex::register_for_test("person-ledger", "127.0.0.1", 1, "a", "cid");
+        let a = ott_plex::plex::register_for_test("person-ledger", "127.0.0.1", 1, "a", "cid");
         let slot = fx(a, K_MEDIA).unwrap();
         let tile = |rk: &str| PmsMovie { unwatched: true, resume_ms: 9, ..movie_on(a, rk) };
         let landed = |owner: &Owner| {
@@ -2877,7 +2877,7 @@ mod tests {
         assert_eq!(landed(&owner), [("3".to_string(), false), ("4".to_string(), true)],
             "the pressed tile stays watched; the server's own earlier answer is not made again");
         owner.reset();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// The server's word (`Facts`, `Offset`) patches a filmography tile in place, only where it
@@ -2886,10 +2886,10 @@ mod tests {
     fn the_servers_facts_and_offset_patch_a_filmography_tile_only_where_they_differ() {
         use crate::viewstate::{ViewAt, ViewEdit};
         let mut owner = Owner::default();
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         owner.reset();
-        let a = plx_plex::plex::register_for_test("person-facts", "127.0.0.1", 1, "a", "cid");
+        let a = ott_plex::plex::register_for_test("person-facts", "127.0.0.1", 1, "a", "cid");
         owner.open(a, "7", "plex://person/7", "Actor", "");
         owner.state.install_for_test(
             vec![PmsMovie { unwatched: true, resume_ms: 9, ..movie_on(a, "3") }, PmsMovie { unwatched: true, ..movie_on(a, "4") }],
@@ -2910,7 +2910,7 @@ mod tests {
         assert!(!run(&mut owner, "4", ViewEdit::Offset { ms: 777 }));
         assert_eq!(marks(&owner)[1], ("4".into(), false, true, 777), "an offset leaves the watched state alone");
         owner.reset();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// A landing with no recorded request stamp (a slot nothing requested) is not made to replay the
@@ -2919,10 +2919,10 @@ mod tests {
     fn a_landing_without_a_request_stamp_replays_nothing() {
         use crate::viewstate::{ViewAt, ViewEdit};
         let mut owner = Owner::default();
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         owner.reset();
-        let a = plx_plex::plex::register_for_test("person-ledger-nostamp", "127.0.0.1", 1, "a", "cid");
+        let a = ott_plex::plex::register_for_test("person-ledger-nostamp", "127.0.0.1", 1, "a", "cid");
         owner.open(a, "7", "plex://person/7", "Actor", "");
         let slot = fx(a, K_MEDIA).unwrap();
         owner.state.stamps.remove(&slot);
@@ -2930,7 +2930,7 @@ mod tests {
         owner.apply(slot, media(vec![PmsMovie { unwatched: true, ..movie_on(a, "4") }], Vec::new()));
         assert!(!owner.current().unwrap().srcs[0].shelves[0].items[0].watched);
         owner.reset();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// A [`Landing::Media`] payload the way a worker builds one — totals = lens, i.e. an uncapped
@@ -3008,7 +3008,7 @@ mod tests {
     #[test]
     fn per_source_media_resolution_stays_pending_across_failure_until_an_answer() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.reset();
         owner.open(S0, "6059", "guid", "Somebody", "");
         assert!(media_resolving(owner.current().unwrap(), S0));
@@ -3370,8 +3370,8 @@ mod tests {
     /// spawns NO worker: one would reach for a PMS client that isn't installed and for a plex.tv
     /// these tests must never touch, and a stray background thread also perturbs the process-wide
     /// fd count `stream.rs`'s tests assert on. Call it before every `owner.pump()`.
-    fn profile(bio: &str, born: &str, died: &str) -> plx_plex::plex::discover::PersonProfile {
-        plx_plex::plex::discover::PersonProfile {
+    fn profile(bio: &str, born: &str, died: &str) -> ott_plex::plex::discover::PersonProfile {
+        ott_plex::plex::discover::PersonProfile {
             summary: bio.to_string(),
             born_at: born.to_string(),
             died_at: died.to_string(),
@@ -3419,7 +3419,7 @@ mod tests {
         let _g = fresh_registry();
         let ids: Vec<ServerId> = (0..41)
             .map(|i| {
-                plx_plex::plex::register_for_test(
+                ott_plex::plex::register_for_test(
                     &format!("mach-{i}"), "10.0.0.1", 32400, "tok", "cid-person-test")
             })
             .collect();
@@ -3448,7 +3448,7 @@ mod tests {
         let _g = fresh_registry();
         let ids: Vec<ServerId> = (0..2)
             .map(|i| {
-                plx_plex::plex::register_for_test(
+                ott_plex::plex::register_for_test(
                     &format!("mach-{i}"), "10.0.0.1", 32400, "tok", "cid-person-test")
             })
             .collect();
@@ -3470,7 +3470,7 @@ mod tests {
     #[test]
     fn a_take_releases_the_claim_and_an_empty_mailbox_leaves_it_alone() {
         let owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let f = &owner.adapter.mailbox(at(S0, K_ROLES));
         f.clear();
 
@@ -3503,7 +3503,7 @@ mod tests {
     #[test]
     fn a_landing_from_the_previous_person_is_discarded_and_leaves_the_new_claim_held() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "161", "5d776", "Idina Menzel", "");
         let stale = owner.gen();
         owner.open(S0, "465", "5d777", "Cynthia Erivo", ""); // supersedes: the fetch above is now obsolete
@@ -3545,12 +3545,12 @@ mod tests {
     #[test]
     fn dump_mode_a_request_out_lands_on_the_pump_that_runs_whatever_the_worker() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "161", "5d776", "Idina Menzel", "");
         let gen = owner.gen();
         owner.hold_off();
         owner.adapter.mailbox(at(S0, K_MEDIA)).claim(gen);
-        let gate = plx_machine::landgate::Gate::default();
+        let gate = ott_machine::landgate::Gate::default();
         gate.arm_dump(std::time::Duration::from_secs(20));
         let worker = Arc::clone(&owner.adapter);
         let join = std::thread::spawn(move || {
@@ -3570,7 +3570,7 @@ mod tests {
     #[test]
     fn dump_mode_a_superseded_requests_stale_answer_does_not_release_the_new_claim() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "161", "5d776", "Idina Menzel", "");
         let stale = owner.gen();
         owner.adapter.mailbox(at(S0, K_MEDIA)).claim(stale); // request A is out
@@ -3579,7 +3579,7 @@ mod tests {
         assert_ne!(stale, current);
         owner.hold_off();
         owner.adapter.mailbox(at(S0, K_MEDIA)).claim(current); // request B is out
-        let gate = plx_machine::landgate::Gate::default();
+        let gate = ott_machine::landgate::Gate::default();
         gate.arm_dump(std::time::Duration::from_secs(20));
         let worker = Arc::clone(&owner.adapter);
         let join = std::thread::spawn(move || {
@@ -3601,7 +3601,7 @@ mod tests {
     #[test]
     fn a_failed_fetch_keeps_the_shelves_and_backs_off_instead_of_publishing_empty() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "161", "5d776", "Idina Menzel", "");
         let gen = owner.gen();
         // seed a populated, landed page the honest way (through the pump)
@@ -3637,7 +3637,7 @@ mod tests {
     #[test]
     fn close_clears_every_single_flight_flag_and_retry_backoff() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "161", "5d776", "Idina Menzel", "");
         let all: Vec<usize> = (0..HIGH_BASE).chain([fx(ServerId::from_raw(40), K_ROLES).unwrap()]).collect();
         for &i in &all {
@@ -3663,7 +3663,7 @@ mod tests {
     #[test]
     fn a_profile_landing_fills_the_header_without_touching_the_shelves() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "6059", "5d7768268718ba001e311be6", "Peter Sallis", "");
         let gen = owner.gen();
         owner.land(
@@ -3711,7 +3711,7 @@ mod tests {
     #[test]
     fn an_unknown_person_settles_the_profile_while_a_failure_backs_off() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "6059", "0000000000000000000000ff", "Nobody", "");
         let gen = owner.gen();
         owner.hold_off();
@@ -3719,7 +3719,7 @@ mod tests {
         owner.land(
             F_PROFILE,
             gen,
-            Landing::Profile(Some(plx_plex::plex::discover::PersonProfile::default())),
+            Landing::Profile(Some(ott_plex::plex::discover::PersonProfile::default())),
         );
         assert!(owner.pump());
         let p = owner.current().unwrap();
@@ -3760,18 +3760,18 @@ mod tests {
     #[test]
     fn a_refused_discover_read_settles_the_page_and_is_never_asked_again() {
         use std::sync::atomic::Ordering::SeqCst;
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return;
         }
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("person-discover-refused");
-        plx_plex::plex::reset_servers_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("person-discover-refused");
+        ott_plex::plex::reset_servers_for_test();
         let asks = || (transport_asks::PROFILE.load(SeqCst), transport_asks::CREDITS.load(SeqCst));
         // One simulated frame: the pump, and every request it emitted run to its answer.
         let frame = |owner: &mut Owner| { owner.pump(); };
 
         // The instrument is live: with nothing refused, an open page does reach the transport.
-        plx_base::devtrig::with_private_triggers(|| {
+        ott_base::devtrig::with_private_triggers(|| {
             transport_asks::PROFILE.store(0, SeqCst);
             transport_asks::CREDITS.store(0, SeqCst);
             let mut owner = Owner::default();
@@ -3786,8 +3786,8 @@ mod tests {
 
         // The refusal: over ten simulated seconds the transport is reached at most once per read,
         // and both reads end settled.
-        plx_base::devtrig::with_private_triggers(|| {
-            std::fs::write(plx_base::devtrig::path("token"), "t").unwrap();
+        ott_base::devtrig::with_private_triggers(|| {
+            std::fs::write(ott_base::devtrig::path("token"), "t").unwrap();
             transport_asks::PROFILE.store(0, SeqCst);
             transport_asks::CREDITS.store(0, SeqCst);
             let mut owner = Owner::default();
@@ -3795,7 +3795,7 @@ mod tests {
             for _ in 0..(10 * 60) {
                 // the refusal is answered on the pump's thread: no job ever leaves for it
                 owner.step();
-                plx_machine::assert_fx!(owner.jobs(), []);
+                ott_machine::assert_fx!(owner.jobs(), []);
             }
             let (profile, credits) = asks();
             assert!(profile <= 1 && credits <= 1,
@@ -3809,7 +3809,7 @@ mod tests {
                 "and no worker is out");
             owner.close();
         });
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// A refusal is not an answer and not a failure: it settles the two plex.tv reads (so `address`
@@ -3819,8 +3819,8 @@ mod tests {
     #[test]
     fn a_refused_landing_settles_the_reads_and_touches_no_content() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _serial = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         owner.open(S0, "6059", "0000000000000000000000ff", "Nobody", "");
         owner.state.install_credits_for_test(&[("Actor", 4)]);
         owner.state.current.as_mut().unwrap().credited = false; // the seed ran before the read answered
@@ -3856,7 +3856,7 @@ mod tests {
     #[test]
     fn a_person_without_a_guid_is_not_waiting_on_facts() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "7", "", "Nobody", "");
         let p = owner.current().unwrap();
         assert!(address(F_PROFILE, p).is_none(), "nothing can be asked");
@@ -3873,7 +3873,7 @@ mod tests {
     #[test]
     fn the_revision_follows_content_and_not_requests() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "6059", "0000000000000000000000ff", "Nobody", "");
         let (rev, gen) = (owner.state.view().revision(), owner.gen());
         assert!(rev > 0, "opening a person is a content change");
@@ -3890,7 +3890,7 @@ mod tests {
         assert!(!owner.pump());
         assert_eq!(owner.state.view().revision(), rev, "a failed landing changes no content");
 
-        owner.land(F_PROFILE, gen, Landing::Profile(Some(plx_plex::plex::discover::PersonProfile::default())));
+        owner.land(F_PROFILE, gen, Landing::Profile(Some(ott_plex::plex::discover::PersonProfile::default())));
         assert!(owner.pump());
         let after_landing = owner.state.view().revision();
         assert!(after_landing > rev, "an applied landing is a content change");
@@ -3969,7 +3969,7 @@ mod tests {
     #[test]
     fn a_roles_landing_captions_by_key_and_a_media_landing_resets_it() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(S0, "6059", "5d7768268718ba001e311be6", "Peter Sallis", "");
         let gen = owner.gen();
         let (fm, fr) = (at(S0, K_MEDIA), at(S0, K_ROLES));
@@ -4083,7 +4083,7 @@ mod tests {
             let mut quiet_since: Option<std::time::Instant> = None;
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
             loop {
-                match plx_base::testnet::accept(&listener) {
+                match ott_base::testnet::accept(&listener) {
                     Ok((mut socket, _)) => {
                         quiet_since = None;
                         socket.set_read_timeout(Some(std::time::Duration::from_secs(3))).unwrap();
@@ -4134,8 +4134,8 @@ mod tests {
     /// yet, so the next [`PersonState::pump`] is the one that asks for roles. Returns the source's
     /// slot index for [`K_ROLES`].
     fn roles_fixture(owner: &mut Owner, port: u16, n: usize) -> (ServerId, usize) {
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("roles-http", "127.0.0.1", i32::from(port), "synthetic", "fixture");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("roles-http", "127.0.0.1", i32::from(port), "synthetic", "fixture");
         owner.reset();
         owner.open(sid, "7", "plex://person/7", "Actor", "");
         let movies: Vec<PmsMovie> = (0..n).map(|i| movie_on(sid, &i.to_string())).collect();
@@ -4166,7 +4166,7 @@ mod tests {
     /// every credit lands with its own character.
     #[test]
     fn roles_for_three_hundred_credits_come_in_bounded_batches() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut owner = Owner::default();
         let (port, server) = roles_server(300usize.div_ceil(ROLES_CHUNK), None);
         let (_, fr) = roles_fixture(&mut owner, port, 300);
@@ -4174,7 +4174,7 @@ mod tests {
             o.current().is_some_and(|p| p.srcs.iter().all(|s| s.roled))
         });
         let paths = server.join().unwrap();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
 
         assert_eq!(paths.len(), 300usize.div_ceil(ROLES_CHUNK), "one request per chunk");
         for path in &paths {
@@ -4194,7 +4194,7 @@ mod tests {
     /// the same single `/library/metadata/{csv}` URL, the same keys in the same order.
     #[test]
     fn ten_credits_make_exactly_one_request_as_before() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut owner = Owner::default();
         let (port, server) = roles_server(1, None);
         let _ = roles_fixture(&mut owner, port, 10);
@@ -4202,7 +4202,7 @@ mod tests {
             o.current().is_some_and(|p| p.srcs.iter().all(|s| s.roled))
         });
         let paths = server.join().unwrap();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
 
         assert_eq!(paths.len(), 1, "ten keys are one batch");
         let csv: Vec<String> = (0..10).map(|i| i.to_string()).collect();
@@ -4223,14 +4223,14 @@ mod tests {
     /// list is not marked captioned, and the retry backoff is armed so the whole batch is asked again.
     #[test]
     fn one_failing_chunk_leaves_the_others_applied_and_arms_the_retry() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut owner = Owner::default();
         // 120 credits: chunks of 48, 48 and 24. The middle one fails.
         let (port, server) = roles_server(3, Some(2));
         let (_, fr) = roles_fixture(&mut owner, port, 120);
         pump_until(&mut owner, "the failed batch to back off", |o| o.state.retry_cd[fr] > 0);
         let paths = server.join().unwrap();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
 
         assert_eq!(paths.len(), 3, "a failed chunk does not stop the chunks after it");
         let p = owner.current().unwrap();
@@ -4250,15 +4250,15 @@ mod tests {
     /// Empty the registry around a test that needs real slots in it, and hand it back empty — the
     /// discipline `plex::servers`' own tests document: a client left registered at a port that
     /// closed is one another module's pump will dial on a background thread.
-    struct FreshRegistry(#[allow(dead_code)] plx_base::testlock::Serial);
+    struct FreshRegistry(#[allow(dead_code)] ott_base::testlock::Serial);
     impl Drop for FreshRegistry {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     fn fresh_registry() -> FreshRegistry {
-        let g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         FreshRegistry(g)
     }
 
@@ -4271,8 +4271,8 @@ mod tests {
         // `register_for_test`, not the public `register`: the latter resolves the device id through
         // `session::load`, which mints and PERSISTS a uuid on a host that has no session file.
         let own =
-            plx_plex::plex::register_for_test("mach-own", "10.0.0.1", 32400, "tok", "cid-person-test");
-        let friend = plx_plex::plex::register_for_test(
+            ott_plex::plex::register_for_test("mach-own", "10.0.0.1", 32400, "tok", "cid-person-test");
+        let friend = ott_plex::plex::register_for_test(
             "mach-friend",
             "10.0.0.2",
             32400,
@@ -4333,8 +4333,8 @@ mod tests {
         let mut owner = Owner::default();
         let _g = fresh_registry();
         let own =
-            plx_plex::plex::register_for_test("mach-own", "10.0.0.1", 32400, "tok", "cid-person-test");
-        let friend = plx_plex::plex::register_for_test(
+            ott_plex::plex::register_for_test("mach-own", "10.0.0.1", 32400, "tok", "cid-person-test");
+        let friend = ott_plex::plex::register_for_test(
             "mach-friend",
             "10.0.0.2",
             32400,
@@ -4396,8 +4396,8 @@ mod tests {
         let mut owner = Owner::default();
         let _g = fresh_registry();
         let own =
-            plx_plex::plex::register_for_test("mach-own", "10.0.0.1", 32400, "tok", "cid-person-test");
-        let friend = plx_plex::plex::register_for_test(
+            ott_plex::plex::register_for_test("mach-own", "10.0.0.1", 32400, "tok", "cid-person-test");
+        let friend = ott_plex::plex::register_for_test(
             "mach-friend",
             "10.0.0.2",
             32400,
@@ -4441,8 +4441,8 @@ mod tests {
         let mut owner = Owner::default();
         let _g = fresh_registry();
         let own =
-            plx_plex::plex::register_for_test("mach-own", "10.0.0.1", 32400, "tok", "cid-person-test");
-        let friend = plx_plex::plex::register_for_test(
+            ott_plex::plex::register_for_test("mach-own", "10.0.0.1", 32400, "tok", "cid-person-test");
+        let friend = ott_plex::plex::register_for_test(
             "mach-friend",
             "10.0.0.2",
             32400,
@@ -4490,11 +4490,11 @@ mod tests {
     /// Sallis's `costume-makeup`) are un-slugged rather than printed as typed.
     #[test]
     fn the_roles_line_prettifies_slugs_and_caps_the_list() {
-        let ct = |kind: &str, title: &str| plx_plex::plex::discover::CreditType {
+        let ct = |kind: &str, title: &str| ott_plex::plex::discover::CreditType {
             kind: kind.to_string(),
             title: title.to_string(),
         };
-        let mut prof = plx_plex::plex::discover::PersonProfile::default();
+        let mut prof = ott_plex::plex::discover::PersonProfile::default();
         prof.credit_types = vec![
             ct("actor", "Actor"),
             ct("writer", "Writer"),
@@ -4514,7 +4514,7 @@ mod tests {
         );
 
         assert_eq!(
-            roles_line(&plx_plex::plex::discover::PersonProfile::default()),
+            roles_line(&ott_plex::plex::discover::PersonProfile::default()),
             Vec::<String>::new()
         );
     }
@@ -4527,7 +4527,7 @@ mod tests {
     #[test]
     fn the_header_stops_sweeping_once_the_profile_has_actually_been_asked() {
         let mut owner = Owner::default();
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         owner.open(ServerId::from_raw(0), "1", "guid", "Somebody", "");
         let p = owner.state.current.as_mut().expect("open mounts a person");
         assert!(facts_pending(p), "before any attempt, the band is genuinely waiting");
@@ -4593,19 +4593,19 @@ mod tests {
     /// and a slot with a request out is not asked again.
     #[test]
     fn a_pump_emits_one_job_per_wanted_slot_in_ascending_order_naming_the_client_it_decided_on() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _tape = TapeOff;
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         crate::stores::tape::init(None, false); // a controlled run: the plex.tv reads need no session
         let mut owner = Owner::default();
         owner.open(S0, "7", "plex://person/7", "Actor", "");
-        plx_machine::assert_fx!(owner.jobs(), []);
+        ott_machine::assert_fx!(owner.jobs(), []);
 
         owner.step_with(&holding());
         let (g, adapter) = (owner.gen(), Arc::clone(&owner.adapter));
         let port = |slot| PersonPort::to(&adapter, slot, g);
         let media = at(S0, K_MEDIA);
-        plx_machine::assert_fx!(owner.jobs(), [
+        ott_machine::assert_fx!(owner.jobs(), [
             job(0, port(media), req(media, g, &["7"], "plex://person/7", local(S0, LocalKind::Media, "7"))),
             job(1, port(F_PROFILE), req(F_PROFILE, g, &["plex://person/7"], "plex://person/7",
                 PersonWork::Profile(Identity::Controlled))),
@@ -4617,17 +4617,17 @@ mod tests {
         }
 
         owner.step_with(&holding());
-        plx_machine::assert_fx!(owner.jobs(), []);
+        ott_machine::assert_fx!(owner.jobs(), []);
     }
 
     /// The fan-out gate still caps the per-server reads of one pump, and the jobs it lets through
     /// leave in ascending slot order, each routed to the slot it names.
     #[test]
     fn at_most_the_fan_out_width_of_server_reads_leave_in_one_pump() {
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let ids: Vec<ServerId> = (0..6)
-            .map(|n| plx_plex::plex::register_for_test(&format!("person-width-{n}"), "127.0.0.1", 1, "t", "cid"))
+            .map(|n| ott_plex::plex::register_for_test(&format!("person-width-{n}"), "127.0.0.1", 1, "t", "cid"))
             .collect();
         let mut owner = Owner::default();
         owner.reset();
@@ -4643,15 +4643,15 @@ mod tests {
             assert_eq!(Some(key), registry_keys().key(sid), "the key is the registry's answer for that server");
         }
         owner.reset();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// A source whose server holds no client has nothing to ask: no job, no claim, and the slot
     /// backs off in the same pump.
     #[test]
     fn a_source_whose_server_holds_no_client_emits_no_job_and_backs_off() {
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let mut owner = Owner::default();
         owner.open(S0, "7", "plex://person/7", "Actor", "");
         owner.step_with(&ClientKeys::default());
@@ -4673,14 +4673,14 @@ mod tests {
     /// nothing (the worker lands the failure value), any other asks as the settled session.
     #[test]
     fn plex_tv_jobs_carry_the_identity_the_step_decided_on() {
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return;
         }
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _tape = TapeOff;
-        let _session = plx_plex::plex::session::TempSession::new("person-job-identity");
-        plx_plex::plex::reset_servers_for_test();
-        plx_base::devtrig::with_private_triggers(|| {
+        let _session = ott_plex::plex::session::TempSession::new("person-job-identity");
+        ott_plex::plex::reset_servers_for_test();
+        ott_base::devtrig::with_private_triggers(|| {
             let works = |tape: bool| {
                 if tape { crate::stores::tape::init(None, false); } else { crate::stores::tape::reset_for_test(); }
                 let mut owner = Owner::default();
@@ -4698,9 +4698,9 @@ mod tests {
     /// before the reset and one emitted after never share an address.
     #[test]
     fn job_addresses_are_unique_and_survive_a_reset() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _tape = TapeOff;
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         crate::stores::tape::init(None, false);
         let mut owner = Owner::default();
         let mut seen = Vec::new();
@@ -4718,8 +4718,8 @@ mod tests {
     /// retired adapter, which nobody pumps: the answer reaches no new page.
     #[test]
     fn a_port_captured_before_reset_lands_only_into_the_old_adapter() {
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let mut owner = Owner::default();
         let media = at(S0, K_MEDIA);
         let (job, port) = media_job(&mut owner);
@@ -4736,8 +4736,8 @@ mod tests {
     /// arrives after a newer request has claimed the slot must not free the newer claim.
     #[test]
     fn a_refusal_releases_only_its_own_generations_claim() {
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let mut owner = Owner::default();
         let media = at(S0, K_MEDIA);
         let (job, port) = media_job(&mut owner);
@@ -4783,9 +4783,9 @@ mod tests {
     /// the page treats it as any failed read.
     #[test]
     fn a_controlled_plex_tv_job_answers_the_failure_value_without_a_read() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _tape = TapeOff;
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         crate::stores::tape::init(None, false);
         let mut owner = Owner::default();
         owner.open(S0, "7", "plex://person/7", "Actor", "");
@@ -4806,8 +4806,8 @@ mod tests {
     /// rather than answered, and nothing lands.
     #[test]
     fn a_server_job_finished_without_a_client_is_refused_not_answered() {
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let mut owner = Owner::default();
         let media = at(S0, K_MEDIA);
         let (job, port) = media_job(&mut owner);

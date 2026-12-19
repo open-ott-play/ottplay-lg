@@ -1,7 +1,7 @@
 //! **I7, the menus M1-M4** (`docs/hud-plugins.md`, "Menus and other HUD popovers", "Invariants").
 //!
 //! Both player menus (the track menu, opened by `open_tracks`, and More, opened by `open_more`) are placed
-//! through ONE call of the shared placer, `plx_ui::popover::anchor_panel(.., Placement::PLAYER_MENU)` with
+//! through ONE call of the shared placer, `ott_ui::popover::anchor_panel(.., Placement::PLAYER_MENU)` with
 //! `theme::layout::PLAYER_MENU_GAP`, which each menu exposes as `place_panel` (the live panel, the overscan
 //! audit and this lint all call it, so none can drift from another). This module asks it, for every opener
 //! of every compiled state, where the menu would open, and holds the answer to four invariants.
@@ -45,11 +45,11 @@
 //!
 //! Pure: no IO, no global; the placer is the only thing asked.
 
-use plx_ui::consts::{EDGE_TOL, SAFE};
-use plx_ui::popover::{Anchored, Side};
-use plx_ui::table::MENU_MAX_W;
-use plx_ui::widgets::CTRL_FOCUS_SCALE;
-use plx_ui::Rect;
+use ott_ui::consts::{EDGE_TOL, SAFE};
+use ott_ui::popover::{Anchored, Side};
+use ott_ui::table::MENU_MAX_W;
+use ott_ui::widgets::CTRL_FOCUS_SCALE;
+use ott_ui::Rect;
 
 use super::compile::{CompiledState, ControlRect};
 use super::lint::{ctx_for, named, slot_name, state_name, LangCtx, StateCtx};
@@ -480,8 +480,8 @@ pub(super) const UNIT_ONLY: &[(&str, &str)] = &[];
 
 #[cfg(test)]
 mod tests {
-    use plx_base::fontcov::advances::ShippedMeasure;
-    use plx_ui::consts::SCR_H;
+    use ott_base::fontcov::advances::ShippedMeasure;
+    use ott_ui::consts::SCR_H;
 
     use super::super::compile::{compile, CompileCtx};
     use super::super::lint::testing::assert_case;

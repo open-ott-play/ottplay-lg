@@ -156,7 +156,7 @@ fn resume_grant_matches(runtime: &Runtime, request: &PlaybackRequest, read: &Loc
     {
         return false;
     }
-    let (Some(plx_media::ff::ExternalSource::HeldLocal(held)), MediaLocator::Local { relative_path }) =
+    let (Some(ott_media::ff::ExternalSource::HeldLocal(held)), MediaLocator::Local { relative_path }) =
         (playing.source.as_ref(), &playing.entry.media) else { return false; };
     // single_file accepts only this grant's exact basename. Equality compares
     // the opaque retained handle, never path spelling or filesystem identity.

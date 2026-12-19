@@ -114,7 +114,7 @@ fn already_exited_child_is_reaped_without_waiting_for_grace_period() {
 
 #[test]
 fn private_directory_preserves_existing_data_and_has_no_probe_residue() {
-    let base = plx_base::testscratch::process_dir("companion-private-preserve");
+    let base = ott_base::testscratch::process_dir("companion-private-preserve");
     let root = base.join("companion");
     fs::create_dir(&root).unwrap();
     fs::set_permissions(&root, fs::Permissions::from_mode(0o777)).unwrap();
@@ -138,7 +138,7 @@ fn private_directory_preserves_existing_data_and_has_no_probe_residue() {
 
 #[test]
 fn private_directory_rejects_root_and_parent_symlinks_without_touching_target() {
-    let base = plx_base::testscratch::process_dir("companion-private-symlink");
+    let base = ott_base::testscratch::process_dir("companion-private-symlink");
     let target = base.join("target");
     fs::create_dir(&target).unwrap();
     fs::set_permissions(&target, fs::Permissions::from_mode(0o755)).unwrap();
@@ -160,7 +160,7 @@ fn private_directory_rejects_root_and_parent_symlinks_without_touching_target() 
 
 #[test]
 fn binary_path_rejects_links_writable_executables_and_non_executables() {
-    let base = plx_base::testscratch::process_dir("companion-binary-permissions");
+    let base = ott_base::testscratch::process_dir("companion-binary-permissions");
     let binary = base.join("helper");
     fs::write(&binary, b"fixture, not an ELF acceptance test").unwrap();
     for mode in [0o644, 0o775, 0o757] {
@@ -212,7 +212,7 @@ fn handle() -> Supervisor {
 fn erasure_root(tag: &str) -> (PathBuf, PathBuf) {
     // /var is a symlink on macOS. The fixture deliberately passes the owned,
     // canonical directory, just as the no-follow eraser requires in production.
-    let base = plx_base::testscratch::process_dir(tag)
+    let base = ott_base::testscratch::process_dir(tag)
         .canonicalize()
         .unwrap();
     let root = base.join("ott-companion");
@@ -287,7 +287,7 @@ fn erasure_timeout_keeps_root_until_the_old_worker_finishes() {
     let late_root = root.clone();
     let mut owner = handle();
     owner.data_root = Some(root.clone());
-    owner.worker = plx_base::task::spawn_off_frame_keeping("erasure-held-fixture", move |_| {
+    owner.worker = ott_base::task::spawn_off_frame_keeping("erasure-held-fixture", move |_| {
         let _ = ready.send(());
         if held.recv_timeout(Duration::from_secs(5)).is_ok() {
             fs::write(late_root.join("last-worker-write"), b"last write").unwrap();
@@ -319,7 +319,7 @@ fn erasure_handles_no_worker_and_an_already_finished_worker() {
     let (_base, root) = erasure_root("companion-erasure-finished");
     let mut owner = handle();
     owner.data_root = Some(root.clone());
-    owner.worker = plx_base::task::spawn_off_frame_keeping("erasure-finished-fixture", |_| {});
+    owner.worker = ott_base::task::spawn_off_frame_keeping("erasure-finished-fixture", |_| {});
     assert!(owner.worker.is_some());
     let off = OffFrame::for_test();
     let budget = Budget::start(&off, Duration::from_secs(1));

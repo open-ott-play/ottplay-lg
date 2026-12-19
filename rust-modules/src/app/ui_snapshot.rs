@@ -5,7 +5,7 @@ use super::ui_snapshot_capture::{
     self as capture, Capture, Completion, Eligibility, Failure, Viewport,
 };
 use super::ui_snapshot_request::{self as request, Launch, Request, RequestId};
-use plx_platform::storage::diagnostics::ui_snapshot as export;
+use ott_platform::storage::diagnostics::ui_snapshot as export;
 use std::sync::{mpsc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 
@@ -24,7 +24,7 @@ struct Worker {
 impl Worker {
     fn start(clearing: bool, work: impl FnOnce() -> bool + Send + 'static) -> Option<Self> {
         let (sender, result) = mpsc::sync_channel(1);
-        let handle = plx_base::task::spawn("ui-snapshot", move || {
+        let handle = ott_base::task::spawn("ui-snapshot", move || {
             let _ = sender.send(work());
         })?;
         Some(Self {
@@ -46,7 +46,7 @@ fn owner() -> &'static Mutex<Owner> {
     OWNER.get_or_init(|| Mutex::new(Owner::default()))
 }
 fn note(message: &'static str) {
-    plx_base::eventlog::log(message);
+    ott_base::eventlog::log(message);
 }
 
 impl Owner {
@@ -164,7 +164,7 @@ fn route(payloads: Vec<String>, now: Option<u32>) -> (Vec<String>, bool) {
                 .admit(request, now)
             {
                 // Redraw current UI once; do not navigate, stop playback or change settings.
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             }
             (ordinary, false)
         }
@@ -180,9 +180,9 @@ fn route(payloads: Vec<String>, now: Option<u32>) -> (Vec<String>, bool) {
 /// diagnostic envelope can never execute the canary as a fallback. A rejection
 /// skips the canary selector but still starts the player with its ordinary inputs.
 pub(crate) fn cold_launch() -> bool {
-    let (ordinary, rejected) = route(plx_platform::tv::launch::take_all(), None);
+    let (ordinary, rejected) = route(ott_platform::tv::launch::take_all(), None);
     for raw in ordinary {
-        plx_platform::tv::launch::offer(&raw);
+        ott_platform::tv::launch::offer(&raw);
     }
     rejected
 }
@@ -203,7 +203,7 @@ fn eligibility(app: &super::App) -> Result<Option<Eligibility>, Failure> {
         return Ok(None); // Wait for the final UI, bounded by the request deadline.
     }
     if app.pages.surface_up()
-        || !super::bridge::top_settled_on(&app.pages, &plx_screens::registry::AppArg::Ott)
+        || !super::bridge::top_settled_on(&app.pages, &ott_screens::registry::AppArg::Ott)
     {
         return Err(Failure::UnsupportedUi);
     }
@@ -211,7 +211,7 @@ fn eligibility(app: &super::App) -> Result<Option<Eligibility>, Failure> {
         .pages
         .top_screen()
         .and_then(|s| s.as_any())
-        .and_then(|s| s.downcast_ref::<plx_screens::ott::OttScreen>())
+        .and_then(|s| s.downcast_ref::<ott_screens::ott::OttScreen>())
         .ok_or(Failure::UnsupportedUi)?;
     if screen.handles_private_text() {
         return Err(Failure::SensitiveUi);
@@ -367,7 +367,7 @@ mod tests {
             fn new() -> Self {
                 let previous = std::mem::take(&mut *owner().lock().unwrap());
                 assert!(previous.worker.is_none(), "another test left a live snapshot worker");
-                Self { previous: Some(previous), launches: plx_platform::tv::launch::take_all() }
+                Self { previous: Some(previous), launches: ott_platform::tv::launch::take_all() }
             }
         }
         fn finished(worker: &Worker) -> bool {
@@ -385,8 +385,8 @@ mod tests {
                     else { eprintln!("snapshot test worker did not finish within 5 seconds"); }
                 }
                 *owner().lock().unwrap_or_else(|e| e.into_inner()) = self.previous.take().unwrap();
-                let _ = plx_platform::tv::launch::take_all();
-                for raw in &self.launches { plx_platform::tv::launch::offer(raw); }
+                let _ = ott_platform::tv::launch::take_all();
+                for raw in &self.launches { ott_platform::tv::launch::offer(raw); }
             }
         }
         fn warm(index: u32, now: u32) {
@@ -405,17 +405,17 @@ mod tests {
 
         #[test]
         fn real_adapter_preserves_cold_inputs_and_idle_player_state() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _isolated = IsolatedOwner::new();
             let app = crate::app::run::lifecycle_regression_tests::app();
             let normal = r#"{"event":"launch","parameters":{"plex":{"ratingKey":"42"}}}"#;
-            plx_platform::tv::launch::offer(normal);
+            ott_platform::tv::launch::offer(normal);
             assert!(!cold_launch());
-            assert_eq!(plx_platform::tv::launch::take_all(), vec![normal.to_owned()]);
-            plx_platform::tv::launch::offer(normal);
-            plx_platform::tv::launch::offer(r#"{"event":"launch","parameters":{"ottUiSnapshot":{"version":1,"request_id":"invalid"}}}"#);
+            assert_eq!(ott_platform::tv::launch::take_all(), vec![normal.to_owned()]);
+            ott_platform::tv::launch::offer(normal);
+            ott_platform::tv::launch::offer(r#"{"event":"launch","parameters":{"ottUiSnapshot":{"version":1,"request_id":"invalid"}}}"#);
             assert!(cold_launch(), "rejected snapshot must suppress the canary selector");
-            assert_eq!(plx_platform::tv::launch::take_all(), vec![normal.to_owned()]);
+            assert_eq!(ott_platform::tv::launch::take_all(), vec![normal.to_owned()]);
             assert_eq!(filter_launches(vec![normal.to_owned()], 1), vec![normal.to_owned()]);
             tick(&app, 2);
             after_draw(&app, 3, VIEW);
@@ -427,7 +427,7 @@ mod tests {
 
         #[test]
         fn real_adapter_rejects_unaudited_ui_once_and_rearms_failed_host_cleanup() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _isolated = IsolatedOwner::new();
             let app = crate::app::run::lifecycle_regression_tests::app();
             assert!(matches!(eligibility(&app), Err(Failure::UnsupportedUi)));
@@ -451,7 +451,7 @@ mod tests {
 
         #[test]
         fn real_after_draw_refuses_background_and_bound_video_without_navigation() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _isolated = IsolatedOwner::new();
             let mut app = crate::app::run::lifecycle_regression_tests::app();
             app.ott_standby = true;

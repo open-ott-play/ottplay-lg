@@ -64,7 +64,7 @@ fn media() -> MediaInfo {
         video_codec: "h264".into(), audio_codec: String::new(),
         width: 1280, height: 720, fps: 24.0, duration_ns: 180_000_000_000,
         audio_channels: 0, audio_sample_rate: 0, audio_bit_depth: 0,
-        dovi: plx_data::metadata::Dovi::NONE,
+        dovi: ott_data::metadata::Dovi::NONE,
     }
 }
 fn admit(info: &MediaInfo) -> crate::route::PlaybackSession {
@@ -73,7 +73,7 @@ fn admit(info: &MediaInfo) -> crate::route::PlaybackSession {
     let source = crate::ff::ExternalSource::Local("/synthetic/video-only.mp4".into());
     assert_eq!(crate::route::request_external_source(
         &mut ps, info, source.clone(), "Synthetic", "Local",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     ), Ok(()), "the production external admission must accept these inspected facts");
     assert_eq!(crate::route::external_source(&ps), Some(source));
     ps
@@ -93,7 +93,7 @@ fn declared_audio(ps: &crate::route::PlaybackSession) -> Option<LoadAudio> {
 
 #[test]
 fn complete_video_only_local_keeps_dynamic_envelope_and_video_metadata() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     for (width, height, fps, expected) in [
         (1280, 720, 24.0, (1920, 1080, 24)),
@@ -103,7 +103,7 @@ fn complete_video_only_local_keeps_dynamic_envelope_and_video_metadata() {
         let ps = admit(&info);
         assert!(inspected_audio_absent(&ps), "complete Local inventory establishes absent audio");
         let env = sink_envelope(LoadVideo::H264, crate::route::sink_max_raster(&ps),
-            crate::route::stream_fps(&ps), &plx_platform::devcaps::Caps::assumed(), false);
+            crate::route::stream_fps(&ps), &ott_platform::devcaps::Caps::assumed(), false);
         assert_eq!((env.w, env.h, env.fps), expected);
         let actual: serde_json::Value = serde_json::from_str(&build_video_payload(&ps, "H264", env)).unwrap();
         let mut shared: serde_json::Value = serde_json::from_str(&build_av_payload(&ps, "H264", "AAC", env)).unwrap();
@@ -121,7 +121,7 @@ fn complete_video_only_local_keeps_dynamic_envelope_and_video_metadata() {
 
 #[test]
 fn incomplete_empty_inventory_and_uninspected_routes_do_not_authorize_video_only() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let info = MediaInfo { tracks: TrackInventory::default(), ..media() };
     let ps = admit(&info);
@@ -135,7 +135,7 @@ fn incomplete_empty_inventory_and_uninspected_routes_do_not_authorize_video_only
 
 #[test]
 fn present_audio_remains_required_even_when_its_codec_is_missing_or_unsupported() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let info = MediaInfo {
         tracks: TrackInventory::complete_for_test(vec![audio_row("aac")]).unwrap(),
@@ -162,7 +162,7 @@ fn present_audio_remains_required_even_when_its_codec_is_missing_or_unsupported(
 
 #[test]
 fn unsupported_audio_is_still_rejected_by_external_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut ps = crate::route::PlaybackSession::IDLE;
     crate::route::reset_player_control_for_test(&ps);
@@ -172,7 +172,7 @@ fn unsupported_audio_is_still_rejected_by_external_admission() {
     };
     assert_eq!(crate::route::request_external_source(
         &mut ps, &info, crate::ff::ExternalSource::Local("/synthetic/unsupported.mp4".into()),
-        "Unsupported", "Local", plx_platform::devcaps::assumed_shared(),
+        "Unsupported", "Local", ott_platform::devcaps::assumed_shared(),
     ), Err(crate::route::ExternalError::UnsupportedAudio));
     assert!(crate::route::external_source(&ps).is_none());
     assert!(!inspected_audio_absent(&ps));

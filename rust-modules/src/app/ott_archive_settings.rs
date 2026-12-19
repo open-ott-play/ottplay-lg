@@ -21,8 +21,8 @@ fn hours(saved: &Saved, profile: &ProviderProfile) -> u64 {
 impl Runtime {
     pub(super) fn archive_hours_profile(&self) -> Option<&ProviderProfile> {
         self.provider_profile().filter(|profile| profile.kind == ProviderKind::M3u
-            && plx_data::ott::m3u_source_kind(&profile.source)
-                == Ok(plx_data::ott::M3uSourceKind::Playlist))
+            && ott_data::ott::m3u_source_kind(&profile.source)
+                == Ok(ott_data::ott::M3uSourceKind::Playlist))
     }
 
     pub(super) fn archive_hours_label(&self) -> String {
@@ -80,7 +80,7 @@ impl Runtime {
     }
 
     pub(super) fn archive_intent(&self, profile: &ProviderProfile, entry: &CatalogEntry,
-        interval: plx_data::ott::archive::ArchiveInterval, now: i64)
+        interval: ott_data::ott::archive::ArchiveInterval, now: i64)
         -> Result<archive_play::Intent, &'static str>
     {
         let fallback = self.archive_fallback_hours(profile);

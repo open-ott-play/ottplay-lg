@@ -1,9 +1,9 @@
 use super::*;
-use plx_ui::dispatch::{CxParts, Dispatcher, NoTap, Rig, Split};
-use plx_ui::fixture::{tick, FixtureMeasure};
-use plx_machine::machine::{Chrome, Host, InputOwner, InstanceId, MachineId, NavOp, ScreenId, TimerId};
-use plx_machine::present::Present;
-use plx_ui::screen::{Mounter, ReturnState, ScreenArg};
+use ott_ui::dispatch::{CxParts, Dispatcher, NoTap, Rig, Split};
+use ott_ui::fixture::{tick, FixtureMeasure};
+use ott_machine::machine::{Chrome, Host, InputOwner, InstanceId, MachineId, NavOp, ScreenId, TimerId};
+use ott_machine::present::Present;
+use ott_ui::screen::{Mounter, ReturnState, ScreenArg};
 
 #[derive(Clone, PartialEq, Eq)]
 struct Arg(String);
@@ -36,16 +36,16 @@ impl Host for TestHost {
 // longer compiles, and every helper below needs a real, per-owner store rather than a second
 // mechanism.
 thread_local! {
-    static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-        std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+    static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+        std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
 }
 
-fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
     TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
 }
 
 impl crate::registry::MetadataLike for TestHost {
-    fn metadata<'a>(_cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+    fn metadata<'a>(_cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
         test_store().view()
     }
 }
@@ -78,19 +78,19 @@ fn body(entry: EntryId, rk: &str) -> DetailScreen {
         episode_cells: episodes::Cells::new(),
             ep_want: Default::default(),
             strip_seat: Default::default(),
-        about_card_lift: plx_ui::text_lift::TextLift::new(),
-        about_lang_lift: plx_ui::text_lift::TextLift::new(),
-        related: plx_ui::cards::Shelf::new(entry, &plx_ui::cards::RowStyle::HOME), collection: plx_ui::cards::Shelf::new(entry, &plx_ui::cards::RowStyle::HOME),
-        extras: plx_ui::cards::Shelf::new(entry, &plx_ui::cards::RowStyle::EPISODE),
-        cast: plx_ui::cards::Shelf::new(entry, &plx_ui::cards::RowStyle::CAST), tabs: TabStrip::new(), season_pop: CtlPop::new(),
-        ctl_pop: CtlPop::new(), disc_unfurl: [Spring::at(0.0); hero::DISCS], watchlist: plx_appkit::watchlist_disc::Disc::new(plx_data::catalog::Membership::Unknown), watchlist_hex: None,
+        about_card_lift: ott_ui::text_lift::TextLift::new(),
+        about_lang_lift: ott_ui::text_lift::TextLift::new(),
+        related: ott_ui::cards::Shelf::new(entry, &ott_ui::cards::RowStyle::HOME), collection: ott_ui::cards::Shelf::new(entry, &ott_ui::cards::RowStyle::HOME),
+        extras: ott_ui::cards::Shelf::new(entry, &ott_ui::cards::RowStyle::EPISODE),
+        cast: ott_ui::cards::Shelf::new(entry, &ott_ui::cards::RowStyle::CAST), tabs: TabStrip::new(), season_pop: CtlPop::new(),
+        ctl_pop: CtlPop::new(), disc_unfurl: [Spring::at(0.0); hero::DISCS], watchlist: ott_appkit::watchlist_disc::Disc::new(ott_data::catalog::Membership::Unknown), watchlist_hex: None,
         season_metrics: season::Metrics::new(), about_rows: about::Rows::new(),
         ground: AmbientWash::flat(theme::SURFACE_APP), selected: None, spin_ms: 0.0,
-        spin_phase: plx_machine::motion::Phase::default(),
+        spin_phase: ott_machine::motion::Phase::default(),
         layout: std::cell::Cell::new(None),
         layout_pinned: std::cell::Cell::new(false),
         spot_facts: SpotFacts::default(),
-        hold_hint: plx_ui::hold_hint::HoldHint::new(),
+        hold_hint: ott_ui::hold_hint::HoldHint::new(),
     }
 }
 struct Mount;
@@ -134,12 +134,12 @@ fn item(rk: &str, reverse: bool) -> Detail {
         kind: "show".into(), ..Default::default() };
     let mut episodes = Vec::new();
     for i in 1..=2 {
-        d.seasons.push(plx_data::metadata::Season { rk: format!("s{i}"), index: i,
+        d.seasons.push(ott_data::metadata::Season { rk: format!("s{i}"), index: i,
             title: format!("Season {i}"), leaf_count: 2, viewed_leaf_count: 0 });
-        episodes.push(plx_data::metadata::Episode { rk: format!("e{i}"), index: i,
+        episodes.push(ott_data::metadata::Episode { rk: format!("e{i}"), index: i,
             season: 1, title: format!("Episode {i}"), ..Default::default() });
-        d.related.push(plx_data::pms::PmsMovie { sid: ServerId::UNSET, rk: format!("r{i}"), ..Default::default() });
-        d.cast.push(plx_data::metadata::Cast { id: i, tag: format!("Person {i}"),
+        d.related.push(ott_data::pms::PmsMovie { sid: ServerId::UNSET, rk: format!("r{i}"), ..Default::default() });
+        d.cast.push(ott_data::metadata::Cast { id: i, tag: format!("Person {i}"),
             role: "Actor".into(), tag_key: format!("plex://person/{i}"), thumb: String::new() });
     }
     if reverse {
@@ -158,9 +158,9 @@ fn boot_with(detail: Detail) -> (Dispatcher<TestHost>, TestRig) {
 /// [`boot_with`], the page pushed over a root page `base` when `under` is set (so Back can pop it).
 fn boot_over(detail: Detail, under: bool) -> (Dispatcher<TestHost>, TestRig) {
     test_store().run(MetadataCmd::Clear);
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail));
     let mut d = Dispatcher::new();
-    d.nav.tabs.stack.transition = Box::new(plx_ui::containers::transition::Immediate);
+    d.nav.tabs.stack.transition = Box::new(ott_ui::containers::transition::Immediate);
     let mut rig = TestRig { mount: Mount, measure: FixtureMeasure, opened: Vec::new(), asked: Vec::new(), backs: 0 };
     if under {
         d.request(MachineId::Nav, NavOp::Root(Arg("base".into())));
@@ -187,14 +187,14 @@ fn first(d: &Dispatcher<TestHost>, group: GroupId) -> FocusKey<u32> {
     Focusable::<TestHost>::seat(s, group, Placed { rect: r, rest_rect: r, clip: Rect::FULL, index: Some(0) }, &cx)
 }
 fn land(d: &mut Dispatcher<TestHost>, rig: &mut TestRig, data: Detail, ms: u32) {
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(data));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(data));
     d.store_changed(StoreId::Metadata.ord(), ms);
     frame(d, rig, ms);
 }
 
 #[test]
 fn repeated_detail_keys_follow_items_through_all_four_group_reorders() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for group in [season::SEASON_GROUP, episodes::EPISODES_GROUP, related::RELATED_GROUP, cast::CAST_GROUP] {
         let (mut d, mut rig) = boot();
         let key = first(&d, group);
@@ -205,12 +205,12 @@ fn repeated_detail_keys_follow_items_through_all_four_group_reorders() {
         assert_eq!(screen(&d).locate(key.elem, test_store().view()).unwrap().index(), 1,
             "the same key must now project to the item's NEW slot in {group:?}");
     }
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 #[test]
 fn a_removed_detail_item_is_not_reinterpreted_as_its_slot_replacement() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot();
     let key = first(&d, related::RELATED_GROUP);
     d.set_focus_in(Some(key), Some(related::RELATED_GROUP));
@@ -218,85 +218,85 @@ fn a_removed_detail_item_is_not_reinterpreted_as_its_slot_replacement() {
     changed.related.remove(0);
     land(&mut d, &mut rig, changed, 32);
     assert_ne!(d.focus(), Some(key), "a removed item and its replacement cannot share a key");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 #[test]
 fn retained_detail_back_keeps_the_engine_key_until_its_own_landing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot();
     let key = first(&d, related::RELATED_GROUP);
     let instance = d.nav.top_page().unwrap().inst.as_ref().unwrap().id;
     d.set_focus_in(Some(key), Some(related::RELATED_GROUP));
     d.request(MachineId::Nav, NavOp::Push(Arg("b".into())));
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("b", false)));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("b", false)));
     frame(&mut d, &mut rig, 32);
     assert_eq!(d.nav.top_page().unwrap().arg.0, "b");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
-    let request = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    let request = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
     d.request(MachineId::Nav, NavOp::Pop);
     frame(&mut d, &mut rig, 48);
     assert_eq!(d.nav.top_page().unwrap().inst.as_ref().unwrap().id, instance);
     assert_eq!(d.focus(), Some(key), "unresolved return must not fall back to Hero");
-    assert!(!{ let (__s, __a) = test_store().split_for_test(); plx_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "wrong", request, Some(item("wrong", false))) });
+    assert!(!{ let (__s, __a) = test_store().split_for_test(); ott_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "wrong", request, Some(item("wrong", false))) });
     d.store_changed(StoreId::Metadata.ord(), 64);
     frame(&mut d, &mut rig, 64);
     assert_eq!(d.focus(), Some(key), "another item's notice cannot complete restoration");
     assert_eq!(test_store().view().detail_request_status(ServerId::UNSET, "a"), Some(true));
     // The wrong-key completion was discarded; retry under a fresh admitted address.
-    let request = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
-    assert!({ let (__s, __a) = test_store().split_for_test(); plx_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "a", request, Some(item("a", true))) });
+    let request = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
+    assert!({ let (__s, __a) = test_store().split_for_test(); ott_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "a", request, Some(item("a", true))) });
     d.store_changed(StoreId::Metadata.ord(), 80);
     frame(&mut d, &mut rig, 80);
     assert_eq!(d.focus(), Some(key));
     assert_eq!(screen(&d).locate(key.elem, test_store().view()).unwrap().index(), 1);
     assert!(screen(&d).scroll_target > 0.0, "matching landing must reveal the restored row even when its key never changed");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 #[test]
 fn an_evicted_detail_reuses_its_item_registry_after_a_reordered_landing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot();
     let key = first(&d, related::RELATED_GROUP);
     let old_instance = d.nav.top_page().unwrap().inst.as_ref().unwrap().id;
     d.set_focus_in(Some(key), Some(related::RELATED_GROUP));
-    for i in 0..=plx_ui::containers::stack::CAP {
+    for i in 0..=ott_ui::containers::stack::CAP {
         let rk = format!("covered-{i}");
         d.request(MachineId::Nav, NavOp::Push(Arg(rk.clone())));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(item(&rk, false)));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(item(&rk, false)));
         frame(&mut d, &mut rig, 32 + i as u32 * 16);
         assert_eq!(d.nav.tabs.stack.entries.len(), i + 2, "each push must actually commit");
     }
     assert!(d.nav.entry(key.entry).unwrap().inst.is_none());
     // Remount sees a reordered model before receiving Mount. Its old registry must be seeded
     // first, otherwise the same integer is minted for the replacement at slot zero.
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("a", true)));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("a", true)));
     d.request(MachineId::Nav, NavOp::PopTo(key.entry));
     frame(&mut d, &mut rig, 400);
     assert_ne!(d.nav.top_page().unwrap().inst.as_ref().unwrap().id, old_instance);
     assert_eq!(d.focus(), Some(key));
     assert_eq!(screen(&d).locate(key.elem, test_store().view()).unwrap().index(), 1);
     assert!(screen(&d).scroll_target > 0.0, "a cold body must reveal its restored row on Enter");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 #[test]
 fn retained_detail_back_hydrates_saved_season_before_episode_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot();
     let mut second = item("a", false);
     second.cur_season = 1;
-    second.episodes = second.episodes.iter_loaded().map(|(_, ep)| plx_data::metadata::Episode { season: 2, ..ep.clone() }).collect();
+    second.episodes = second.episodes.iter_loaded().map(|(_, ep)| ott_data::metadata::Episode { season: 2, ..ep.clone() }).collect();
     land(&mut d, &mut rig, second, 32);
     let key = first(&d, episodes::EPISODES_GROUP);
     d.set_focus_in(Some(key), Some(episodes::EPISODES_GROUP));
     d.request(MachineId::Nav, NavOp::Push(Arg("b".into())));
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("b", false)));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("b", false)));
     frame(&mut d, &mut rig, 48);
     assert_eq!(d.nav.top_page().unwrap().arg.0, "b");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
-    let request = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    let request = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
     d.request(MachineId::Nav, NavOp::Pop);
     frame(&mut d, &mut rig, 64);
     assert_eq!(screen(&d).restore_intent.as_ref().map(|intent| intent.spot.season),
@@ -304,18 +304,18 @@ fn retained_detail_back_hydrates_saved_season_before_episode_focus() {
     assert_eq!(d.focus(), Some(key));
     let mut landed = item("a", true);
     landed.cur_season = 0; // reversed seasons: season 2 is now at index zero
-    landed.episodes = landed.episodes.iter_loaded().map(|(_, ep)| plx_data::metadata::Episode { season: 2, ..ep.clone() }).collect();
-    assert!({ let (__s, __a) = test_store().split_for_test(); plx_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "a", request, Some(landed)) });
+    landed.episodes = landed.episodes.iter_loaded().map(|(_, ep)| ott_data::metadata::Episode { season: 2, ..ep.clone() }).collect();
+    assert!({ let (__s, __a) = test_store().split_for_test(); ott_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "a", request, Some(landed)) });
     d.store_changed(StoreId::Metadata.ord(), 80);
     frame(&mut d, &mut rig, 80);
     assert_eq!(d.focus(), Some(key));
     assert_eq!(screen(&d).locate(key.elem, test_store().view()).unwrap().index(), 1);
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 #[test]
 fn reordered_detail_keys_activate_the_same_related_cast_and_episode_text_targets() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (located, expected) in [
         (Located::Related(0), ContentArg::Detail { sid: ServerId::UNSET, rk: "r1".into() }),
         (Located::Cast(0), ContentArg::Person { sid: ServerId::UNSET, key: "1".into(),
@@ -327,7 +327,7 @@ fn reordered_detail_keys_activate_the_same_related_cast_and_episode_text_targets
         land(&mut d, &mut rig, item("a", true), 32);
         let id = d.nav.top_page().unwrap().inst.as_ref().unwrap().id;
         d.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(id),
-            plx_machine::machine::Delivery::Screen(ScreenEvent::Activate(key))));
+            ott_machine::machine::Delivery::Screen(ScreenEvent::Activate(key))));
         frame(&mut d, &mut rig, 48);
         assert_eq!(rig.opened.len(), 1);
         assert!(rig.opened[0] == expected, "activation follows identity, never the stale local slot");
@@ -337,21 +337,21 @@ fn reordered_detail_keys_activate_the_same_related_cast_and_episode_text_targets
 
 #[test]
 fn a_failed_addressed_return_retires_the_intent_and_falls_back() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot();
     let key = first(&d, related::RELATED_GROUP);
     d.set_focus_in(Some(key), Some(related::RELATED_GROUP));
     d.request(MachineId::Nav, NavOp::Push(Arg("b".into())));
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("b", false)));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("b", false)));
     frame(&mut d, &mut rig, 32);
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
-    let request = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    let request = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
     d.request(MachineId::Nav, NavOp::Pop);
     frame(&mut d, &mut rig, 48);
     assert_eq!(d.focus(), Some(key));
     assert_eq!(test_store().view().detail_request_status(ServerId::UNSET, "a"), Some(true));
     assert_eq!(test_store().view().detail_request_status(ServerId::UNSET, "b"), None);
-    assert!(!{ let (__s, __a) = test_store().split_for_test(); plx_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "a", request, None) });
+    assert!(!{ let (__s, __a) = test_store().split_for_test(); ott_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "a", request, None) });
     assert_eq!(test_store().view().detail_request_status(ServerId::UNSET, "a"), Some(false));
     d.store_changed(StoreId::Metadata.ord(), 64);
     frame(&mut d, &mut rig, 64);
@@ -362,17 +362,17 @@ fn a_failed_addressed_return_retires_the_intent_and_falls_back() {
 
 #[test]
 fn a_live_return_does_not_rewind_ids_minted_after_its_request_snapshot() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot();
     let saved = d.return_state().memory;
     let mut newer = item("a", false);
-    newer.related.push(plx_data::pms::PmsMovie { sid: ServerId::UNSET, rk: "r3".into(), ..Default::default() });
+    newer.related.push(ott_data::pms::PmsMovie { sid: ServerId::UNSET, rk: "r3".into(), ..Default::default() });
     land(&mut d, &mut rig, newer, 32);
     let third_key = screen(&d).key_of(Located::Related(2)).unwrap();
     let counter = screen(&d).next_elem;
     let id = d.nav.top_page().unwrap().inst.as_ref().unwrap().id;
     d.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(id),
-        plx_machine::machine::Delivery::Screen(ScreenEvent::RestoreMemory(saved))));
+        ott_machine::machine::Delivery::Screen(ScreenEvent::RestoreMemory(saved))));
     frame(&mut d, &mut rig, 48);
     assert_eq!(screen(&d).next_elem, counter);
     assert_eq!(screen(&d).key_of(Located::Related(2)), Some(third_key));
@@ -381,14 +381,14 @@ fn a_live_return_does_not_rewind_ids_minted_after_its_request_snapshot() {
 
 #[test]
 fn cold_entry_argument_and_return_memory_both_change_the_tree_hash() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot();
     let key = first(&d, related::RELATED_GROUP);
     d.set_focus_in(Some(key), Some(related::RELATED_GROUP));
-    for i in 0..=plx_ui::containers::stack::CAP {
+    for i in 0..=ott_ui::containers::stack::CAP {
         let rk = format!("covered-{i}");
         d.request(MachineId::Nav, NavOp::Push(Arg(rk.clone())));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(item(&rk, false)));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(item(&rk, false)));
         frame(&mut d, &mut rig, 32 + i as u32 * 16);
     }
     assert!(d.nav.entry(key.entry).unwrap().inst.is_none());
@@ -414,18 +414,18 @@ fn cold_entry_argument_and_return_memory_both_change_the_tree_hash() {
 /// without the catalog — what `ci/check-localization.py` hunts for in source, caught here on the
 /// drawn page itself.
 fn stray_runs(detail: Detail, server_values: &[&str]) -> Vec<String> {
-    use plx_ui::screen::DrawFrame;
-    let _pseudo = plx_platform::i18n::pseudo_on_this_thread_for_test();
+    use ott_ui::screen::DrawFrame;
+    let _pseudo = ott_platform::i18n::pseudo_on_this_thread_for_test();
     let (mut d, _rig) = boot_with(detail);
-    let runs = plx_gfx::text::capture_text_runs_for_test(|| {
+    let runs = ott_gfx::text::capture_text_runs_for_test(|| {
         let entry = d.nav.tabs.stack.top_mut().expect("detail page");
         let owner = InputOwner::Entry(entry.id);
         let inst = entry.inst.as_mut().expect("mounted detail");
         let measure = FixtureMeasure;
         let cx = Cx::<TestHost> { views: (), tick: tick(32), measure: &measure,
             press: Default::default(), focus: Default::default(), owner };
-        let mut f = DrawFrame::new(&cx, plx_ui::Painter::recording());
-        plx_gfx::gfx::without_frame_clear(|| inst.screen.draw(&mut f));
+        let mut f = DrawFrame::new(&cx, ott_ui::Painter::recording());
+        ott_gfx::gfx::without_frame_clear(|| inst.screen.draw(&mut f));
     });
     assert!(runs.iter().any(|run| run.contains("[!!")), "the page drew catalog text: {runs:?}");
     // A wrapped catalog paragraph draws its later lines without the brackets, but still in the
@@ -446,7 +446,7 @@ fn stray_runs(detail: Detail, server_values: &[&str]) -> Vec<String> {
 
 #[test]
 fn every_app_owned_run_on_a_show_page_comes_from_the_catalog() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let stray = stray_runs(item("a", false),
         &["Season", "Episode", "Person", "Actor"]);
     assert!(stray.is_empty(), "text drawn without the catalog: {stray:?}");
@@ -454,8 +454,8 @@ fn every_app_owned_run_on_a_show_page_comes_from_the_catalog() {
 
 #[test]
 fn every_app_owned_run_on_a_film_page_comes_from_the_catalog() {
-    let _guard = plx_base::testlock::serial();
-    let stream = |codec: &str| plx_data::metadata::Stream {
+    let _guard = ott_base::testlock::serial();
+    let stream = |codec: &str| ott_data::metadata::Stream {
         lang: "Deutsch".into(), lang_code: "deu".into(), codec: codec.into(), channels: 6,
         ..Default::default()
     };
@@ -463,8 +463,8 @@ fn every_app_owned_run_on_a_film_page_comes_from_the_catalog() {
         sid: ServerId::UNSET, rk: "a".into(), kind: "movie".into(), title: "Zzyzx".into(),
         year: 1999, summary: "Qwerty".into(), rating: "R".into(),
         genres: vec!["Drama".into()], directors: vec!["Person 9".into()],
-        audio: vec![plx_data::metadata::Stream { ad: true, ..stream("eac3") }],
-        subs: vec![plx_data::metadata::Stream { sdh: true, ..stream("srt") }],
+        audio: vec![ott_data::metadata::Stream { ad: true, ..stream("eac3") }],
+        subs: vec![ott_data::metadata::Stream { sdh: true, ..stream("srt") }],
         ..Default::default()
     };
     let stray = stray_runs(film, &["Zzyzx", "Qwerty", "Vlox", "Drama", "Person", "Deutsch",
@@ -475,7 +475,7 @@ fn every_app_owned_run_on_a_film_page_comes_from_the_catalog() {
 /// A show with `n` seasons and otherwise the fixture page.
 fn show(n: i64) -> Detail {
     let mut d = item("a", false);
-    d.seasons = (1..=n).map(|i| plx_data::metadata::Season { rk: format!("s{i}"), index: i,
+    d.seasons = (1..=n).map(|i| ott_data::metadata::Season { rk: format!("s{i}"), index: i,
         title: format!("Season {i}"), leaf_count: 2, viewed_leaf_count: 0 }).collect();
     d
 }
@@ -484,22 +484,22 @@ fn show(n: i64) -> Detail {
 /// frame, by `(command tag, whether it lands off-screen)` — through the recording painter, which
 /// walks exactly the tree a real frame walks with no GL behind it.
 fn census(detail: Detail) -> std::collections::BTreeMap<(u64, bool), usize> {
-    use plx_ui::screen::DrawFrame;
+    use ott_ui::screen::DrawFrame;
     let (mut d, _rig) = boot_with(detail);
-    let log = plx_ui::draw_census::capture(|| {
+    let log = ott_ui::draw_census::capture(|| {
         let entry = d.nav.tabs.stack.top_mut().expect("detail page");
         let owner = InputOwner::Entry(entry.id);
         let inst = entry.inst.as_mut().expect("mounted detail");
         let measure = FixtureMeasure;
         let cx = Cx::<TestHost> { views: (), tick: tick(32), measure: &measure,
             press: Default::default(), focus: Default::default(), owner };
-        let mut f = DrawFrame::new(&cx, plx_ui::Painter::recording());
-        plx_gfx::gfx::without_frame_clear(|| inst.screen.draw(&mut f));
+        let mut f = DrawFrame::new(&cx, ott_ui::Painter::recording());
+        ott_gfx::gfx::without_frame_clear(|| inst.screen.draw(&mut f));
     });
     let mut out = std::collections::BTreeMap::new();
     for (tag, r) in log {
-        let off = r.x >= plx_ui::consts::SCR_W || r.x + r.w.max(1.0) <= 0.0
-            || r.y >= plx_ui::consts::SCR_H || r.y + r.h.max(1.0) <= 0.0;
+        let off = r.x >= ott_ui::consts::SCR_W || r.x + r.w.max(1.0) <= 0.0
+            || r.y >= ott_ui::consts::SCR_H || r.y + r.h.max(1.0) <= 0.0;
         *out.entry((tag, off)).or_insert(0) += 1;
     }
     out
@@ -512,7 +512,7 @@ fn census(detail: Detail) -> std::collections::BTreeMap<(u64, bool), usize> {
 /// primitives per frame, 40 = 44 (the row filling up), the same page as a film = 16.
 #[test]
 fn a_show_pages_draw_does_not_grow_with_seasons_off_the_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let full = census(show(16));
     assert_eq!(census(show(64)), full, "draw census grew with off-screen seasons");
     assert!(full.get(&(100, false)).copied().unwrap_or(0) > 0, "the page drew text: {full:?}");
@@ -522,10 +522,10 @@ fn a_show_pages_draw_does_not_grow_with_seasons_off_the_row() {
 /// position `from`; card `t{n}` is tail position `n`.
 fn with_tail(from: usize) -> Detail {
     let mut d = item("a", false);
-    d.related = (0..3).map(|i| plx_data::pms::PmsMovie { sid: ServerId::UNSET, rk: format!("h{i}"), ..Default::default() }).collect();
-    d.related.extend((from..from + 24).map(|n| plx_data::pms::PmsMovie { sid: ServerId::UNSET, rk: format!("t{n}"), ..Default::default() }));
-    d.related_tail = plx_data::metadata::RelatedTail {
-        hubs: vec![plx_data::metadata::TailHub { key: "/library/metadata/1/similar".into(), preview: 3, len: Some(100) }],
+    d.related = (0..3).map(|i| ott_data::pms::PmsMovie { sid: ServerId::UNSET, rk: format!("h{i}"), ..Default::default() }).collect();
+    d.related.extend((from..from + 24).map(|n| ott_data::pms::PmsMovie { sid: ServerId::UNSET, rk: format!("t{n}"), ..Default::default() }));
+    d.related_tail = ott_data::metadata::RelatedTail {
+        hubs: vec![ott_data::metadata::TailHub { key: "/library/metadata/1/similar".into(), preview: 3, len: Some(100) }],
         head: 3,
         positions: (from..from + 24).collect(),
         offset: from,
@@ -539,7 +539,7 @@ fn with_tail(from: usize) -> Detail {
 
 #[test]
 fn focus_on_a_tail_card_survives_the_window_sliding() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot_with(with_tail(0));
     let at = |d: &Dispatcher<TestHost>, n: usize| screen(d).engine_key(related::elem(3 + n).unwrap()).unwrap();
     let key = FocusKey { entry: screen(&d).entry, elem: at(&d, 20) };
@@ -553,7 +553,7 @@ fn focus_on_a_tail_card_survives_the_window_sliding() {
     land(&mut d, &mut rig, with_tail(0), 48);
     assert_eq!(d.focus(), Some(key));
     assert_eq!(screen(&d).locate(key.elem, test_store().view()).unwrap().index(), 23);
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// The page is read again for the same item (a return from the player, a watched toggle) while
@@ -562,7 +562,7 @@ fn focus_on_a_tail_card_survives_the_window_sliding() {
 /// same card (by ratingKey) at the same place, not whatever the head's column index now names.
 #[test]
 fn a_reread_of_the_page_leaves_focus_on_the_same_related_card() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot_with(with_tail(72));
     let key = FocusKey { entry: screen(&d).entry, elem: screen(&d).engine_key(related::elem(3 + 8).unwrap()).unwrap() };
     d.set_focus_in(Some(key), Some(related::RELATED_GROUP));
@@ -576,14 +576,14 @@ fn a_reread_of_the_page_leaves_focus_on_the_same_related_card() {
     fresh.related.truncate(3);
     fresh.related_tail.positions.clear();
     fresh.related_tail.end = 24;
-    let generation = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
+    let generation = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
     let (state, adapter) = test_store().split_for_test();
-    assert!(plx_data::metadata::land_detail_for_test(state, adapter, ServerId::UNSET, "a", generation, Some(fresh)));
+    assert!(ott_data::metadata::land_detail_for_test(state, adapter, ServerId::UNSET, "a", generation, Some(fresh)));
     d.store_changed(StoreId::Metadata.ord(), 32);
     frame(&mut d, &mut rig, 32);
     assert_eq!(d.focus(), Some(key), "the focused card keeps its key through the re-read");
     assert_eq!(card(&d), Some((11, "t80".to_string())), "and it is still the same card, in the same place");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// The common path: the user walks the Related row well past the head, opens a card (item B's page
@@ -601,7 +601,7 @@ fn back_from_deep_in_the_related_row(answer: impl FnMut(usize) -> Option<Detail>
 /// once on the way.
 fn back_from_deep_pressing(
     frames: u32,
-    press: Option<(u32, plx_machine::machine::Key)>,
+    press: Option<(u32, ott_machine::machine::Key)>,
     answer: impl FnMut(usize) -> Option<Detail>,
 ) -> (Dispatcher<TestHost>, Vec<String>, usize) {
     let (d, _, seated, asks) = back_from_deep_over(false, frames, press, answer);
@@ -613,29 +613,29 @@ fn back_from_deep_pressing(
 fn back_from_deep_over(
     under: bool,
     frames: u32,
-    press: Option<(u32, plx_machine::machine::Key)>,
+    press: Option<(u32, ott_machine::machine::Key)>,
     mut answer: impl FnMut(usize) -> Option<Detail>,
 ) -> (Dispatcher<TestHost>, TestRig, Vec<String>, usize) {
-    use plx_machine::machine::{Edge, InputEvent, InputKind, Source};
+    use ott_machine::machine::{Edge, InputEvent, InputKind, Source};
     let (mut d, mut rig) = boot_over(with_tail(72), under);
     let key = FocusKey { entry: screen(&d).entry, elem: screen(&d).engine_key(related::elem(3 + 8).unwrap()).unwrap() };
     d.set_focus_in(Some(key), Some(related::RELATED_GROUP));
     assert_eq!(related_card(&d, 0).as_deref(), Some("t80"));
     // OK on it: B's page covers A, which the store now replaces with B.
     d.request(MachineId::Nav, NavOp::Push(Arg("b".into())));
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("b", false)));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(item("b", false)));
     frame(&mut d, &mut rig, 32);
     assert_eq!(d.nav.top_page().unwrap().arg.0, "b");
     // Back: A is requested afresh and lands as the server would send it, the head and no window.
     d.request(MachineId::Nav, NavOp::Pop);
-    let generation = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
+    let generation = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "a");
     frame(&mut d, &mut rig, 48);
     let mut fresh = with_tail(0);
     fresh.related.truncate(3);
     (fresh.related_tail.positions, fresh.related_tail.offset, fresh.related_tail.end) = (Vec::new(), 0, 0);
     {
         let (state, adapter) = test_store().split_for_test();
-        assert!(plx_data::metadata::land_detail_for_test(state, adapter, ServerId::UNSET, "a", generation, Some(fresh)));
+        assert!(ott_data::metadata::land_detail_for_test(state, adapter, ServerId::UNSET, "a", generation, Some(fresh)));
     }
     d.store_changed(StoreId::Metadata.ord(), 64);
     // Pump until settled. Focus is on a card the user left, or on no card, on every frame: it is
@@ -660,8 +660,8 @@ fn back_from_deep_over(
             if Some(seen) != now { continue }
             if let Some(window) = answer(at) {
                 let (state, adapter) = test_store().split_for_test();
-                plx_data::metadata::land_related_for_test(adapter, seen, &window);
-                plx_data::metadata::pump_related_pages(state, adapter);
+                ott_data::metadata::land_related_for_test(adapter, seen, &window);
+                ott_data::metadata::pump_related_pages(state, adapter);
                 d.store_changed(StoreId::Metadata.ord(), ms);
             }
         }
@@ -685,21 +685,21 @@ fn a_window_read_at(at: usize) -> Option<Detail> {
 
 #[test]
 fn back_from_a_card_opened_deep_in_the_related_row_returns_to_that_card() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (d, seated, asks) = back_from_deep_in_the_related_row(a_window_read_at);
     assert_eq!(related_card(&d, 0).as_deref(), Some("t80"), "the card left is the card returned to (seated on {seated:?})");
     assert_eq!((related_card(&d, -1).as_deref(), related_card(&d, 1).as_deref()), (Some("t79"), Some("t81")),
         "and its neighbours are its true neighbours");
     assert_eq!(seated, vec!["t80".to_string()], "no other card held focus on the way");
     assert_eq!(asks, 1, "one ask opens the window");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// The listing changed while the user was away and the card they left is not in the window that
 /// opens at its place: focus goes to the nearest surviving place, and to no other card before.
 #[test]
 fn back_to_a_row_whose_card_left_the_listing_seats_the_nearest_place() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (d, seated, _) = back_from_deep_in_the_related_row(|at| {
         let mut window = a_window_read_at(at)?;
         let t = &mut window.related_tail;
@@ -711,26 +711,26 @@ fn back_to_a_row_whose_card_left_the_listing_seats_the_nearest_place() {
     });
     assert_eq!(related_card(&d, 0).as_deref(), Some("t79"), "seated on {seated:?}");
     assert_eq!(seated, vec!["t79".to_string()]);
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// The read never answers: the ask is repeated on a capped ladder for as long as the page is on
 /// screen, and focus is never moved to a card the user did not leave (not the row's first).
 #[test]
 fn back_to_a_row_whose_window_cannot_be_read_keeps_asking_and_keeps_the_place() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (d, seated, asks) = back_from_deep_pressing(60 * 120, None, |_| None);
     assert!(seated.is_empty(), "no card took the focus: {seated:?}");
     assert!(related_card(&d, 0).is_none(), "focus is still held, not seated on the head");
     assert!(asks >= 10, "the ask keeps being repeated, {asks} asks in two minutes");
     assert!(asks <= 14, "on a ladder, not every frame: {asks}");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// The read fails for a while and then answers: the card the user left is seated, however late.
 #[test]
 fn back_to_a_row_whose_window_lands_after_many_failures_seats_the_card_left() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut failures = 0;
     let (d, seated, asks) = back_from_deep_pressing(60 * 60, None, |at| {
         failures += 1;
@@ -739,21 +739,21 @@ fn back_to_a_row_whose_window_lands_after_many_failures_seats_the_card_left() {
     assert_eq!(related_card(&d, 0).as_deref(), Some("t80"), "seated on {seated:?}");
     assert_eq!(seated, vec!["t80".to_string()], "no other card held focus on the way");
     assert_eq!(asks, 8);
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// During the hold the page is not stuck: a direction key leaves the held place for a card and ends
 /// the restore (no further asks).
 #[test]
 fn a_key_during_the_hold_for_an_unreadable_window_ends_the_restore() {
-    use plx_machine::machine::Key;
-    let _guard = plx_base::testlock::serial();
+    use ott_machine::machine::Key;
+    let _guard = ott_base::testlock::serial();
     for key in [Key::Up, Key::Down, Key::Left, Key::Right] {
         let (_, seated, asks) = back_from_deep_pressing(600, Some((100, key)), |_| None);
         let before_press = back_from_deep_pressing(100, None, |_| None).2;
         assert!(!seated.is_empty(), "{key:?}: the press seated focus somewhere: {seated:?}");
         assert!(asks <= before_press + 1, "{key:?}: the restore ended with the press, {asks} asks vs {before_press}");
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 }
 
@@ -762,8 +762,8 @@ fn a_key_during_the_hold_for_an_unreadable_window_ends_the_restore() {
 /// a seek for the place the abandoned page was holding.
 #[test]
 fn back_during_the_hold_for_an_unreadable_window_leaves_the_page_and_leaves_no_seek_behind() {
-    use plx_machine::machine::Key;
-    let _guard = plx_base::testlock::serial();
+    use ott_machine::machine::Key;
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig, _, asks) = back_from_deep_over(true, 300, Some((100, Key::Back)), |_| None);
     let before_press = back_from_deep_over(true, 100, None, |_| None).3;
     assert_eq!(d.nav.top_page().unwrap().arg.0, "base", "Back asked to leave and the page went");
@@ -773,7 +773,7 @@ fn back_during_the_hold_for_an_unreadable_window_leaves_the_page_and_leaves_no_s
     let mut fresh = with_tail(0);
     fresh.related.truncate(3);
     (fresh.related_tail.positions, fresh.related_tail.offset, fresh.related_tail.end) = (Vec::new(), 0, 0);
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(fresh));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(fresh));
     d.request(MachineId::Nav, NavOp::Push(Arg("a".into())));
     for i in 0..600 {
         d.store_changed(StoreId::Metadata.ord(), 5000 + i * 16);
@@ -783,7 +783,7 @@ fn back_during_the_hold_for_an_unreadable_window_leaves_the_page_and_leaves_no_s
     let seeks = rig.asked.iter().filter(|cmd| matches!(cmd, MetadataCmd::SeekRelated { .. })).count();
     assert_eq!(seeks, 0, "no seek for a place the page never held");
     assert!(related_card(&d, 0).is_none_or(|rk| rk.starts_with('h')), "focus is not held for a tail place");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// The invariant behind "focus never moves under the user" on the Related row, driven through the
@@ -800,8 +800,8 @@ fn back_during_the_hold_for_an_unreadable_window_leaves_the_page_and_leaves_no_s
 /// the window's first card before the window before it has landed.
 #[test]
 fn no_landing_on_the_related_row_ever_moves_the_card_under_the_focus() {
-    use plx_machine::machine::{Edge, InputEvent, InputKind, Key, Source};
-    let _guard = plx_base::testlock::serial();
+    use ott_machine::machine::{Edge, InputEvent, InputKind, Key, Source};
+    let _guard = ott_base::testlock::serial();
     const TAIL: usize = 100;
     let window = |from: usize| {
         let mut d = with_tail(from);
@@ -815,7 +815,7 @@ fn no_landing_on_the_related_row_ever_moves_the_card_under_the_focus() {
         if rk.starts_with('h') { n } else { 3 + n }
     };
     for seed in 1..=8u64 {
-        let mut rng = plx_ui::fixture::Walk(seed);
+        let mut rng = ott_ui::fixture::Walk(seed);
         let mut offset = 0usize;
         let (mut d, mut rig) = boot_with(window(offset));
         let key = FocusKey { entry: screen(&d).entry, elem: screen(&d).engine_key(related::elem(3).unwrap()).unwrap() };
@@ -849,7 +849,7 @@ fn no_landing_on_the_related_row_ever_moves_the_card_under_the_focus() {
                 if next != offset {
                     offset = next;
                     landings += 1;
-                    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(window(offset)));
+                    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(window(offset)));
                     d.store_changed(StoreId::Metadata.ord(), frame);
                 }
             }
@@ -892,7 +892,7 @@ fn no_landing_on_the_related_row_ever_moves_the_card_under_the_focus() {
         assert!(reached.1, "seed {seed}: and so is the first (stopped on {held})");
         assert!(landings >= 14, "seed {seed}: the window slid there and back under the walk: {landings}");
     }
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// The row is the head and a window of the tail, drawn side by side. While the window is away
@@ -902,7 +902,7 @@ fn no_landing_on_the_related_row_ever_moves_the_card_under_the_focus() {
 /// for the way back, so the seam closes instead of staying shut.
 #[test]
 fn a_press_never_crosses_the_cards_between_the_head_and_a_window_that_slid_away() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot_with(with_tail(12));
     let key_at = |d: &Dispatcher<TestHost>, index: usize| FocusKey { entry: screen(d).entry,
         elem: screen(d).engine_key(related::elem(index).unwrap()).unwrap() };
@@ -927,7 +927,7 @@ fn a_press_never_crosses_the_cards_between_the_head_and_a_window_that_slid_away(
     land(&mut d, &mut rig, with_tail(0), 400);
     assert!(matches!(step(&d, key_at(&d, 2), Dir::Right), Step::Move(to) if to == key_at(&d, 3)), "h2 is next to t0");
     assert!(matches!(step(&d, key_at(&d, 3), Dir::Left), Step::Move(to) if to == key_at(&d, 2)));
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// Walking back toward the head of a slid window after the way-back read failed or was refused is
@@ -935,7 +935,7 @@ fn a_press_never_crosses_the_cards_between_the_head_and_a_window_that_slid_away(
 /// at the leading edge, and stops once the window lands (or focus has left).
 #[test]
 fn a_refused_way_back_read_is_repeated_while_focus_stands_at_the_leading_edge() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot_with(with_tail(12));
     let key = FocusKey { entry: screen(&d).entry, elem: screen(&d).engine_key(related::elem(3 + 1).unwrap()).unwrap() };
     d.set_focus_in(Some(key), Some(related::RELATED_GROUP));
@@ -948,7 +948,7 @@ fn a_refused_way_back_read_is_repeated_while_focus_stands_at_the_leading_edge() 
     assert!(asks >= 8, "the unanswered way-back ask is repeated, {asks} asks in a minute");
     assert!(asks <= 12, "on a ladder, not every frame: {asks}");
     assert_eq!(d.focus(), Some(key), "and focus never moved");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 /// The focus read-out (`cdg`) names a Related card in head-then-listing order: the head keeps its
@@ -957,7 +957,7 @@ fn a_refused_way_back_read_is_repeated_while_focus_stands_at_the_leading_edge() 
 fn related_cards_are_named_in_head_then_listing_order() {
     let global = |d: &Detail, which, i| {
         let keys = std::collections::HashMap::new();
-        plx_ui::cards::CardSource::<TestHost>::global(&cards::Cards::new(which, d, &keys, &keys), i)
+        ott_ui::cards::CardSource::<TestHost>::global(&cards::Cards::new(which, d, &keys, &keys), i)
     };
     let (opening, slid) = (with_tail(0), with_tail(12));
     assert_eq!(global(&opening, cards::Which::Related, 2), 2, "the last head card");

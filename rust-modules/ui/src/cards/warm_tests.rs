@@ -14,10 +14,10 @@ use crate::fixture::{FixtureHost, FixtureMeasure, FixtureView, FixtureViews};
 use crate::screen::{By, ScreenEvent};
 use crate::tex::{self, Source, Warm};
 use crate::widgets::{self, Art};
-use plx_machine::machine::{
+use ott_machine::machine::{
     Cx, Effects, EntryId, FocusKey, FocusRead, InputOwner, InstanceId, MachineId, PosterKey, PressRead, Tick,
 };
-use plx_machine::present::Present;
+use ott_machine::present::Present;
 
 const ENTRY: EntryId = EntryId(9);
 const STYLE: RowStyle = RowStyle::HOME;

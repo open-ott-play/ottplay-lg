@@ -1,18 +1,18 @@
 use super::*;
 use super::tests::{store_with, store_with_audio, stream};
-use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
+use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
 
 // Isolate the existing container-name input and restore it even on an assertion failure.
-struct Names(plx_media::player::TrackNames);
+struct Names(ott_media::player::TrackNames);
 impl Names {
     fn empty() -> Self {
-        Self(std::mem::replace(&mut *plx_media::player::SHARED.track_names.lock().unwrap(),
-            plx_media::player::TrackNames::new()))
+        Self(std::mem::replace(&mut *ott_media::player::SHARED.track_names.lock().unwrap(),
+            ott_media::player::TrackNames::new()))
     }
 }
 impl Drop for Names {
     fn drop(&mut self) {
-        *plx_media::player::SHARED.track_names.lock().unwrap() = std::mem::take(&mut self.0);
+        *ott_media::player::SHARED.track_names.lock().unwrap() = std::mem::take(&mut self.0);
     }
 }
 
@@ -21,17 +21,17 @@ fn row(menu: &TrackMenuState, id: TrackRow) -> &Row {
     menu.form.table.sections.iter().flat_map(|s| &s.rows).nth(i).unwrap()
 }
 fn fingerprint(menu: &TrackMenuState) -> String {
-    let mut w = plx_machine::machine::Canon::new();
+    let mut w = ott_machine::machine::Canon::new();
     menu.canon(&mut w);
     format!("{:?}", w.finish())
 }
 
 #[test]
 fn locale_relabels_audio_from_retained_facts_without_changing_raw_names_or_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _names = Names::empty();
     let en = language_on_this_thread_for_test(Preference::En);
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let store = store_with_audio(vec![
         metadata::Stream { codec: "aac".into(), channels: 2, default: true, ..Default::default() },
         metadata::Stream { lang: "Unknown".into(), title: "My custom mix".into(), ..Default::default() },
@@ -47,30 +47,30 @@ fn locale_relabels_audio_from_retained_facts_without_changing_raw_names_or_selec
     };
     assert_eq!(raw_label, "Unknown");
     assert_eq!(old_detail,
-        plx_platform::i18n::msg::widgets_tracks_converted_by_server("My custom mix"));
+        ott_platform::i18n::msg::widgets_tracks_converted_by_server("My custom mix"));
     drop(store);
     drop(en);
     let _es = language_on_this_thread_for_test(Preference::Es);
     menu.relabel();
     assert_ne!(row(&menu, TrackRow::Audio(0)).label, old);
     assert_eq!(row(&menu, TrackRow::Audio(0)).label,
-        plx_platform::i18n::msg::widgets_tracks_original(plx_platform::i18n::msg::widgets_tracks_unknown()));
-    assert!(row(&menu, TrackRow::Audio(0)).detail.contains(plx_platform::i18n::msg::widgets_tracks_stereo()));
+        ott_platform::i18n::msg::widgets_tracks_original(ott_platform::i18n::msg::widgets_tracks_unknown()));
+    assert!(row(&menu, TrackRow::Audio(0)).detail.contains(ott_platform::i18n::msg::widgets_tracks_stereo()));
     assert_eq!(row(&menu, TrackRow::Audio(1)).label, raw_label);
     // The provider title stays exact; the surrounding conversion note is localized.
     assert_ne!(row(&menu, TrackRow::Audio(1)).detail, old_detail);
     assert_eq!(row(&menu, TrackRow::Audio(1)).detail,
-        plx_platform::i18n::msg::widgets_tracks_converted_by_server("My custom mix"));
+        ott_platform::i18n::msg::widgets_tracks_converted_by_server("My custom mix"));
     assert_eq!(menu.ids(), ids);
     assert_eq!(fingerprint(&menu), before);
 }
 
 #[test]
 fn locale_relabels_other_languages_without_resorting_or_reassigning_slot_keys() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _names = Names::empty();
     let en = language_on_this_thread_for_test(Preference::En);
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let store = store_with(vec![
         stream(11, 0, "", "", "First mix"),
         stream(12, 1, "", "", "Second mix"),
@@ -88,20 +88,20 @@ fn locale_relabels_other_languages_without_resorting_or_reassigning_slot_keys() 
     menu.relabel();
     assert_eq!(menu.ids().iter().map(|id| id.key().0).collect::<Vec<_>>(), keys);
     assert_eq!(fingerprint(&menu), before);
-    assert_eq!(row(&menu, TrackRow::OpenLang(unknown)).label, plx_platform::i18n::msg::widgets_tracks_unknown());
+    assert_eq!(row(&menu, TrackRow::OpenLang(unknown)).label, ott_platform::i18n::msg::widgets_tracks_unknown());
     assert_eq!(row(&menu, TrackRow::Sub(2)).label, "French");
     assert_eq!(menu.on_ok(store.view()), TrackOk::Navigated);
     assert_eq!(menu.page_path(), [TrackPage::OtherLanguages, TrackPage::Language(unknown.stream)]);
-    assert_eq!(menu.form.table.title(), Some(plx_platform::i18n::msg::widgets_tracks_unknown()));
+    assert_eq!(menu.form.table.title(), Some(ott_platform::i18n::msg::widgets_tracks_unknown()));
     assert_eq!(row(&menu, TrackRow::Sub(0)).label, "First mix");
 }
 
 #[test]
 fn locale_relabels_style_picker_without_committing_or_resetting_page_and_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _names = Names::empty();
     let en = language_on_this_thread_for_test(Preference::En);
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let store = store_with(Vec::new());
     let mut menu = TrackMenuState::new(&ps, store.view(), 1, Vec::new());
     menu.focus_row(menu.form.index_of(&TrackRow::Style).unwrap() as c_int);
@@ -124,10 +124,10 @@ fn locale_relabels_style_picker_without_committing_or_resetting_page_and_focus()
 
 #[test]
 fn locale_relabels_commit_failure_without_losing_the_exact_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _names = Names::empty();
     let en = language_on_this_thread_for_test(Preference::En);
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let store = store_with(Vec::new());
     let mut menu = TrackMenuState::new(&ps, store.view(), 1, Vec::new());
     let commit = TrackCommit::SubtitleTone(SubtitleTone::Silver);
@@ -144,12 +144,12 @@ fn locale_relabels_commit_failure_without_losing_the_exact_retry() {
 
 #[test]
 fn locale_relabels_external_catalog_without_rebinding_its_choice() {
-    use plx_media::ff::inspect::{InspectedTrack, TrackInventory, TrackKind};
-    use plx_media::route::{ExternalTracks, TrackAvailability};
-    let _serial = plx_base::testlock::serial();
+    use ott_media::ff::inspect::{InspectedTrack, TrackInventory, TrackKind};
+    use ott_media::route::{ExternalTracks, TrackAvailability};
+    let _serial = ott_base::testlock::serial();
     let _names = Names::empty();
     let en = language_on_this_thread_for_test(Preference::En);
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let store = store_with(Vec::new());
     let mut menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
     let track = InspectedTrack {
@@ -177,8 +177,8 @@ fn locale_relabels_external_catalog_without_rebinding_its_choice() {
 
 #[test]
 fn locale_relabels_hls_unavailable_note_without_changing_rendition_authority() {
-    use plx_media::{ff::hls_presentation::HlsPlayback, route};
-    let _serial = plx_base::testlock::serial();
+    use ott_media::{ff::hls_presentation::HlsPlayback, route};
+    let _serial = ott_base::testlock::serial();
     let _names = Names::empty();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let en = language_on_this_thread_for_test(Preference::En);
@@ -186,8 +186,8 @@ fn locale_relabels_hls_unavailable_note_without_changing_rendition_authority() {
     route::reset_player_control_for_test(&ps);
     let playback = HlsPlayback::fixture_for_test();
     route::request_external_source(&mut ps, &playback.media_info_for_test(),
-        plx_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
-        "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
+        "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&ps);
     let store = store_with(Vec::new());
     let mut menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
@@ -214,10 +214,10 @@ fn locale_relabels_hls_unavailable_note_without_changing_rendition_authority() {
 
 #[test]
 fn locale_refreshes_subtitle_root_but_does_not_translate_server_named_unknown() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _names = Names::empty();
     let en = language_on_this_thread_for_test(Preference::En);
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let store = store_with(vec![
         stream(11, 0, "", "eng", ""),
         stream(12, 1, "Unknown", "fra", "User subtitle"),
@@ -230,7 +230,7 @@ fn locale_refreshes_subtitle_root_but_does_not_translate_server_named_unknown() 
     let _es = language_on_this_thread_for_test(Preference::Es);
     menu.relabel();
     assert_ne!(menu.form.table.sections[0].header, old_header);
-    assert_eq!(row(&menu, TrackRow::Sub(0)).label, plx_platform::i18n::msg::widgets_tracks_unknown());
+    assert_eq!(row(&menu, TrackRow::Sub(0)).label, ott_platform::i18n::msg::widgets_tracks_unknown());
     assert_eq!(row(&menu, TrackRow::Sub(1)).label, "Unknown");
     assert_eq!(row(&menu, TrackRow::Sub(1)).detail, "User subtitle");
     assert_eq!(fingerprint(&menu), before);
@@ -238,10 +238,10 @@ fn locale_refreshes_subtitle_root_but_does_not_translate_server_named_unknown() 
 
 #[test]
 fn locale_relabels_only_region_fallback_and_preserves_same_spelling_provider_title() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _names = Names::empty();
     let en = language_on_this_thread_for_test(Preference::En);
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let mut inferred = stream(11, 0, "Spanish", "spa", "");
     inferred.language_tag = "es-419".into();
     let mut authored = stream(12, 1, "Spanish", "spa", "Latin America");

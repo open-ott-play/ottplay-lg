@@ -1,7 +1,7 @@
 //! Addressed editor completion at the real screen/runtime boundary.
 //! Persistence outcomes are injected; no protected state or network is opened.
 use super::*;
-use plx_machine::machine::Key;
+use ott_machine::machine::Key;
 
 fn mount_editor(app: &mut App) -> EditorSession {
     bridge::show_page(&mut app.pages, AppArg::Ott);
@@ -25,7 +25,7 @@ fn open_editor(app: &mut App) -> EditorSession {
 
 fn editor_visible(app: &App) -> bool {
     app.pages.nav.top_page().unwrap().inst.as_ref().unwrap().screen
-        .as_any().unwrap().downcast_ref::<plx_screens::ott::OttScreen>()
+        .as_any().unwrap().downcast_ref::<ott_screens::ott::OttScreen>()
         .unwrap().handles_private_text()
 }
 
@@ -76,7 +76,7 @@ fn pending_save(app: &mut App, session: &EditorSession) -> Saved {
 
 #[test]
 fn editor_invalid_and_unready_source_do_not_publish_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     let session = mount_editor(&mut app);
     // The editor was admitted while ready; loss of verified state must reject
@@ -96,7 +96,7 @@ fn editor_invalid_and_unready_source_do_not_publish_profile() {
 
 #[test]
 fn editor_submit_requires_current_positive_session_key_and_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     let first = mount_editor(&mut app);
     let current = open_editor(&mut app);
@@ -117,7 +117,7 @@ fn editor_submit_requires_current_positive_session_key_and_owner() {
 
 #[test]
 fn wrong_key_submission_cannot_acknowledge_an_inflight_editor_save() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     let session = mount_editor(&mut app);
     // Model an admitted writer, then use real screen input to enter its pending state.
@@ -152,7 +152,7 @@ fn wrong_key_submission_cannot_acknowledge_an_inflight_editor_save() {
 
 #[test]
 fn editor_cancel_and_provider_navigation_reject_a_queued_old_submit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for navigate in [false, true] {
         let mut app = ready_app_fixture();
         let session = mount_editor(&mut app);
@@ -174,7 +174,7 @@ fn editor_cancel_and_provider_navigation_reject_a_queued_old_submit() {
 
 #[test]
 fn stale_editor_cancel_cannot_invalidate_a_new_editor_session() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     let old = mount_editor(&mut app);
     let current = open_editor(&mut app);
@@ -187,7 +187,7 @@ fn stale_editor_cancel_cannot_invalidate_a_new_editor_session() {
 
 #[test]
 fn editor_closes_only_after_its_durable_saved_result() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     let session = mount_editor(&mut app);
     let saved = pending_save(&mut app, &session);
@@ -204,7 +204,7 @@ fn editor_closes_only_after_its_durable_saved_result() {
 
 #[test]
 fn editor_failed_and_uncertain_saved_results_keep_the_draft_open() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for uncertain in [false, true] {
         let mut app = ready_app_fixture();
         let session = mount_editor(&mut app);
@@ -229,7 +229,7 @@ fn editor_failed_and_uncertain_saved_results_keep_the_draft_open() {
 
 #[test]
 fn older_editor_save_cannot_close_a_reopened_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     let old = mount_editor(&mut app);
     let saved = pending_save(&mut app, &old);

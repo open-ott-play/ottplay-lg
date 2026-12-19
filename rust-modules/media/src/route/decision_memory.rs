@@ -17,19 +17,19 @@
 //! declared; this file sees them as a child module of it.
 
 use super::*;
-use plx_plex::plex::session::prefs::{AudioMemo, SubtitleMemo, TrackMemoryEntry};
-use plx_plex::plex::session::SubtitleOffsetEntry;
+use ott_plex::plex::session::prefs::{AudioMemo, SubtitleMemo, TrackMemoryEntry};
+use ott_plex::plex::session::SubtitleOffsetEntry;
 use super::super::track_memory::{forced_only_shown, memory_show, rematch_with_names, subtitle_pick_changed};
 
 /// **Whose memory this is**: the active profile's key and the machine id of `sid`'s server, the two
 /// halves of every key of the memory door. `None` until the server is registered and has said its
 /// machine id (a blank one names no server, so nothing could be found or kept under it).
 fn memory_scope(sid: ServerId) -> Option<(String, String)> {
-    let machine_id = plx_plex::plex::client_for(sid)?.machine_id().to_string();
+    let machine_id = ott_plex::plex::client_for(sid)?.machine_id().to_string();
     if machine_id.is_empty() {
         return None;
     }
-    Some((plx_plex::plex::session::current_profile_key(), machine_id))
+    Some((ott_plex::plex::session::current_profile_key(), machine_id))
 }
 
 /// **Everything the active profile remembered about its shows on `sid`'s server** (the track

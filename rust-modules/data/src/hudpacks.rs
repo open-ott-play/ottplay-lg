@@ -2,7 +2,7 @@
 //! that admit a new one (`docs/hud-plugins.md`, "Storage per install mode", "Trust and safety").
 //!
 //! `HudStore` is a tested `State + HudEvent -> Effects` machine in the shape of
-//! `plx_media::player::recovery::OpenRecovery` (not a `StoreJob` store: it has no outbox and no
+//! `ott_media::player::recovery::OpenRecovery` (not a `StoreJob` store: it has no outbox and no
 //! `Stores` wiring, so look for none). Its state is private and its one writer is
 //! [`step`](HudStore::step). It starts no worker, reads no global, reads no clock and performs no
 //! IO: every file it wants read, written, listed or deleted leaves as a [`HudEffect`] carrying its
@@ -60,8 +60,8 @@ use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use plx_base::sha256::sha256;
-use plx_machine::machine::Handled;
+use ott_base::sha256::sha256;
+use ott_machine::machine::Handled;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -96,7 +96,7 @@ pub struct Tag(u32);
 pub struct Sha([u8; 32]);
 
 impl Sha {
-    /// The hash of `bytes` (`plx_base::sha256`).
+    /// The hash of `bytes` (`ott_base::sha256`).
     pub fn of(bytes: &[u8]) -> Self {
         Sha(sha256(bytes))
     }

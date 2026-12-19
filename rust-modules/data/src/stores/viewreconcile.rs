@@ -84,9 +84,9 @@
 use super::StoreJob;
 use crate::viewledger::{Stamp, ViewLedger};
 use crate::viewstate::{Scope, ViewChange, ViewEdit, ViewFact};
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::{Client, ClientKey, ClientKeys, ServerId};
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::{Client, ClientKey, ClientKeys, ServerId};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -306,15 +306,15 @@ impl ViewReconcileStore {
     /// Is a read of `key` in flight?
     fn is_out(&self, key: &Key) -> bool {
         self.flights.iter()
-            .any(|f| f.sid == key.0 && f.keys.iter().any(|k| plx_plex::plex::same_item((f.sid, k), (key.0, &key.1))))
+            .any(|f| f.sid == key.0 && f.keys.iter().any(|k| ott_plex::plex::same_item((f.sid, k), (key.0, &key.1))))
     }
 
     /// Owe a read of each `(server, ratingKey)`. An item whose read is out is marked dirty instead.
     pub fn enqueue(&mut self, keys: impl IntoIterator<Item = Key>) {
         for key in keys {
-            self.quiet.retain(|k| !plx_plex::plex::same_item((k.0, &k.1), (key.0, &key.1)));
+            self.quiet.retain(|k| !ott_plex::plex::same_item((k.0, &k.1), (key.0, &key.1)));
             let list = if self.is_out(&key) { &mut self.dirty } else { &mut self.pending };
-            if !list.iter().any(|k| plx_plex::plex::same_item((k.0, &k.1), (key.0, &key.1))) {
+            if !list.iter().any(|k| ott_plex::plex::same_item((k.0, &k.1), (key.0, &key.1))) {
                 list.push(key);
             }
         }
@@ -327,7 +327,7 @@ impl ViewReconcileStore {
     pub fn enqueue_reread(&mut self, keys: impl IntoIterator<Item = Key>) {
         for key in keys {
             let fresh = !(self.pending.iter().chain(&self.pending_parents).chain(&self.dirty)
-                .any(|k| plx_plex::plex::same_item((k.0, &k.1), (key.0, &key.1)))
+                .any(|k| ott_plex::plex::same_item((k.0, &k.1), (key.0, &key.1)))
                 || self.is_out(&key));
             self.enqueue([key.clone()]);
             if fresh {
@@ -342,7 +342,7 @@ impl ViewReconcileStore {
         if !was_watched {
             // Re-stamped when the item stops again: the newest stop is the one a read must follow.
             let born = self.next_id;
-            match self.candidates.iter_mut().find(|(k, _)| plx_plex::plex::same_item((k.0, &k.1), (key.0, &key.1))) {
+            match self.candidates.iter_mut().find(|(k, _)| ott_plex::plex::same_item((k.0, &k.1), (key.0, &key.1))) {
                 Some((_, at)) => *at = born,
                 None => self.candidates.push((key.clone(), born)),
             }
@@ -360,7 +360,7 @@ impl ViewReconcileStore {
     /// the position the viewer reached, no read-back is asked (it would answer with the old resume
     /// point and undo the tile patches), and the page's re-read is what puts the server's word back.
     pub fn owe_page(&mut self, key: Key) {
-        if !self.landed.iter().any(|k| plx_plex::plex::same_item((k.0, &k.1), (key.0, &key.1))) {
+        if !self.landed.iter().any(|k| ott_plex::plex::same_item((k.0, &k.1), (key.0, &key.1))) {
             self.landed.push(key);
         }
     }
@@ -419,7 +419,7 @@ impl ViewReconcileStore {
                 if *s != sid || keys.len() >= BATCH_KEYS {
                     return true;
                 }
-                if !keys.iter().any(|k| plx_plex::plex::same_item((sid, k), (sid, rk))) {
+                if !keys.iter().any(|k| ott_plex::plex::same_item((sid, k), (sid, rk))) {
                     keys.push(rk.clone());
                     parents.push(rk.clone());
                 }
@@ -429,14 +429,14 @@ impl ViewReconcileStore {
             // runner starts the read only through that client. A slot that left the registry
             // while queued has nowhere to read from.
             let Some(key) = clients.key(sid) else {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "viewreconcile: {} item(s) DROPPED — server {} is not registered", keys.len(), sid.raw()));
                 continue;
             };
             let id = self.next_id;
             self.next_id += 1;
             let stamp = self.ledger.stamp();
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "viewreconcile: {} item(s) → server {} (sent to the runner)", keys.len(), sid.raw()));
             self.jobs.push(StoreJob::ViewReconcile(
                 Job { addr: reconcile_addr(id), req: ReconcileReq { sid, key, keys: keys.clone() } },
@@ -461,7 +461,7 @@ impl ViewReconcileStore {
     /// Take out of `dirty` every item asked for again while a read of `keys` on `sid` was out.
     fn take_asked_again(&mut self, sid: ServerId, keys: &[String]) -> Vec<Key> {
         let (again, rest) = std::mem::take(&mut self.dirty).into_iter().partition(|(s, rk)| {
-            *s == sid && keys.iter().any(|k| plx_plex::plex::same_item((sid, k), (*s, rk)))
+            *s == sid && keys.iter().any(|k| ott_plex::plex::same_item((sid, k), (*s, rk)))
         });
         self.dirty = rest;
         again
@@ -478,7 +478,7 @@ impl ViewReconcileStore {
     fn requeue_unstarted(&mut self, flight: Flight) {
         let Flight { sid, keys, parents, .. } = flight;
         let asked_again = self.take_asked_again(sid, &keys);
-        let queued = |list: &[Key], rk: &str| list.iter().any(|k| plx_plex::plex::same_item((k.0, &k.1), (sid, rk)));
+        let queued = |list: &[Key], rk: &str| list.iter().any(|k| ott_plex::plex::same_item((k.0, &k.1), (sid, rk)));
         let leaves = keys.len() - parents.len();
         let mut keys = keys.into_iter();
         for rk in keys.by_ref().take(leaves) {
@@ -497,7 +497,7 @@ impl ViewReconcileStore {
             }
         }
         self.retry_cd = RETRY_FRAMES;
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "viewreconcile: server {} read NOT STARTED; its item(s) wait {RETRY_FRAMES} frames", sid.raw()));
     }
 
@@ -512,7 +512,7 @@ impl ViewReconcileStore {
     /// reads this pump sends are on the outbox ([`Self::take_jobs`]) when it returns.
     pub fn pump_with_gate(
         &mut self,
-        gate: &plx_machine::landgate::Gate,
+        gate: &ott_machine::landgate::Gate,
         may_send: bool,
         clients: &ClientKeys,
         publish: &mut dyn FnMut(ViewChange),
@@ -525,7 +525,7 @@ impl ViewReconcileStore {
         let mut changed = false;
         for landing in landings {
             let Some(at) = self.flights.iter().position(|f| f.id == landing.id) else {
-                plx_base::eventlog::log(&format!("viewreconcile: landing {} ignored — no such flight", landing.id));
+                ott_base::eventlog::log(&format!("viewreconcile: landing {} ignored — no such flight", landing.id));
                 continue;
             };
             let flight = self.flights.remove(at);
@@ -538,7 +538,7 @@ impl ViewReconcileStore {
             };
             // Quiet only for this flight: a later ask for the same key is its own.
             let quiet: Vec<Key> = flight.keys.iter().map(|k| (flight.sid, k.clone()))
-                .filter(|key| self.quiet.iter().any(|q| plx_plex::plex::same_item((q.0, &q.1), (key.0, &key.1))))
+                .filter(|key| self.quiet.iter().any(|q| ott_plex::plex::same_item((q.0, &q.1), (key.0, &key.1))))
                 .collect();
             self.quiet.retain(|q| !quiet.contains(q));
             // Everything the user pressed after this read was requested: it describes the server
@@ -548,28 +548,28 @@ impl ViewReconcileStore {
                 .map(|(at, _)| at)
                 .collect();
             match rows {
-                None => plx_base::eventlog::log(&format!(
+                None => ott_base::eventlog::log(&format!(
                     "viewreconcile: server {} did not answer; the patch stands", flight.sid.raw())),
                 Some(rows) => {
                     let mut applied = 0;
                     for ReadRow { movie: m, parent, grandparent } in rows {
-                        if !flight.keys.iter().any(|k| plx_plex::plex::same_item((flight.sid, k), (m.sid, &m.rk))) {
+                        if !flight.keys.iter().any(|k| ott_plex::plex::same_item((flight.sid, k), (m.sid, &m.rk))) {
                             continue;
                         }
                         if overtaking.iter().any(|at| at.covers(&m)) {
                             continue;
                         }
-                        let is_quiet = quiet.iter().any(|k| plx_plex::plex::same_item((k.0, &k.1), (m.sid, &m.rk)));
-                        let is_parent = flight.parents.iter().any(|p| plx_plex::plex::same_item((flight.sid, p), (m.sid, &m.rk)));
+                        let is_quiet = quiet.iter().any(|k| ott_plex::plex::same_item((k.0, &k.1), (m.sid, &m.rk)));
+                        let is_parent = flight.parents.iter().any(|p| ott_plex::plex::same_item((flight.sid, p), (m.sid, &m.rk)));
                         if !is_parent {
                             // Its season and its show hold counts of their own, which this item's
                             // change moved: read them too, unless this very read already did.
                             for up in [parent, grandparent] {
-                                if up.is_empty() || flight.keys.iter().any(|k| plx_plex::plex::same_item((flight.sid, k), (flight.sid, &up))) {
+                                if up.is_empty() || flight.keys.iter().any(|k| ott_plex::plex::same_item((flight.sid, k), (flight.sid, &up))) {
                                     continue;
                                 }
                                 let key = (flight.sid, up);
-                                let queued = |list: &[Key]| list.iter().any(|k| plx_plex::plex::same_item((k.0, &k.1), (key.0, &key.1)));
+                                let queued = |list: &[Key]| list.iter().any(|k| ott_plex::plex::same_item((k.0, &k.1), (key.0, &key.1)));
                                 if !queued(&self.pending) && !queued(&self.pending_parents) {
                                     if is_quiet {
                                         self.quiet.push(key.clone());
@@ -579,7 +579,7 @@ impl ViewReconcileStore {
                             }
                         }
                         if let Some(i) = self.candidates.iter()
-                            .position(|(k, born)| *born <= flight.id && plx_plex::plex::same_item((k.0, &k.1), (m.sid, &m.rk)))
+                            .position(|(k, born)| *born <= flight.id && ott_plex::plex::same_item((k.0, &k.1), (m.sid, &m.rk)))
                         {
                             let (key, _) = self.candidates.remove(i);
                             if m.watched {
@@ -597,7 +597,7 @@ impl ViewReconcileStore {
                         });
                         applied += 1;
                     }
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "viewreconcile: server {} answered, {applied} of {} row(s) applied",
                         flight.sid.raw(), flight.keys.len()));
                 }
@@ -606,7 +606,7 @@ impl ViewReconcileStore {
             // fan-out on a guess. One enqueued after the read was sent is not this read's to
             // drop: its item is dirty and the re-read sent after the stop decides it.
             self.candidates.retain(|(k, born)| *born > flight.id || !(k.0 == flight.sid && flight.keys.iter()
-                .any(|f| plx_plex::plex::same_item((flight.sid, f), (k.0, &k.1)))));
+                .any(|f| ott_plex::plex::same_item((flight.sid, f), (k.0, &k.1)))));
             // Asked for again while this was out: once more, now.
             let again = self.take_asked_again(flight.sid, &flight.keys);
             self.pending.extend(again);
@@ -634,7 +634,7 @@ impl ViewReconcileStore {
     /// Is `key` owed a QUIET read (no Detail page is owed a re-read when it lands)?
     #[cfg(any(test, feature = "test-support"))]
     pub fn is_quiet_for_test(&self, key: &Key) -> bool {
-        self.quiet.iter().any(|k| plx_plex::plex::same_item((k.0, &k.1), (key.0, &key.1)))
+        self.quiet.iter().any(|k| ott_plex::plex::same_item((k.0, &k.1), (key.0, &key.1)))
     }
 
     #[cfg(any(test, feature = "test-support"))]

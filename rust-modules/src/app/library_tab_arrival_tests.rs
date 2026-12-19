@@ -17,31 +17,31 @@ const LIFT_FRAMES: usize = 40;
 
 #[test]
 fn a_pill_arrival_seats_the_first_poster_dormant_and_lifts_it_when_the_dissolve_ends() {
-    let _guard = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("library-tab-arrival");
+    let _guard = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("library-tab-arrival");
     session.watching("u-library-tab-arrival");
     struct Cleanup;
     impl Drop for Cleanup {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _cleanup = Cleanup;
-    plx_plex::plex::reset_servers_for_test();
-    let own = plx_plex::plex::register_for_test("arrive-own", "127.0.0.1", 9, "synthetic", "fixture");
-    let shared = plx_plex::plex::register_for_test("arrive-shared", "127.0.0.1", 10, "synthetic", "fixture");
-    plx_plex::plex::set_current(own);
+    ott_plex::plex::reset_servers_for_test();
+    let own = ott_plex::plex::register_for_test("arrive-own", "127.0.0.1", 9, "synthetic", "fixture");
+    let shared = ott_plex::plex::register_for_test("arrive-shared", "127.0.0.1", 10, "synthetic", "fixture");
+    ott_plex::plex::set_current(own);
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     rig.stores.browse.borrow_mut().seed_registered_table_for_test([own, shared]);
     rig.refresh_browse_directory();
-    rig.browse_run(plx_data::stores::browse::BrowseCmd::SetCur(0));
+    rig.browse_run(ott_data::stores::browse::BrowseCmd::SetCur(0));
     rig.stores.browse.borrow_mut().seed_items_for_test(12);
     // What `nav_tab` queues for a Movies press, before the page exists.
-    rig.enter_library(plx_data::browse::SecKind::Movie);
+    rig.enter_library(ott_data::browse::SecKind::Movie);
     let probe = |d: &Dispatcher<AppHost>| {
         let page = d.top_screen().unwrap().as_any().unwrap()
-            .downcast_ref::<plx_screens::library::LibraryScreen>().unwrap();
+            .downcast_ref::<ott_screens::library::LibraryScreen>().unwrap();
         (page.probe_viewport(d.focus()).0, page.probe_arrival(d.focus()))
     };
     // (frame, region, page alpha, the focused tile's drawn scale)

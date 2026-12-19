@@ -3,8 +3,8 @@
 //! No provider, decoder, protected read or successful protected write is needed.
 use super::*;
 use crate::app::{bridge, run};
-use plx_machine::machine::{InputEvent, InputKind, Key, Source as InputSource, TextEdit, Tick};
-use plx_screens::registry::AppFx;
+use ott_machine::machine::{InputEvent, InputKind, Key, Source as InputSource, TextEdit, Tick};
+use ott_screens::registry::AppFx;
 use std::time::Duration;
 
 #[path = "ott_local_organization_runtime_tests.rs"]
@@ -12,7 +12,7 @@ mod local_organization;
 
 #[test]
 fn alphabetical_manage_rejects_member_moves_from_saved_state_without_a_writer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.reply = Some(InstanceId(412));
     let source = Source::new(&profile()).unwrap();
@@ -56,7 +56,7 @@ fn alphabetical_manage_rejects_member_moves_from_saved_state_without_a_writer() 
 
 #[test]
 fn manage_alpha_snapshot_changes_only_after_an_accepted_reset() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for persisted in [false, true] {
         let mut app = fixture();
         let mut runtime = app.ott.take().unwrap();
@@ -95,7 +95,7 @@ fn file_profile(kind: ProviderKind) -> ProviderProfile {
 
 fn file_catalog(profile: &ProviderProfile) -> Catalog {
     if profile.kind == ProviderKind::VPortal {
-        return plx_data::ott::parse_vportal_response(&json!({"type":"videoportal","items":[
+        return ott_data::ott::parse_vportal_response(&json!({"type":"videoportal","items":[
             {"type":"category","id":"first-folder","title":"Folder","items":[
                 {"type":"stream","id":"first","title":"First","request":{"id":"first"}}]},
             {"type":"category","id":"second-folder","title":"Folder","items":[
@@ -110,13 +110,13 @@ fn file_catalog(profile: &ProviderProfile) -> Catalog {
         entry.media = MediaLocator::Plex { server_id: profile.source.clone(), rating_key: (*key).into() };
         entry
     }).collect();
-    let hierarchy = plx_data::ott::CategoryHierarchy {
-        nodes: ["first-folder", "second-folder"].iter().map(|id| plx_data::ott::CategoryNode {
+    let hierarchy = ott_data::ott::CategoryHierarchy {
+        nodes: ["first-folder", "second-folder"].iter().map(|id| ott_data::ott::CategoryNode {
             id: (*id).into(), label: "Folder".into(), parent: None, anonymous_fingerprint: None,
             source_identity: None,
         }).collect(),
         memberships: entries.iter().zip(["first-folder", "second-folder"])
-            .map(|(entry, id)| plx_data::ott::CategoryMembership {
+            .map(|(entry, id)| ott_data::ott::CategoryMembership {
                 entry_id: entry.id.clone(), category_id: id.into(),
             }).collect(),
     };
@@ -125,7 +125,7 @@ fn file_catalog(profile: &ProviderProfile) -> Catalog {
 
 #[test]
 fn saved_file_provider_organization_keeps_raw_media_and_global_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in [ProviderKind::Plex, ProviderKind::VPortal] {
         let mut runtime = runtime_fixture();
         let profile = file_profile(kind);
@@ -169,26 +169,26 @@ fn saved_file_provider_organization_keeps_raw_media_and_global_favorites() {
 struct OrganizationRegistry;
 impl Drop for OrganizationRegistry {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
 fn classic_organization_fixture(durable: bool) -> (App, Box<Runtime>) {
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
     let mut app = fixture();
     let mut init = app.bridge.snapshot_session_init();
     init.epoch = 31;
-    init.phase = plx_session::auth::Phase::Ready;
+    init.phase = ott_session::auth::Phase::Ready;
     init.apply_pending = false;
     init.pending_commit = None;
     init.persistence_warning = None;
     app.bridge = bridge::Bridge::for_session_test(init);
-    let origin = plx_plex::plex::Origin::parse("https://organization.fixture.invalid:443").unwrap();
-    let sid = plx_plex::plex::register_pinned_with_client_id(
+    let origin = ott_plex::plex::Origin::parse("https://organization.fixture.invalid:443").unwrap();
+    let sid = ott_plex::plex::register_pinned_with_client_id(
         "organization-machine", &origin, "synthetic-token", None,
         "synthetic-client", Default::default());
-    assert!(plx_plex::plex::set_current(sid));
+    assert!(ott_plex::plex::set_current(sid));
     let mut runtime = app.ott.take().unwrap();
     if durable { runtime.saved.profiles.profiles.push(file_profile(ProviderKind::Plex)); }
     assert!(classic_source::ensure_server_catalog(&mut runtime, &mut app, sid).unwrap());
@@ -203,7 +203,7 @@ fn classic_organization_fixture(durable: bool) -> (App, Box<Runtime>) {
 
 #[test]
 fn inactive_saved_classic_organization_remaps_only_its_source_after_commit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = OrganizationRegistry;
     let (app, mut runtime) = classic_organization_fixture(true);
     let profiles = runtime.saved.profiles.clone();
@@ -249,7 +249,7 @@ fn inactive_saved_classic_organization_remaps_only_its_source_after_commit() {
 
 #[test]
 fn unsaved_classic_cannot_create_persisted_organization_or_duplicate_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = OrganizationRegistry;
     let (_app, mut runtime) = classic_organization_fixture(false);
     let saved = serde_json::to_value(&runtime.saved).unwrap();
@@ -274,7 +274,7 @@ fn profile() -> ProviderProfile {
     }
 }
 fn raw_catalog() -> Catalog {
-    plx_data::ott::parse_m3u(
+    ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1 tvg-id=\"alpha\" group-title=\"News\",Alpha\nhttps://media.fixture.invalid/a.m3u8\n\
          #EXTINF:-1 tvg-id=\"beta\" group-title=\"News\",Beta\nhttps://media.fixture.invalid/b.m3u8\n\
          #EXTINF:-1 tvg-id=\"gamma\" group-title=\"Cinema\",Gamma\nhttps://media.fixture.invalid/c.m3u8\n",
@@ -284,13 +284,13 @@ fn raw_catalog() -> Catalog {
 fn favorite(title: &str) -> Favorite {
     Favorite {
         title: title.into(),
-        origin: plx_data::ott::favorites::Origin {
+        origin: ott_data::ott::favorites::Origin {
             provider: "m3u".into(),
             profile: "Home".into(),
             source_alias: "Home".into(),
             subprofile: None,
         },
-        locator: plx_data::ott::favorites::Locator::Channel {
+        locator: ott_data::ott::favorites::Locator::Channel {
             channel_id: title.to_lowercase(),
         },
     }
@@ -298,8 +298,8 @@ fn favorite(title: &str) -> Favorite {
 fn runtime_fixture() -> Runtime {
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     // Saved-context reconciliation runs before the first frame, including restarts.
-    let worker = plx_base::task::OffFrame::for_test();
-    runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture(&worker)
+    let worker = ott_base::task::OffFrame::for_test();
+    runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture(&worker)
         .expect("organization fixture clock"));
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
     runtime.write_permit.revoke();
@@ -336,7 +336,7 @@ fn settle(app: &mut App) {
     }
 }
 fn runtime_tick(app: &mut App) {
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     crate::app::ott_runtime::tick(app, sample);
 }
 fn fixture() -> App {
@@ -434,7 +434,7 @@ fn editor_visible(app: &App) -> bool {
         .screen
         .as_any()
         .unwrap()
-        .downcast_ref::<plx_screens::ott::OttScreen>()
+        .downcast_ref::<ott_screens::ott::OttScreen>()
         .unwrap()
         .handles_private_text()
 }
@@ -542,7 +542,7 @@ fn remote_ids(app: &mut App, serial: u32) -> Vec<String> {
 
 #[test]
 fn shared_form_save_creates_empty_category_only_after_saved_and_choice_survives_restart() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     open(&mut app);
     let old_revision = app
@@ -613,7 +613,7 @@ fn shared_form_save_creates_empty_category_only_after_saved_and_choice_survives_
 
 #[test]
 fn member_order_remove_and_add_drive_runtime_and_remote_without_changing_raw_catalog() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     // This is a browse-only edit, not the initial catalogue autoplay path.
     let runtime = app.ott.as_mut().unwrap();
@@ -682,7 +682,7 @@ fn member_order_remove_and_add_drive_runtime_and_remote_without_changing_raw_cat
 
 #[test]
 fn rename_copy_delete_and_reset_preserve_newer_favorites_and_category_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     open(&mut app);
     let category = select_category(&mut app, "News");
@@ -768,7 +768,7 @@ fn rename_copy_delete_and_reset_preserve_newer_favorites_and_category_identity()
 
 #[test]
 fn failed_and_uncertain_save_do_not_publish_draft_and_back_remains_available() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for uncertain in [false, true] {
         let mut app = fixture();
         open(&mut app);
@@ -802,7 +802,7 @@ fn failed_and_uncertain_save_do_not_publish_draft_and_back_remains_available() {
 
 #[test]
 fn cancelled_editor_rejects_old_submit_without_writer_or_overlay() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     open(&mut app);
     scoped(&mut app, "create");
@@ -833,7 +833,7 @@ fn cancelled_editor_rejects_old_submit_without_writer_or_overlay() {
 
 #[test]
 fn stale_category_revision_and_replaced_catalog_cannot_mutate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replacement in [false, true] {
         let mut app = fixture();
         open(&mut app);
@@ -860,7 +860,7 @@ fn stale_category_revision_and_replaced_catalog_cannot_mutate() {
 
 #[test]
 fn saved_source_and_overlay_aba_invalidate_old_editor_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for source_change in [false, true] {
         let mut app = fixture();
         open(&mut app);
@@ -905,7 +905,7 @@ fn saved_source_and_overlay_aba_invalidate_old_editor_authority() {
 
 #[test]
 fn pending_back_and_late_saved_do_not_take_navigation_back() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     open(&mut app);
     let (saved, _) = text_save(
@@ -933,7 +933,7 @@ fn pending_back_and_late_saved_do_not_take_navigation_back() {
 
 #[test]
 fn wrong_screen_owner_rejects_scoped_actions_before_editor_or_writer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     open(&mut app);
     let key = app
@@ -955,7 +955,7 @@ fn wrong_screen_owner_rejects_scoped_actions_before_editor_or_writer() {
 
 #[test]
 fn favorites_selection_changed_after_open_is_preserved_and_cannot_be_organized() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     open(&mut app);
     let key = app
@@ -989,7 +989,7 @@ fn favorites_selection_changed_after_open_is_preserved_and_cannot_be_organized()
 
 #[test]
 fn ordinary_provider_kinds_allow_organization_but_kiosk_and_disabled_do_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in [
         ProviderKind::M3u,
         ProviderKind::Xtream,
@@ -1054,7 +1054,7 @@ fn ordinary_provider_kinds_allow_organization_but_kiosk_and_disabled_do_not() {
 
 #[test]
 fn edited_all_uses_raw_add_picker_and_matches_remote_catalog_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott.as_mut().unwrap().saved.category.clear();
     open(&mut app);
@@ -1142,7 +1142,7 @@ fn edited_all_uses_raw_add_picker_and_matches_remote_catalog_receipt() {
 
 #[test]
 fn wrong_session_or_key_cannot_save_or_acknowledge_the_live_category_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     open(&mut app);
     scoped(&mut app, "create");
@@ -1175,7 +1175,7 @@ fn wrong_session_or_key_cannot_save_or_acknowledge_the_live_category_editor() {
 
 #[test]
 fn departed_screen_keeps_its_route_when_old_category_save_is_acknowledged() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     open(&mut app);
     let old_owner = app.pages.top_page().unwrap();
@@ -1208,7 +1208,7 @@ fn departed_screen_keeps_its_route_when_old_category_save_is_acknowledged() {
 
 #[test]
 fn scoped_back_is_cleanup_even_after_settings_access_becomes_locked() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for pending in [false, true] {
         let mut app = fixture();
         open(&mut app);
@@ -1262,7 +1262,7 @@ fn scoped_back_is_cleanup_even_after_settings_access_becomes_locked() {
 
 #[test]
 fn stale_or_wrong_owner_scoped_back_cannot_close_current_organization() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for wrong_owner in [false, true] {
         let mut app = fixture();
         open(&mut app);

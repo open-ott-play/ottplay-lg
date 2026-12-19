@@ -50,7 +50,7 @@ fn reject_seal(namespace: Namespace, bytes: &[u8]) -> Result<Sealed, KeymanagerF
 
 #[test]
 fn named_key_failure_preserves_both_canonical_namespaces_without_a_commit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for expected_stage in [
         KeymanagerStage::Generate,
         KeymanagerStage::Begin,
@@ -124,7 +124,7 @@ fn named_key_failure_preserves_both_canonical_namespaces_without_a_commit() {
 
 #[test]
 fn preseal_refusal_never_calls_named_crypto_or_changes_the_existing_image() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for revoked in [false, true] {
         let mut helper = Helper::initialized();
         let mut old = Old::empty();
@@ -189,7 +189,7 @@ fn preseal_refusal_never_calls_named_crypto_or_changes_the_existing_image() {
 
 #[test]
 fn typed_save_owns_only_this_attempts_helper_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     use crate::storage::wire::failure::{self, HelperFailure, Stage};
     let sealer = Sealer::new(KeymanagerStage::Generate);
     let mut legacy = Old::empty();

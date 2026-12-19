@@ -51,7 +51,7 @@ fn observe(transport: &mut dyn Transport, open: Open) -> Result<Observation, Err
         saved::Loaded::Missing {} => (saved::Source::Absent {}, None),
         saved::Loaded::Legacy { envelope } => {
             if ott::envelope_app(&envelope.0, ott::Namespace::State).map_err(|_| Error::Invalid)?
-                != plx_base::paths::app_id()
+                != ott_base::paths::app_id()
             { return Err(Error::Invalid); }
             let value = super::decode_payload(Namespace::OttState, &envelope.0, open)?
                 .ok_or(Error::Invalid)?;

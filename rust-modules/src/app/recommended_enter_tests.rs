@@ -13,12 +13,12 @@
 use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
-use plx_ui::containers::transition::{PageDip, PagePaint};
-use plx_ui::screen::At;
+use ott_ui::containers::transition::{PageDip, PagePaint};
+use ott_ui::screen::At;
 
 /// The pop is a multiple of the card's resting size: the Recommended page's shelves are `HOME`
 /// shelves (`hub_style`), so the style's own focus scale is the card whole in its lift.
-const FULL_LIFT: f32 = plx_ui::cards::RowStyle::HOME.focus_scale;
+const FULL_LIFT: f32 = ott_ui::cards::RowStyle::HOME.focus_scale;
 
 /// One frame of an entry: the dip's phase, what the image decision made of the page, what the
 /// focused card was drawn at and what the first shelf's heading was drawn at.
@@ -49,7 +49,7 @@ impl Entry {
         let phase = w.d.nav.tabs.stack.transition.phase_word();
         let heading = draw.then(|| heading_alpha(w)).flatten();
         // The test's draw is not the product's image pass: it must not undo the plan above.
-        plx_ui::containers::transition::set_page_image_held(!matches!(paint, PagePaint::Live));
+        ott_ui::containers::transition::set_page_image_held(!matches!(paint, PagePaint::Live));
         self.frames.push(Frame { phase, paint, scale: drawn_scale(w), heading });
     }
 
@@ -94,11 +94,11 @@ fn drawn_scale(w: &World) -> Option<f32> {
     let top = w.d.nav.top_page()?;
     if top.id != key.entry { return None; }
     let screen = &top.inst.as_ref()?.screen;
-    screen.as_any()?.downcast_ref::<plx_screens::library::RecommendedScreen>()?;
+    screen.as_any()?.downcast_ref::<ott_screens::library::RecommendedScreen>()?;
     let parts = CxParts {
         tick: tick(w.frame),
         press: Default::default(),
-        focus: plx_machine::machine::FocusRead { current: Some(key), ..Default::default() },
+        focus: ott_machine::machine::FocusRead { current: Some(key), ..Default::default() },
         owner: InputOwner::Entry(key.entry),
     };
     let cx = parts.cx::<AppHost>(w.bridge.views(), &w.bridge.measure);

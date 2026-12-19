@@ -6,7 +6,7 @@
 
 use super::ott_stremio_catalog::{ArtworkProposal, Movie as CatalogMovie};
 use super::ott_stremio_settings;
-use plx_plex::plex::urlenc_str;
+use ott_plex::plex::urlenc_str;
 use serde_json::Value;
 use std::collections::BTreeSet;
 

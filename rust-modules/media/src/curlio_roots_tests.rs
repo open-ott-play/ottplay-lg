@@ -8,7 +8,7 @@
 use crate::curlio::test_fixtures::{media_body, pin_to_loopback, PLEX_DIRECT};
 use std::sync::Arc;
 
-use plx_net::net::{curl_ready, keypin, mint_ca_issued_cert, mint_cert, spawn_observed, spawn_redirecting, ymd_from_now, TestCaGuard};
+use ott_net::net::{curl_ready, keypin, mint_ca_issued_cert, mint_cert, spawn_observed, spawn_redirecting, ymd_from_now, TestCaGuard};
 
 /// A TLS double for `host` serving a fresh CA's leaf: the CA's PEM, the port, the accept counter.
 fn serve(host: &str) -> (String, u16, Arc<std::sync::atomic::AtomicUsize>) {
@@ -20,7 +20,7 @@ fn serve(host: &str) -> (String, u16, Arc<std::sync::atomic::AtomicUsize>) {
 
 #[test]
 fn a_media_open_on_a_plex_direct_host_the_device_store_cannot_verify_reads_bytes_through_the_bundle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (ca, port, accepted) = serve(PLEX_DIRECT);
     let _device = TestCaGuard::install(&mint_cert(&["unrelated.invalid"]).pem, "roots-media-ok");
@@ -47,7 +47,7 @@ fn a_media_open_on_a_plex_direct_host_the_device_store_cannot_verify_reads_bytes
 
 #[test]
 fn a_media_open_without_the_issuing_root_in_the_bundle_fails_as_before() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (_ca, port, _accepted) = serve(PLEX_DIRECT);
     let _device = TestCaGuard::install(&mint_cert(&["unrelated.invalid"]).pem, "roots-media-lacks");
@@ -64,7 +64,7 @@ fn a_media_open_without_the_issuing_root_in_the_bundle_fails_as_before() {
 
 #[test]
 fn a_media_open_on_a_host_that_is_not_a_plex_direct_name_never_uses_the_bundle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     for host in ["127.0.0.1", "plex.direct.evil.example", "notplex.direct"] {
         let (ca, port, _accepted) = serve(host);
@@ -85,7 +85,7 @@ fn a_media_open_on_a_host_that_is_not_a_plex_direct_name_never_uses_the_bundle()
 
 #[test]
 fn a_media_open_with_no_bundle_on_disk_fails_as_before() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (_ca, port, _accepted) = serve(PLEX_DIRECT);
     let _device = TestCaGuard::install(&mint_cert(&["unrelated.invalid"]).pem, "roots-media-absent");
@@ -103,7 +103,7 @@ fn a_media_open_with_no_bundle_on_disk_fails_as_before() {
 
 /// A TLS double for `host` serving a CA-issued leaf whose dates ended a month ago (a wrong
 /// television clock): the certificate, the port, the accept counter.
-fn serve_expired(host: &str) -> (Arc<plx_net::net::TestCert>, u16, Arc<std::sync::atomic::AtomicUsize>) {
+fn serve_expired(host: &str) -> (Arc<ott_net::net::TestCert>, u16, Arc<std::sync::atomic::AtomicUsize>) {
     let cert = Arc::new(mint_ca_issued_cert(&[host], ymd_from_now(-90), ymd_from_now(-30)));
     let served = spawn_observed(Arc::clone(&cert), media_body());
     (cert, served.port, served.accepted)
@@ -114,14 +114,14 @@ fn serve_expired(host: &str) -> (Arc<plx_net::net::TestCert>, u16, Arc<std::sync
 /// the chain and then refuses the dates. The key learned on an earlier good boot is what is left.
 #[test]
 fn a_media_open_whose_bundle_attempt_fails_on_the_date_reads_bytes_through_the_remembered_key() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (cert, port, accepted) = serve_expired(PLEX_DIRECT);
     let _device = TestCaGuard::install(&mint_cert(&["unrelated.invalid"]).pem, "roots-media-date-key");
     let _roots = keypin::test_roots::Guard::install(&cert.pem, "roots-media-date-key");
     pin_to_loopback(PLEX_DIRECT, port);
     let key = keypin::key_of(PLEX_DIRECT, i32::from(port));
-    let _key = keypin::Scoped::new(key.clone(), &plx_net::net::leaf_pin(&cert));
+    let _key = keypin::Scoped::new(key.clone(), &ott_net::net::leaf_pin(&cert));
     let mut src = crate::curlio::CurlSource::open(&format!("https://{PLEX_DIRECT}:{port}/video.mkv"), 0)
         .expect("the remembered key must answer once the bundle has refused the date");
     assert_eq!(src.status(), 200);
@@ -136,7 +136,7 @@ fn a_media_open_whose_bundle_attempt_fails_on_the_date_reads_bytes_through_the_r
 /// The same with no key held: nothing recognises the server, and the app is told why.
 #[test]
 fn a_media_open_whose_bundle_attempt_fails_on_the_date_with_no_key_publishes_no_key() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (cert, port, _accepted) = serve_expired(PLEX_DIRECT);
     let _device = TestCaGuard::install(&mint_cert(&["unrelated.invalid"]).pem, "roots-media-date-nokey");
@@ -157,7 +157,7 @@ fn a_media_open_whose_bundle_attempt_fails_on_the_date_with_no_key_publishes_no_
 /// open or seek starts in roots mode, is refused, and goes strict once in the same open.
 #[test]
 fn a_media_open_on_a_latched_host_the_bundle_now_refuses_goes_strict_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (ca, port, accepted) = serve(PLEX_DIRECT);
     let _device = TestCaGuard::install(&ca, "roots-media-latched");
@@ -177,7 +177,7 @@ fn a_media_open_on_a_latched_host_the_bundle_now_refuses_goes_strict_once() {
 /// The retry is once: refused by the bundle and by the device store, the open fails.
 #[test]
 fn a_media_open_on_a_latched_host_both_stores_refuse_fails_after_one_strict_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (_ca, port, accepted) = serve(PLEX_DIRECT);
     let _device = TestCaGuard::install(&mint_cert(&["unrelated.invalid"]).pem, "roots-media-latched-both");
@@ -198,7 +198,7 @@ fn a_media_open_on_a_latched_host_both_stores_refuse_fails_after_one_strict_retr
 /// name in the userinfo; the bundle must not be offered for it (`net::keypin::key_of_url`).
 #[test]
 fn a_media_open_with_a_plex_direct_name_in_the_userinfo_never_uses_the_bundle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let (ca, port, _accepted) = serve("127.0.0.1");
     let _device = TestCaGuard::install(&mint_cert(&["unrelated.invalid"]).pem, "roots-media-userinfo");
@@ -224,7 +224,7 @@ fn a_media_open_with_a_plex_direct_name_in_the_userinfo_never_uses_the_bundle() 
 /// is the hop that does verify).
 #[test]
 fn a_redirect_hop_is_not_verified_against_the_bundle_the_open_before_it_was_served_through() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = Arc::new(mint_ca_issued_cert(&[PLEX_DIRECT, "127.0.0.1"], ymd_from_now(-1), ymd_from_now(30)));
     let target = spawn_observed(Arc::clone(&cert), media_body());
@@ -255,7 +255,7 @@ fn a_redirect_hop_is_not_verified_against_the_bundle_the_open_before_it_was_serv
 /// connection count is the tell: one, never a second for a retry.
 #[test]
 fn a_redirect_hop_that_fails_verification_does_not_send_its_server_into_roots_mode() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let household = Arc::new(mint_ca_issued_cert(&[PLEX_DIRECT], ymd_from_now(-1), ymd_from_now(30)));
     let elsewhere = Arc::new(mint_ca_issued_cert(&["127.0.0.1"], ymd_from_now(-1), ymd_from_now(30)));
@@ -286,7 +286,7 @@ fn a_redirect_hop_that_fails_verification_does_not_send_its_server_into_roots_mo
 /// into the next host's handshake.
 #[test]
 fn a_redirect_from_a_roots_mode_host_is_verified_against_the_device_store() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let household = Arc::new(mint_ca_issued_cert(&[PLEX_DIRECT], ymd_from_now(-1), ymd_from_now(30)));
     let cdn = Arc::new(mint_ca_issued_cert(&["127.0.0.1"], ymd_from_now(-1), ymd_from_now(30)));

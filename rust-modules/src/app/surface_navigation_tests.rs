@@ -7,17 +7,17 @@
 //! from `rust-modules/`.
 
 use super::*;
-use plx_machine::machine::Chrome;
-use plx_ui::screen::ScreenArg;
-use plx_screens::player::HudPolicy;
+use ott_machine::machine::Chrome;
+use ott_ui::screen::ScreenArg;
+use ott_screens::player::HudPolicy;
 #[allow(unused_imports)]
 use super::test_support::*;
 use super::test_support::{frame, every_route};
 
 #[test]
 fn content_instances_compare_item_identity_and_keep_distinct_entries() {
-    let a = AppArg::Content(ContentArg::Detail { sid: plx_plex::plex::ServerId::UNSET, rk: "1001".into() });
-    let b = AppArg::Content(ContentArg::Detail { sid: plx_plex::plex::ServerId::UNSET, rk: "1002".into() });
+    let a = AppArg::Content(ContentArg::Detail { sid: ott_plex::plex::ServerId::UNSET, rk: "1001".into() });
+    let b = AppArg::Content(ContentArg::Detail { sid: ott_plex::plex::ServerId::UNSET, rk: "1002".into() });
     assert_eq!(a.id(), b.id());
     assert!(!a.same_instance(&b));
     assert!(a.same_instance(&a.clone()));
@@ -53,7 +53,7 @@ fn a_page_arg_wears_the_chrome_its_own_table_says() {
 /// (`overlay_word`), and `every_route()` is every page argument with nothing to fold.
 #[test]
 fn every_route_mounts_a_screen_that_names_the_heartbeat_word() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for r in every_route() {
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
@@ -70,7 +70,7 @@ fn every_route_mounts_a_screen_that_names_the_heartbeat_word() {
 
 #[test]
 fn a_store_command_through_the_dispatcher_steps_the_store_and_notifies_the_page() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     let _ = rig.stores.take_notices();
@@ -88,7 +88,7 @@ fn a_store_command_through_the_dispatcher_steps_the_store_and_notifies_the_page(
     let before = rig.stores.gen(StoreId::Search);
     d.emit(
         MachineId::Nav,
-        Fx::App(AppFx::Store(StoreId::Search, StoreCmd::Search(plx_data::stores::search::SearchCmd::Reset))),
+        Fx::App(AppFx::Store(StoreId::Search, StoreCmd::Search(ott_data::stores::search::SearchCmd::Reset))),
     );
     frame(&mut d, &mut rig, route.clone(), tick(1), vec![]);
     assert_eq!(rig.stores.gen(StoreId::Search), before + 1, "the store was stepped in the drain");
@@ -99,7 +99,7 @@ fn a_store_command_through_the_dispatcher_steps_the_store_and_notifies_the_page(
         MachineId::Nav,
         Fx::Deliver(
             MachineId::Store(StoreId::Browse.ord()),
-            Delivery::Machine(AppMsg::Store(StoreCmd::Search(plx_data::stores::search::SearchCmd::Reset))),
+            Delivery::Machine(AppMsg::Store(StoreCmd::Search(ott_data::stores::search::SearchCmd::Reset))),
         ),
     );
     frame(&mut d, &mut rig, route.clone(), tick(4), vec![]);
@@ -134,9 +134,9 @@ fn a_store_command_through_the_dispatcher_steps_the_store_and_notifies_the_page(
 /// which an op is parked but not yet applied for `reset_for_profile` to catch.
 #[test]
 fn switching_profile_leaves_the_container_holding_nothing_of_the_previous_profile() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::with_transition(
-        Box::new(plx_ui::containers::transition::PageDip::new()));
+        Box::new(ott_ui::containers::transition::PageDip::new()));
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     for i in 1..20u32 { super::frame(&mut d, &mut rig, tick(i * 16), vec![]); }
@@ -187,7 +187,7 @@ fn switching_profile_leaves_the_container_holding_nothing_of_the_previous_profil
 /// Not behind `hostsim`: nothing here needs the desktop simulator, so `make check` runs it.
 #[test]
 fn a_profile_switch_dismisses_an_open_settings_surface() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
@@ -223,7 +223,7 @@ fn a_profile_switch_dismisses_an_open_settings_surface() {
 /// rather than the detail page the session was launched from.
 #[test]
 fn an_app_switch_parks_the_page_stack_and_gives_the_same_entries_back() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
@@ -255,7 +255,7 @@ fn an_app_switch_parks_the_page_stack_and_gives_the_same_entries_back() {
 
 /// **Every test in this module that calls [`frame`] must hold `testlock::serial()`, even when
 /// it asserts nothing about the stores.** `frame`'s second act is
-/// `plx_data::stores::take_notices()`, which DRAINS a process-global dirty flag — so a test that
+/// `ott_data::stores::take_notices()`, which DRAINS a process-global dirty flag — so a test that
 /// merely walks the nav tree still consumes whatever notice another test was about to observe.
 /// This one had no guard until 2026-09-07 and stole
 /// `a_store_command_through_the_dispatcher_steps_the_store_and_notifies_the_page`'s notice at
@@ -268,7 +268,7 @@ fn an_app_switch_parks_the_page_stack_and_gives_the_same_entries_back() {
 /// a month and broken from `app::mod` anyway, through `every_surface_word`.
 #[test]
 fn route_flips_preserve_content_and_player_origin_entries() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     assert_eq!(frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]).0, "home");
@@ -285,7 +285,7 @@ fn route_flips_preserve_content_and_player_origin_entries() {
         frame(&mut d, &mut rig, AppArg::Player, tick(3), vec![]).0,
         "player"
     );
-    assert_eq!(d.top_screen().map(|s| s.render()), Some(plx_ui::screen::RenderStrategy::VideoPlane));
+    assert_eq!(d.top_screen().map(|s| s.render()), Some(ott_ui::screen::RenderStrategy::VideoPlane));
     assert_eq!(d.nav.tabs.stack.depth(), 3);
     frame(&mut d, &mut rig, detail_arg("1001"), tick(4), vec![]);
     assert_eq!(d.nav.top_page().map(|e| e.id), detail);
@@ -308,7 +308,7 @@ fn route_flips_preserve_content_and_player_origin_entries() {
 /// than by actually pushing 16 pages, since the fallback does not care HOW the entry went away.
 #[test]
 fn player_exit_with_a_gone_origin_returns_to_the_existing_home_entry() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
@@ -356,14 +356,14 @@ fn player_exit_with_a_gone_origin_returns_to_the_existing_home_entry() {
 /// right: "home"` at `frame_with_results`'s `debug_assert_eq!`.
 #[test]
 fn leaving_the_player_with_a_panel_up_returns_the_page_in_the_route_s_own_frame() {
-    use plx_screens::player::overlay::OverlayKind;
-    let _g = plx_base::testlock::serial();
+    use ott_screens::player::overlay::OverlayKind;
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     let home = d.nav.top_page().map(|e| e.id);
     assert_eq!(frame(&mut d, &mut rig, AppArg::Player, tick(1), vec![]).0, "player");
-    open_player_overlay(plx_media::route::idle_session_for_test(), plx_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Info);
+    open_player_overlay(ott_media::route::idle_session_for_test(), ott_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Info);
     frame(&mut d, &mut rig, AppArg::Player, tick(2), vec![]);
     assert!(player_overlay_up(&d), "the panel is on the player page's own ModalStack");
     // …`exit_player`'s own order: the panels are dismissed, then the route is the origin's.
@@ -382,8 +382,8 @@ fn leaving_the_player_with_a_panel_up_returns_the_page_in_the_route_s_own_frame(
 /// `Chapters` too, since each is anchored well inside the panel's near-full-width rect.
 #[test]
 fn player_diagnostics_hide_behind_any_open_player_overlay() {
-    use plx_screens::player::overlay::OverlayKind;
-    let _g = plx_base::testlock::serial();
+    use ott_screens::player::overlay::OverlayKind;
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     let mut t = 0u32;
@@ -403,8 +403,8 @@ fn player_diagnostics_hide_behind_any_open_player_overlay() {
         OverlayKind::More { page: None },
     ] {
         open_player_overlay(
-            plx_media::route::idle_session_for_test(),
-            plx_data::stores::metadata::MetadataStore::default().view(),
+            ott_media::route::idle_session_for_test(),
+            ott_data::stores::metadata::MetadataStore::default().view(),
             &mut d,
             kind,
         );
@@ -436,7 +436,7 @@ fn player_diagnostics_hide_behind_any_open_player_overlay() {
 /// back → root) and only then lets the container dismiss it — with the app's page untouched.
 #[test]
 fn the_settings_surface_owns_input_and_walks_its_own_stack() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
@@ -484,7 +484,7 @@ fn the_settings_surface_owns_input_and_walks_its_own_stack() {
 /// chip used to cut the page underneath to Home.
 #[test]
 fn the_profile_menu_is_a_surface_over_the_page_whose_chip_was_pressed() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for (route, word) in [
         (AppArg::Home, "home"),
         (AppArg::Library, "library"),
@@ -543,7 +543,7 @@ fn the_profile_menu_is_a_surface_over_the_page_whose_chip_was_pressed() {
 /// disappearing mid-hold — and the assertion that catches it is the same one each time.
 #[test]
 fn the_card_menu_is_a_surface_over_the_page_the_hold_happened_on() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for (route, word) in [
         (AppArg::Home, "home"),
         (AppArg::Library, "library"),
@@ -556,7 +556,7 @@ fn the_card_menu_is_a_surface_over_the_page_the_hold_happened_on() {
         frame(&mut d, &mut rig, route.clone(), tick(0), vec![]);
         let host = d.nav.top_page().expect("a host page").id;
         let host_owner = d.nav.input_owner();
-        let mut row = plx_data::pms::PmsMovie::default();
+        let mut row = ott_data::pms::PmsMovie::default();
         row.rk = "42".into();
         row.kind = 3;
         row.show_rk = "7".into();
@@ -612,12 +612,12 @@ fn the_card_menu_is_a_surface_over_the_page_the_hold_happened_on() {
 /// armed on `d.input.press` — the legacy `App.input.press` is the player control rows' alone.
 #[test]
 fn opening_the_item_menu_leaves_the_press_springing_and_the_opener_lift_follows_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     let host = d.nav.top_page().unwrap().id;
-    let mut row = plx_data::pms::PmsMovie::default();
+    let mut row = ott_data::pms::PmsMovie::default();
     row.rk = "42".into();
     row.kind = 0;
     // The press a card hold arms: `InputMachine::arm` sets BOTH the press and the arm record, so
@@ -627,9 +627,9 @@ fn opening_the_item_menu_leaves_the_press_springing_and_the_opener_lift_follows_
     // is `run.rs`'s `a_real_card_hold_*` tests; this one pins the two halves that live here:
     // opening the menu leaves the press alone, and the lift reads it.
     d.input.arm(
-        plx_machine::machine::PressArm {
-            key: plx_machine::machine::FocusKey { entry: host, elem: 0 },
-            from: plx_machine::machine::PressFrom::Key,
+        ott_machine::machine::PressArm {
+            key: ott_machine::machine::FocusKey { entry: host, elem: 0 },
+            from: ott_machine::machine::PressFrom::Key,
             holdable: true,
         },
         MachineId::Nav,
@@ -687,7 +687,7 @@ fn page_damage_frames_across_a_taken_holds_spring(lift_owns_the_card: bool) -> (
     let run = |d: &mut Dispatcher<AppHost>, rig: &mut Bridge, t: &mut u32| {
         *t += 1;
         frame(d, rig, AppArg::Home, tick(*t), vec![]);
-        let damage = plx_machine::idle::take_page_damage();
+        let damage = ott_machine::idle::take_page_damage();
         damage
     };
     run(&mut d, &mut rig, &mut t);
@@ -695,17 +695,17 @@ fn page_damage_frames_across_a_taken_holds_spring(lift_owns_the_card: bool) -> (
     for _ in 0..6 { run(&mut d, &mut rig, &mut t); }
     let host = d.nav.top_page().unwrap().id;
     let instance = d.nav.instance_of(host).unwrap();
-    d.emit(MachineId::Nav, plx_machine::machine::Fx::Deliver(
+    d.emit(MachineId::Nav, ott_machine::machine::Fx::Deliver(
         MachineId::Instance(instance),
-        plx_machine::machine::Delivery::Screen(plx_ui::screen::ScreenEvent::App(
-            plx_screens::registry::AppMsg::Home(plx_screens::registry::HomeCmd::FocusGrid { row: 0, col: 0 })))));
+        ott_machine::machine::Delivery::Screen(ott_ui::screen::ScreenEvent::App(
+            ott_screens::registry::AppMsg::Home(ott_screens::registry::HomeCmd::FocusGrid { row: 0, col: 0 })))));
     for _ in 0..40 { run(&mut d, &mut rig, &mut t); }
     let key = d.focus().expect("the grid card is focused");
     assert_eq!(key.entry, host);
 
     // The hold: armed, dipped, latched long; then the app answers it (what `content_requests` does).
     d.input.arm(
-        plx_machine::machine::PressArm { key, from: plx_machine::machine::PressFrom::Key, holdable: true },
+        ott_machine::machine::PressArm { key, from: ott_machine::machine::PressFrom::Key, holdable: true },
         MachineId::Nav,
         t * 16,
     );
@@ -715,7 +715,7 @@ fn page_damage_frames_across_a_taken_holds_spring(lift_owns_the_card: bool) -> (
     }
     assert!(d.input.press.is_long(t * 16) && d.input.press.scale() < 0.99, "premise: a latched, dipped hold");
     d.input.cancel_press();
-    let mut row = plx_data::pms::PmsMovie::default();
+    let mut row = ott_data::pms::PmsMovie::default();
     row.rk = "1".into();
     row.kind = 0;
     open_item_menu(&mut d, card_menu_arg(&row, false, true, host, Some(key), None));
@@ -725,7 +725,7 @@ fn page_damage_frames_across_a_taken_holds_spring(lift_owns_the_card: bool) -> (
     run(&mut d, &mut rig, &mut t);
     assert!(item_menu_up(&d), "the menu mounted");
     assert_eq!(d.lifted_opener(), Some((host, Some(key))));
-    plx_ui::popover::set_lift_owns(lift_owns_the_card);
+    ott_ui::popover::set_lift_owns(lift_owns_the_card);
     let (mut moving, mut damaged) = (0, 0);
     for _ in 0..40 {
         let damage = run(&mut d, &mut rig, &mut t);
@@ -736,14 +736,14 @@ fn page_damage_frames_across_a_taken_holds_spring(lift_owns_the_card: bool) -> (
         }
     }
     // The flag is per thread and a later test on this thread must not inherit it.
-    plx_ui::popover::set_lift_owns(false);
+    ott_ui::popover::set_lift_owns(false);
     (moving, damaged)
 }
 
 #[cfg(feature = "hostsim")]
 #[test]
 fn a_taken_holds_release_spring_raises_no_page_damage_under_the_open_menu() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (moving, damaged) = page_damage_frames_across_a_taken_holds_spring(true);
     assert!(moving > 8, "the spring ran for {moving} frames under the menu");
     assert_eq!(damaged, 0, "none of its {moving} moving frames may be page damage (each is a full page capture)");
@@ -752,7 +752,7 @@ fn a_taken_holds_release_spring_raises_no_page_damage_under_the_open_menu() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn the_page_damage_counter_sees_a_spring_the_lift_does_not_own() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (moving, damaged) = page_damage_frames_across_a_taken_holds_spring(false);
     assert!(moving > 8 && damaged * 2 > moving, "control: {damaged} of {moving} moving frames were page damage");
 }
@@ -767,12 +767,12 @@ fn the_page_damage_counter_sees_a_spring_the_lift_does_not_own() {
 /// nothing is read after the dismissal at all.
 #[test]
 fn a_card_menus_commit_reports_one_request_carrying_the_row_it_captured() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     let host = d.nav.top_page().unwrap().id;
-    let mut row = plx_data::pms::PmsMovie::default();
+    let mut row = ott_data::pms::PmsMovie::default();
     row.rk = "42".into();
     row.kind = 0; // a movie: [Go to Movie, —, Mark as Watched, Play from Start]
     row.unwatched = true;
@@ -794,16 +794,16 @@ fn a_card_menus_commit_reports_one_request_carrying_the_row_it_captured() {
     press(&mut d, &mut rig, Key::Down);
     assert_eq!(
         d.focus().map(|k| (k.entry, k.elem)),
-        Some((menu, plx_screens::item_menu::ItemRow::MarkWatched.focus_key())),
+        Some((menu, ott_screens::item_menu::ItemRow::MarkWatched.focus_key())),
         "the engine steps OVER the separator, which carries no action"
     );
     press(&mut d, &mut rig, Key::Down);
-    assert_eq!(d.focus().map(|k| (k.entry, k.elem)), Some((menu, plx_screens::item_menu::ItemRow::PlayFromStart.focus_key())));
+    assert_eq!(d.focus().map(|k| (k.entry, k.elem)), Some((menu, ott_screens::item_menu::ItemRow::PlayFromStart.focus_key())));
     press(&mut d, &mut rig, Key::Ok);
 
     let reqs = rig.take_item_menu_reqs();
     assert_eq!(reqs.len(), 1, "one commit, one request");
-    assert!(matches!(&reqs[0].act, plx_screens::item_menu::Action::PlayFromStart(rk) if rk == "42"));
+    assert!(matches!(&reqs[0].act, ott_screens::item_menu::Action::PlayFromStart(rk) if rk == "42"));
     assert!(reqs[0].from_home, "…and the trail reset the HOME root earns (`menu_leave`)");
     assert!(!reqs[0].loaded_episode);
     assert_eq!(
@@ -846,13 +846,13 @@ fn a_card_menus_commit_reports_one_request_carrying_the_row_it_captured() {
 /// the Settings surface is dismissed with the sheet — caught by the `settings_up` assertion.
 #[test]
 fn account_to_settings_never_unfreezes_the_host() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     // The account menu builds its rows only from a SETTLED session (`peek_settled`), and the first
     // read of one is asynchronous (a job on the storage worker). Run alone, in a fresh process, the
     // three frames below beat that read about one run in forty and the menu had no rows to walk
     // (`d.focus()` was `None`). The scratch session is saved through the cache, so it is settled and
     // signed out (a client id, no account) before the first frame, whatever ran before this test.
-    let _session = plx_plex::plex::session::TempSession::new("account-to-settings");
+    let _session = ott_plex::plex::session::TempSession::new("account-to-settings");
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
@@ -873,7 +873,7 @@ fn account_to_settings_never_unfreezes_the_host() {
     press(&mut d, &mut rig, Key::Down);
     assert_eq!(
         d.focus().map(|k| (k.entry, k.elem)),
-        Some((menu_entry, plx_screens::account_menu::Action::Settings.focus_key())),
+        Some((menu_entry, ott_screens::account_menu::Action::Settings.focus_key())),
         "the engine walked the menu's own rows"
     );
     press(&mut d, &mut rig, Key::Ok);
@@ -918,8 +918,8 @@ fn account_to_settings_never_unfreezes_the_host() {
 /// for (§16.9).
 #[test]
 fn a_player_panel_is_a_surface_on_the_players_own_page_and_leaves_the_instance_alone() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let _g = plx_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Player, tick(0), vec![]);
@@ -927,8 +927,8 @@ fn a_player_panel_is_a_surface_on_the_players_own_page_and_leaves_the_instance_a
     let instance = d.nav.top_page().and_then(|e| e.inst.as_ref()).map(|i| i.id);
     assert!(instance.is_some(), "…with a live instance");
     let depth = d.nav.tabs.stack.depth();
-    for kind in plx_screens::player::overlay::OverlayKind::ALL {
-        open_player_overlay(&ps, plx_data::stores::metadata::MetadataStore::default().view(), &mut d, kind);
+    for kind in ott_screens::player::overlay::OverlayKind::ALL {
+        open_player_overlay(&ps, ott_data::stores::metadata::MetadataStore::default().view(), &mut d, kind);
         frame(&mut d, &mut rig, AppArg::Player, tick(1), vec![]);
         assert_eq!(player_overlay_kind(&d), Some(kind), "{kind:?} is up");
         assert_eq!(
@@ -963,8 +963,8 @@ fn a_player_panel_is_a_surface_on_the_players_own_page_and_leaves_the_instance_a
 /// a menu is open, and what stops the track menu being reused as the Info card.
 #[test]
 fn same_instance_reads_the_playback_and_not_the_overlay() {
-    use plx_screens::player::overlay::{OverlayKind, PlayerOverlayArg};
-    use plx_ui::screen::ScreenArg;
+    use ott_screens::player::overlay::{OverlayKind, PlayerOverlayArg};
+    use ott_ui::screen::ScreenArg;
     let player = AppArg::Player;
     assert!(player.same_instance(&AppArg::Player));
     for kind in OverlayKind::ALL {
@@ -999,20 +999,20 @@ fn same_instance_reads_the_playback_and_not_the_overlay() {
 /// still count as "up" for `player_overlay_kind`'s purposes.
 #[test]
 fn tracks_to_timing_hands_off_without_stacking_a_second_surface() {
-    use plx_screens::player::overlay::OverlayKind;
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let _g = plx_base::testlock::serial();
+    use ott_screens::player::overlay::OverlayKind;
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Player, tick(0), vec![]);
 
-    open_player_overlay(&ps, plx_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Tracks { tab: 1 });
+    open_player_overlay(&ps, ott_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Tracks { tab: 1 });
     frame(&mut d, &mut rig, AppArg::Player, tick(1), vec![]);
     assert_eq!(player_overlay_kind(&d), Some(OverlayKind::Tracks { tab: 1 }));
 
     // The hand-off: dismiss Tracks, open Timing, in the one beat `activate`'s OpenTiming arm does.
     dismiss_player_overlays(&mut d);
-    open_player_overlay(&ps, plx_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Timing);
+    open_player_overlay(&ps, ott_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Timing);
     frame(&mut d, &mut rig, AppArg::Player, tick(2), vec![]);
 
     let surfaces: Vec<(OverlayKind, Phase)> = d
@@ -1044,7 +1044,7 @@ fn tracks_to_timing_hands_off_without_stacking_a_second_surface() {
     // HELD while its text rasterises on the per-frame prewarm budget, for at most
     // `SURFACE_TEXT_HOLD_MAX_MS`, so the frame count depends on how many labels the panel had —
     // drive frames to that bound instead of assuming two.
-    let bound = (plx_ui::containers::modal::SURFACE_TEXT_HOLD_MAX_MS / 16.0).ceil() as u32 + 2;
+    let bound = (ott_ui::containers::modal::SURFACE_TEXT_HOLD_MAX_MS / 16.0).ceil() as u32 + 2;
     for i in 0..bound {
         if d.nav.modals.surfaces.iter().filter(|s| matches!(s.entry.arg, AppArg::PlayerOverlay(_))).count() == 1 {
             break;
@@ -1063,15 +1063,15 @@ fn tracks_to_timing_hands_off_without_stacking_a_second_surface() {
 /// (Settings over the player) lifts the captions as `Dispatcher::surface_up` always did.
 #[test]
 fn the_hud_state_helper_reads_every_phase_of_every_surface() {
-    use plx_screens::player::overlay::OverlayKind;
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let _g = plx_base::testlock::serial();
+    use ott_screens::player::overlay::OverlayKind;
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Player, tick(0), vec![]);
-    open_player_overlay(&ps, plx_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Tracks { tab: 1 });
+    open_player_overlay(&ps, ott_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Tracks { tab: 1 });
     frame(&mut d, &mut rig, AppArg::Player, tick(1), vec![]);
-    open_player_overlay(&ps, plx_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Timing);
+    open_player_overlay(&ps, ott_data::stores::metadata::MetadataStore::default().view(), &mut d, OverlayKind::Timing);
     frame(&mut d, &mut rig, AppArg::Player, tick(2), vec![]);
     crate::app::bridge::open_settings(&mut d);
     frame(&mut d, &mut rig, AppArg::Player, tick(3), vec![]);
@@ -1113,7 +1113,7 @@ fn the_hud_state_helper_reads_every_phase_of_every_surface() {
 /// The reporting-enabled first-run mechanism remains covered by the screen's explicit-capability tests.
 #[test]
 fn unavailable_consent_route_opens_privacy_and_back_returns_to_the_picker() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Profiles, tick(0), vec![]);
@@ -1162,7 +1162,7 @@ fn a_replaced_host_draws_surfaces_only_whoever_owns_the_page() {
 /// two cannot disagree and the predicate has no route argument left to compare against.
 #[test]
 fn the_first_run_favourites_page_is_owned_because_the_container_holds_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
@@ -1184,7 +1184,7 @@ fn the_first_run_favourites_page_is_owned_because_the_container_holds_it() {
 /// flipped, was the ghost.
 #[test]
 fn dismiss_surfaces_now_settles_the_surface_in_the_same_call_unlike_the_ordinary_path() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
@@ -1245,7 +1245,7 @@ fn dismiss_surfaces_now_settles_the_surface_in_the_same_call_unlike_the_ordinary
 /// Search arm does.
 #[test]
 fn search_route_steps_the_shared_strip_so_its_published_rects_do_not_go_stale() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     rig.stores.browse.borrow_mut().seed_two_source_table_for_test();
@@ -1255,18 +1255,18 @@ fn search_route_steps_the_shared_strip_so_its_published_rects_do_not_go_stale() 
     // whose reveal target for its last entry sits well past the real strip's viewport, so
     // jumping straight to it (`StripRender::reveal`, a JUMP, not a step) leaves `rig.strip`'s
     // scroll spring far from where Search's own (short) labels want it.
-    let wide: Vec<plx_ui::widgets::TabFace> = (0..8)
-        .map(|i| plx_ui::widgets::TabFace::Label(format!("Wide Destination Label Number {i}")))
+    let wide: Vec<ott_ui::widgets::TabFace> = (0..8)
+        .map(|i| ott_ui::widgets::TabFace::Label(format!("Wide Destination Label Number {i}")))
         .collect();
     rig.strip.reveal(
-        plx_ui::widgets::TabLabels { generation: 1, faces: &wide },
+        ott_ui::widgets::TabLabels { generation: 1, faces: &wide },
         wide.len() - 1,
     );
 
     super::show_page(&mut d, AppArg::Search);
     rig.capture_chrome(&mut d);
 
-    let base = plx_ui::dispatch::STRIP_BASE;
+    let base = ott_ui::dispatch::STRIP_BASE;
     let search_member = |d: &Dispatcher<AppHost>| {
         d.nav.tabs.strip.iter().find(|m| m.elem == base + 3).copied().expect("Search pill published")
     };
@@ -1277,7 +1277,7 @@ fn search_route_steps_the_shared_strip_so_its_published_rects_do_not_go_stale() 
 
     // The fix under test: the Search arm of `run::update`'s chrome chain calls exactly this,
     // every frame, while standing on Search.
-    let mut glass = plx_ui::frame::glass::GlassPlan::new();
+    let mut glass = ott_ui::frame::glass::GlassPlan::new();
     for _ in 0..60 {
         rig.update_home_chrome(&mut d, &mut glass, 1.0 / 60.0);
     }
@@ -1297,13 +1297,13 @@ fn search_route_steps_the_shared_strip_so_its_published_rects_do_not_go_stale() 
 /// linger for the next detail mount of the same item that nobody seeded.
 #[test]
 fn a_second_open_of_the_pending_detail_page_leaves_no_seed_behind() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::with_transition(
-        Box::new(plx_ui::containers::transition::PageDip::new()));
+        Box::new(ott_ui::containers::transition::PageDip::new()));
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     for i in 1..20u32 { super::frame(&mut d, &mut rig, tick(i * 16), vec![]); }
-    let sid = plx_plex::plex::ServerId::UNSET;
+    let sid = ott_plex::plex::ServerId::UNSET;
     open_detail(&mut d, &mut rig, sid, "1001", Some(1), None);
     super::frame(&mut d, &mut rig, tick(400), vec![]);
     assert!(
@@ -1325,15 +1325,15 @@ fn a_second_open_of_the_pending_detail_page_leaves_no_seed_behind() {
 /// [`Dispatcher::lifted_opener`], shared by every page.
 #[test]
 fn a_closing_item_menus_opener_lift_stands_down_when_focus_moves_off_the_opener() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     let host = d.nav.top_page().unwrap().id;
-    let mut row = plx_data::pms::PmsMovie::default();
+    let mut row = ott_data::pms::PmsMovie::default();
     row.rk = "42".into();
     row.kind = 0;
-    let key = |elem| plx_machine::machine::FocusKey { entry: host, elem };
+    let key = |elem| ott_machine::machine::FocusKey { entry: host, elem };
     open_item_menu(&mut d, card_menu_arg(&row, false, true, host, Some(key(7)), None));
     frame(&mut d, &mut rig, AppArg::Home, tick(1), vec![]);
     assert_eq!(d.lifted_opener(), Some((host, Some(key(7)))), "open: the lift paints the opener");
@@ -1357,7 +1357,7 @@ fn a_closing_item_menus_opener_lift_stands_down_when_focus_moves_off_the_opener(
 fn a_deck_episode_press_opens_the_show_and_nothing_else_reroutes() {
     use crate::app::input::deck_press_opens_show;
     let card = |kind: i32, show_rk: &str| {
-        let mut m = plx_data::pms::PmsMovie::default();
+        let mut m = ott_data::pms::PmsMovie::default();
         m.rk = "ep".into();
         m.kind = kind;
         m.show_rk = show_rk.into();
@@ -1379,13 +1379,13 @@ fn a_deck_episode_press_opens_the_show_and_nothing_else_reroutes() {
 /// with no season (`open_detail` writes the seed in the call, before any frame spends it).
 #[test]
 fn activating_a_deck_episode_seeds_the_show_page_on_its_season_and_a_discovery_one_its_own() {
-    let _g = plx_base::testlock::serial();
-    let mut ps = plx_media::route::PlaybackSession::default();
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let mut pa = plx_media::player::adapter::PlayerAdapter::new(mt);
+    let _g = ott_base::testlock::serial();
+    let mut ps = ott_media::route::PlaybackSession::default();
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
     let mut wait = None;
-    let mut episode = plx_data::pms::PmsMovie::default();
-    episode.sid = plx_plex::plex::ServerId::UNSET;
+    let mut episode = ott_data::pms::PmsMovie::default();
+    episode.sid = ott_plex::plex::ServerId::UNSET;
     episode.rk = "ep-55".into();
     episode.kind = 3;
     episode.show_rk = "show-7".into();
@@ -1396,7 +1396,7 @@ fn activating_a_deck_episode_seeds_the_show_page_on_its_season_and_a_discovery_o
         let mut rig = Bridge::for_test(|| 0);
         frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
         unsafe {
-            crate::app::input::activate_deck_card(&mut ps, &mut pa, &episode, from_deck, false, plx_screens::player::input::HudStart::Fixed(0), None,
+            crate::app::input::activate_deck_card(&mut ps, &mut pa, &episode, from_deck, false, ott_screens::player::input::HudStart::Fixed(0), None,
                 &mut d, &mut rig, &mut wait, 0);
         }
         let seed = rig.mounter.seed.as_ref().expect("a detail page was opened");

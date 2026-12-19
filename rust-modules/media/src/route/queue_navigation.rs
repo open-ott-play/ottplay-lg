@@ -1,6 +1,6 @@
 //! Queue transport policy and existing-queue window refresh for the episode controls.
 use super::{cur_rk, cur_sid, pq_id, pq_item_id, with_queue, PlaybackSession};
-use plx_plex::plex::{queue_index_of, QueueRow, ServerId};
+use ott_plex::plex::{queue_index_of, QueueRow, ServerId};
 use std::sync::Arc;
 
 /// An owned continuation of the server's existing queue, captured before request_play retires
@@ -49,7 +49,7 @@ impl QueueContinuation {
             .unwrap_or_else(|| self.clone())
     }
 
-    pub(super) fn refreshed(&self, client: &plx_plex::plex::Client) -> Self {
+    pub(super) fn refreshed(&self, client: &ott_plex::plex::Client) -> Self {
         client
             .play_queue_window(&self.id, self.rows[self.selected].item_id)
             .map(|rows| self.with_window(rows))

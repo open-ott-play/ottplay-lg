@@ -1,7 +1,7 @@
 //! Main-thread streaming planar video. This module owns pixels, never sources,
 //! media clocks or native decoder resources. Drop before destroying its GL context.
 use super::*;
-use plx_base::task::MainThread;
+use ott_base::task::MainThread;
 use std::rc::Rc;
 
 const LUMA: u32 = 0x1909;
@@ -200,7 +200,7 @@ fn video_program(fragment: *const c_char) -> Option<u32> {
 }
 type Context = unsafe extern "C" fn() -> *mut c_void;
 fn current_context() -> Option<Context> {
-    let raw = plx_base::dynlib::Handle::self_handle().sym("SDL_GL_GetCurrentContext")?;
+    let raw = ott_base::dynlib::Handle::self_handle().sym("SDL_GL_GetCurrentContext")?;
     if raw.is_null() {
         return None;
     }

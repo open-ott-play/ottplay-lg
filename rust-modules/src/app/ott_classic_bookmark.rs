@@ -2,7 +2,7 @@
 //! These never select a provider, authorize a source or start playback. The
 //! current ClassicRead must admit the source again before a hint is considered.
 use super::*;
-use plx_platform::storage::wire::ott::ClassicBookmark;
+use ott_platform::storage::wire::ott::ClassicBookmark;
 
 #[path = "ott_classic_bookmark_identity.rs"]
 mod identity;
@@ -123,7 +123,7 @@ pub(super) fn record_focus(runtime: &mut Runtime, id: &str) {
     if classic_source::binding_profile(runtime) != Some(&view.profile) { return; }
     let Some(key) = category_key(&runtime.catalog, runtime.effective_category()) else { return; };
     let Some(entry) = runtime.catalog.entries.iter().find(|entry| entry.id == id) else { return; };
-    let plx_data::ott::MediaLocator::Plex { server_id, rating_key } = &entry.media else { return; };
+    let ott_data::ott::MediaLocator::Plex { server_id, rating_key } = &entry.media else { return; };
     if server_id != &view.profile.source { return; }
     update(runtime, key, Some(rating_key.clone()));
 }

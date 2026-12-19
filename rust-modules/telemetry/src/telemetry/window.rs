@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn withdrawal_stops_collection_before_the_native_backend() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         use crate::telemetry::consent::{self, Consent};
         let previous = consent::current();
         let step = Observation::step(Stage::WillBackground, Some(true));
@@ -335,7 +335,7 @@ mod tests {
     /// What it cannot see: `ACTIVE` is ARM-only, so the arming order itself stays a device fact.
     #[test]
     fn boot_publishes_consent_before_the_first_window_stage_is_recorded() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         use crate::telemetry::consent::{self, Consent};
         let previous = consent::current();
         consent::install(Consent::default());
@@ -398,7 +398,7 @@ mod tests {
     /// steps), and the ring is the capture's last `LIMIT` entries, as `sanitise` bounds it.
     fn ring_of(session: impl FnOnce()) -> Vec<&'static str> {
         use crate::telemetry::consent::{self, Consent};
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let previous = consent::current();
         let mut enabled = Consent::default();
         enabled.errors = true;
@@ -526,7 +526,7 @@ mod tests {
     /// withdrawal.
     #[test]
     fn the_capture_follows_consent() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         use crate::telemetry::consent::{self, Consent};
         let previous = consent::current();
         take_recorded_for_test();

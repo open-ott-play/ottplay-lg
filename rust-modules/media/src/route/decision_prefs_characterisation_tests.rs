@@ -29,14 +29,14 @@
 //! create the temp sibling it writes first. That is a genuine `LiveWrite` whose `classify()` is
 //! `Failed` (for an unprivileged uid). The first test pins that the fixture really is that.
 use super::*;
-use plx_plex::plex::session::{
+use ott_plex::plex::session::{
     self as session, own_prefs, stored_effective, AudioEnhancementsPref, DeckPress, DeckPressPref,
     DirectPlayModePref, NextEpisodeMode, NextEpisodeModePref, ProfileSetting, QualityPref, Seat, SkipInterval,
     SkipIntervalPref, SubtitlePosition, SubtitlePositionPref, SubtitleSize, SubtitleSizePref, SubtitleTone,
     SubtitleTonePref,
 };
-use plx_plex::plex::AudioEnhancements;
-use plx_telemetry::diag::schema::{DiagEvent, Feature};
+use ott_plex::plex::AudioEnhancements;
+use ott_telemetry::diag::schema::{DiagEvent, Feature};
 use std::sync::mpsc;
 
 /// Put every cell this file moves back, whatever the outcome. Declared AFTER the `serial()` guard so
@@ -158,7 +158,7 @@ pub(super) fn read<S: ProfileSetting>() -> S::Value {
 pub(super) fn writes(f: impl FnOnce()) -> bool {
     session::reset_last_write_authority_for_test();
     f();
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     session::last_write_authority_for_test().is_some()
 }
 
@@ -173,10 +173,10 @@ pub(super) fn recv(rx: &mpsc::Receiver<bool>) -> bool {
 pub(super) struct LogMark(u64);
 impl LogMark {
     pub(super) fn now() -> Self {
-        LogMark(std::fs::metadata(plx_base::eventlog::events_log()).map_or(0, |m| m.len()))
+        LogMark(std::fs::metadata(ott_base::eventlog::events_log()).map_or(0, |m| m.len()))
     }
     pub(super) fn since(&self) -> String {
-        let all = std::fs::read(plx_base::eventlog::events_log()).unwrap_or_default();
+        let all = std::fs::read(ott_base::eventlog::events_log()).unwrap_or_default();
         // The simulator truncates the file at startup: a file shorter than the mark is a new file.
         let from = if (self.0 as usize) <= all.len() { self.0 as usize } else { 0 };
         String::from_utf8_lossy(&all[from..]).into_owned()
@@ -196,7 +196,7 @@ pub(super) const WRITE_FAILED: &str = "durable write failed (live value kept for
 #[test]
 fn the_unwritable_fixture_is_a_readable_session_whose_write_is_not_durable() {
     use session::async_persistence::CompletionOutcome;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-fixture");
 
     let durable = session::update_with_outcome(|s| Some(s.with_pref::<SkipIntervalPref>(SkipInterval::Seconds30)))
@@ -230,21 +230,21 @@ fn the_unwritable_fixture_is_a_readable_session_whose_write_is_not_durable() {
 /// publishes and persists. No telemetry on either path.
 #[test]
 fn confirm_direct_play_mode_publishes_only_a_durable_write() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-confirm-dpm");
     sign_in(&session);
     let _restore = Restore::take();
     defaults();
 
     let fixture = Unwritable::new(&session);
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_direct_play_mode(DirectPlayMode::Forced));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_direct_play_mode(DirectPlayMode::Forced));
     assert!(!saved);
     assert_eq!(direct_play_mode(), DirectPlayMode::Auto, "a refused write publishes nothing");
     assert!(events.is_empty(), "{events:?}");
     drop(fixture);
     assert_eq!(picked::<DirectPlayModePref>(), None, "nothing was recorded");
 
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_direct_play_mode(DirectPlayMode::Forced));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_direct_play_mode(DirectPlayMode::Forced));
     assert!(saved);
     assert_eq!(direct_play_mode(), DirectPlayMode::Forced);
     assert_eq!(picked::<DirectPlayModePref>(), Some(DirectPlayMode::Forced));
@@ -255,21 +255,21 @@ fn confirm_direct_play_mode_publishes_only_a_durable_write() {
 /// Durable pick and never on a refused one.
 #[test]
 fn confirm_next_episode_publishes_and_reports_once_only_on_a_durable_write() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-confirm-ne");
     sign_in(&session);
     let _restore = Restore::take();
     defaults();
 
     let fixture = Unwritable::new(&session);
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::AfterCredits));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::AfterCredits));
     assert!(!saved);
     assert_eq!(next_episode_mode(), NextEpisodeMode::Countdown);
     assert!(events.is_empty(), "{events:?}");
     drop(fixture);
     assert_eq!(picked::<NextEpisodeModePref>(), None);
 
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::AfterCredits));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::AfterCredits));
     assert!(saved);
     assert_eq!(next_episode_mode(), NextEpisodeMode::AfterCredits);
     assert_eq!(picked::<NextEpisodeModePref>(), Some(NextEpisodeMode::AfterCredits));
@@ -283,21 +283,21 @@ fn confirm_next_episode_publishes_and_reports_once_only_on_a_durable_write() {
 /// Skip interval: as next episode.
 #[test]
 fn confirm_skip_interval_publishes_and_reports_once_only_on_a_durable_write() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-confirm-skip");
     sign_in(&session);
     let _restore = Restore::take();
     defaults();
 
     let fixture = Unwritable::new(&session);
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_skip_interval(SkipInterval::Seconds30));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_skip_interval(SkipInterval::Seconds30));
     assert!(!saved);
     assert_eq!(skip_interval(), SkipInterval::Seconds10);
     assert!(events.is_empty(), "{events:?}");
     drop(fixture);
     assert_eq!(picked::<SkipIntervalPref>(), None);
 
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_skip_interval(SkipInterval::Seconds30));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_skip_interval(SkipInterval::Seconds30));
     assert!(saved);
     assert_eq!(skip_interval(), SkipInterval::Seconds30);
     assert_eq!(picked::<SkipIntervalPref>(), Some(SkipInterval::Seconds30));
@@ -311,21 +311,21 @@ fn confirm_skip_interval_publishes_and_reports_once_only_on_a_durable_write() {
 /// Continue Watching press: the same gate, no telemetry.
 #[test]
 fn confirm_deck_press_publishes_only_a_durable_write() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-confirm-deck");
     sign_in(&session);
     let _restore = Restore::take();
     defaults();
 
     let fixture = Unwritable::new(&session);
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_deck_press(DeckPress::Play));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_deck_press(DeckPress::Play));
     assert!(!saved);
     assert_eq!(deck_press(), DeckPress::Details);
     assert!(events.is_empty(), "{events:?}");
     drop(fixture);
     assert_eq!(picked::<DeckPressPref>(), None);
 
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_deck_press(DeckPress::Play));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_deck_press(DeckPress::Play));
     assert!(saved);
     assert_eq!(deck_press(), DeckPress::Play);
     assert_eq!(picked::<DeckPressPref>(), Some(DeckPress::Play));
@@ -336,7 +336,7 @@ fn confirm_deck_press_publishes_only_a_durable_write() {
 /// SUPPORTED rung, and the stored one is `Some(q)`.
 #[test]
 fn confirm_default_quality_publishes_only_a_durable_write() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-confirm-quality");
     sign_in(&session);
     let _restore = Restore::take();
@@ -358,7 +358,7 @@ fn confirm_default_quality_publishes_only_a_durable_write() {
 /// is a change); picking the stored value again writes nothing (plan delta 6, flipped).
 #[test]
 fn confirm_quality_writes_some_q_even_when_unchanged() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-confirm-quality-unchanged");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -381,7 +381,7 @@ fn confirm_quality_writes_some_q_even_when_unchanged() {
 /// the TV's value, and only the repeat writes nothing.
 #[test]
 fn an_unchanged_confirm_or_size_position_pick_writes_nothing_and_reports_saved() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-unchanged-writes");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -422,7 +422,7 @@ fn an_unchanged_confirm_or_size_position_pick_writes_nothing_and_reports_saved()
 /// cell already reads the pick and the reply has not come. Released, the write lands.
 #[test]
 fn optimistic_size_and_position_publish_before_the_write() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-opt-before");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -448,7 +448,7 @@ fn optimistic_size_and_position_publish_before_the_write() {
 /// quality pick (which also leaves the record untouched until the worker runs).
 #[test]
 fn optimistic_tone_enhancements_and_quality_publish_before_the_write() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-opt-before-silent");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -463,7 +463,7 @@ fn optimistic_tone_enhancements_and_quality_publish_before_the_write() {
         assert_eq!(crate::player::audio_enhancements(), boost);
         assert_eq!(quality(), Quality::P720);
     });
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(picked::<SubtitleTonePref>(), Some(SubtitleTone::Grey));
     assert_eq!(picked::<AudioEnhancementsPref>(), Some(boost));
     assert_eq!(picked::<QualityPref>(), Some(Quality::P720));
@@ -473,7 +473,7 @@ fn optimistic_tone_enhancements_and_quality_publish_before_the_write() {
 /// position; the line is `"<label>: durable write failed (live value kept for this session)"`).
 #[test]
 fn optimistic_failure_keeps_the_value_replies_false_and_logs() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-opt-failed");
     sign_in(&session);
     let _restore = Restore::take();
@@ -498,7 +498,7 @@ fn optimistic_failure_keeps_the_value_replies_false_and_logs() {
 /// A reply is optional: with `None` a failure still keeps the value and still logs.
 #[test]
 fn optimistic_failure_without_a_reply_still_keeps_and_logs() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-opt-failed-noreply");
     sign_in(&session);
     let _restore = Restore::take();
@@ -507,7 +507,7 @@ fn optimistic_failure_without_a_reply_still_keeps_and_logs() {
     let mark = LogMark::now();
 
     select_subtitle_size(SubtitleSize::Small, None);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(subtitle_size(), SubtitleSize::Small);
     assert!(mark.since().contains(&format!("subtitle size: {WRITE_FAILED}")));
 }
@@ -519,7 +519,7 @@ fn optimistic_failure_without_a_reply_still_keeps_and_logs() {
 /// attempted" are gone with the old door.
 #[test]
 fn tone_enhancements_and_quality_failures_keep_the_value_and_log_the_door_line() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-opt-failed-silent");
     sign_in(&session);
     let _restore = Restore::take();
@@ -531,7 +531,7 @@ fn tone_enhancements_and_quality_failures_keep_the_value_and_log_the_door_line()
     crate::player::set_subtitle_tone(SubtitleTone::Grey);
     crate::player::set_audio_enhancements(boost);
     set_quality_for_retry(Quality::P720);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 
     assert_eq!(crate::player::subtitle_tone(), SubtitleTone::Grey);
     assert_eq!(crate::player::audio_enhancements(), boost);
@@ -551,7 +551,7 @@ fn tone_enhancements_and_quality_failures_keep_the_value_and_log_the_door_line()
 /// still the newer pick. Size and position, durable.
 #[test]
 fn optimistic_size_and_position_never_republish_over_a_newer_pick() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-opt-newer");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -575,7 +575,7 @@ fn optimistic_size_and_position_never_republish_over_a_newer_pick() {
 /// The same when the completing write FAILS: no revert, no republish.
 #[test]
 fn optimistic_size_never_republishes_over_a_newer_pick_when_the_write_fails() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-opt-newer-failed");
     sign_in(&session);
     let _restore = Restore::take();
@@ -594,7 +594,7 @@ fn optimistic_size_never_republishes_over_a_newer_pick_when_the_write_fails() {
 /// And for tone, enhancements and the quality pick: a newer live value survives the older write.
 #[test]
 fn optimistic_tone_enhancements_and_quality_never_republish_over_a_newer_pick() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-opt-newer-silent");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -609,7 +609,7 @@ fn optimistic_tone_enhancements_and_quality_never_republish_over_a_newer_pick() 
         crate::player::restore_audio_enhancements(AudioEnhancements::NONE);
         restore_quality(Quality::P480);
     });
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(crate::player::subtitle_tone(), SubtitleTone::Silver);
     assert_eq!(crate::player::audio_enhancements(), AudioEnhancements::NONE);
     assert_eq!(quality(), Quality::P480);
@@ -626,7 +626,7 @@ fn optimistic_tone_enhancements_and_quality_never_republish_over_a_newer_pick() 
 /// the first pick (even of the TV's value) and a return to the default (the key is written at default).
 #[test]
 fn an_unchanged_tone_pick_is_not_written() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-skip-tone");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -645,7 +645,7 @@ fn an_unchanged_tone_pick_is_not_written() {
 /// **Enhancements: the same skip**, compared as the pair of switches.
 #[test]
 fn an_unchanged_enhancements_pick_is_not_written() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-skip-enh");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -667,7 +667,7 @@ fn an_unchanged_enhancements_pick_is_not_written() {
 /// own plus a pick of Original writes `Some(Original)`** (the fallback is replaced by an explicit choice).
 #[test]
 fn the_players_quality_pick_skips_only_a_stored_equal_rung() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-skip-quality");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -700,7 +700,7 @@ fn the_players_quality_pick_skips_only_a_stored_equal_rung() {
 /// Settings row whose write is `SettingsWrite::Confirm`.
 #[test]
 fn a_durable_direct_play_write_republishes_over_an_already_published_auto() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("prefs-char-play-automatically");
     sign_in(&_session);
     let _restore = Restore::take();
@@ -717,7 +717,7 @@ fn a_durable_direct_play_write_republishes_over_an_already_published_auto() {
 /// And when the Confirm half is refused there is no second publish: the first one stands alone.
 #[test]
 fn a_refused_direct_play_write_does_not_republish_auto() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("prefs-char-play-automatically-refused");
     sign_in(&session);
     let _restore = Restore::take();
@@ -742,7 +742,7 @@ fn a_refused_direct_play_write_does_not_republish_auto() {
 /// default of each type, never a neighbouring rung.
 #[test]
 fn live_cell_indices_are_pinned() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _restore = Restore::take();
 
     for (mode, index) in [(DirectPlayMode::Auto, 0), (DirectPlayMode::Forced, 1), (DirectPlayMode::Disabled, 2)] {

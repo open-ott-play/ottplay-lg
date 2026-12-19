@@ -13,8 +13,8 @@ use super::geometry::GROUP_ROW;
 use super::model::HudModel;
 use super::state::*;
 use crate::knob_spring::KnobSpring;
-use plx_machine::machine::GroupId;
-use plx_ui::theme;
+use ott_machine::machine::GroupId;
+use ott_ui::theme;
 use std::ffi::CString;
 use std::os::raw::{c_int};
 use std::sync::atomic::Ordering::Relaxed;
@@ -86,12 +86,12 @@ impl ClockWarm {
                 .extend(clocks.into_iter().filter_map(|(s, bold, sz)| Some((CString::new(s).ok()?, bold, sz))));
         }
         for (s, bold, sz) in &self.strings {
-            plx_gfx::text::queue_prewarm(s.as_ptr(), *sz, *bold);
+            ott_gfx::text::queue_prewarm(s.as_ptr(), *sz, *bold);
         }
     }
 }
 
-/// The CONTROL ROW's focus pop — one spring per item ([`plx_ui::widgets::CtlPop`]), so the
+/// The CONTROL ROW's focus pop — one spring per item ([`ott_ui::widgets::CtlPop`]), so the
 /// control being left shrinks while the arriving one grows instead of both snapping.
 ///
 /// **One array for all three slot occupants**, not one per module. The transport discs, the Skip
@@ -104,7 +104,7 @@ impl ClockWarm {
 /// — it is drawn entirely from the caller's arguments — so this and the resume clock beside it are
 /// the whole of the route's retained motion state, and phase 9 gave them the one owner the rest of
 /// the route already has.
-pub type RowPop = plx_ui::widgets::CtlPop<{ BTN_N as usize }>;
+pub type RowPop = ott_ui::widgets::CtlPop<{ BTN_N as usize }>;
 
 /// **Everything the transport row remembers between frames**: the control row's per-item focus pop
 /// and the paused→playing edge the state read-out's `Play` mark is timed from.
@@ -116,7 +116,7 @@ pub type RowPop = plx_ui::widgets::CtlPop<{ BTN_N as usize }>;
 pub struct HudMotion {
     pub(super) pop: RowPop,
     /// The paused title's one-shot reveal clock; no motion remains after it reaches the end.
-    pub(super) title_clock: plx_ui::marquee::Clock,
+    pub(super) title_clock: ott_ui::marquee::Clock,
     /// **The measured width of every control-row stand-in label seen so far** — a RENDER memo, the
     /// one half of this struct that is not logical state.
     ///
@@ -152,7 +152,7 @@ impl HudMotion {
     pub fn new() -> Self {
         Self {
             pop: RowPop::new(),
-            title_clock: plx_ui::marquee::Clock::new(),
+            title_clock: ott_ui::marquee::Clock::new(),
             widths: Vec::new(),
             ott_clock_labels: super::ott_footer::ClockLabels::default(),
             play_at: None,
@@ -179,7 +179,7 @@ impl HudMotion {
         self.note_transport(now);
         // Here and not in the draw: a scrub can end with the transport hidden (UP-hide), when
         // nothing draws, and the next one must not open on this one's last still.
-        let scrub_ns = plx_media::player::TX.scrub_ns.load(Relaxed);
+        let scrub_ns = ott_media::player::TX.scrub_ns.load(Relaxed);
         let live = scrub_ns >= 0;
         if !live {
             self.preview.release();
@@ -232,13 +232,13 @@ impl HudMotion {
     }
 
     pub fn note_transport(&mut self, now: u32) {
-        if !plx_media::player::is_started() {
+        if !ott_media::player::is_started() {
             self.reset_title();
             self.play_at = None;
             self.pause_seen = None;
             return;
         }
-        let paused = plx_media::player::TX.paused.load(Relaxed);
+        let paused = ott_media::player::TX.paused.load(Relaxed);
         if !paused {
             self.reset_title();
         }

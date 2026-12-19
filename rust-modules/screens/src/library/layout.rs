@@ -1,31 +1,31 @@
 //! Pure geometry for the owned Library's single vertical document.
 
-use plx_ui::consts::{CARD_W, MARGIN_X, MARGIN_Y, SCR_H, SCR_W};
-use plx_ui::cards::RowStyle;
-use plx_ui::theme;
+use ott_ui::consts::{CARD_W, MARGIN_X, MARGIN_Y, SCR_H, SCR_W};
+use ott_ui::cards::RowStyle;
+use ott_ui::theme;
 
 pub(super) const COLS: usize = 6;
 const EPISODE_COLS: usize = 4;
 pub(super) const MAX_LIBRARY_PILLS: usize = 8;
-pub(super) use plx_ui::cards::{GridBand, MAX_GRID_BANDS};
+pub(super) use ott_ui::cards::{GridBand, MAX_GRID_BANDS};
 /// Where the page's header row stands (`PageHeader`'s top): the document starts here.
-pub(super) const HEADER_Y: f32 = plx_ui::page_header::TOP;
+pub(super) const HEADER_Y: f32 = ott_ui::page_header::TOP;
 /// A one-library page has no names, so its controls row sits this far lower than `HEADER_Y`: the
 /// board's "row centred at y 158" is the row's top (spec, "Structure").
 pub(super) const SINGLE_LIBRARY_DY: f32 = 10.0;
 pub(super) const CONTENT_TOP: f32 = HEADER_Y;
 /// The header block: the header row (56) and the air under it, so the grid's first tile top lands
 /// on [`LIBRARY_GRID_TOP`] (244), 96 under the row's top.
-pub(super) const HEADER_BLOCK_H: f32 = plx_ui::page_header::BLOCK_H;
+pub(super) const HEADER_BLOCK_H: f32 = ott_ui::page_header::BLOCK_H;
 pub(super) const LIBRARY_ROW_H: f32 = HEADER_BLOCK_H;
 /// Screen y of the first grid row's tile top at rest.
 #[cfg(test)]
 #[cfg(test)]
-pub(super) const LIBRARY_GRID_TOP: f32 = plx_ui::page_header::GRID_TOP;
+pub(super) const LIBRARY_GRID_TOP: f32 = ott_ui::page_header::GRID_TOP;
 #[cfg(test)]
-pub(super) const GRID_PITCH: f32 = plx_ui::consts::CARD_H
-    + plx_ui::cards::LABEL_BAND_COLLAPSED
-    + plx_ui::consts::UNDER_LABEL_AIR;
+pub(super) const GRID_PITCH: f32 = ott_ui::consts::CARD_H
+    + ott_ui::cards::LABEL_BAND_COLLAPSED
+    + ott_ui::consts::UNDER_LABEL_AIR;
 pub(super) const RAIL_TRACK_W: f32 = 44.0;
 /// The letter pitch of a short alphabet (the most a letter is given).
 pub(super) const RAIL_PITCH: f32 = 32.0;
@@ -36,6 +36,13 @@ pub(super) const RAIL_BAND: f32 = RAIL_TRACK_W + theme::space::XS;
 pub(super) const GRID_RIGHT: f32 = SCR_W - MARGIN_X - RAIL_BAND;
 pub(super) const GRID_GAP: f32 =
     (GRID_RIGHT - MARGIN_X - COLS as f32 * CARD_W) / (COLS as f32 - 1.0);
+/// Plex's television wall keeps the native poster size and uses the freed columns as breathing
+/// room rather than stretching posters until they read like covers. The gap is still derived from
+/// the live grid edge, so the four-column style and every consumer of it agree about the cells.
+const PLEX_POSTER_W: f32 = 240.0;
+const PLEX_POSTER_H: f32 = 360.0;
+const PLEX_GRID_GAP: f32 =
+    (GRID_RIGHT - MARGIN_X - 4.0 * PLEX_POSTER_W) / 3.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Block {
@@ -60,7 +67,7 @@ pub(super) struct Layout {
 impl Layout {
     pub(super) const SHAPE: &'static str = "LibraryLayout{libraries:bool,rows:u32,status:bool,episodes:bool,grid_bands:[(row:u32,expansion:f32)]}";
 
-    pub(super) fn write(&self, c: &mut plx_machine::machine::Canon) {
+    pub(super) fn write(&self, c: &mut ott_machine::machine::Canon) {
         let Self { libraries, rows, status, episodes, grid_bands, band_h: _, sort_info: _ } = self;
         c.bool(*libraries).u32(*rows as u32).bool(*status).bool(*episodes);
         c.seq(grid_bands.iter().filter(|band| band.row != usize::MAX).count());
@@ -76,7 +83,7 @@ impl Layout {
             status: false,
             episodes: false,
             grid_bands: [GridBand::CLOSED; MAX_GRID_BANDS],
-            band_h: plx_ui::cards::LEGACY_BAND_H,
+            band_h: ott_ui::cards::LEGACY_BAND_H,
             sort_info: false,
         }
     }
@@ -89,7 +96,7 @@ impl Layout {
 
     pub(super) fn with_sort_info(self, on: bool) -> Self { Self { sort_info: on, ..self } }
 
-    pub(super) fn persistent_captions(&self) -> bool { self.sort_info }
+    pub(super) fn persistent_captions(&self) -> bool { self.sort_info || theme::plex_ui() }
 
     pub(super) fn with_band_h(self, band_h: f32) -> Self { Self { band_h, ..self } }
 
@@ -100,7 +107,7 @@ impl Layout {
 
     pub(super) fn with_grid_focus(mut self, row: Option<usize>) -> Self {
         self.grid_bands = [GridBand::CLOSED; MAX_GRID_BANDS];
-        self.grid_bands[..1].copy_from_slice(&plx_ui::cards::grid_settled(row.filter(|&row| row < self.rows)));
+        self.grid_bands[..1].copy_from_slice(&ott_ui::cards::grid_settled(row.filter(|&row| row < self.rows)));
         self
     }
 
@@ -110,7 +117,7 @@ impl Layout {
     }
 
     fn band_growth_before(&self, row: usize) -> f32 {
-        if self.sort_info { 0.0 } else { plx_ui::cards::grid_growth_before_for(self.band_h, row.min(self.rows), &self.grid_bands) }
+        if self.sort_info { 0.0 } else { ott_ui::cards::grid_growth_before_for(self.band_h, row.min(self.rows), &self.grid_bands) }
     }
 
     fn row_top(&self, row: usize) -> f32 {
@@ -119,7 +126,11 @@ impl Layout {
 
     pub(super) fn is_episodes(&self) -> bool { self.episodes }
 
-    pub(super) fn cols(&self) -> usize { if self.episodes { EPISODE_COLS } else { COLS } }
+    pub(super) fn cols(&self) -> usize {
+        if self.episodes { EPISODE_COLS }
+        else if theme::plex_ui() { 4 }
+        else { COLS }
+    }
 
     /// The grid keeps the shared episode treatment and gap, fitting four stills in the band
     /// before the alphabet rail. Its height follows the shared aspect, so the grid's hit boxes,
@@ -130,6 +141,8 @@ impl Layout {
             let w = (GRID_RIGHT - MARGIN_X - (EPISODE_COLS - 1) as f32 * base.gap)
                 / EPISODE_COLS as f32;
             RowStyle { w, h: w * base.h / base.w, ..base }
+        } else if theme::plex_ui() {
+            RowStyle { w: PLEX_POSTER_W, h: PLEX_POSTER_H, gap: PLEX_GRID_GAP, ..RowStyle::HOME }
         } else { RowStyle { gap: GRID_GAP, ..RowStyle::HOME } };
         style.with_right_reserve(SCR_W - GRID_RIGHT)
     }
@@ -139,8 +152,8 @@ impl Layout {
     pub(super) fn card_h(&self) -> f32 { self.style().h }
 
     pub(super) fn grid_pitch(&self) -> f32 {
-        self.card_h() + if self.sort_info { plx_ui::cards::TileLabel::SORT_BAND_H }
-            else { plx_ui::cards::LABEL_BAND_COLLAPSED + plx_ui::consts::UNDER_LABEL_AIR }
+        self.card_h() + if self.persistent_captions() { ott_ui::cards::TileLabel::SORT_BAND_H }
+            else { ott_ui::cards::LABEL_BAND_COLLAPSED + ott_ui::consts::UNDER_LABEL_AIR }
     }
 
     pub(super) fn cell_x(&self, col: usize) -> f32 {
@@ -173,7 +186,7 @@ impl Layout {
     /// it. Never below 0 and never past the end of the document: the last rows of a list settle
     /// lower. The Library's grid and the Collections page's are this one layout.
     pub(super) fn row_reveal(&self, row: usize) -> f32 {
-        plx_ui::cards::grid_rest_scroll(row, self.grid_pitch(), self.band_growth_before(row), self.max_scroll())
+        ott_ui::cards::grid_rest_scroll(row, self.grid_pitch(), self.band_growth_before(row), self.max_scroll())
     }
 
     pub(super) fn first(&self) -> Option<Block> {
@@ -219,21 +232,25 @@ impl Layout {
 /// The rail's top when the whole alphabet is there to be fitted: the board starts the 27 letters
 /// at y 152, above the grid's top, so they stand at the full 32 pitch before any is squeezed.
 const RAIL_TOP_HIGH: f32 = 152.0;
+const PLEX_RAIL_TOP_HIGH: f32 = 54.0;
+const PLEX_RAIL_BOTTOM: f32 = 918.0;
 /// The rail's top for a short alphabet: the grid's top (the first tile row).
 const RAIL_TOP: f32 = HEADER_Y + HEADER_BLOCK_H;
 /// The bottom the letters may reach (the bottom margin).
 const RAIL_BOTTOM: f32 = SCR_H - MARGIN_Y - RAIL_CAP_PAD;
-/// The height the letters may take when the rail starts as high as it goes.
-const RAIL_AVAIL: f32 = RAIL_BOTTOM - RAIL_TOP_HIGH;
 /// The board's letter column centre: the track box is x 1822, 44 wide.
 pub(super) const RAIL_CX: f32 = 1844.0;
+
+fn rail_top_high() -> f32 { if theme::plex_ui() { PLEX_RAIL_TOP_HIGH } else { RAIL_TOP_HIGH } }
+fn rail_bottom() -> f32 { if theme::plex_ui() { PLEX_RAIL_BOTTOM } else { RAIL_BOTTOM } }
+fn rail_cx() -> f32 { if theme::plex_ui() { 1855.0 } else { RAIL_CX } }
 
 /// The pitch of `n` letters: [`RAIL_PITCH`], scaled down only as far as it takes (never below
 /// [`RAIL_MIN_PITCH`]) for the whole alphabet (a Latin one is 27 letters with `#`) to stand
 /// between [`RAIL_TOP_HIGH`] and the bottom margin without scrolling. The rail starts higher
 /// first; the pitch shrinks only once even that is full.
 pub(super) fn rail_pitch(n: usize) -> f32 {
-    (RAIL_AVAIL / n.max(1) as f32).clamp(RAIL_MIN_PITCH, RAIL_PITCH)
+    ((rail_bottom() - rail_top_high()) / n.max(1) as f32).clamp(RAIL_MIN_PITCH, RAIL_PITCH)
 }
 
 /// The original fixed rail band: it never follows the scrolling first grid row.
@@ -241,20 +258,23 @@ pub(super) fn rail_pitch(n: usize) -> f32 {
 pub(super) fn rail_geom(n: usize) -> (f32, f32, f32, f32) {
     let pitch = rail_pitch(n);
     let all = n as f32 * pitch;
-    if all <= RAIL_AVAIL + 0.01 {
+    let top_high = rail_top_high();
+    let bottom = rail_bottom();
+    let avail = bottom - top_high;
+    if all <= avail + 0.01 {
         // bottom-anchored between the two tops: a short alphabet sits under the header at the
         // grid's top, a full one climbs as far as RAIL_TOP_HIGH.
-        return ((RAIL_BOTTOM - all).clamp(RAIL_TOP_HIGH, RAIL_TOP), RAIL_CX, all, 0.0);
+        return ((bottom - all).clamp(top_high, RAIL_TOP), rail_cx(), all, 0.0);
     }
-    let height = (RAIL_AVAIL / pitch).floor().max(1.0) * pitch;
-    (RAIL_TOP_HIGH, RAIL_CX, height, all - height)
+    let height = (avail / pitch).floor().max(1.0) * pitch;
+    (top_high, rail_cx(), height, all - height)
 }
 
 pub(super) fn rail_scroll_target(scroll: f32, drive: usize, n: usize) -> f32 {
     let (_, _, height, max) = rail_geom(n);
     let pitch = rail_pitch(n);
     let drive = drive.min(n.saturating_sub(1)) as f32;
-    plx_ui::cards::reveal(scroll, (drive + 2.0) * pitch - height,
+    ott_ui::cards::reveal(scroll, (drive + 2.0) * pitch - height,
         (drive - 1.0) * pitch, max)
 }
 
@@ -266,15 +286,15 @@ mod tests {
     fn all_rows_without_focus_use_the_shared_collapsed_band() {
         for episodes in [false, true] {
             let layout = Layout::new(false, 10_000).with_episodes(episodes);
-            let pitch = layout.card_h() + plx_ui::cards::under_band(0.0)
-                + plx_ui::consts::UNDER_LABEL_AIR;
+            let pitch = layout.card_h() + ott_ui::cards::under_band(0.0)
+                + ott_ui::consts::UNDER_LABEL_AIR;
             assert!((layout.row_y(1, 0.0) - layout.row_y(0, 0.0) - pitch).abs() < 0.001);
         }
     }
 
     #[test]
     fn only_the_focused_all_row_reserves_its_caption_and_the_last_caption_fits() {
-        use plx_ui::cards::{BAND_OPEN, UNDER_LABEL_H};
+        use ott_ui::cards::{BAND_OPEN, UNDER_LABEL_H};
         for episodes in [false, true] {
             let compact = Layout::new(true, 40)
                 .with_episodes(episodes);
@@ -446,6 +466,6 @@ mod sort_information_layout_tests {
         for row in 0..17 { assert_eq!(layout.row_y(row, 0.0), plain.row_y(row, 0.0)); }
         assert_eq!(layout.card_h(), plain.card_h());
         assert!(layout.row_y(16, layout.max_scroll()) + layout.card_h()
-            + plx_ui::cards::TileLabel::SORT_BAND_H <= SCR_H - MARGIN_Y + 0.01);
+            + ott_ui::cards::TileLabel::SORT_BAND_H <= SCR_H - MARGIN_Y + 0.01);
     }
 }

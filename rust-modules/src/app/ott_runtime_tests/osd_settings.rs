@@ -54,7 +54,7 @@ fn stage(app: &mut App, id: &str, value: u64) -> (Invocation,Saved,Job) {
     let old = serde_json::to_value(&r.saved).unwrap();
     let mut candidate = r.saved.clone();
     candidate.settings.insert(id.into(),json!(value));
-    let stamp: String = plx_base::sha256::sha256(json!(inv.id).to_string().as_bytes())
+    let stamp: String = ott_base::sha256::sha256(json!(inv.id).to_string().as_bytes())
         .iter().map(|b|format!("{b:02x}")).collect();
     candidate.settings.insert(format!("settingRevision:{id}"),json!(stamp));
     assert!(dispatch(app,&inv).is_none(),"set must await durable completion");
@@ -75,7 +75,7 @@ fn deliver(app: &mut App, inv: &Invocation, job: Job) -> Value {
 
 #[test]
 fn osd_schema_and_get_append_typed_defaults_without_reordering_existing_fields() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     let token = app.ott.as_ref().unwrap().remote.runtime().to_owned();
     let mut ids = Vec::new();
@@ -116,7 +116,7 @@ fn osd_schema_and_get_append_typed_defaults_without_reordering_existing_fields()
 
 #[test]
 fn osd_wire_invalid_values_do_not_consume_revision_or_start_a_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id,max) in [("osdOpacity",10),("permanentTime",2)] {
         let mut app = setup();
         let before = get(&mut app,1,id);
@@ -137,7 +137,7 @@ fn osd_wire_invalid_values_do_not_consume_revision_or_start_a_write() {
 
 #[test]
 fn osd_saved_then_loaded_applies_boundaries_without_changing_source_or_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id,value,expected) in [("osdOpacity",0,(0,0)),("osdOpacity",10,(10,0)),("permanentTime",1,(7,1)),("permanentTime",2,(7,2))] {
         let mut app = setup();
         let r = app.ott.as_ref().unwrap();
@@ -166,7 +166,7 @@ fn osd_saved_then_loaded_applies_boundaries_without_changing_source_or_navigatio
 
 #[test]
 fn osd_failed_and_uncertain_visible_images_never_publish_unconfirmed_display_values() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for id in ["osdOpacity","permanentTime"] {
         for outcome in 0..3 {
             let mut app = setup();
@@ -195,7 +195,7 @@ fn osd_failed_and_uncertain_visible_images_never_publish_unconfirmed_display_val
 
 #[test]
 fn osd_local_drafts_are_atomic_and_retire_wire_and_editor_tokens_across_aba() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id,default,valid,invalid) in [("osdOpacity","7","10","11"),("permanentTime","0","2","3")] {
         let mut app = setup();
         let old_get = get(&mut app,1,id);
@@ -221,7 +221,7 @@ fn osd_local_drafts_are_atomic_and_retire_wire_and_editor_tokens_across_aba() {
 
 #[test]
 fn osd_malformed_storage_reports_invalid_but_does_not_replace_calibrated_defaults() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     app.ott.as_mut().unwrap().saved.settings.insert("osdOpacity".into(),json!(11));
     app.ott.as_mut().unwrap().saved.settings.insert("permanentTime".into(),json!("2"));

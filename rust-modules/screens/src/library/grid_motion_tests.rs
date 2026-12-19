@@ -17,7 +17,7 @@ fn strictly_between(v: f32, a: f32, b: f32) -> bool { v > a.min(b) + 1.0e-3 && v
 /// rows open and close their caption band over frames — sideways, down, and out of the grid.
 #[test]
 fn an_all_grid_tile_and_its_rows_animate_back_when_focus_leaves() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     page.initial = false;
@@ -58,8 +58,8 @@ fn an_all_grid_tile_and_its_rows_animate_back_when_focus_leaves() {
 /// TYPE chip — must not move, and the incoming cards must first draw where they settle.
 #[test]
 fn a_type_switch_never_draws_the_empty_interim_layout() {
-    use plx_data::browse::LibraryType;
-    let _guard = plx_base::testlock::serial();
+    use ott_data::browse::LibraryType;
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     page.initial = false;
@@ -72,7 +72,7 @@ fn a_type_switch_never_draws_the_empty_interim_layout() {
     let head = |page: &LibraryScreen| page.layout.grid_top() - page.scroll.pos;
     let at_rest = head(&page);
 
-    let (mut out, mut present) = (Vec::new(), plx_machine::present::Present::new());
+    let (mut out, mut present) = (Vec::new(), ott_machine::present::Present::new());
     page.command(LibraryCmd::SetType(LibraryType::Seasons), &fixture.cx(engine.current(OWNER)),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     let old = fixture.listing.clone();
@@ -109,7 +109,7 @@ fn a_type_switch_never_draws_the_empty_interim_layout() {
 /// where it settles, never above it and then jump. `restore` is a bookmarked scroll
 /// (`ListingView::cursor`) the incoming section reopens at.
 fn a_section_switch_settles(items: usize, restore: Option<f32>) -> LibraryScreen {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::shelves(&["movie.inprogress.1"], 12);
     let mut page = fixture.screen();
     page.initial = false;
@@ -124,8 +124,8 @@ fn a_section_switch_settles(items: usize, restore: Option<f32>) -> LibraryScreen
         fixture.listing = publication.listing;
         if !grid { fixture.listing = fixture.listing.clone().with_fetch(SecFetch::Loading, -1).with_total(0); }
         if let Some(scroll) = restore {
-            fixture.listing = fixture.listing.clone().with_cursor(plx_data::stores::browse::Cursor {
-                at: plx_data::stores::browse::CursorAt::SlotIndex(0), scroll });
+            fixture.listing = fixture.listing.clone().with_cursor(ott_data::stores::browse::Cursor {
+                at: ott_data::stores::browse::CursorAt::SlotIndex(0), scroll });
         }
     };
     publish(&mut fixture, false);
@@ -163,11 +163,11 @@ fn a_section_switch_restores_its_bookmark_against_the_settled_document() {
 
 /// A movie listing of items `rks`, each identified by its number (an element keeps its identity
 /// across a landing that moves it).
-pub(super) fn numbered(rks: std::ops::Range<usize>) -> plx_data::stores::browse::ListingSnapshot {
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+pub(super) fn numbered(rks: std::ops::Range<usize>) -> ott_data::stores::browse::ListingSnapshot {
+    let sid = ott_plex::plex::ServerId::from_raw(0);
     let total = rks.len() as i64;
-    plx_data::browse::view::ListingSnapshot::fixture(sid, rks.map(|i|
-        Some(plx_data::pms::PmsMovie { sid, rk: format!("{i}"), title: format!("s{i:04x}"), ..Default::default() })).collect(),
+    ott_data::browse::view::ListingSnapshot::fixture(sid, rks.map(|i|
+        Some(ott_data::pms::PmsMovie { sid, rk: format!("{i}"), title: format!("s{i:04x}"), ..Default::default() })).collect(),
         vec![("A".into(), total)])
 }
 
@@ -189,7 +189,7 @@ fn seated(before: std::ops::Range<usize>, focus: usize) -> (Fixture, LibraryScre
 /// The listing lands `after` (a requery-free refill: same section, same query) and one frame ticks.
 fn land(page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, fixture: &mut Fixture, after: std::ops::Range<usize>, ms: u32) {
     fixture.listing = numbered(after);
-    deliver(page, engine, fixture, ScreenEvent::StoreChanged(plx_data::stores::StoreId::Browse.ord(), 1));
+    deliver(page, engine, fixture, ScreenEvent::StoreChanged(ott_data::stores::StoreId::Browse.ord(), 1));
     frame(page, engine, fixture, ms);
 }
 
@@ -202,7 +202,7 @@ fn drawn_y(page: &LibraryScreen, engine: &FocusEngine<u32>, fixture: &Fixture, e
 /// above pulls it up, and the caption band the new row opens does not skew the shift.
 #[test]
 fn a_landing_above_the_focused_tile_leaves_it_where_it_was_on_screen() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (before, after, what) in [(6..60, 0..60, "a row inserted above"), (0..60, 6..60, "a row removed above")] {
         let (mut fixture, mut page, mut engine, elem) = seated(before, 20);
         let y = drawn_y(&page, &engine, &fixture, elem);
@@ -219,7 +219,7 @@ fn a_landing_above_the_focused_tile_leaves_it_where_it_was_on_screen() {
 /// pushed down by an inserted row while the tail goes away clamps at the foot.
 #[test]
 fn a_landing_shift_never_scrolls_the_page_outside_its_document() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let within = |page: &LibraryScreen, what: &str| {
         let max = page.target_layout.max_scroll();
         assert!((0.0..=max).contains(&page.scroll.pos), "{what}: scroll {} outside 0..={max}", page.scroll.pos);
@@ -245,13 +245,13 @@ fn a_landing_shift_never_scrolls_the_page_outside_its_document() {
 /// by rows on top of the jump.
 #[test]
 fn a_requery_refilled_under_a_cover_is_not_read_as_a_landing_on_uncover() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut fixture, mut page, mut engine, elem) = seated(30..90, 50);
     deliver(&mut page, &mut engine, &fixture, ScreenEvent::Cover);
     fixture.listing = numbered(0..0).with_query(99);
-    deliver(&mut page, &mut engine, &fixture, ScreenEvent::StoreChanged(plx_data::stores::StoreId::Browse.ord(), 1));
+    deliver(&mut page, &mut engine, &fixture, ScreenEvent::StoreChanged(ott_data::stores::StoreId::Browse.ord(), 1));
     fixture.listing = numbered(0..90).with_query(99);
-    deliver(&mut page, &mut engine, &fixture, ScreenEvent::StoreChanged(plx_data::stores::StoreId::Browse.ord(), 1));
+    deliver(&mut page, &mut engine, &fixture, ScreenEvent::StoreChanged(ott_data::stores::StoreId::Browse.ord(), 1));
     assert!(page.pair.detail.index_of(elem) != Some(20), "the same element sits at a new index");
     deliver(&mut page, &mut engine, &fixture, ScreenEvent::Uncover);
     let jumped = page.scroll.pos;
@@ -261,9 +261,9 @@ fn a_requery_refilled_under_a_cover_is_not_read_as_a_landing_on_uncover() {
 
 /// What `deliver` drops: the effects one event produced.
 fn effects_of(page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, fixture: &Fixture, event: ScreenEvent<HostFixture>)
-    -> Vec<plx_machine::machine::Stamped<HostFixture>> {
+    -> Vec<ott_machine::machine::Stamped<HostFixture>> {
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&event, &fixture.cx(engine.current(OWNER)),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
     for effect in &output {
@@ -272,7 +272,7 @@ fn effects_of(page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, fixture: 
     output
 }
 
-fn saved_cursors(effects: &[plx_machine::machine::Stamped<HostFixture>]) -> Vec<plx_data::browse::CursorAt> {
+fn saved_cursors(effects: &[ott_machine::machine::Stamped<HostFixture>]) -> Vec<ott_data::browse::CursorAt> {
     effects.iter().filter_map(|effect| match &effect.fx {
         Fx::App(AppFx::Store(StoreId::Browse, StoreCmd::Browse(BrowseCmd::Addressed {
             work: LibraryWork::SaveCursor { cursor, .. }, .. }))) => Some(cursor.at.clone()),
@@ -284,13 +284,13 @@ fn saved_cursors(effects: &[plx_machine::machine::Stamped<HostFixture>]) -> Vec<
 /// background (emptied and loading, then refilled), and the reader comes back to the same place.
 /// `query_moves` is what the store used to do — present the re-fetch as a new query.
 fn a_membership_refresh_under_a_page_push(query_moves: bool, refill_before_uncover: bool) {
-    use plx_machine::machine::Leave;
+    use ott_machine::machine::Leave;
     let (mut fixture, mut page, mut engine, elem) = seated(0..90, 50);
     let key = engine.current(OWNER).unwrap();
     let scroll = page.scroll.pos;
-    let store = || ScreenEvent::StoreChanged(plx_data::stores::StoreId::Browse.ord(), 1);
+    let store = || ScreenEvent::StoreChanged(ott_data::stores::StoreId::Browse.ord(), 1);
     let query = fixture.listing.view().id().unwrap().query;
-    let after = |l: plx_data::stores::browse::ListingSnapshot| if query_moves { l.with_query(query + 1) } else { l };
+    let after = |l: ott_data::stores::browse::ListingSnapshot| if query_moves { l.with_query(query + 1) } else { l };
 
     fixture.listing = numbered(0..90).with_membership_stale();
     deliver(&mut page, &mut engine, &fixture, store());
@@ -319,21 +319,21 @@ fn a_membership_refresh_under_a_page_push(query_moves: bool, refill_before_uncov
     assert!((page.scroll.pos - scroll).abs() < 0.5, "the page moved: {scroll} -> {}", page.scroll.pos);
     effects.extend(effects_of(&mut page, &mut engine, &fixture, ScreenEvent::WillLeave(Leave::ForGood)));
     let saved = saved_cursors(&effects);
-    assert!(!saved.iter().any(|at| matches!(at, plx_data::browse::CursorAt::SlotIndex(0))),
+    assert!(!saved.iter().any(|at| matches!(at, ott_data::browse::CursorAt::SlotIndex(0))),
         "the bookmark was reset to the top: {saved:?}");
-    assert!(matches!(saved.last(), Some(plx_data::browse::CursorAt::ItemKey { rk, .. }) if rk == "50"),
+    assert!(matches!(saved.last(), Some(ott_data::browse::CursorAt::ItemKey { rk, .. }) if rk == "50"),
         "the bookmark names the reader's item: {saved:?}");
 }
 
 #[test]
 fn a_membership_requery_under_a_page_keeps_focus_and_scroll_when_refilled_before_uncover() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     a_membership_refresh_under_a_page_push(false, true);
 }
 
 #[test]
 fn a_membership_requery_under_a_page_keeps_focus_and_scroll_when_refilled_after_uncover() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     a_membership_refresh_under_a_page_push(false, false);
 }
 
@@ -341,8 +341,8 @@ fn a_membership_requery_under_a_page_keeps_focus_and_scroll_when_refilled_after_
 /// focusing a tile moves no row below it, while the default opens one and pushes them down.
 #[test]
 fn the_under_posters_policy_sizes_the_focused_rows_band() {
-    use plx_plex::plex::session::{UnderPosters, UnderPostersDetails};
-    let _guard = plx_base::testlock::serial();
+    use ott_plex::plex::session::{UnderPosters, UnderPostersDetails};
+    let _guard = ott_base::testlock::serial();
     let below_focus = |setting: UnderPosters| {
         crate::registry::captions::TEST_UNDER_POSTERS.with(|cell| cell.set(Some(setting)));
         let fixture = Fixture::new();
@@ -367,8 +367,8 @@ fn the_under_posters_policy_sizes_the_focused_rows_band() {
 
 #[test]
 fn sort_information_mode_keeps_the_real_library_focus_and_restores_legacy_geometry() {
-    use plx_plex::plex::session::UnderPosters;
-    let _guard = plx_base::testlock::serial();
+    use ott_plex::plex::session::UnderPosters;
+    let _guard = ott_base::testlock::serial();
     crate::registry::captions::TEST_UNDER_POSTERS.with(|c| c.set(Some(UnderPosters { show_sort_info: true, ..UnderPosters::DEFAULT })));
     let fixture = Fixture::new();
     let mut page = fixture.screen();

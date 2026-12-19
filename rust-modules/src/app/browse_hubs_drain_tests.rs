@@ -11,13 +11,13 @@
 
 use super::test_support::*;
 use super::*;
-use plx_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
-use plx_data::stores::StoreJob;
-use plx_data::stores::notify::{Connector, Link, NotifyStore};
-use plx_data::stores::notify_map::Shown;
-use plx_ui::dispatch::Rig as _;
-use plx_plex::plex::notify::{LibraryEntry, LibraryKind, LibraryState, Notification};
-use plx_plex::plex::{GrantEvidence, ServerId};
+use ott_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
+use ott_data::stores::StoreJob;
+use ott_data::stores::notify::{Connector, Link, NotifyStore};
+use ott_data::stores::notify_map::Shown;
+use ott_ui::dispatch::Rig as _;
+use ott_plex::plex::notify::{LibraryEntry, LibraryKind, LibraryState, Notification};
+use ott_plex::plex::{GrantEvidence, ServerId};
 use std::sync::{Arc, Mutex};
 
 /// Joins a frame's effects and parts, as the dispatcher hands them to `Bridge::deliver`.
@@ -28,7 +28,7 @@ fn deliver_browse_work(rig: &mut Bridge) {
     let mut effects = Vec::new();
     let to = MachineId::Store(StoreId::Browse.ord());
     let mut fx = Effects::new(&mut effects, to, &mut present);
-    assert_eq!(rig.deliver(to, &AppMsg::StoreWork(plx_data::stores::StoreWork::Browse), &parts, &mut fx),
+    assert_eq!(rig.deliver(to, &AppMsg::StoreWork(ott_data::stores::StoreWork::Browse), &parts, &mut fx),
         Handled::Yes);
 }
 
@@ -41,10 +41,10 @@ struct Rig {
 }
 
 fn armed_rig() -> Rig {
-    plx_plex::plex::reset_servers_for_test();
-    let own = plx_plex::plex::register_for_test("hubs-drain-own", "127.0.0.1", 9, "synthetic", "fixture");
-    let shared = plx_plex::plex::register_for_test("hubs-drain-shared", "127.0.0.1", 10, "synthetic", "fixture");
-    assert!(plx_plex::plex::set_current(own));
+    ott_plex::plex::reset_servers_for_test();
+    let own = ott_plex::plex::register_for_test("hubs-drain-own", "127.0.0.1", 9, "synthetic", "fixture");
+    let shared = ott_plex::plex::register_for_test("hubs-drain-shared", "127.0.0.1", 10, "synthetic", "fixture");
+    assert!(ott_plex::plex::set_current(own));
     let cleanup = DirectoryPolicyCleanup;
     let mut bridge = Bridge::for_test(|| 0);
     bridge.park_page_reads_for_test();
@@ -95,7 +95,7 @@ fn kind(job: &StoreJob) -> &'static str {
 /// The entry the Library page's shelves go through (`content::library_publication_command`).
 #[test]
 fn browse_run_starts_the_read_its_step_emitted_in_the_same_call() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = armed_rig();
     let target = rig.target;
     rig.bridge.browse_run(BrowseCmd::Addressed { target, work: LibraryWork::Hubs { may_publish: true } });
@@ -106,7 +106,7 @@ fn browse_run_starts_the_read_its_step_emitted_in_the_same_call() {
 /// same step asks for the grid's first page, which is started too.
 #[test]
 fn the_browse_pump_arm_starts_the_reads_it_asked_for_again_after_a_refusal() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = armed_rig();
     deliver_browse_work(&mut rig.bridge);
     assert!(rig.bridge.stores.browse.borrow().hubs_read_out_for_test(), "the entry's step asked for the shelves");
@@ -118,7 +118,7 @@ fn the_browse_pump_arm_starts_the_reads_it_asked_for_again_after_a_refusal() {
 /// that emitted it. Two ticks before the answer ask for nothing more.
 #[test]
 fn browse_run_starts_a_directory_read_its_step_emitted_in_the_same_call() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for work in [LibraryWork::Genres, LibraryWork::Letters] {
         let mut rig = armed_rig();
         rig.bridge.stores.browse.borrow_mut().owe_letters_for_test();
@@ -133,7 +133,7 @@ fn browse_run_starts_a_directory_read_its_step_emitted_in_the_same_call() {
 /// closure: `VIEWSTATE_FILLS` names Browse, so the pass drains it.
 #[test]
 fn the_viewstate_pump_starts_the_read_its_burst_end_invalidation_asked_for() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = armed_rig();
     rig.bridge.stores.viewstate.borrow_mut().owe_hubs_refresh_for_test();
     let _ = rig.bridge.viewstate_pump();
@@ -156,9 +156,9 @@ impl Connector for Wire {
 /// so the pass drains it.
 #[test]
 fn the_notify_pump_starts_the_read_a_library_change_asked_for() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = armed_rig();
-    plx_plex::plex::describe_server(rig.own, "Server A", "", GrantEvidence::ours());
+    ott_plex::plex::describe_server(rig.own, "Server A", "", GrantEvidence::ours());
     let wire = Wire::default();
     rig.bridge.stores.notify = NotifyStore::with_connector_for_test(Box::new(wire.clone()));
 
@@ -176,14 +176,14 @@ fn the_notify_pump_starts_the_read_a_library_change_asked_for() {
 /// pump's section-hubs step is drained there too.
 #[test]
 fn the_reconcile_pump_starts_the_read_its_browse_pump_asked_for() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = armed_rig();
     let (target, own) = (rig.target, rig.own);
     rig.bridge.browse_run(BrowseCmd::Addressed { target, work: LibraryWork::Commit {
-        select: false, choice: false, query: Some(plx_data::stores::browse::QueryEdit::Unwatched(true)) } });
+        select: false, choice: false, query: Some(ott_data::stores::browse::QueryEdit::Unwatched(true)) } });
     rig.bridge.stores.browse.borrow_mut().seed_items_for_test(3);
-    rig.bridge.browse_run(BrowseCmd::ApplyView { at: plx_data::viewstate::ViewAt::leaf(own, "1"),
-        edit: plx_data::viewstate::ViewEdit::Facts { watched: true, unwatched: false, resume_ms: 0, sort: None } });
+    rig.bridge.browse_run(BrowseCmd::ApplyView { at: ott_data::viewstate::ViewAt::leaf(own, "1"),
+        edit: ott_data::viewstate::ViewEdit::Facts { watched: true, unwatched: false, resume_ms: 0, sort: None } });
     rig.bridge.browse_run(BrowseCmd::Addressed { target, work: LibraryWork::Requery });
     assert!(rig.bridge.stores.browse.borrow().requery_owed(), "premise: a membership re-query is owed");
     rig.assert_down();
@@ -192,5 +192,5 @@ fn the_reconcile_pump_starts_the_read_its_browse_pump_asked_for() {
 
     assert!(rig.bridge.stores.browse.borrow().hubs_read_out_for_test(), "the pump's step asked for the shelves");
     rig.assert_started(&["BrowseHubs", "BrowsePage"]);
-    plx_base::task::drain_workers_for_test();
+    ott_base::task::drain_workers_for_test();
 }

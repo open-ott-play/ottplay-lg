@@ -14,14 +14,14 @@
 //! Paragraphs off the viewport are culled with [`crate::on_axis`] rather than merely clipped.
 //!
 //! **It does not clamp the page against the page count on a key press**, and that is load-bearing:
-//! knowing the count means measuring wrapped prose, which reaches `plx_gfx::text` and turns a key
+//! knowing the count means measuring wrapped prose, which reaches `ott_gfx::text` and turns a key
 //! handler into a link error in the host suite. [`ProseScroll::step_page`] moves the cursor and
 //! [`ProseScroll::follow`] (on the tick) pulls it back before anything reads it.
 
 use crate::consts::{K_SCROLL, SDLK_DOWN, SDLK_UP};
 use crate::text_view::TextView;
 use crate::{theme, widgets, Painter, Rect, Spring};
-use plx_machine::machine::Canon;
+use ott_machine::machine::Canon;
 use std::os::raw::c_uint;
 
 /// Air between paragraphs. A block gap, one `space` rung.
@@ -70,7 +70,7 @@ pub fn scroll_at(page: usize, max_scroll: f32, step: f32) -> f32 {
 
 /// One paragraph's view. Built in ONE place so its measure and its draw cannot disagree about the
 /// rung, the ink or the leading.
-fn para_view<'a>(text: &'a str, lead: f32, measure: Option<&'a dyn plx_machine::machine::Measure>) -> TextView<'a> {
+fn para_view<'a>(text: &'a str, lead: f32, measure: Option<&'a dyn ott_machine::machine::Measure>) -> TextView<'a> {
     let view = TextView::new(text, theme::size::BODY, crate::palette::color(crate::palette::Role::Text, theme::TEXT_READING))
         .h(theme::alert::TEXT_ALIGN).leading(lead);
     match measure { Some(measure) => view.with_measure(measure).break_long_words(), None => view }
@@ -85,12 +85,12 @@ pub fn content_h(paras: &[&str], w: f32, lead: f32) -> f32 {
 /// The same prose flow measured through the caller's published font capability.
 /// Input handling and recorded layout must not query the live text backend.
 pub fn content_h_measured(paras: &[&str], w: f32, lead: f32,
-    measure: &dyn plx_machine::machine::Measure) -> f32 {
+    measure: &dyn ott_machine::machine::Measure) -> f32 {
     content_height(paras, w, lead, Some(measure))
 }
 
 fn content_height(paras: &[&str], w: f32, lead: f32,
-    measure: Option<&dyn plx_machine::machine::Measure>) -> f32 {
+    measure: Option<&dyn ott_machine::machine::Measure>) -> f32 {
     if paras.is_empty() {
         return 0.0;
     }
@@ -116,12 +116,12 @@ pub fn draw(p: Painter, paras: &[&str], lead: f32, view: Rect, scroll: f32, max_
 
 /// Measured counterpart to [`draw`], with identical clipping, feather and paragraph flow.
 pub fn draw_measured(p: Painter, paras: &[&str], lead: f32, view: Rect,
-    scroll: f32, max_scroll: f32, measure: &dyn plx_machine::machine::Measure) {
+    scroll: f32, max_scroll: f32, measure: &dyn ott_machine::machine::Measure) {
     draw_content(p, paras, lead, view, scroll, max_scroll, Some(measure));
 }
 
 fn draw_content(p: Painter, paras: &[&str], lead: f32, view: Rect, scroll: f32,
-    max_scroll: f32, measure: Option<&dyn plx_machine::machine::Measure>) {
+    max_scroll: f32, measure: Option<&dyn ott_machine::machine::Measure>) {
     if paras.is_empty() {
         return;
     }

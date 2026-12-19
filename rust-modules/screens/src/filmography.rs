@@ -11,25 +11,25 @@ use std::borrow::Cow;
 use std::ffi::CString;
 use std::os::raw::c_int;
 
-use plx_data::person::{Credit, Department};
-use plx_plex::plex::ServerId;
-use plx_ui::cards as ui_cards;
-use plx_ui::consts::*;
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_data::person::{Credit, Department};
+use ott_plex::plex::ServerId;
+use ott_ui::cards as ui_cards;
+use ott_ui::consts::*;
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Effects, EntryId, GroupId, Handled, InputEvent, InputKind, Key, LogicalState,
     Machine, Measure, Tick,
 };
-use plx_machine::present::{PresentEvent, Provenance};
-use plx_ui::route_screen::{RouteGround, RouteLayout};
-use plx_ui::screen::{
+use ott_machine::present::{PresentEvent, Provenance};
+use ott_ui::route_screen::{RouteGround, RouteLayout};
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, FocusSource, Focusable, GroupKind,
     GroupSpec, HitSource, Hover, Placed, RenderStrategy, Screen, ScreenEvent, Seat, Step, Stop,
 };
-use plx_ui::table::{Row as TRow, Section, TableView};
-use plx_ui::widgets::{self, SelMark, TabGround, TabStrip};
-use plx_ui::xfade::Xfade;
-use plx_ui::{theme, Rect, Spring};
+use ott_ui::table::{Row as TRow, Section, TableView};
+use ott_ui::widgets::{self, SelMark, TabGround, TabStrip};
+use ott_ui::xfade::Xfade;
+use ott_ui::{theme, Rect, Spring};
 
 use super::registry::{
     AppFx, ContentArg, ContentLike, ContentReq, FilmographyKey, FilmographyMemory, PageMemory,
@@ -60,7 +60,7 @@ fn route_layout(measure: &dyn Measure) -> RouteLayout {
     RouteLayout::screen_for_title(
         COPY_W,
         RouteLayout::screen().content.w,
-        plx_platform::i18n::msg::browse_person_filmography(),
+        ott_platform::i18n::msg::browse_person_filmography(),
         measure,
     )
 }
@@ -89,12 +89,12 @@ fn credit_row(c: &Credit, server_name: Option<String>) -> TRow {
 
 fn table_frame(measure: &dyn Measure) -> Rect {
     let l = route_layout(measure);
-    let top = l.sectioned_table().y + STRIP_BAND - plx_ui::table::TOP_PAD;
+    let top = l.sectioned_table().y + STRIP_BAND - ott_ui::table::TOP_PAD;
     Rect::new(
         l.content.x,
         top,
         l.content.w,
-        (l.content.y + l.content.h - top + plx_ui::table::BOT_PAD).max(0.0),
+        (l.content.y + l.content.h - top + ott_ui::table::BOT_PAD).max(0.0),
     )
 }
 
@@ -102,7 +102,7 @@ fn table_frame(measure: &dyn Measure) -> Rect {
 /// collide with a fixed poster origin; artwork may scale to fit, while the text keeps its roles.
 fn preview_frame(layout: RouteLayout, title: &str, copy: &str, measure: &dyn Measure) -> Rect {
     let text = layout.narrative_copy_frame(true, title, layout.action.y, measure);
-    let copy_h = plx_ui::text_view::TextView::new(copy, theme::size::LABEL, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_READING))
+    let copy_h = ott_ui::text_view::TextView::new(copy, theme::size::LABEL, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_READING))
         .with_measure(measure)
         .leading(theme::size::LABEL as f32 + theme::space::XS)
         .max_lines(12)
@@ -226,10 +226,10 @@ impl FilmographyScreen {
         entry: EntryId,
         sid: ServerId,
         key: String,
-        person: plx_data::person::PersonView<'_>,
+        person: ott_data::person::PersonView<'_>,
     ) -> Self {
         let person = person.current().filter(|person| {
-            plx_plex::plex::same_item((person.sid, person.key.as_str()), (sid, key.as_str()))
+            ott_plex::plex::same_item((person.sid, person.key.as_str()), (sid, key.as_str()))
         });
         let mut screen = Self {
             entry,
@@ -261,9 +261,9 @@ impl FilmographyScreen {
         screen
     }
 
-    fn person<'a, H: PersonLike>(&self, cx: &Cx<'a, H>) -> Option<&'a plx_data::person::Person> {
+    fn person<'a, H: PersonLike>(&self, cx: &Cx<'a, H>) -> Option<&'a ott_data::person::Person> {
         H::person(cx).current().filter(|p| {
-            plx_plex::plex::same_item((p.sid, p.key.as_str()), (self.sid, self.key.as_str()))
+            ott_plex::plex::same_item((p.sid, p.key.as_str()), (self.sid, self.key.as_str()))
         })
     }
 
@@ -282,7 +282,7 @@ impl FilmographyScreen {
         self.dept().map(|d| d.rows.as_slice()).unwrap_or(&[])
     }
 
-    fn current_row(&self, focus: Option<plx_machine::machine::FocusKey<u32>>) -> Option<usize> {
+    fn current_row(&self, focus: Option<ott_machine::machine::FocusKey<u32>>) -> Option<usize> {
         let k = focus.filter(|k| k.entry == self.entry)?;
         match self.locate(k.elem)? {
             Located::Row(i) if i < self.rows().len() => Some(i),
@@ -290,7 +290,7 @@ impl FilmographyScreen {
         }
     }
 
-    fn current_tab(&self, focus: Option<plx_machine::machine::FocusKey<u32>>) -> Option<usize> {
+    fn current_tab(&self, focus: Option<ott_machine::machine::FocusKey<u32>>) -> Option<usize> {
         let k = focus.filter(|k| k.entry == self.entry)?;
         match self.locate(k.elem)? {
             Located::Tab(i) if i < self.model.len() => Some(i),
@@ -300,7 +300,7 @@ impl FilmographyScreen {
 
     fn focused_target(
         &self,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
     ) -> Option<(ServerId, &str)> {
         let i = self.current_row(focus)?;
         self.rows()
@@ -347,13 +347,13 @@ impl FilmographyScreen {
             .copied()
     }
 
-    fn focus_key(&self, located: Located) -> plx_machine::machine::FocusKey<u32> {
+    fn focus_key(&self, located: Located) -> ott_machine::machine::FocusKey<u32> {
         let elem = match located {
             Located::Tab(i) => self.elem_for_tab(i),
             Located::Row(i) => self.elem_for_row(i),
         }
         .unwrap_or(FIRST_ELEM);
-        plx_machine::machine::FocusKey {
+        ott_machine::machine::FocusKey {
             entry: self.entry,
             elem,
         }
@@ -472,7 +472,7 @@ impl FilmographyScreen {
     }
 
     /// The department strip — capsules and pills — inside the caller's clip.
-    fn draw_tabs(&self, p: plx_ui::Painter, measure: &dyn Measure) {
+    fn draw_tabs(&self, p: ott_ui::Painter, measure: &dyn Measure) {
         widgets::draw_strip(
             p,
             &self.tabs,
@@ -500,13 +500,13 @@ impl FilmographyScreen {
 
     fn rebuild_from(
         &mut self,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
-        person: Option<&plx_data::person::Person>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
+        person: Option<&ott_data::person::Person>,
     ) {
         self.dirty = false;
         if let Some(p) = person {
             self.name = p.name.clone();
-            self.model = plx_data::person::filmography(p);
+            self.model = ott_data::person::filmography(p);
         }
         if !self.model.is_empty() && !self.model.iter().any(|d| d.title == self.department) {
             self.department = self
@@ -519,7 +519,7 @@ impl FilmographyScreen {
         self.tab_c = self
             .model
             .iter()
-            .map(|d| CString::new(format!("{} · {}", d.title, plx_platform::i18n::current().number(d.total as i64))).unwrap_or_default())
+            .map(|d| CString::new(format!("{} · {}", d.title, ott_platform::i18n::current().number(d.total as i64))).unwrap_or_default())
             .collect();
         let sel = self
             .current_row(focus)
@@ -530,7 +530,7 @@ impl FilmographyScreen {
 
     fn rebuild<H: PersonLike>(
         &mut self,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
         cx: &Cx<'_, H>,
     ) {
         self.rebuild_from(focus, self.person(cx));
@@ -544,7 +544,7 @@ impl FilmographyScreen {
                 let server_name = c
                     .local
                     .as_ref()
-                    .and_then(|(sid, _)| plx_plex::plex::server_facts(*sid).map(|f| f.name.clone()));
+                    .and_then(|(sid, _)| ott_plex::plex::server_facts(*sid).map(|f| f.name.clone()));
                 credit_row(c, server_name)
             })
             .collect();
@@ -582,10 +582,10 @@ impl FilmographyScreen {
         ui_cards::reveal(self.tab_hscroll.pos, lo, hi, f32::MAX)
     }
 
-    fn step_preview<H: plx_machine::machine::Host>(
+    fn step_preview<H: ott_machine::machine::Host>(
         &mut self,
         t: Tick,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
         fx: &mut Effects<'_, H>,
     ) -> bool {
         let dt = t.dt();
@@ -608,7 +608,7 @@ impl FilmographyScreen {
             // bug — this settle timer never reported `Motion` — is fixed by the explicit `note`
             // below, with no change to the number itself.
             self.pv_still = self.pv_still + dt;
-            fx.present().note(plx_machine::present::PresentEvent::Motion);
+            fx.present().note(ott_machine::present::PresentEvent::Motion);
             if self.pv_still >= PV_SETTLE && !self.pv_fade.is_swapping() {
                 self.pv_fade.reload();
             }
@@ -655,7 +655,7 @@ impl FilmographyScreen {
 
     fn activate_focus<H: ContentLike>(
         &mut self,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
         fx: &mut Effects<'_, H>,
     ) {
         if let Some(i) = self.current_tab(focus) {
@@ -663,7 +663,7 @@ impl FilmographyScreen {
             return;
         }
         if let Some((sid, rk)) = self.focused_target(focus) {
-            fx.push(plx_machine::machine::Fx::App(AppFx::Content(
+            fx.push(ott_machine::machine::Fx::App(AppFx::Content(
                 ContentReq::Push(ContentArg::Detail {
                     sid,
                     rk: rk.to_string(),
@@ -676,7 +676,7 @@ impl FilmographyScreen {
     /// the real one, so rows scrolling down run off it instead of fading out at the safe-area
     /// `frame`. Its layout, scrolling and hit rects are a panel's, so the rail and the row stops
     /// are unchanged.
-    fn draw_table(&self, p: plx_ui::Painter, frame: Rect, measure: &dyn Measure) {
+    fn draw_table(&self, p: ott_ui::Painter, frame: Rect, measure: &dyn Measure) {
         self.table.draw_page(p, frame, measure);
     }
 
@@ -689,8 +689,8 @@ impl FilmographyScreen {
         self.ground_ready = opaque_ground_ready(f.page_alpha);
         let layout = route_layout(f.measure);
         let total: usize = self.model.iter().map(|d| d.total).sum();
-        let title = plx_platform::i18n::msg::browse_person_filmography();
-        let copy = plx_platform::i18n::msg::browse_person_credits(total as i64);
+        let title = ott_platform::i18n::msg::browse_person_filmography();
+        let copy = ott_platform::i18n::msg::browse_person_credits(total as i64);
         layout.draw_narrative(
             p,
             Some(&self.name),
@@ -857,7 +857,7 @@ impl<H: ContentLike + PersonLike> Focusable<H> for FilmographyScreen {
 
     fn neighbour(
         &self,
-        current: plx_machine::machine::FocusKey<u32>,
+        current: ott_machine::machine::FocusKey<u32>,
         dir: Dir,
         _cx: &Cx<'_, H>,
     ) -> Step<u32> {
@@ -906,9 +906,9 @@ impl<H: ContentLike + PersonLike> Focusable<H> for FilmographyScreen {
 
     fn reconcile(
         &self,
-        want: plx_machine::machine::FocusKey<u32>,
+        want: ott_machine::machine::FocusKey<u32>,
         _cx: &Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+    ) -> ott_machine::machine::FocusKey<u32> {
         match self.locate(want.elem) {
             Some(Located::Tab(i)) if !self.model.is_empty() => {
                 self.focus_key(Located::Tab(i.min(self.model.len() - 1)))
@@ -917,7 +917,7 @@ impl<H: ContentLike + PersonLike> Focusable<H> for FilmographyScreen {
                 self.focus_key(Located::Row(i.min(self.rows().len() - 1)))
             }
             _ if !self.model.is_empty() => self.focus_key(Located::Tab(self.selected_tab())),
-            _ => plx_machine::machine::FocusKey {
+            _ => ott_machine::machine::FocusKey {
                 entry: self.entry,
                 elem: FIRST_ELEM,
             },
@@ -929,7 +929,7 @@ impl<H: ContentLike + PersonLike> Focusable<H> for FilmographyScreen {
         group: GroupId,
         from: Placed,
         cx: &Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+    ) -> ott_machine::machine::FocusKey<u32> {
         if group == LIST_GROUP {
             return self.focus_key(Located::Row(0));
         }
@@ -978,7 +978,7 @@ impl<H: ContentLike + PersonLike> Machine<H> for FilmographyScreen {
                 match self.locate(to.elem) {
                     Some(Located::Tab(i)) => {
                         self.table.list_focused = false;
-                        if !matches!(by, plx_ui::screen::By::Pointer) {
+                        if !matches!(by, ott_ui::screen::By::Pointer) {
                             self.pick_tab(i, fx);
                         }
                     }
@@ -993,7 +993,7 @@ impl<H: ContentLike + PersonLike> Machine<H> for FilmographyScreen {
             }
             ScreenEvent::Activate(elem) => {
                 self.activate_focus(
-                    Some(plx_machine::machine::FocusKey {
+                    Some(ott_machine::machine::FocusKey {
                         entry: self.entry,
                         elem: *elem,
                     }),
@@ -1013,12 +1013,12 @@ impl<H: ContentLike + PersonLike> Machine<H> for FilmographyScreen {
                 kind: InputKind::Key { key: Key::Back, .. },
                 ..
             }) => {
-                fx.push(plx_machine::machine::Fx::App(AppFx::Content(
+                fx.push(ott_machine::machine::Fx::App(AppFx::Content(
                     ContentReq::Back,
                 )));
                 Handled::Yes
             }
-            ScreenEvent::StoreChanged(ord, _) if *ord == plx_data::stores::StoreId::Person.ord() => {
+            ScreenEvent::StoreChanged(ord, _) if *ord == ott_data::stores::StoreId::Person.ord() => {
                 if self.person(cx).is_some() {
                     self.rebuild(cx.focus.current, cx);
                 }
@@ -1028,7 +1028,7 @@ impl<H: ContentLike + PersonLike> Machine<H> for FilmographyScreen {
             // restores its focus from ReturnState; resetting here would lose the exact route the
             // legacy person→filmography→detail→BACK flow preserved.
             ScreenEvent::Enter(_) | ScreenEvent::Cover | ScreenEvent::Uncover => Handled::Yes,
-            ScreenEvent::WillLeave(plx_machine::machine::Leave::ForGood) | ScreenEvent::Unmount => {
+            ScreenEvent::WillLeave(ott_machine::machine::Leave::ForGood) | ScreenEvent::Unmount => {
                 self.ground.reset();
                 self.ground_ready = false;
                 Handled::Yes
@@ -1074,7 +1074,7 @@ impl<H: ContentLike + PersonLike> Screen<H> for FilmographyScreen {
         self.ground_ready
     }
 
-    fn memory_at(&self, _focus: Option<plx_machine::machine::FocusKey<u32>>) -> PageMemory {
+    fn memory_at(&self, _focus: Option<ott_machine::machine::FocusKey<u32>>) -> PageMemory {
         PageMemory::Filmography(self.memory())
     }
 
@@ -1090,8 +1090,8 @@ impl<H: ContentLike + PersonLike> Screen<H> for FilmographyScreen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_ui::fixture::FixtureMeasure;
-    use plx_machine::machine::{
+    use ott_ui::fixture::FixtureMeasure;
+    use ott_machine::machine::{
         Edge, FocusRead, Host, InputOwner, PressId, PressRead, Source, Stamped, Tick,
     };
 
@@ -1102,12 +1102,12 @@ mod tests {
         type Fx = AppFx;
         type Msg = super::super::registry::AppMsg;
         type Elem = u32;
-        type Views<'a> = plx_data::person::PersonView<'a>;
+        type Views<'a> = ott_data::person::PersonView<'a>;
         type Init = super::super::family::NoInit;
         type Memory = PageMemory;
     }
     impl PersonLike for FilmographyHost {
-        fn person<'a>(cx: &Cx<'a, Self>) -> plx_data::person::PersonView<'a> { cx.views }
+        fn person<'a>(cx: &Cx<'a, Self>) -> ott_data::person::PersonView<'a> { cx.views }
     }
 
     fn dept(title: &str, rows: Vec<Credit>) -> Department {
@@ -1129,11 +1129,11 @@ mod tests {
         }
     }
 
-    fn screen(entry: u32, _serial: &plx_base::testlock::Serial) -> FilmographyScreen {
+    fn screen(entry: u32, _serial: &ott_base::testlock::Serial) -> FilmographyScreen {
         let mut s =
             FilmographyScreen::new(
                 EntryId(entry), ServerId::UNSET, format!("person-{entry}"),
-                plx_data::person::PersonView::default());
+                ott_data::person::PersonView::default());
         s.name = format!("Person {entry}");
         s.model = vec![
             dept(
@@ -1164,13 +1164,13 @@ mod tests {
 
     #[test]
     fn a_fresh_filmography_reads_only_the_person_view_it_is_given() {
-        let mut first = plx_data::stores::person::PersonStore::default();
-        first.run(plx_data::stores::person::PersonCmd::Open {
+        let mut first = ott_data::stores::person::PersonStore::default();
+        first.run(ott_data::stores::person::PersonCmd::Open {
             sid: ServerId::UNSET, key: "person".into(), guid: "guid".into(),
             name: "First owner".into(), thumb: String::new(),
         });
         first.install_credits_for_test(&[("Actor", 2)]);
-        let second = plx_data::stores::person::PersonStore::default();
+        let second = ott_data::stores::person::PersonStore::default();
 
         let page = FilmographyScreen::new(
             EntryId(1), ServerId::UNSET, "person".into(), first.view());
@@ -1191,16 +1191,16 @@ mod tests {
         s.sync_rows(0, false);
     }
 
-    fn focus(s: &FilmographyScreen, located: Located) -> plx_machine::machine::FocusKey<u32> {
+    fn focus(s: &FilmographyScreen, located: Located) -> ott_machine::machine::FocusKey<u32> {
         s.focus_key(located)
     }
 
     fn cx<'a>(
         measure: &'a FixtureMeasure,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
     ) -> Cx<'a, FilmographyHost> {
         Cx {
-            views: plx_data::person::PersonView::default(),
+            views: ott_data::person::PersonView::default(),
             tick: Tick::default(),
             measure,
             press: PressRead::default(),
@@ -1212,15 +1212,15 @@ mod tests {
     fn step_screen(
         s: &mut FilmographyScreen,
         ev: &ScreenEvent<FilmographyHost>,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
     ) -> (Handled, Vec<Stamped<FilmographyHost>>, bool) {
         let measure = FixtureMeasure;
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let handled = {
             let mut fx = Effects::new(
                 &mut out,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
                 &mut present,
             );
             Machine::<FilmographyHost>::step(s, ev, &cx(&measure, focus), &mut fx)
@@ -1230,7 +1230,7 @@ mod tests {
 
     fn has_content(out: &[Stamped<FilmographyHost>], pred: impl Fn(&ContentReq) -> bool) -> bool {
         out.iter().any(|st| match &st.fx {
-            plx_machine::machine::Fx::App(AppFx::Content(req)) => pred(req),
+            ott_machine::machine::Fx::App(AppFx::Content(req)) => pred(req),
             _ => false,
         })
     }
@@ -1239,7 +1239,7 @@ mod tests {
     /// navigation; TableView receives only the render projection on Tick.
     #[test]
     fn the_cursor_lives_in_the_engine_and_nowhere_in_logical_state() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(7, &_serial);
         let measure = FixtureMeasure;
         let first = focus(&s, Located::Row(0));
@@ -1276,11 +1276,11 @@ mod tests {
         let layout = RouteLayout::screen_for_title(COPY_W, RouteLayout::screen().content.w, title, &measure);
         let frame = preview_frame(layout, title, copy, &measure);
         let text = layout.narrative_copy_frame(true, title, layout.action.y, &measure);
-        let copy_h = plx_ui::text_view::TextView::new(copy, theme::size::LABEL, theme::TEXT_READING)
+        let copy_h = ott_ui::text_view::TextView::new(copy, theme::size::LABEL, theme::TEXT_READING)
             .with_measure(&measure).leading(theme::size::LABEL as f32 + theme::space::XS).measure_h(text.w);
         assert!(frame.y >= text.y + copy_h + theme::space::LG);
         assert!(frame.y > PV.y, "the old fixed origin overlaps this expanded title");
-        assert!(plx_ui::consts::inside_safe(frame));
+        assert!(ott_ui::consts::inside_safe(frame));
         assert!((frame.w / frame.h - PV.w / PV.h).abs() < 0.001);
     }
 
@@ -1292,9 +1292,9 @@ mod tests {
         assert_eq!(l.content.x, 760.0);
         assert_eq!(l.content.w, 1064.0);
         let frame = table_frame(measure);
-        let h = frame.h - plx_ui::table::TOP_PAD - plx_ui::table::BOT_PAD;
+        let h = frame.h - ott_ui::table::TOP_PAD - ott_ui::table::BOT_PAD;
         assert_eq!(h, 784.0);
-        assert_eq!(h / plx_ui::table::ROW_H_ART, 8.0);
+        assert_eq!(h / ott_ui::table::ROW_H_ART, 8.0);
     }
 
     /// **Issue 14: the focus plate stays on its label while the department row scrolls.** A person
@@ -1307,7 +1307,7 @@ mod tests {
     /// and slid independently while the row scrolled back.
     #[test]
     fn the_focus_plate_stays_on_its_label_while_the_department_row_scrolls_and_back() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(5, &_serial);
         s.model = [
             "Actor", "Producer", "Executive Producer", "Director", "Writer", "Appearances",
@@ -1321,7 +1321,7 @@ mod tests {
         let measure = FixtureMeasure;
         let n = s.model.len();
         let path: Vec<usize> = (0..n).chain((0..n).rev()).collect();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out: Vec<Stamped<FilmographyHost>> = Vec::new();
         let (mut ms, mut scrolled, mut graded) = (0u32, 0.0f32, 0);
         for &i in &path {
@@ -1333,14 +1333,14 @@ mod tests {
                 {
                     let mut fx = Effects::new(
                         &mut out,
-                        plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+                        ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
                         &mut present,
                     );
                     s.tick(c.tick, &c, &mut fx);
                 }
                 scrolled = scrolled.max(s.tab_hscroll.pos);
-                let log = plx_ui::draw_census::capture(|| {
-                    s.draw_tabs(plx_ui::Painter::recording(), &measure);
+                let log = ott_ui::draw_census::capture(|| {
+                    s.draw_tabs(ott_ui::Painter::recording(), &measure);
                 });
                 if frame < 39 {
                     continue;
@@ -1373,7 +1373,7 @@ mod tests {
     /// Replaces the legacy left-cut pointer test through the engine's placed clip.
     #[test]
     fn a_tab_stop_is_clipped_at_the_content_columns_left_edge() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(3, &_serial);
         s.tab_hscroll.jump(650.0);
         let measure = FixtureMeasure;
@@ -1393,7 +1393,7 @@ mod tests {
 
     #[test]
     fn a_held_dpad_does_not_swap_the_preview() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(4, &_serial);
         s.preview = Some(("Actor".to_string(), "catalog-Film 0".to_string()));
         s.pv_want = s.preview.clone();
@@ -1402,7 +1402,7 @@ mod tests {
         // auto-repeat cadence with the same integer-ms `Tick.ms` sequence a real frame loop
         // produces, which is what `step_preview` itself now reads.
         const DT_US: u32 = 16_667;
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out: Vec<Stamped<FilmographyHost>> = Vec::new();
         let mut ms: u32 = 0;
         let mut last_repeat_ms: u32 = 0;
@@ -1413,11 +1413,11 @@ mod tests {
             let row_focus = focus(s, Located::Row(row));
             let mut fx = Effects::new(
                 &mut out,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
                 &mut present,
             );
             s.step_preview(
-                plx_machine::machine::Tick { ms, dt_us: DT_US },
+                ott_machine::machine::Tick { ms, dt_us: DT_US },
                 Some(row_focus),
                 &mut fx,
             );
@@ -1454,18 +1454,18 @@ mod tests {
     /// countdown toward swapping the preview art.
     #[test]
     fn a_settling_preview_reports_motion_from_inside_advance() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(5, &_serial);
         s.preview = Some(("Actor".to_string(), "catalog-Film 0".to_string()));
         s.pv_want = s.preview.clone();
         let row_focus = focus(&s, Located::Row(1));
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let _ = present.take(0);
         let mut out: Vec<Stamped<FilmographyHost>> = Vec::new();
         for ms in [16, 32, 48] {
             let mut fx = Effects::new(
                 &mut out,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
                 &mut present,
             );
             let waiting = s.step_preview(Tick { ms, dt_us: 16_667 }, Some(row_focus), &mut fx);
@@ -1479,7 +1479,7 @@ mod tests {
 
     #[test]
     fn only_a_joined_credit_exposes_a_real_target_and_no_catalog_item() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(9, &_serial);
         select(&mut s, "Writer");
         let held = focus(&s, Located::Row(0));
@@ -1495,9 +1495,9 @@ mod tests {
 
     #[test]
     fn holding_a_joined_credit_does_not_activate_it_on_release() {
-        use plx_ui::input::{InputMachine, PressEvent};
-        use plx_machine::machine::{InstanceId, MachineId, PressArm, PressFrom};
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::input::{InputMachine, PressEvent};
+        use ott_machine::machine::{InstanceId, MachineId, PressArm, PressFrom};
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(9, &_serial);
         select(&mut s, "Writer");
         let key = focus(&s, Located::Row(0));
@@ -1529,7 +1529,7 @@ mod tests {
 
     #[test]
     fn cached_credit_activation_targets_participate_in_logical_state() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(9, &_serial);
         select(&mut s, "Writer");
         let key = focus(&s, Located::Row(0));
@@ -1543,7 +1543,7 @@ mod tests {
 
     #[test]
     fn pending_preview_identity_and_commit_deadline_participate_in_logical_state() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(9, &_serial);
         let before = s.hash();
         s.pv_want = Some(("Writer".into(), "catalog-Film 0".into()));
@@ -1558,7 +1558,7 @@ mod tests {
 
     #[test]
     fn live_return_hydrates_the_request_time_department_and_preview() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(9, &_serial);
         select(&mut s, "Writer");
         let saved = s.memory();
@@ -1573,7 +1573,7 @@ mod tests {
 
     #[test]
     fn switching_department_resets_the_list_render_anchor() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(5, &_serial);
         s.table.sel = 8;
         let from = focus(&s, Located::Tab(0));
@@ -1583,7 +1583,7 @@ mod tests {
             &ScreenEvent::FocusMoved {
                 from: Some(from),
                 to,
-                by: plx_ui::screen::By::Dir,
+                by: ott_ui::screen::By::Dir,
             },
             Some(to),
         );
@@ -1595,7 +1595,7 @@ mod tests {
 
     #[test]
     fn back_emits_modal_dismissal_through_the_content_contract() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(6, &_serial);
         let ev = ScreenEvent::Input(InputEvent {
             at: Tick::default(),
@@ -1616,7 +1616,7 @@ mod tests {
 
     #[test]
     fn joined_row_commit_pushes_detail_and_external_row_does_nothing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut s = screen(10, &_serial);
         select(&mut s, "Writer");
         let held = focus(&s, Located::Row(0));
@@ -1639,14 +1639,14 @@ mod tests {
 
     #[test]
     fn independent_instances_do_not_share_department_or_preview() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut a = screen(20, &_serial);
         let b = screen(21, &_serial);
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let mut fx = Effects::<FilmographyHost>::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
             &mut present,
         );
         a.pick_tab(1, &mut fx);
@@ -1659,7 +1659,7 @@ mod tests {
 
     #[test]
     fn restore_preserves_department_preview_and_table_motion() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut original = screen(30, &_serial);
         select(&mut original, "Writer");
         original.preview = Some(("Writer".to_string(), "catalog-Written".to_string()));
@@ -1709,7 +1709,7 @@ mod tests {
         let before_scroll = remounted.table.scroll_pos();
         let (_, out, _) = step_screen(
             &mut remounted,
-            &ScreenEvent::Enter(plx_ui::screen::Enter::Restored),
+            &ScreenEvent::Enter(ott_ui::screen::Enter::Restored),
             Some(restored),
         );
         assert!(out.is_empty());
@@ -1723,7 +1723,7 @@ mod tests {
 
     #[test]
     fn heartbeat_stays_person_for_the_separately_mounted_modal() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let s = screen(40, &_serial);
         assert_eq!(Screen::<FilmographyHost>::name(&s), "person");
     }
@@ -1738,7 +1738,7 @@ mod tests {
 
     #[test]
     fn restore_holds_stable_department_and_preview_until_async_model_arrives() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut source = screen(50, &_serial);
         select(&mut source, "Writer");
         source.preview = Some(("Writer".to_string(), "catalog-Written".to_string()));
@@ -1748,7 +1748,7 @@ mod tests {
         let mut remounted =
             FilmographyScreen::new(
                 EntryId(50), ServerId::UNSET, "person-50".to_string(),
-                plx_data::person::PersonView::default());
+                ott_data::person::PersonView::default());
         assert!(remounted.model.is_empty());
         remounted.restore(&memory, &cx(&FixtureMeasure, None));
         assert_eq!(remounted.department, "Writer");
@@ -1768,15 +1768,15 @@ mod tests {
     /// culls and fades them there).
     #[test]
     fn the_credit_table_lets_rows_slide_off_the_bottom_screen_edge() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let s = screen(6, &_serial);
         let measure = FixtureMeasure;
         let bottom = {
             let frame = table_frame(&measure);
             frame.y + frame.h
         };
-        let log = plx_ui::draw_census::capture(|| {
-            s.draw_table(plx_ui::Painter::recording(), table_frame(&measure), &measure);
+        let log = ott_ui::draw_census::capture(|| {
+            s.draw_table(ott_ui::Painter::recording(), table_frame(&measure), &measure);
         });
         assert!(
             log.iter().any(|(tag, r)| *tag == 100 && r.y >= bottom),
@@ -1790,8 +1790,8 @@ mod tests {
     /// and server name are server text, so what is judged is the trailing value.
     #[test]
     fn every_credit_row_fits_the_table_in_every_language() {
-        use plx_base::fontcov::advances::ShippedMeasure;
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_base::fontcov::advances::ShippedMeasure;
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         let credits = [
             credit("A Film With A Rather Long Title Indeed", "An Unusually Long Role Name", 2020, None),
             credit("Undated", "", 0, None),
@@ -1808,14 +1808,14 @@ mod tests {
             table.set_sections(vec![section], 0, false);
             out.extend(table.app_fit_failures(w, language.tag()));
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 }
 
 #[cfg(test)]
 mod preview_gap_tests {
     use super::*;
-    use plx_ui::fixture::FixtureMeasure;
+    use ott_ui::fixture::FixtureMeasure;
 
     /// The preview hangs one LG under the copy's block and never rises above its own slot: a copy
     /// tall enough to reach past the slot pushes the preview to its bottom plus LG, and an empty
@@ -1827,7 +1827,7 @@ mod preview_gap_tests {
         let title = "A Title";
         let text = layout.narrative_copy_frame(true, title, layout.action.y, &measure);
         let long = "word ".repeat(400);
-        let long_h = plx_ui::text_view::TextView::new(&long, theme::size::LABEL, theme::TEXT_READING)
+        let long_h = ott_ui::text_view::TextView::new(&long, theme::size::LABEL, theme::TEXT_READING)
             .with_measure(&measure)
             .leading(theme::size::LABEL as f32 + theme::space::XS)
             .max_lines(12)
@@ -1836,7 +1836,7 @@ mod preview_gap_tests {
         assert!(long_top > PV.y, "a tall copy pushes the preview below its slot");
         assert!((long_top - (text.y + long_h + theme::space::LG)).abs() < 1e-3);
         // A short copy hangs the same LG under its own (shorter) block, and never above the slot.
-        let short_h = plx_ui::text_view::TextView::new("x", theme::size::LABEL, theme::TEXT_READING)
+        let short_h = ott_ui::text_view::TextView::new("x", theme::size::LABEL, theme::TEXT_READING)
             .with_measure(&measure)
             .leading(theme::size::LABEL as f32 + theme::space::XS)
             .max_lines(12)

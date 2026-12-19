@@ -7,8 +7,8 @@
 //! destination/redirect policy.
 
 use super::{ott_stremio_catalog::Manifest, ott_stremio_streams};
-use plx_net::net::origin::Origin;
-use plx_plex::plex::urlenc_str;
+use ott_net::net::origin::Origin;
+use ott_plex::plex::urlenc_str;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 

@@ -69,7 +69,7 @@ fn a_seek_after_teardown_fails_instead_of_opening_a_second_connection() {
             8,
             "a size query is not I/O — the guard belongs AFTER that branch"
         );
-        plx_net::stream::http_close(&mut *hs);
+        ott_net::stream::http_close(&mut *hs);
         crate::aq::aq_destroy(&mut *aq);
     });
 }
@@ -131,7 +131,7 @@ fn an_aborted_read_and_seek_cannot_ping_pong_into_new_connections() {
             seeks.iter().all(|r| *r == -1),
             "every hop must refuse the seek: {seeks:?}"
         );
-        plx_net::stream::http_close(&mut *hs);
+        ott_net::stream::http_close(&mut *hs);
         crate::aq::aq_destroy(&mut *aq);
     });
 }
@@ -183,7 +183,7 @@ fn an_expired_candidate_deadline_stops_before_touching_its_transport() {
 fn a_stalled_candidate_body_ends_at_transport_liveness_not_recursive_reserve_retries() {
     use std::io::{Read, Write};
 
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind stall server");
     let port = listener.local_addr().unwrap().port();
     let server = std::thread::spawn(move || {
@@ -207,9 +207,9 @@ fn a_stalled_candidate_body_ends_at_transport_liveness_not_recursive_reserve_ret
 
     let host = CString::new("127.0.0.1").unwrap();
     let path = CString::new("/segment.ts").unwrap();
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     assert_eq!(
-        plx_net::stream::http_open(
+        ott_net::stream::http_open(
             &mut *hs,
             host.as_ptr(),
             port as c_int,
@@ -280,7 +280,7 @@ fn a_stalled_candidate_body_ends_at_transport_liveness_not_recursive_reserve_ret
     crate::player::TX
         .paused
         .store(old_paused, Ordering::Release);
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
     server.join().expect("stall server");
 }
@@ -289,7 +289,7 @@ fn a_stalled_candidate_body_ends_at_transport_liveness_not_recursive_reserve_ret
 fn abort_while_a_playlist_body_is_blocked_wins_over_the_transport_result() {
     use std::io::{Read, Write};
 
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind stall server");
     let port = listener.local_addr().unwrap().port();
     let server = std::thread::spawn(move || {
@@ -312,9 +312,9 @@ fn abort_while_a_playlist_body_is_blocked_wins_over_the_transport_result() {
 
     let host = CString::new("127.0.0.1").unwrap();
     let path = CString::new("/playlist.m3u8").unwrap();
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     assert_eq!(
-        plx_net::stream::http_open(
+        ott_net::stream::http_open(
             &mut *hs,
             host.as_ptr(),
             port as c_int,
@@ -338,7 +338,7 @@ fn abort_while_a_playlist_body_is_blocked_wins_over_the_transport_result() {
         scope.spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(30));
             crate::aq::aq_abort(aq_addr as *mut AuQueue);
-            plx_net::stream::http_shutdown(hs_addr as *mut HttpStream);
+            ott_net::stream::http_shutdown(hs_addr as *mut HttpStream);
         });
         hls_source_read(
             &mut src,
@@ -349,7 +349,7 @@ fn abort_while_a_playlist_body_is_blocked_wins_over_the_transport_result() {
     });
 
     assert!(matches!(outcome, Err(HlsExit::Aborted)), "got {outcome:?}");
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
     server.join().expect("stall server");
 }
@@ -791,9 +791,9 @@ fn a_frame_read_failure_names_the_curl_rc_and_publishes_it_for_the_report() {
 
         // Not a curl transfer: no curl code, but an attributed IO failure without curl detail.
         let mut idle = state(Src::Idle, &mut *aq);
-        let plain = plx_base::eventlog::with_private_log(|| {
+        let plain = ott_base::eventlog::with_private_log(|| {
             assert!(frame_read_failed(&mut idle, -5, plain_epoch));
-            std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+            std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
         });
         assert!(plain.contains("media transport failed during av_read_frame r=-5"), "{plain}");
         assert!(!plain.contains("curl_rc="), "no curl code was known: {plain}");
@@ -808,9 +808,9 @@ fn a_frame_read_failure_names_the_curl_rc_and_publishes_it_for_the_report() {
             .expect("fixture: open");
         cs.fail_body_for_test(56);
         let mut st = state(Src::Curl(cs), &mut *aq);
-        let line = plx_base::eventlog::with_private_log(|| {
+        let line = ott_base::eventlog::with_private_log(|| {
             assert!(frame_read_failed(&mut st, -5, curl_epoch));
-            std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+            std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
         });
         assert!(
             line.contains("media transport failed during av_read_frame r=-5 curl_rc=56"),
@@ -1057,7 +1057,7 @@ fn a_cut_hls_segment_read_is_not_reopened_by_the_read_callback() {
 /// The producer attributes only an unrecovered IO error, and only to its captured native epoch.
 #[test]
 fn frame_read_failure_context_requires_terminal_io_and_its_native_epoch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) { SHARED.reset_session(); }
@@ -1110,7 +1110,7 @@ fn frame_read_failure_context_requires_terminal_io_and_its_native_epoch() {
 /// Exercise the production HLS terminal reducer, including its pre/post-output split.
 #[test]
 fn hls_terminal_context_preserves_failure_flags_and_closed_classes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {
@@ -1162,7 +1162,7 @@ fn hls_terminal_context_preserves_failure_flags_and_closed_classes() {
 #[test]
 fn a_truncated_plaintext_hls_body_keeps_its_checked_transport_cause() {
     use std::io::{Read, Write};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let server = std::thread::spawn(move || {
@@ -1179,8 +1179,8 @@ fn a_truncated_plaintext_hls_body_keeps_its_checked_transport_cause() {
     });
     let host = CString::new("127.0.0.1").unwrap();
     let path = CString::new("/segment.ts").unwrap();
-    let mut hs = plx_net::stream::http_stream_boxed();
-    assert_eq!(plx_net::stream::http_open(&mut *hs, host.as_ptr(), port as c_int,
+    let mut hs = ott_net::stream::http_stream_boxed();
+    assert_eq!(ott_net::stream::http_open(&mut *hs, host.as_ptr(), port as c_int,
         path.as_ptr(), std::ptr::null(), "GET"), 0);
     server.join().unwrap();
     let mut aq = crate::aq::aq_new(1 << 20);
@@ -1208,18 +1208,18 @@ fn a_truncated_plaintext_hls_body_keeps_its_checked_transport_cause() {
     let mut bytes = [0u8; 16];
     assert_eq!(read_cb(op, bytes.as_mut_ptr(), bytes.len() as c_int), 3);
     assert_eq!(read_cb(op, bytes.as_mut_ptr(), bytes.len() as c_int), AVERROR_IO);
-    assert!(plx_net::stream::http_body_truncated(&*hs));
+    assert!(ott_net::stream::http_body_truncated(&*hs));
     assert!(matches!(classify_hls_avio_operation(&state, true, std::time::Instant::now(), false),
         Some(HlsExit::OpenFailed {
             reason: "segment body ended before Content-Length", outcome: TraceOutcome::Transport,
         })));
     assert!(classify_hls_avio_operation(&state, false, std::time::Instant::now(), false).is_none(),
         "a recovered FFmpeg operation cannot publish the body observation");
-    plx_net::stream::http_shutdown(&mut *hs);
+    ott_net::stream::http_shutdown(&mut *hs);
     assert!(matches!(classify_hls_avio_operation(&state, true, std::time::Instant::now(), false),
         Some(HlsExit::Failed("segment body transport failed"))),
         "interrupted transports cannot authorize a live retry");
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
 }
 
@@ -1227,7 +1227,7 @@ fn a_truncated_plaintext_hls_body_keeps_its_checked_transport_cause() {
 /// native publication, rather than inferring a retry from a generic error string.
 #[test]
 fn hls_callback_deadline_keeps_positive_cause_until_native_terminal_publication() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) { SHARED.reset_session(); PUSHED_ANY.store(false, Ordering::Relaxed); }
@@ -1307,7 +1307,7 @@ fn hls_callback_deadline_keeps_positive_cause_until_native_terminal_publication(
 
 #[test]
 fn typed_hls_open_failure_settles_detail_and_flags_under_one_native_owner_fence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) { SHARED.reset_session(); PUSHED_ANY.store(false, Ordering::Relaxed); }
@@ -1361,7 +1361,7 @@ fn typed_hls_open_failure_settles_detail_and_flags_under_one_native_owner_fence(
 
 #[test]
 fn retired_hls_terminal_reducers_cannot_fail_a_replacement_epoch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Reset;
     impl Drop for Reset { fn drop(&mut self) { SHARED.reset_session(); PUSHED_ANY.store(false, Ordering::Relaxed); } }
     let _reset = Reset;

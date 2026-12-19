@@ -1,7 +1,7 @@
 //! **A header row is built when its key changes and never otherwise, on every page that wears one**
 //! (the Library, its Collections and Recommended pages, the Watchlist): idle frames, a held remote
 //! walking the focus along the row and up and down the page build nothing, because none of them is
-//! an input the row is made of. The rule itself is `plx_ui::page_header::RowCache`/`SharedRow`
+//! an input the row is made of. The rule itself is `ott_ui::page_header::RowCache`/`SharedRow`
 //! (unit-tested in the ui crate and per page in the screens crate); this table runs it on a real
 //! `Dispatcher<AppHost>` with the real text measure and the app's own keys.
 //!

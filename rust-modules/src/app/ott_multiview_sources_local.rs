@@ -1,7 +1,7 @@
 //! Device-local media resolution. The private input receipt survives for the
 //! whole decoder lifetime; no URL or filesystem authority crosses the wire.
 use super::*;
-use plx_media::ff::ExternalSource;
+use ott_media::ff::ExternalSource;
 
 pub(in crate::app::ott_runtime) struct LocalResolved {
     pub input: AuthorizedInput,
@@ -10,7 +10,7 @@ pub(in crate::app::ott_runtime) struct LocalResolved {
     pub lease: Option<crate::app::ott_vportal_lease::Lease>,
 }
 impl AuthorizedInput {
-    pub fn resolve_local(self, worker: &plx_base::task::OffFrame) -> Result<LocalResolved, Error> {
+    pub fn resolve_local(self, worker: &ott_base::task::OffFrame) -> Result<LocalResolved, Error> {
         if !self.work.local || self.is_cancelled() {
             return Err(Error::Cancelled);
         }
@@ -64,7 +64,7 @@ impl AuthorizedInput {
 #[cfg(all(test, feature = "hostsim"))]
 mod tests {
     use super::*;
-    use plx_data::ott::multiview::{Layout, Scene, SceneId, SlotId};
+    use ott_data::ott::multiview::{Layout, Scene, SceneId, SlotId};
 
     fn fixture() -> (App, Runtime) {
         let mut app = crate::app::run::lifecycle_regression_tests::app();
@@ -118,7 +118,7 @@ mod tests {
     #[test]
     fn direct_catalogue_local_resolution_uses_real_authority_without_saved_favorite_or_fullscreen_ticket(
     ) {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for (original, canonical) in [
             (
                 "https://source.invalid/live.m3u8",
@@ -136,14 +136,14 @@ mod tests {
             let entry_before = runtime.catalog.entries[0].clone();
             let profile_before = runtime.effective_profile().unwrap().clone();
             let before = serde_json::to_value(&runtime.saved).unwrap();
-            let ticket_before = plx_media::route::play_request_ticket();
+            let ticket_before = ott_media::route::play_request_ticket();
             assert_eq!(Snapshot::capture(&runtime).unwrap().rows().count(), 0);
             let snapshot = Snapshot::capture_local(&runtime).unwrap();
             let handle = snapshot.rows().next().unwrap().handle;
             let work = snapshot
                 .capture_local_work(&mut runtime, &app, &handle, resolve_ticket(handle))
                 .unwrap();
-            let worker = plx_base::task::OffFrame::for_test();
+            let worker = ott_base::task::OffFrame::for_test();
             let metadata = work.prepare_local_metadata(&worker).unwrap();
             let input = metadata.authorize_completion(&mut runtime, &app).unwrap();
             let resolved = input.resolve_local(&worker).unwrap();
@@ -155,7 +155,7 @@ mod tests {
             assert_eq!(resolved.input.work.binding.profile, profile_before);
             resolved.input.reauthorize(&mut runtime, &app).unwrap();
             assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);
-            assert_eq!(plx_media::route::play_request_ticket(), ticket_before);
+            assert_eq!(ott_media::route::play_request_ticket(), ticket_before);
             assert!(
                 runtime.play_target.is_none()
                     && runtime.resolver_next.is_none()
@@ -166,7 +166,7 @@ mod tests {
     #[test]
     fn local_capture_survives_unrelated_catalogue_generation_but_revokes_on_profile_epoch_or_snapshot_drop(
     ) {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (app, mut runtime) = fixture();
         let snapshot = Snapshot::capture_local(&runtime).unwrap();
         let handle = snapshot.rows().next().unwrap().handle;
@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn local_refresh_appends_provider_preserves_active_handle_and_zero_epoch_denies() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (app, mut runtime) = fixture();
         let mut second = runtime.saved.profiles.profiles[0].clone();
         second.id = "second-m3u".into();
@@ -224,7 +224,7 @@ mod tests {
     }
     #[test]
     fn local_catalogue_beyond_255_is_selectable_and_refresh_preserves_its_handle() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (app, mut runtime) = fixture();
         let template = runtime.catalog.entries[0].clone();
         runtime.catalog.entries = (0..1300)
@@ -246,12 +246,12 @@ mod tests {
             .capture_local_work(&mut runtime, &app, &handle, resolve_ticket(handle))
             .unwrap();
         let metadata = work
-            .prepare_local_metadata(&plx_base::task::OffFrame::for_test())
+            .prepare_local_metadata(&ott_base::task::OffFrame::for_test())
             .unwrap();
         let resolved = metadata
             .authorize_completion(&mut runtime, &app)
             .unwrap()
-            .resolve_local(&plx_base::task::OffFrame::for_test())
+            .resolve_local(&ott_base::task::OffFrame::for_test())
             .unwrap();
         assert!(
             matches!(resolved.source,ExternalSource::Http(ref url) if url=="https://source.invalid:443/600.mp4")
@@ -263,8 +263,8 @@ mod tests {
     }
     #[test]
     fn local_favorite_bound_expands_without_changing_the_legacy_service_limit() {
-        use plx_data::ott::favorites::{Locator, Origin};
-        let _serial = plx_base::testlock::serial();
+        use ott_data::ott::favorites::{Locator, Origin};
+        let _serial = ott_base::testlock::serial();
         let (_app, mut runtime) = fixture();
         runtime.catalog.entries.clear();
         for n in 0..300 {

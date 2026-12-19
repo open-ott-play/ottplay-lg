@@ -196,7 +196,7 @@ fn an_eased_wash_lands_on_its_target_and_reports_rest_only_then() {
     assert!(w.at_rest(), "a wash mounted on a colour is at rest");
     let mut moving = 0;
     for _ in 0..200 {
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         w.step(target, AmbientWash::K, 1.0 / 60.0);
         if w.at_rest() {
             break;
@@ -209,14 +209,14 @@ fn an_eased_wash_lands_on_its_target_and_reports_rest_only_then() {
     let wanted = target.map(|c| [c[0], c[1], c[2]]);
     assert_eq!(landed, wanted, "on its target exactly, not within a tolerance of it");
     for _ in 0..30 {
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         w.step(target, AmbientWash::K, 1.0 / 60.0);
         assert!(w.at_rest(), "a wash at rest stays there");
         assert_eq!(w.corners.map(|c| c.map(|s| s.pos)), wanted, "and does not move");
     }
     let mut next = target;
     next[0][0] += 0.1;
-    plx_machine::idle::frame_begin(1.0 / 60.0);
+    ott_machine::idle::frame_begin(1.0 / 60.0);
     w.step(next, AmbientWash::K, 1.0 / 60.0);
     assert!(!w.at_rest(), "a new target takes it out of rest on the first step");
 }
@@ -243,7 +243,7 @@ fn page_ground_canonical_state_covers_every_held_target_and_spring_component() {
 
 #[test]
 fn page_ground_canonical_state_is_repeatable_and_read_only_through_a_held_dissolve() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut left, mut right) = (PageGround::new(), PageGround::new());
     for frame in 0..20 {
         let source = (frame == 0).then_some([[0.8, 0.1, 0.2]; 4]);

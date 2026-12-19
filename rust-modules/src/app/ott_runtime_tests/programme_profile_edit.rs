@@ -1,6 +1,6 @@
 //! Targeted profile editing through the shared OTT route; worker results are injected.
 use super::*;
-use plx_machine::machine::Key;
+use ott_machine::machine::Key;
 
 #[path = "programme_stalker_active.rs"]
 mod stalker_active;
@@ -35,7 +35,7 @@ fn mounted(mode: u8) -> App {
     runtime.catalog_done.store(false, Ordering::Release);
     runtime.resolver_busy = true;
     app.ott = Some(runtime);
-    app.bridge.apply_ui_mode(if mode == 0 { plx_machine::machine::UiMode::Classic } else { plx_machine::machine::UiMode::Modern });
+    app.bridge.apply_ui_mode(if mode == 0 { ott_machine::machine::UiMode::Classic } else { ott_machine::machine::UiMode::Modern });
     bridge::show_page(&mut app.pages, AppArg::Ott);
     settle_pages(&mut app);
     runtime_tick(&mut app);
@@ -83,7 +83,7 @@ fn saved(app: &mut App, image: Saved) {
 
 #[test]
 fn profile_edit_row_keyboard_and_cancel_preserve_active_source_and_playback_in_both_modes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [0, 1] {
         let mut app = mounted(mode);
@@ -117,7 +117,7 @@ fn profile_edit_row_keyboard_and_cancel_preserve_active_source_and_playback_in_b
 
 #[test]
 fn profile_edit_stale_target_is_rejected_before_cancelling_an_existing_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mutation in ["unchanged", "source", "removed", "disabled", "navigation", "owner", "provider", "target"] {
         let mut app = mounted(1);
@@ -157,7 +157,7 @@ fn profile_edit_stale_target_is_rejected_before_cancelling_an_existing_editor() 
 
 #[test]
 fn profile_edit_saved_aba_retires_old_rows_but_display_changes_do_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(1);
     let old = edit(&app, "b");
@@ -182,7 +182,7 @@ fn profile_edit_saved_aba_retires_old_rows_but_display_changes_do_not() {
 
 #[test]
 fn profile_edit_uncertainty_retires_rows_even_for_an_identical_reloaded_image() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(1);
     let old = edit(&app, "b");
@@ -202,7 +202,7 @@ fn profile_edit_uncertainty_retires_rows_even_for_an_identical_reloaded_image() 
 
 #[test]
 fn profile_edit_obeys_pinned_source_and_settings_parental_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for guard in ["soft", "strict", "parental"] {
         let mut app = mounted(1);
@@ -231,7 +231,7 @@ fn profile_edit_obeys_pinned_source_and_settings_parental_admission() {
 
 #[test]
 fn profile_edit_save_failure_retains_target_and_success_activates_only_after_saved() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(1);
     let offer = edit(&app, "b");
@@ -269,7 +269,7 @@ fn profile_edit_save_failure_retains_target_and_success_activates_only_after_sav
 
 #[test]
 fn profile_edit_epoch_exhaustion_never_revives_offers() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(1);
     let runtime = app.ott.as_mut().unwrap();

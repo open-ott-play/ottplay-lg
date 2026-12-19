@@ -91,7 +91,7 @@ fn refused_with(out: &Outcome, rcs: &[i32]) {
 
 #[test]
 fn a_plex_direct_host_whose_issuer_the_device_lacks_is_verified_through_the_bundle_and_latched() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&[PLEX_DIRECT]);
     let out = request_to(PLEX_DIRECT, Arc::clone(&cert), &unrelated_store(), Some(&cert.pem), "roots-ok");
@@ -102,7 +102,7 @@ fn a_plex_direct_host_whose_issuer_the_device_lacks_is_verified_through_the_bund
 
 #[test]
 fn without_the_issuing_root_in_the_bundle_the_request_fails_as_before() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&[PLEX_DIRECT]);
     let other_roots = mint_cert(&["another-root.invalid"]).pem;
@@ -111,7 +111,7 @@ fn without_the_issuing_root_in_the_bundle_the_request_fails_as_before() {
 
 #[test]
 fn with_no_bundle_on_disk_the_fallback_does_not_engage() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&[PLEX_DIRECT]);
     keypin::test_roots::set(Some("/nonexistent/le-roots.pem"));
@@ -122,7 +122,7 @@ fn with_no_bundle_on_disk_the_fallback_does_not_engage() {
 
 #[test]
 fn a_host_that_is_not_a_plex_direct_name_never_uses_the_bundle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     for host in [
         "roots-test.invalid",
@@ -137,7 +137,7 @@ fn a_host_that_is_not_a_plex_direct_name_never_uses_the_bundle() {
 
 #[test]
 fn a_date_failure_never_uses_the_bundle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     // The device store holds the CA, so the date is the ONLY defect; the bundle holds it too, and
     // must still not be consulted (it would fail the date again, so the decision is tested below).
@@ -147,7 +147,7 @@ fn a_date_failure_never_uses_the_bundle() {
 
 #[test]
 fn a_certificate_for_another_name_never_succeeds_through_the_bundle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["some-other-name.example"]);
     // 51 is what libcurl 7.53.1 answers for a name mismatch; 60 is what 7.62+ answers.
@@ -161,7 +161,7 @@ fn a_certificate_for_another_name_never_succeeds_through_the_bundle() {
 /// still recognise the server: it must be asked for, exactly as after a strict date failure.
 #[test]
 fn a_roots_attempt_that_fails_on_the_date_falls_through_to_the_remembered_key() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = expired_leaf(&[PLEX_DIRECT]);
     let pin = leaf_pin(&cert);
@@ -179,7 +179,7 @@ fn a_roots_attempt_that_fails_on_the_date_falls_through_to_the_remembered_key() 
 /// why (`Blocked::NoKey` drives the "your television's clock" read-out), as for a strict date failure.
 #[test]
 fn a_roots_attempt_that_fails_on_the_date_with_no_key_held_publishes_no_key() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = expired_leaf(&[PLEX_DIRECT]);
     let out = request_to(PLEX_DIRECT, Arc::clone(&cert), &unrelated_store(), Some(&cert.pem), "roots-date-nokey");
@@ -196,7 +196,7 @@ fn a_roots_attempt_that_fails_on_the_date_with_no_key_held_publishes_no_key() {
 /// the request: the latch ends AND the request goes strict once, in the same attempt budget.
 #[test]
 fn a_latched_roots_start_the_bundle_refuses_retries_once_in_strict() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&[PLEX_DIRECT]);
     let bundle_without_the_issuer = mint_cert(&["another-root.invalid"]).pem;
@@ -213,7 +213,7 @@ fn a_latched_roots_start_the_bundle_refuses_retries_once_in_strict() {
 /// (the issuer is in neither), fails — it does not loop, and does not go back to the bundle.
 #[test]
 fn a_latched_roots_start_refused_by_both_stores_fails_after_one_strict_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&[PLEX_DIRECT]);
     let bundle_without_the_issuer = mint_cert(&["another-root.invalid"]).pem;
@@ -229,11 +229,11 @@ fn a_latched_roots_start_refused_by_both_stores_fails_after_one_strict_retry() {
 /// The ladder as a pure decision, [`keypin::after_failure`]: what follows each failed attempt.
 #[test]
 fn the_ladder_after_each_failed_attempt_is_bounded_and_never_repeats_the_bundle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _bundle = keypin::test_roots::Guard::install(&mint_cert(&["ladder.invalid"]).pem, "roots-ladder");
     let held = keypin::key_of(PLEX_DIRECT, 41010);
     let bare = keypin::key_of(PLEX_DIRECT, 41011);
-    let _held = keypin::Scoped::new(held.clone(), &plx_base::spki::pin_from_spki_der(&[9; 8]));
+    let _held = keypin::Scoped::new(held.clone(), &ott_base::spki::pin_from_spki_der(&[9; 8]));
     let _bare = keypin::Scoped::watch(&bare);
     let started = |verify| keypin::Mode::Roots { path: "p".into(), verify };
     let kind = |m: Option<keypin::Mode>| match m {
@@ -303,7 +303,7 @@ fn an_authority_that_is_not_a_plain_host_and_port_has_no_key() {
 /// for any other host that is not a `*.plex.direct` name.
 #[test]
 fn a_plex_direct_name_in_the_userinfo_never_uses_the_bundle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     let cert = leaf(&["127.0.0.1"]);
     let _device = TestCaGuard::install(&unrelated_store(), "roots-userinfo");
@@ -335,7 +335,7 @@ fn a_plex_direct_name_in_the_userinfo_never_uses_the_bundle() {
 #[test]
 fn an_empty_or_unreadable_bundle_is_no_bundle() {
     use std::os::unix::fs::PermissionsExt;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let key = keypin::key_of(PLEX_DIRECT, 41020);
     let _scoped = keypin::Scoped::watch(&key);
     let decides = || after_strict_failure(&key, 60, Some(20));
@@ -379,7 +379,7 @@ fn is_plex_direct_is_a_suffix_rule_on_a_clean_host_name() {
 
 #[test]
 fn the_roots_trigger_is_a_missing_issuer_on_a_plex_direct_name_and_never_a_date_or_a_name() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let bundle = keypin::test_roots::Guard::install(&mint_cert(&["decision.invalid"]).pem, "roots-decision");
     let key = keypin::key_of(PLEX_DIRECT, 41001);
     let _scoped = keypin::Scoped::watch(&key);
@@ -398,7 +398,7 @@ fn the_roots_trigger_is_a_missing_issuer_on_a_plex_direct_name_and_never_a_date_
         assert_eq!(after_strict_failure(&keypin::key_of(other, 443), 60, Some(20)), None, "{other}");
     }
     // The two modes are disjoint: a held key answers a date failure, the bundle an issuer failure.
-    let _pinned = keypin::Scoped::new(keypin::key_of(PLEX_DIRECT, 41002), &plx_base::spki::pin_from_spki_der(&[7; 8]));
+    let _pinned = keypin::Scoped::new(keypin::key_of(PLEX_DIRECT, 41002), &ott_base::spki::pin_from_spki_der(&[7; 8]));
     let both = keypin::key_of(PLEX_DIRECT, 41002);
     assert!(matches!(after_strict_failure(&both, 60, Some(10)), Some(keypin::Mode::Key { .. })));
     assert!(matches!(after_strict_failure(&both, 60, Some(20)), Some(keypin::Mode::Roots { .. })));
@@ -412,7 +412,7 @@ fn the_roots_trigger_is_a_missing_issuer_on_a_plex_direct_name_and_never_a_date_
 #[test]
 fn the_roots_latch_lapses_clears_on_a_strict_success_and_ends_with_the_bundle() {
     use std::time::{Duration, Instant};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _bundle = keypin::test_roots::Guard::install(&mint_cert(&["latch.invalid"]).pem, "roots-latch");
     let key = keypin::key_of(PLEX_DIRECT, 41003);
     let _scoped = keypin::Scoped::watch(&key);
@@ -560,7 +560,7 @@ DKrIb2EKk5NpOpE6/XttQYZV/3gilB9l+Cc/DOVwmyg=\n\
 
     fn der_of(pem: &str) -> Vec<u8> {
         let body: String = pem.lines().filter(|l| !l.starts_with("-----") && !l.starts_with('#')).collect();
-        plx_base::b64::decode(&body).expect("PEM body is base64")
+        ott_base::b64::decode(&body).expect("PEM body is base64")
     }
 
     fn bundle_ders() -> Vec<Vec<u8>> {
@@ -580,7 +580,7 @@ DKrIb2EKk5NpOpE6/XttQYZV/3gilB9l+Cc/DOVwmyg=\n\
 
     #[test]
     fn the_bundle_holds_exactly_the_four_expected_roots() {
-        let got: Vec<String> = bundle_ders().iter().map(|d| hex(&plx_base::sha256::sha256(d))).collect();
+        let got: Vec<String> = bundle_ders().iter().map(|d| hex(&ott_base::sha256::sha256(d))).collect();
         let want: Vec<&str> = EXPECTED.iter().map(|(_, fp)| *fp).collect();
         assert_eq!(got, want, "in this order: {:?}", EXPECTED.map(|(n, _)| n));
         assert_eq!(BUNDLE.matches("BEGIN CERTIFICATE").count(), 4);
@@ -651,7 +651,7 @@ fn only_a_missing_issuer_or_a_self_signed_chain_under_rc_60_is_an_untrusted_chai
 /// failure under a store that DOES hold the issuer is not.
 #[test]
 fn a_real_failed_handshake_reports_its_x509_verify_result_on_the_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     // No bundle on disk: the strict failure is the final one, so this is what a build without
     // `le-roots.pem` (or a host that is not a `*.plex.direct` name) reports.

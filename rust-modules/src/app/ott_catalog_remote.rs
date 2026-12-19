@@ -126,7 +126,7 @@ struct Snapshot {
 }
 
 fn media_binding(entry: &CatalogEntry) -> Result<[u8; 32], &'static str> {
-    struct Digest(plx_base::sha256::Sha256);
+    struct Digest(ott_base::sha256::Sha256);
     impl std::io::Write for Digest {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
             self.0.update(bytes);
@@ -134,7 +134,7 @@ fn media_binding(entry: &CatalogEntry) -> Result<[u8; 32], &'static str> {
         }
         fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
     }
-    let mut digest = Digest(plx_base::sha256::Sha256::new());
+    let mut digest = Digest(ott_base::sha256::Sha256::new());
     serde_json::to_writer(&mut digest, &(&entry.id, &entry.media)).map_err(|_| "unavailable")?;
     Ok(digest.0.finish())
 }
@@ -239,7 +239,7 @@ impl Snapshot {
             }
         }
         let mut ids = BTreeSet::new();
-        if items.len() > plx_data::ott::MAX_CATALOG_ENTRIES
+        if items.len() > ott_data::ott::MAX_CATALOG_ENTRIES
             || items.iter().any(|item| {
                 !valid_text(&item.wire.id, 2048)
                     || !valid_text(&item.wire.name, 512)
@@ -332,7 +332,7 @@ impl Snapshot {
                 .saturating_add(category.selection.capacity())
                 .saturating_add(category.indices.capacity().saturating_mul(std::mem::size_of::<usize>()));
         }
-        if bytes > plx_data::ott::MAX_CATALOG_MODEL_BYTES { return Err("unavailable"); }
+        if bytes > ott_data::ott::MAX_CATALOG_MODEL_BYTES { return Err("unavailable"); }
         self.bytes = bytes;
         Ok(self)
     }
@@ -388,7 +388,7 @@ struct Usage {
 impl Usage {
     fn fits(&self, receipts: usize) -> bool {
         receipts <= MAX_RECEIPTS && self.snapshots <= MAX_SNAPSHOTS
-            && self.indices <= MAX_INDEX_ENTRIES && self.bytes <= plx_data::ott::MAX_CATALOG_MODEL_BYTES
+            && self.indices <= MAX_INDEX_ENTRIES && self.bytes <= ott_data::ott::MAX_CATALOG_MODEL_BYTES
     }
 }
 
@@ -479,7 +479,7 @@ impl CatalogReceipts {
                 continue;
             }
             let usage = self.usage(Some(&receipt), self.snapshot.as_ref());
-            if usage.snapshots > MAX_SNAPSHOTS || usage.bytes > plx_data::ott::MAX_CATALOG_MODEL_BYTES {
+            if usage.snapshots > MAX_SNAPSHOTS || usage.bytes > ott_data::ott::MAX_CATALOG_MODEL_BYTES {
                 if let Some(family) = self.rows.iter().find(|r| !Arc::ptr_eq(&r.snapshot, &receipt.snapshot))
                     .map(|r| r.snapshot.clone()) {
                     self.rows.retain(|r| !Arc::ptr_eq(&r.snapshot, &family));
@@ -801,7 +801,7 @@ pub(super) fn play(runtime: &mut Runtime, app: &mut App, inv: &Invocation) -> Op
                 return Err("The complete random-selection catalog is unavailable");
             }
             let entropy = runtime.entropy.ok_or("Random entropy is unavailable")?;
-            let seed_bytes = plx_base::sha256::sha256(
+            let seed_bytes = ott_base::sha256::sha256(
                 format!("{:?}:{}:{}", entropy, inv.id, receipt.token).as_bytes());
             let seed = u64::from_le_bytes(seed_bytes[..8].try_into().unwrap());
             let index = super::super::random::index(seed, indices.len())
@@ -958,7 +958,7 @@ mod tests {
             ledger.commit_read(receipt, 2).unwrap();
             assert!(ledger.rows.iter().map(index_count).sum::<usize>() <= MAX_INDEX_ENTRIES);
             assert!(ledger.rows.len() <= MAX_RECEIPTS);
-            assert!(ledger.usage(None, ledger.snapshot.as_ref()).bytes <= plx_data::ott::MAX_CATALOG_MODEL_BYTES);
+            assert!(ledger.usage(None, ledger.snapshot.as_ref()).bytes <= ott_data::ott::MAX_CATALOG_MODEL_BYTES);
         }
     }
 
@@ -1022,7 +1022,7 @@ mod tests {
 
     #[test]
     fn catalog_snapshot_and_query_capacity_share_one_byte_budget() {
-        let budget = plx_data::ott::MAX_CATALOG_MODEL_BYTES;
+        let budget = ott_data::ott::MAX_CATALOG_MODEL_BYTES;
         let mut ledger = CatalogReceipts::default();
         let first = snapshot_with_capacity("revision-1", budget / 2);
         let weak = Arc::downgrade(&first);

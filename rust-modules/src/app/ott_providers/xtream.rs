@@ -1,6 +1,6 @@
 //! Application-owned Xtream requests. Runs on the catalogue/resolve worker, never SDL.
 use super::{get_json, ProviderHttp};
-use plx_data::ott::{
+use ott_data::ott::{
     self,
     xtream::{self, Config},
     CatalogEntry, MediaLocator, ProviderProfile,

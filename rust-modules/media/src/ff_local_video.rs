@@ -2,7 +2,7 @@
 //! All FFmpeg pointers and IO cursors belong to this worker; only copied bounded planes escape.
 use super::*;
 use crate::local_multiview::{ColorMatrix, ColorRange, Control, Error, FrameYuv, Limits, PcmChunk};
-use plx_base::checkpoint::{Checkpoint, Flow};
+use ott_base::checkpoint::{Checkpoint, Flow};
 use std::io::{Read, Seek, SeekFrom};
 use std::time::{Duration, Instant};
 
@@ -48,7 +48,7 @@ fn provider_reply(bytes: &[u8]) -> Option<Error> {
 
 /// HLS-Proxy names TS objects /ts/<viewer>/<stream>.<sequence>.ts.
 fn gateway_chunk_stream(url: &str) -> Option<&str> {
-    let (_, path) = plx_plex::plex::origin::split(url);
+    let (_, path) = ott_plex::plex::origin::split(url);
     let path = path.split('?').next()?;
     let (viewer, object) = path.strip_prefix("/ts/")?.split_once('/')?;
     let (stream, seq) = object.strip_suffix(".ts")?.split_once('.')?;
@@ -361,8 +361,8 @@ fn resource(url: &str) -> Result<crate::hls::Resource, Error> {
     };
     // Origin::parse deliberately defaults missing ports to Plex's 32400.
     // Generic HLS URIs use the scheme default; explicit ports remain authoritative.
-    let origin = plx_plex::plex::Origin::parse_connection(url, port).ok_or(Error::Playlist)?;
-    let (_, path) = plx_plex::plex::origin::split(url);
+    let origin = ott_plex::plex::Origin::parse_connection(url, port).ok_or(Error::Playlist)?;
+    let (_, path) = ott_plex::plex::origin::split(url);
     crate::hls::Resource::new(origin, path.to_owned()).map_err(|_| Error::Playlist)
 }
 fn child(base: &str, reference: &str) -> Result<String, Error> {
@@ -1022,7 +1022,7 @@ fn audio_reaches_seek_floor(
 }
 
 pub(crate) fn run(
-    _off: &plx_base::task::OffFrame,
+    _off: &ott_base::task::OffFrame,
     source: ExternalSource,
     limits: Limits,
     control: &Control,

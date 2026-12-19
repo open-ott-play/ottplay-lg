@@ -12,7 +12,7 @@
 use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
-use plx_plex::plex::session::{LibraryView, LibraryViews};
+use ott_plex::plex::session::{LibraryView, LibraryViews};
 
 /// A view that is only a sort, the shape a pre-#441 record had.
 fn sort_view(machine: &str, key: i64, sort: &str, desc: bool) -> LibraryView {
@@ -57,7 +57,7 @@ fn loopback_pms(machine: &str, bodies: Vec<&'static str>) -> Pms {
                 "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
         }
     });
-    let sid = plx_plex::plex::register_for_test(machine, "127.0.0.1", port, "", "fixture");
+    let sid = ott_plex::plex::register_for_test(machine, "127.0.0.1", port, "", "fixture");
     Pms { requests, sid }
 }
 
@@ -70,12 +70,12 @@ fn movies_on(pms: &Pms, machine: &str) -> TestBrowse {
 /// [`movies_on`] for a library of any kind.
 #[cfg(feature = "devtriggers")]
 fn library_on(pms: &Pms, machine: &str, title: &str, kind: SecKind) -> TestBrowse {
-    assert!(plx_plex::plex::set_current(pms.sid));
+    assert!(ott_plex::plex::set_current(pms.sid));
     let mut source = a_source(machine, "", true);
     source.sid = pms.sid;
     // As a finished discovery leaves it: the roster sync must see this client as the one the
     // table was built against, or it re-runs discovery and that request eats a scripted answer.
-    let client = plx_plex::plex::client_for(pms.sid).unwrap();
+    let client = ott_plex::plex::client_for(pms.sid).unwrap();
     source.client_addr = client as *const _ as usize;
     source.token_gen = client.token_gen();
     let mut browse = TestBrowse::default();
@@ -116,10 +116,10 @@ const PLAYS_PAGE: &str = r#"{"MediaContainer":{"totalSize":2,"Metadata":[{"ratin
 #[cfg(feature = "devtriggers")]
 #[test]
 fn a_chosen_sort_survives_a_restart() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("sort-memory");
     session.watching("u-sorter");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let _cleanup = RegisteredCleanup;
 
     // ---- the first run: the viewer sorts Movies by Plays, most-played first -----------------
@@ -138,14 +138,14 @@ fn a_chosen_sort_survives_a_restart() {
     pump_until_landed(&mut browse);
     let first_run: Vec<String> = (0..2).map(|_| pms.requests.recv().unwrap()).collect();
     assert!(first_run[1].contains("sort=viewCount%3Adesc"), "{}", first_run[1]);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     drop(browse);
 
     // ---- the restart: a cold session cache read from disk, and a brand-new store -------------
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::session::redirect_for_test(Some(session.path()));
-    plx_base::storage_worker::drain_for_test();
-    let _ = plx_plex::plex::session::refresh_blocking_for_test();
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::session::redirect_for_test(Some(session.path()));
+    ott_base::storage_worker::drain_for_test();
+    let _ = ott_plex::plex::session::refresh_blocking_for_test();
     session.watching("u-sorter");
     let pms = loopback_pms("sort-machine", vec![MENU_PAGE, PLAYS_PAGE]);
     let mut browse = movies_on(&pms, "sort-machine");
@@ -169,12 +169,12 @@ fn a_chosen_sort_survives_a_restart() {
 #[cfg(feature = "devtriggers")]
 #[test]
 fn a_remembered_sort_the_menu_no_longer_offers_falls_back_to_the_default() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("sort-memory-gone");
     session.watching("u-sorter");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let _cleanup = RegisteredCleanup;
-    plx_plex::plex::session::update(|current| {
+    ott_plex::plex::session::update(|current| {
         let mut next = current.clone();
         next.set_view_for("u-sorter", sort_view("sort-machine", 1, "lastViewedAt", true));
         Some(next)
@@ -197,10 +197,10 @@ fn a_remembered_sort_the_menu_no_longer_offers_falls_back_to_the_default() {
 /// the default order, and a profile switch (a store reset) drops the previous person's memory.
 #[test]
 fn a_remembered_sort_belongs_to_the_profile_that_chose_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("sort-memory-profile");
     session.watching("u-sorter");
-    plx_plex::plex::session::update(|current| {
+    ott_plex::plex::session::update(|current| {
         let mut next = current.clone();
         next.set_view_for("u-sorter", LibraryView {
             unwatched: true, genre: "28".into(), ..sort_view("mac-mini", 1, "viewCount", true)
@@ -233,7 +233,7 @@ fn a_remembered_sort_belongs_to_the_profile_that_chose_it() {
 /// non-primary view's sort was deliberately never remembered; that is the intended change.)
 #[test]
 fn choosing_the_default_order_forgets_the_entry() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("sort-memory-default");
     session.watching("u-sorter");
     let (_cleanup, mut browse, sid, _) = registered_page_source();
@@ -249,11 +249,11 @@ fn choosing_the_default_order_forgets_the_entry() {
                 select: false, choice: false,
                 query: Some(crate::stores::browse::QueryEdit::Sort { key: key.into(), desc }),
             }, &ClientKeys::default(), &mut Vec::new()));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
     };
     let held = |browse: &TestBrowse| {
         let machine = browse.state.sources()[0].machine_id.clone();
-        plx_plex::plex::session::peek().views_for("u-sorter")
+        ott_plex::plex::session::peek().views_for("u-sorter")
             .and_then(|views| views.get(&machine, 1).cloned())
     };
     commit(&mut browse, "viewCount", true);
@@ -263,7 +263,7 @@ fn choosing_the_default_order_forgets_the_entry() {
     land_page_with_sorts(&mut browse, vec![]);
     commit(&mut browse, "titleSort", false);
     assert_eq!(held(&browse), None, "the default order needs no record");
-    assert!(plx_plex::plex::session::peek().prefs.library_views.is_empty(),
+    assert!(ott_plex::plex::session::peek().prefs.library_views.is_empty(),
         "and a profile with nothing remembered leaves no empty record behind");
     // A Collections view's sort is that view's menu, not the library's: recorded as the
     // LISTING's sort, with the library's own sort left alone.
@@ -313,10 +313,10 @@ fn the_remembered_views_are_capped_most_recent_first() {
 /// Reopen the session file cold, as a restart does, and put the viewer's profile back.
 #[cfg(feature = "devtriggers")]
 fn restart(session: &TempPins, user: &str) {
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::session::redirect_for_test(Some(session.path()));
-    plx_base::storage_worker::drain_for_test();
-    let _ = plx_plex::plex::session::refresh_blocking_for_test();
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::session::redirect_for_test(Some(session.path()));
+    ott_base::storage_worker::drain_for_test();
+    let _ = ott_plex::plex::session::refresh_blocking_for_test();
     session.watching(user);
 }
 
@@ -326,12 +326,12 @@ fn restart(session: &TempPins, user: &str) {
 #[cfg(feature = "devtriggers")]
 #[test]
 fn a_remembered_genre_the_library_no_longer_has_falls_back_to_all() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("view-memory-genre-gone");
     session.watching("u-viewer");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let _cleanup = RegisteredCleanup;
-    plx_plex::plex::session::update(|current| {
+    ott_plex::plex::session::update(|current| {
         let mut next = current.clone();
         next.set_view_for("u-viewer", LibraryView {
             machine_id: "sort-machine".into(), key: 1, genre: "99".into(), ..Default::default()
@@ -360,12 +360,12 @@ fn a_remembered_genre_the_library_no_longer_has_falls_back_to_all() {
 #[cfg(feature = "devtriggers")]
 #[test]
 fn a_failed_genre_check_opens_the_library_unfiltered() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("view-memory-genre-failed");
     session.watching("u-viewer");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let _cleanup = RegisteredCleanup;
-    plx_plex::plex::session::update(|current| {
+    ott_plex::plex::session::update(|current| {
         let mut next = current.clone();
         next.set_view_for("u-viewer", LibraryView {
             machine_id: "sort-machine".into(), key: 1, genre: "28".into(), ..Default::default()
@@ -390,8 +390,8 @@ fn a_failed_genre_check_opens_the_library_unfiltered() {
 /// The record `user` holds for (`machine`, library 1) once the queued session writes have landed.
 #[cfg(feature = "devtriggers")]
 fn stored_view(user: &str, machine: &str) -> Option<LibraryView> {
-    plx_base::storage_worker::drain_for_test();
-    plx_plex::plex::session::peek().views_for(user).and_then(|views| views.get(machine, 1).cloned())
+    ott_base::storage_worker::drain_for_test();
+    ott_plex::plex::session::peek().views_for(user).and_then(|views| views.get(machine, 1).cloned())
 }
 
 /// Toggle Unwatched on in library 1 of `pms`, through the Library's own commit.
@@ -413,12 +413,12 @@ fn switch_unwatched_on(browse: &mut TestBrowse, pms: &Pms) {
 #[cfg(feature = "devtriggers")]
 #[test]
 fn a_sort_whose_restore_failed_survives_an_unrelated_edit() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("view-memory-sort-unresolved");
     session.watching("u-sorter");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let _cleanup = RegisteredCleanup;
-    plx_plex::plex::session::update(|current| {
+    ott_plex::plex::session::update(|current| {
         let mut next = current.clone();
         next.set_view_for("u-sorter", sort_view("sort-machine", 1, "viewCount", true));
         Some(next)
@@ -442,12 +442,12 @@ fn a_sort_whose_restore_failed_survives_an_unrelated_edit() {
 #[cfg(feature = "devtriggers")]
 #[test]
 fn a_genre_whose_check_failed_survives_an_unrelated_edit() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("view-memory-genre-unresolved");
     session.watching("u-viewer");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let _cleanup = RegisteredCleanup;
-    plx_plex::plex::session::update(|current| {
+    ott_plex::plex::session::update(|current| {
         let mut next = current.clone();
         next.set_view_for("u-viewer", LibraryView {
             machine_id: "sort-machine".into(), key: 1, genre: "28".into(), ..Default::default()
@@ -477,12 +477,12 @@ const SORTED_PAGE: &str = r#"{"MediaContainer":{"totalSize":2,"Metadata":[{"rati
 #[cfg(feature = "devtriggers")]
 #[test]
 fn a_remembered_listing_type_and_its_sort_survive_a_restart() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("view-memory-listing");
     session.watching("u-viewer");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let _cleanup = RegisteredCleanup;
-    plx_plex::plex::session::update(|current| {
+    ott_plex::plex::session::update(|current| {
         let mut next = current.clone();
         next.set_view_for("u-viewer", LibraryView {
             machine_id: "sort-machine".into(), key: 1, listing: "episodes".into(),
@@ -513,10 +513,10 @@ fn a_remembered_listing_type_and_its_sort_survive_a_restart() {
 /// library's own listing; one it does offer is applied as the section is created, with Unwatched.
 #[test]
 fn a_saved_listing_type_the_section_does_not_offer_falls_back_to_the_main_listing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("view-memory-listing-offer");
     session.watching("u-viewer");
-    plx_plex::plex::session::update(|current| {
+    ott_plex::plex::session::update(|current| {
         let mut next = current.clone();
         for key in [1, 2] {
             next.set_view_for("u-viewer", LibraryView {
@@ -552,7 +552,7 @@ const FILTERED_PAGE: &str = r#"{"MediaContainer":{"totalSize":1,"Metadata":[{"ra
 #[cfg(feature = "devtriggers")]
 #[test]
 fn unwatched_and_genre_survive_a_restart() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempPins::new("view-memory-filters");
     session.watching("u-viewer");
 
@@ -576,7 +576,7 @@ fn unwatched_and_genre_survive_a_restart() {
                 select: false, choice: false, query: Some(edit),
             }, &ClientKeys::default(), &mut Vec::new()));
     }
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     drop(browse);
 
     // ---- the restart: a cold session cache read from disk, and a brand-new store -------------

@@ -12,7 +12,7 @@ pub(super) fn merge_favs(sources: &[Source]) -> Vec<Shelf> {
     merge(sources, NO_FAVS)
 }
 
-pub(super) use plx_plex::plex::{Hub, MediaContainer, Metadata, Tag};
+pub(super) use ott_plex::plex::{Hub, MediaContainer, Metadata, Tag};
 
 /// A standalone owned Search fixture for the split test modules below — the whole point being
 /// that a second one built beside it shares nothing: no query, no shelves, no landing, no
@@ -112,17 +112,17 @@ impl Owner {
 /// reason since [`slots`] became a window: a test that signs out leaves the registry's FLOOR
 /// raised, and the next module to register a server without resetting first would find its own
 /// slot numbering shifted under it.
-pub(super) struct Fresh(#[allow(dead_code)] plx_base::testlock::Serial);
+pub(super) struct Fresh(#[allow(dead_code)] ott_base::testlock::Serial);
 
 impl Drop for Fresh {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 pub(super) fn fresh() -> Fresh {
-    let g = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
+    let g = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
     Fresh(g)
 }
 
@@ -141,7 +141,7 @@ pub(super) fn hold_off(owner: &mut Owner) {
 /// public `register`: the latter mints and PERSISTS a device uuid.
 pub(super) fn register(owner: &mut Owner, n: usize) {
     for i in 0..n {
-        plx_plex::plex::register_for_test(
+        ott_plex::plex::register_for_test(
             &format!("search-test-{i}"),
             "127.0.0.1",
             1,
@@ -152,7 +152,7 @@ pub(super) fn register(owner: &mut Owner, n: usize) {
     // Test setup finishes before any seeded mailbox/status. Production learns this boundary
     // from its first pump; fixtures that inject a landing directly must mark the just-built
     // roster as already observed so that first pump grades the landing rather than setup.
-    owner.state.visible = plx_plex::plex::server_roster_gen();
+    owner.state.visible = ott_plex::plex::server_roster_gen();
     assert_eq!(nsrc(), n);
 }
 

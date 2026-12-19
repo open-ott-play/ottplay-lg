@@ -6,10 +6,10 @@
 //! the thread-local one `tests` uses.
 use super::tests::{bare_held, test_store, TestHost};
 use super::*;
-use plx_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
-use plx_ui::cards::conformance::{CardHarness, Landing, Nb};
-use plx_ui::cards::RowStyle;
-use plx_ui::fixture::FixtureMeasure;
+use ott_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
+use ott_ui::cards::conformance::{CardHarness, Landing, Nb};
+use ott_ui::cards::RowStyle;
+use ott_ui::fixture::FixtureMeasure;
 use super::cards::Which;
 
 const ENTRY: EntryId = EntryId(7);
@@ -41,14 +41,14 @@ pub(crate) fn mount_cast(n: usize) -> Box<dyn CardHarness> { mount_of(Which::Cas
 /// The page's `Detail` with only shelf `which` filled, one card per rating key.
 fn detail_of(which: Which, rks: &[String]) -> Detail {
     let sid = ServerId::UNSET;
-    let movies = || -> Vec<plx_data::pms::PmsMovie> {
-        rks.iter().map(|rk| plx_data::pms::PmsMovie { sid, rk: rk.clone(), ..Default::default() }).collect()
+    let movies = || -> Vec<ott_data::pms::PmsMovie> {
+        rks.iter().map(|rk| ott_data::pms::PmsMovie { sid, rk: rk.clone(), ..Default::default() }).collect()
     };
     let mut d = Detail { sid, rk: "page".into(), ..Default::default() };
     match which {
         Which::Related => d.related = movies(),
         Which::Collection => {
-            d.collection = Some(plx_data::metadata::CollectionShelf {
+            d.collection = Some(ott_data::metadata::CollectionShelf {
                 title: String::new(),
                 section: 1,
                 tag: 1,
@@ -57,11 +57,11 @@ fn detail_of(which: Which, rks: &[String]) -> Detail {
             });
         }
         Which::Extras => {
-            d.extras = rks.iter().map(|rk| plx_data::metadata::Extra { rk: rk.clone(), ..Default::default() }).collect();
+            d.extras = rks.iter().map(|rk| ott_data::metadata::Extra { rk: rk.clone(), ..Default::default() }).collect();
         }
         Which::Cast => {
             // a person's identity is its numeric id, so a reorder keeps each headshot's key
-            d.cast = rks.iter().map(|rk| plx_data::metadata::Cast {
+            d.cast = rks.iter().map(|rk| ott_data::metadata::Cast {
                 tag: rk.clone(),
                 id: rk.bytes().fold(1i64, |acc, b| (acc * 31 + i64::from(b)) % 1_000_003) + 1,
                 role: String::new(),
@@ -75,7 +75,7 @@ fn detail_of(which: Which, rks: &[String]) -> Detail {
 
 impl Harness {
     fn new(which: Which, rks: Vec<String>) -> Self {
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail_of(which, &rks)));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail_of(which, &rks)));
         let screen = bare_held(ServerId::UNSET, "page");
         let mut h = Self { which, rks, screen, focus: None, press: 1.0, ms: 0 };
         h.step(ScreenEvent::Mount);
@@ -92,7 +92,7 @@ impl Harness {
         }
     }
 
-    fn shelf(&self) -> &plx_ui::cards::Shelf {
+    fn shelf(&self) -> &ott_ui::cards::Shelf {
         match self.which {
             Which::Related => &self.screen.related,
             Which::Collection => &self.screen.collection,
@@ -125,14 +125,14 @@ impl Harness {
     }
 
     fn step(&mut self, ev: ScreenEvent<TestHost>) -> bool {
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
-        let (_, moving) = plx_machine::idle::scoped_motion(|| {
+        let (_, moving) = ott_machine::idle::scoped_motion(|| {
             static MEASURE: FixtureMeasure = FixtureMeasure;
             let cx = Cx::<TestHost> { views: (), tick: Tick { ms: self.ms, dt_us: 16_667 }, measure: &MEASURE,
                 press: PressRead { scale: self.press, owner: self.focus, ..Default::default() },
                 focus: FocusRead { current: self.focus, ..Default::default() }, owner: InputOwner::Entry(ENTRY) };
-            let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)), &mut present);
+            let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)), &mut present);
             Machine::<TestHost>::step(&mut self.screen, &ev, &cx, &mut fx);
         });
         moving || present.page_moving()
@@ -153,7 +153,7 @@ impl Harness {
     }
 
     fn republish(&mut self) {
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail_of(self.which, &self.rks)));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail_of(self.which, &self.rks)));
         self.step(ScreenEvent::StoreChanged(StoreId::Metadata.ord(), 1));
     }
 }
@@ -196,7 +196,7 @@ impl CardHarness for Harness {
         let style = self.style();
         let base = ui_cards::tile_rect(
             i,
-            plx_ui::consts::MARGIN_X,
+            ott_ui::consts::MARGIN_X,
             self.pitch(),
             self.shelf().scroll(),
             self.top(At::Drawn) + related::LABEL_H,
@@ -271,7 +271,7 @@ mod real_draw {
                 let i = self.at(elem).unwrap();
                 let slot = ui_cards::tile_rect(i, style.margin_x, self.pitch(), self.shelf().scroll(), 0.0,
                     (style.w, style.h));
-                plx_ui::on_axis(slot.x, style.w, plx_ui::consts::SCR_W, 0.0)
+                ott_ui::on_axis(slot.x, style.w, ott_ui::consts::SCR_W, 0.0)
             }).collect()
         }
 
@@ -297,7 +297,7 @@ mod real_draw {
     }
 
     fn run(which: Which) {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let rks: Vec<String> = (0..CARDS).map(|i| format!("r{i}")).collect();
         let mut h = Harness::new(which, rks);
         let section_top = {
@@ -325,7 +325,7 @@ mod real_draw {
         h.focus(cards[3], By::Dir);
         h.tick(4);
         h.assert_stops_are_placed("mid-scroll");
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     #[test]
@@ -346,26 +346,26 @@ mod reach {
     /// a card of its own that focus can land on.
     #[test]
     fn a_thirty_member_cast_reaches_its_thirtieth_on_the_cast_row() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut h = mount_cast(30);
         let cards = h.cards();
         assert_eq!(cards.len(), 30);
         assert_eq!(h.identity(cards[29]), "r29");
         h.focus(cards[29], By::Dir);
         assert_eq!(h.focused(), Some(cards[29]));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     /// Extras are one whole response, and the row shows every one: the hundredth is a card.
     #[test]
     fn a_hundred_extras_reach_the_hundredth_on_the_extras_row() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut h = mount_extras(100);
         let cards = h.cards();
         assert_eq!(cards.len(), 100);
         assert_eq!(h.identity(cards[99]), "r99");
         h.focus(cards[99], By::Dir);
         assert_eq!(h.focused(), Some(cards[99]));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 }

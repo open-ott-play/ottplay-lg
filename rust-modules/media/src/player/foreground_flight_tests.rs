@@ -89,12 +89,12 @@ impl Rig {
     /// The DID-foreground frame, exactly as the run loop drives it: inside a `FrameScope`, so a PMS
     /// call without an `allow_blocking` panics.
     fn did_foreground(&mut self) -> ForegroundActivation {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         drive_foreground(&mut self.lifecycle, &mut self.ps, ForegroundInput::DidForeground, &mut self.actuator)
     }
 
     fn poll_frame(&mut self) -> ForegroundActivation {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         poll_foreground_flight(&mut self.lifecycle, &mut self.ps, &mut self.actuator)
     }
 
@@ -149,7 +149,7 @@ fn a_foreground_resume_frame_makes_no_pms_call_and_the_worker_lands_the_load_at_
     assert!(rig.actuator.loads.is_empty(), "no Load before the rebuild landed");
     assert_eq!(state(&rig.ps), PlaybackState::Resolving, "the viewer keeps a spinner");
     for input in [ForegroundInput::DidForeground, ForegroundInput::PlayKey] {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         assert_eq!(
             drive_foreground(&mut rig.lifecycle, &mut rig.ps, input, &mut rig.actuator),
             ForegroundActivation::Handled,

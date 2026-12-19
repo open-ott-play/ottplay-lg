@@ -2,7 +2,7 @@
 //! A malformed PRESENT value is restricted, never silently treated as Off.
 use super::ott_kiosk_policy::State;
 use super::ott_m3u_attachment::KioskBinding;
-use plx_data::ott::favorites::{Favorite, Origin, DOCUMENT_BYTES, ENTRY_COUNT};
+use ott_data::ott::favorites::{Favorite, Origin, DOCUMENT_BYTES, ENTRY_COUNT};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -192,7 +192,7 @@ impl Stored {
             Target::Item { entry, attachment } if valid_entry(entry)
                 && attachment.as_ref().is_none_or(|binding| binding.validate().is_ok()
                     && entry.origin.provider == "m3u"
-                    && matches!(entry.locator, plx_data::ott::favorites::Locator::VPortal { .. })) => Ok(()),
+                    && matches!(entry.locator, ott_data::ott::favorites::Locator::VPortal { .. })) => Ok(()),
             Target::Queue { entries }
                 if !entries.is_empty()
                     && entries.len() <= ENTRY_COUNT
@@ -314,7 +314,7 @@ impl<'a> PinEntry<'a> {
     }
     /// Same identity as Favorite::identity, without serializing either side.
     pub(super) fn matches(self, entry: &Favorite) -> bool {
-        use plx_data::ott::favorites::Locator;
+        use ott_data::ott::favorites::Locator;
         if !self.0.as_object().is_some_and(|v| v.len() == 3)
             || !self
                 .0

@@ -13,9 +13,9 @@ pub(super) enum Failure {
 }
 
 impl Failure {
-    pub(super) fn from_merge(error: plx_data::ott::CatalogError) -> Self {
+    pub(super) fn from_merge(error: ott_data::ott::CatalogError) -> Self {
         match error {
-            plx_data::ott::CatalogError::LimitExceeded => Self::CatalogLimit,
+            ott_data::ott::CatalogError::LimitExceeded => Self::CatalogLimit,
             _ => Self::CatalogFailed,
         }
     }

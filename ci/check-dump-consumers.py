@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The frame-dump switch gate: only the files listed in ci/allow/dump.txt may name it.
 
-`plx_gfx::dump` (`rust-modules/gfx/src/dump.rs`) is a process-global switch that lets the simulator
+`ott_gfx::dump` (`rust-modules/gfx/src/dump.rs`) is a process-global switch that lets the simulator
 film the app deterministically for the website video. A branch on it is product code that behaves
 differently under the dump than on the television, so it is bounded: the module doc states the
 ADMISSION RULE (a branch may replace a timing input with a constant or make a per-iteration stepper

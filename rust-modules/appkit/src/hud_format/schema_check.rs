@@ -12,7 +12,7 @@
 //! `pattern` runs [`regex_matches`], a matcher for the subset the table's patterns use: `^` and `$` at the
 //! ends, literals, `\.`, classes with ranges, groups with `|`, and `*`, `+`, `?`, `{n}`.
 
-use plx_ui::rec::strict_json::Value;
+use ott_ui::rec::strict_json::Value;
 
 /// The keywords the emitter may use at a schema position.
 pub(super) const KEYWORDS: &[&str] = &[

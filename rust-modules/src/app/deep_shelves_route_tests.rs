@@ -131,7 +131,7 @@ fn home_back_from_detail_lands_on_the_card_it_left_at_rest() {
     // The Detail record is installed before the press, as `detail_with_disc` does it.
     let (sid, detail_rk) = w.home_focused_item().expect("premise: a card holds focus");
     assert_eq!(Some(&detail_rk), rk.as_ref(), "premise: the focused card is the one the walk reached");
-    plx_data::metadata::set_current_for_test(w.bridge.stores.metadata.state_mut(), Some(plx_data::metadata::Detail {
+    ott_data::metadata::set_current_for_test(w.bridge.stores.metadata.state_mut(), Some(ott_data::metadata::Detail {
         sid, rk: detail_rk.clone(), kind: "movie".into(), ..Default::default() }));
     let performed = w.press(Key::Ok);
     assert!(performed.iter().any(|p| p == "home:Detail"), "OK on a shelf card asks for its Detail: {performed:?}");

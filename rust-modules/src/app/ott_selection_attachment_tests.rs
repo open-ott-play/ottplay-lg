@@ -24,7 +24,7 @@ fn setup(parent_id: &str, attachment_id: &str, endpoint: &str) -> (ProviderProfi
 }
 
 fn row(receipt: &Receipt) -> CatalogEntry {
-    let mut request = plx_data::ott::PortalRequest::root();
+    let mut request = ott_data::ott::PortalRequest::root();
     request.category = "Family / Season 2".into();
     request.parse_response(&json!({"type":"category","items":[{
         "type":"stream","title":"Film","fid":7,"request":{"id":12},

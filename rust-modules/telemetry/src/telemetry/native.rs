@@ -3,7 +3,7 @@
 //! The SDK is linked only on the television and is built with `SENTRY_TRANSPORT=none`. Its native
 //! backend owns the fatal-signal handler and an out-of-process daemon: on a fault the daemon can
 //! still read the stopped process, walk ARM frame chains and copy registers into a JSON event. It
-//! then launches this same executable with the envelope path. [`plx_sentry_spool_external`] is
+//! then launches this same executable with the envelope path. [`ott_sentry_spool_external`] is
 //! that executable's deliberately tiny alternate entry point; it moves the envelope into a
 //! private pending directory and exits before the ordinary boot opens or truncates any log.
 //!
@@ -90,11 +90,11 @@ pub fn sync_change(c: &super::consent::Consent) {
 }
 
 fn database_dir() -> PathBuf {
-    plx_base::paths::in_runtime_dir(DATABASE_DIR)
+    ott_base::paths::in_runtime_dir(DATABASE_DIR)
 }
 
 fn pending_dir() -> PathBuf {
-    plx_base::paths::in_runtime_dir(PENDING_DIR)
+    ott_base::paths::in_runtime_dir(PENDING_DIR)
 }
 
 fn remove_database() {
@@ -204,7 +204,7 @@ fn spool_external_in(source: &Path, database: &Path, dest_dir: &Path) -> bool {
 /// # Safety
 /// `path` must be null or point to a valid NUL-terminated string for the duration of the call.
 #[no_mangle]
-pub unsafe extern "C" fn plx_sentry_spool_external(
+pub unsafe extern "C" fn ott_sentry_spool_external(
     path: *const std::os::raw::c_char,
 ) -> std::os::raw::c_int {
     if path.is_null() {
@@ -289,8 +289,8 @@ pub(super) const OS_FIELDS: &[&str] = &["type", "name", "version", "build", "ker
 /// `sentry::attach_hardware_context` builds, and [`preview_event`] leaves it out because a real
 /// native crash event does not carry it.
 pub(super) const WEBOS_FIELDS: &[&str] = &["type", "name", "release", "build", "codename", "api"];
-/// issue #74: `rtkmem` (`ok`/`missing`/`n/a`, from [`plx_platform::tv::sandbox::context`]) and `install`
-/// (`devmode`/`homebrew`/`unknown`, from [`plx_base::paths::install_kind`]) ride on every native
+/// issue #74: `rtkmem` (`ok`/`missing`/`n/a`, from [`ott_platform::tv::sandbox::context`]) and `install`
+/// (`devmode`/`homebrew`/`unknown`, from [`ott_base::paths::install_kind`]) ride on every native
 /// crash report beside the existing hardware compatibility class — the same two closed-enum
 /// sandbox facts PostHog's usage envelope carries as super-properties (`telemetry::posthog`'s
 /// `envelope_props`), so a chassis's crash-at-start rate is queryable by sandbox on either side.
@@ -765,7 +765,7 @@ fn read_pending_in(dir: &Path) -> Vec<PendingNative> {
         }
     }
     if rejected != 0 || deferred != 0 {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "telemetry: native crash envelopes rejected={rejected} deferred={deferred}"
         ));
     }
@@ -783,7 +783,7 @@ fn import_all() {
         }
     }
     if queued != 0 {
-        plx_base::eventlog::log(&format!("telemetry: native crash envelopes queued={queued}"));
+        ott_base::eventlog::log(&format!("telemetry: native crash envelopes queued={queued}"));
     }
 }
 
@@ -812,7 +812,7 @@ mod sdk {
         fn sentry_options_set_crash_reporting_mode(options: *mut c_void, value: c_int);
         fn sentry_init(options: *mut c_void) -> c_int;
         fn sentry_close() -> c_int;
-        fn plx_sentry_set_webos_context(
+        fn ott_sentry_set_webos_context(
             name: *const c_char,
             release: *const c_char,
             codename: *const c_char,
@@ -823,8 +823,8 @@ mod sdk {
             rtkmem: *const c_char,
             install: *const c_char,
         );
-        fn plx_sentry_set_user_id(id: *const c_char);
-        fn plx_sentry_window_breadcrumb(stage: *const c_char, playing: c_int,
+        fn ott_sentry_set_user_id(id: *const c_char);
+        fn ott_sentry_window_breadcrumb(stage: *const c_char, playing: c_int,
             major: c_int, minor: c_int, patch: c_int, display: c_int, surface: c_int);
     }
 
@@ -837,7 +837,7 @@ mod sdk {
         }
         let id = id.filter(|id| !id.is_empty()).and_then(cstring);
         unsafe {
-            plx_sentry_set_user_id(id.as_ref().map_or(std::ptr::null(), |id| id.as_ptr()));
+            ott_sentry_set_user_id(id.as_ref().map_or(std::ptr::null(), |id| id.as_ptr()));
         }
     }
 
@@ -847,7 +847,7 @@ mod sdk {
         let version = observation.version.map(|v| v.map(c_int::from)).unwrap_or([-1; 3]);
         let bit = |v: Option<bool>| v.map(c_int::from).unwrap_or(-1);
         unsafe {
-            plx_sentry_window_breadcrumb(stage.as_ptr(), bit(observation.playing),
+            ott_sentry_window_breadcrumb(stage.as_ptr(), bit(observation.playing),
                 version[0], version[1], version[2], bit(observation.display), bit(observation.surface));
         }
     }
@@ -867,7 +867,7 @@ mod sdk {
             return;
         };
         let Some(handler) = cstring(
-            plx_base::paths::app_dir()
+            ott_base::paths::app_dir()
                 .join("sentry-crash")
                 .as_os_str()
                 .as_encoded_bytes(),
@@ -889,19 +889,19 @@ mod sdk {
         let Some(dist) = cstring(super::super::sentry::build_id()) else {
             return;
         };
-        let webos = plx_platform::tv::device::info();
+        let webos = ott_platform::tv::device::info();
         let webos_name = cstring(webos.name.as_bytes());
         let webos_release = cstring(webos.release.as_bytes());
         let webos_codename = cstring(webos.codename.as_bytes());
         let webos_api = cstring(webos.api.as_bytes());
-        let hardware = plx_platform::tv::device::device();
+        let hardware = ott_platform::tv::device::device();
         let model = cstring(hardware.model.as_bytes());
         let soc = cstring(hardware.board.as_bytes());
         let hardware_revision = cstring(hardware.hw_revision.as_bytes());
         // issue #74: the same two closed-enum sandbox facts the PostHog envelope carries, so a
         // native crash report can be graded by chassis AND sandbox without a second dashboard.
-        let rtkmem = cstring(plx_platform::tv::sandbox::context().as_bytes());
-        let install = cstring(plx_base::paths::install_kind().as_bytes());
+        let rtkmem = cstring(ott_platform::tv::sandbox::context().as_bytes());
+        let install = cstring(ott_base::paths::install_kind().as_bytes());
         let ptr = |value: &Option<CString>| {
             value
                 .as_ref()
@@ -927,7 +927,7 @@ mod sdk {
             sentry_options_set_debug(options, 0);
             sentry_options_set_crash_reporting_mode(options, 1); // NATIVE, no minidump
             if sentry_init(options) == 0 {
-                plx_sentry_set_webos_context(
+                ott_sentry_set_webos_context(
                     ptr(&webos_name),
                     ptr(&webos_release),
                     ptr(&webos_codename),
@@ -942,10 +942,10 @@ mod sdk {
                 // After ACTIVE, because `set_user` refuses to touch a backend that is not running;
                 // still inside `start`, so no caller can observe an active backend with no id.
                 set_user(super::super::consent::errors_id().as_deref());
-                plx_base::eventlog::log("telemetry: native ARM crash capture active");
+                ott_base::eventlog::log("telemetry: native ARM crash capture active");
             } else {
                 // `sentry_init` takes ownership even when backend startup fails.
-                plx_base::eventlog::log(
+                ott_base::eventlog::log(
                     "telemetry: native crash capture unavailable; C fallback remains active",
                 );
             }
@@ -1065,7 +1065,7 @@ mod tests {
     }
 
     /// One breadcrumb exactly as sentry-native 0.16.6 holds it after the daemon reads a ring file:
-    /// `plx_sentry_window_breadcrumb` (src/sentry_context.c) builds `sentry_value_new_breadcrumb
+    /// `ott_sentry_window_breadcrumb` (src/sentry_context.c) builds `sentry_value_new_breadcrumb
     /// ("state", stage)` + `category` + `level` + `data`, `sentry__usec_time_to_iso8601` stamps it
     /// (`...SS.uuuuuuZ`, or `...SSZ` when the microseconds are exactly zero), and the ring file
     /// stores it as msgpack, so integers come back as int32 and an empty `data` stays `{}`.
@@ -1266,7 +1266,7 @@ mod tests {
 
     #[test]
     fn external_mode_moves_only_the_sdks_regular_envelope() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let root =
             std::env::temp_dir().join(format!("plxnative-sentry-test-{}", std::process::id()));
         let database = root.join("db");
@@ -1434,7 +1434,7 @@ mod tests {
     /// an `extern "C"` boundary in an abort, and that abort is the crash worth capturing.
     #[test]
     fn a_guard_dropped_while_unwinding_keeps_the_native_database() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let db = database_dir();
         std::fs::create_dir_all(&db).unwrap();
         let unwound = std::panic::catch_unwind(|| {
@@ -1453,7 +1453,7 @@ mod tests {
     /// The other branch: a clean exit still tears the backend down and removes its database.
     #[test]
     fn a_guard_dropped_on_a_clean_exit_tears_the_backend_down() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let db = database_dir();
         std::fs::create_dir_all(&db).unwrap();
         drop(Guard);

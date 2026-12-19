@@ -7,8 +7,8 @@
 //! the same arithmetic for draw, stops, `Focusable` placement and paging, so the rect a card is
 //! drawn at, the stop it registers and the rect `place` answers are one value.
 
-use plx_machine::machine::{Canon, Cx, Effects, Enter, EntryId, FocusKey, GroupId, Host, ScreenEvent};
-use plx_machine::present::{PresentEvent, Provenance};
+use ott_machine::machine::{Canon, Cx, Effects, Enter, EntryId, FocusKey, GroupId, Host, ScreenEvent};
+use ott_machine::present::{PresentEvent, Provenance};
 
 use super::landing::{Landing, Occupancy, Scene};
 use super::{CardEvent, CardSource, Landed, Retry, Seen, Tile};

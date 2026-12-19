@@ -1,6 +1,6 @@
 //! Carry what the "Hold [OK] for options" hint has taught from one run to the next.
 //!
-//! `plx_ui::hold_hint` keeps its latches per run on the frame thread and may not name a Plex type,
+//! `ott_ui::hold_hint` keeps its latches per run on the frame thread and may not name a Plex type,
 //! so it offers two doors and this module is the application end of both: [`seed`] hands it what the
 //! install was already taught (boot, once, before the first frame), and [`HintTaught::poll`], called
 //! every frame, drains its newly-taught signal and queues ONE session write for it.
@@ -12,13 +12,13 @@
 //! finds no stored session (not signed in) is lost and the hint teaches once more on the next run,
 //! which is the right failure: it can only show again, never stay hidden by a failed save.
 
-use plx_plex::plex::session::{self, HoldHintTaught};
+use ott_plex::plex::session::{self, HoldHintTaught};
 
 /// Seed the hint's per-run latches from what the install was taught on an earlier run. Only the
 /// "shown" latches come back: a taught install still shows the capsule and its fill on a physical
 /// held OK, it just never offers itself again.
 pub(crate) fn seed(taught: HoldHintTaught) {
-    plx_ui::hold_hint::seed_taught(taught.card, taught.pill);
+    ott_ui::hold_hint::seed_taught(taught.card, taught.pill);
 }
 
 /// What the frame loop owns: nothing but the poll.
@@ -40,7 +40,7 @@ impl HintTaught {
 
     /// The decision, with the write injected so a test can count it.
     fn poll_with(&mut self, controlled: bool, write: impl FnOnce(HoldHintTaught) -> bool) {
-        if let Some(taught) = plx_ui::hold_hint::take_newly_taught() {
+        if let Some(taught) = ott_ui::hold_hint::take_newly_taught() {
             if !controlled {
                 write(HoldHintTaught { card: taught.card, pill: taught.pill });
             }
@@ -57,17 +57,17 @@ mod tests {
     struct Fresh;
     impl Fresh {
         fn new() -> Self {
-            plx_ui::hold_hint::reset_shown_for_test();
-            plx_ui::hold_hint::reset_learned_for_test();
-            let _ = plx_ui::hold_hint::take_newly_taught();
+            ott_ui::hold_hint::reset_shown_for_test();
+            ott_ui::hold_hint::reset_learned_for_test();
+            let _ = ott_ui::hold_hint::take_newly_taught();
             Fresh
         }
     }
     impl Drop for Fresh {
         fn drop(&mut self) {
-            plx_ui::hold_hint::reset_shown_for_test();
-            plx_ui::hold_hint::reset_learned_for_test();
-            let _ = plx_ui::hold_hint::take_newly_taught();
+            ott_ui::hold_hint::reset_shown_for_test();
+            ott_ui::hold_hint::reset_learned_for_test();
+            let _ = ott_ui::hold_hint::take_newly_taught();
         }
     }
 
@@ -75,7 +75,7 @@ mod tests {
     fn a_taught_install_seeds_the_latches_without_issuing_a_write() {
         let _fresh = Fresh::new();
         seed(HoldHintTaught { card: true, pill: false });
-        assert!(plx_ui::hold_hint::shown_this_run(), "the card latch is down");
+        assert!(ott_ui::hold_hint::shown_this_run(), "the card latch is down");
         let writes = RefCell::new(Vec::new());
         HintTaught::new().poll_with(false, |t| { writes.borrow_mut().push(t); true });
         assert!(writes.borrow().is_empty(), "seeding is not news: {:?}", writes.borrow());
@@ -88,7 +88,7 @@ mod tests {
         let writes = RefCell::new(Vec::new());
         poller.poll_with(false, |t| { writes.borrow_mut().push(t); true });
         assert!(writes.borrow().is_empty(), "nothing taught, nothing written");
-        plx_ui::hold_hint::mark_learned();
+        ott_ui::hold_hint::mark_learned();
         for _ in 0..3 {
             poller.poll_with(false, |t| { writes.borrow_mut().push(t); true });
         }
@@ -101,7 +101,7 @@ mod tests {
         let _fresh = Fresh::new();
         let mut poller = HintTaught::new();
         let writes = RefCell::new(Vec::new());
-        plx_ui::hold_hint::mark_learned();
+        ott_ui::hold_hint::mark_learned();
         poller.poll_with(true, |t| { writes.borrow_mut().push(t); true });
         assert!(writes.borrow().is_empty(), "a replay never writes the real session: {:?}", writes.borrow());
         poller.poll_with(false, |t| { writes.borrow_mut().push(t); true });

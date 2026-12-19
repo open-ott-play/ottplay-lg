@@ -514,7 +514,7 @@ pub fn set_saved_preference(value: Preference) {
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn saved_preference_for_test(value: Preference) -> Preference {
-    plx_base::testlock::assert_held("saved language preference");
+    ott_base::testlock::assert_held("saved language preference");
     let previous = saved_preference();
     set_saved_preference(value);
     previous
@@ -641,12 +641,12 @@ pub fn initialize(preference: Preference, controlled: bool) {
         ..live::BootInputs::default() };
     let resolved = live::Registry::new(preference, inputs).expect("compiled locale data");
     let cx = resolved.current();
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "locale: source={} preference={} ui={} format={} clock={:?}",
         source, cx.preference().tag(), cx.language().tag(), cx.format_locale(), cx.clock()
     ));
     if CURRENT.set(resolved).is_err() {
-        plx_base::eventlog::log("locale: initialization already completed");
+        ott_base::eventlog::log("locale: initialization already completed");
     }
 }
 #[derive(Default)]
@@ -676,12 +676,12 @@ fn platform_locale() -> Option<SystemLocale> {
         crate::tv::LocaleReply::Reply(raw) => {
             let info = parse_reply(&raw);
             if info.is_none() {
-                plx_base::eventlog::log("locale: settings refused or returned malformed localeInfo");
+                ott_base::eventlog::log("locale: settings refused or returned malformed localeInfo");
             }
             info
         }
         crate::tv::LocaleReply::Unavailable => {
-            plx_base::eventlog::log("locale: settings unavailable; using fallback");
+            ott_base::eventlog::log("locale: settings unavailable; using fallback");
             None
         }
     }

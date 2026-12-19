@@ -11,13 +11,13 @@ use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
 use super::test_support::apply_plan;
-use plx_plex::plex::serverinfo::Subscription;
+use ott_plex::plex::serverinfo::Subscription;
 
-const PREF: plx_plex::plex::AudioEnhancements = plx_plex::plex::AudioEnhancements {
+const PREF: ott_plex::plex::AudioEnhancements = ott_plex::plex::AudioEnhancements {
     boost_dialog: false,
     normalize_loudness: true,
 };
-const NONE: plx_plex::plex::AudioEnhancements = plx_plex::plex::AudioEnhancements::NONE;
+const NONE: ott_plex::plex::AudioEnhancements = ott_plex::plex::AudioEnhancements::NONE;
 
 fn track(sid: i64, ordinal: i32, codec: &str, channels: i64, capable: bool, immersive: bool) -> CarriedAudio {
     CarriedAudio {
@@ -62,11 +62,11 @@ impl Live {
 
     /// A server whose raw Part GETs answer `parts`, and whose media GETs serve `media_bytes`.
     fn start_with_parts(mode: EnhMode, media_bytes: usize, parts: PartAnswer) -> Self {
-        assert!(plx_net::net::global_init() && crate::curlio::available());
+        assert!(ott_net::net::global_init() && crate::curlio::available());
         let (port, done, server) = enhancement_pms_parts(MDE_DIRECTPLAY, mode, media_bytes, parts);
-        let sid = plx_plex::plex::register_for_test("enh-live", "127.0.0.1", port, "token", "enh-client");
-        plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
-        plx_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
+        let sid = ott_plex::plex::register_for_test("enh-live", "127.0.0.1", port, "token", "enh-client");
+        ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
+        ott_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
         Live { sid, port, done, server }
     }
 
@@ -74,7 +74,7 @@ impl Live {
     fn finish(self) -> Vec<String> {
         self.done.send(()).unwrap();
         let requests = self.server.join().unwrap();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         requests
     }
 }
@@ -82,10 +82,10 @@ impl Live {
 #[derive(Clone, Copy)]
 enum Delivery {
     Direct,
-    Remux(plx_plex::plex::AudioEnhancements),
+    Remux(ott_plex::plex::AudioEnhancements),
     /// M7 follow-up: an ALREADY-APPLIED Burn (`remux: false`, forced re-encode) — for tests that
     /// need to start mid-play already burning a subtitle, rather than transitioning into one.
-    Burn(plx_plex::plex::AudioEnhancements),
+    Burn(ott_plex::plex::AudioEnhancements),
     Hls,
 }
 
@@ -103,7 +103,7 @@ fn install(
         Delivery::Direct => (
             format!("http://127.0.0.1:{port}/library/parts/960001/1/file.mkv"),
             String::new(),
-            plx_plex::plex::EncodeContract::default(),
+            ott_plex::plex::EncodeContract::default(),
             EnhancementOutcome::Off,
         ),
         Delivery::Remux(a) => (
@@ -121,8 +121,8 @@ fn install(
         Delivery::Hls => (
             format!("http://127.0.0.1:{port}/video/:/transcode/universal/start.m3u8"),
             "enh-hls-1".to_owned(),
-            plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::FixedHls { seconds_per_segment: 2 },
+            ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::FixedHls { seconds_per_segment: 2 },
                 ceiling: Some(crate::abr::Rung::P1080High.ceiling()),
                 ..Default::default()
             },
@@ -157,7 +157,7 @@ fn install(
 
 /// The toggle row minus persistence (`request_audio_enhancement` also retains a session write,
 /// which a host test must not aim at the developer's real session file).
-fn toggle(ps: &mut PlaybackSession, a: plx_plex::plex::AudioEnhancements) -> bool {
+fn toggle(ps: &mut PlaybackSession, a: ott_plex::plex::AudioEnhancements) -> bool {
     crate::player::restore_audio_enhancements(a);
     reconcile_enhancement(ps, false)
 }
@@ -229,7 +229,7 @@ fn slow_live(delay: std::time::Duration) -> Live {
 type RequestLog = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
 
 fn slow_live_logged(delay: std::time::Duration) -> (Live, RequestLog) {
-    assert!(plx_net::net::global_init() && crate::curlio::available());
+    assert!(ott_net::net::global_init() && crate::curlio::available());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = listener.local_addr().unwrap().port() as i32;
     listener.set_nonblocking(true).unwrap();
@@ -238,7 +238,7 @@ fn slow_live_logged(delay: std::time::Duration) -> (Live, RequestLog) {
     let shared = log.clone();
     let server = std::thread::spawn(move || {
         loop {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((mut socket, _)) => {
                     let line = drain_http(&mut socket);
                     shared.lock().unwrap_or_else(|e| e.into_inner()).push(line.clone());
@@ -262,9 +262,9 @@ fn slow_live_logged(delay: std::time::Duration) -> (Live, RequestLog) {
         }
         shared.lock().unwrap_or_else(|e| e.into_inner()).clone()
     });
-    let sid = plx_plex::plex::register_for_test("enh-live-slow", "127.0.0.1", port, "token", "enh-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
-    plx_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
+    let sid = ott_plex::plex::register_for_test("enh-live-slow", "127.0.0.1", port, "token", "enh-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
+    ott_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
     (Live { sid, port, done, server }, log)
 }
 
@@ -316,7 +316,7 @@ fn landing_posted() -> bool {
 /// instance — always succeeds against it. This fixture refuses everything, for a test that needs a
 /// PLAIN retranscode attempt to fail server-side.
 fn always_refusing_live() -> Live {
-    assert!(plx_net::net::global_init() && crate::curlio::available());
+    assert!(ott_net::net::global_init() && crate::curlio::available());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = listener.local_addr().unwrap().port() as i32;
     listener.set_nonblocking(true).unwrap();
@@ -324,7 +324,7 @@ fn always_refusing_live() -> Live {
     let server = std::thread::spawn(move || {
         let mut requests = Vec::new();
         loop {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((mut socket, _)) => {
                     let line = drain_http(&mut socket);
                     if line.contains("/decision?") && line.contains("hasMDE=1") {
@@ -350,9 +350,9 @@ fn always_refusing_live() -> Live {
         }
         requests
     });
-    let sid = plx_plex::plex::register_for_test("enh-live-refuse", "127.0.0.1", port, "token", "enh-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
-    plx_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
+    let sid = ott_plex::plex::register_for_test("enh-live-refuse", "127.0.0.1", port, "token", "enh-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
+    ott_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
     Live { sid, port, done, server }
 }
 
@@ -385,7 +385,7 @@ fn claim_ticket_invalidated_while_worker_in_flight_is_discarded_then_a_fresh_pic
     assert!(!flight_outstanding(), "the teardown must end the claim's flight");
     assert_eq!(phase(), ControlPhase::Stable, "the teardown must release the reducer");
     assert!(pending_user_route_intent(UserRouteIntent::Retranscode), "the pick the claim carried is owed again");
-    plx_base::task::drain_workers_for_test();
+    ott_base::task::drain_workers_for_test();
     discard_stale_flight_landing();
     assert!(take_claim_landing().is_none(), "the stale landing must have been reaped, not left for a drain");
     assert_eq!(
@@ -506,7 +506,7 @@ fn recovery_flavour_uses_candidate_family_not_live_hls() {
     crate::player::restore_audio_enhancements(PREF);
     let cand = candidate(true, a1(), None);
     install(&mut ps, &live, Delivery::Hls, a1(), Some(cand.clone()), 0);
-    assert!(matches!(ps.cur_contract.delivery, plx_plex::plex::TranscodeDelivery::FixedHls { .. }));
+    assert!(matches!(ps.cur_contract.delivery, ott_plex::plex::TranscodeDelivery::FixedHls { .. }));
     assert_eq!(recovery_flavour(&cand, recovery_want(&ps, &cand)), RecoveryFlavour::Remux(PREF));
     crate::player::restore_audio_enhancements(NONE);
     assert_eq!(recovery_flavour(&cand, recovery_want(&ps, &cand)), RecoveryFlavour::Direct);
@@ -661,7 +661,7 @@ fn claim_frees_the_frame_thread_pms_call_runs_on_a_worker() {
     assert!(toggle(&mut ps, PREF));
     let action = claim_route_action().expect("a queued user action");
 
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch = execute_retranscode_claim(&mut ps, &action, 60, -1, 0);
     assert!(
         matches!(dispatch, RetranscodeClaimDispatch::Pending),
@@ -701,7 +701,7 @@ fn a_release_claim_frees_the_frame_thread_the_admission_probe_runs_on_a_worker()
     assert!(toggle(&mut ps, NONE));
     let action = claim_route_action().expect("a queued user action");
 
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch = execute_retranscode_claim(&mut ps, &action, 60, -1, 0);
     assert!(
         matches!(dispatch, RetranscodeClaimDispatch::Pending),
@@ -742,7 +742,7 @@ fn a_release_claim_with_a_refused_part_registers_its_plain_remux_on_a_worker() {
     assert!(toggle(&mut ps, NONE));
     let action = claim_route_action().expect("a queued user action");
 
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch = execute_retranscode_claim(&mut ps, &action, 60, -1, 0);
     assert!(
         matches!(dispatch, RetranscodeClaimDispatch::Pending),
@@ -778,7 +778,7 @@ fn a_release_claim_whose_remux_is_refused_is_rejected_after_a_worker_flight() {
     assert!(toggle(&mut ps, NONE));
     let action = claim_route_action().expect("a queued user action");
 
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch = execute_retranscode_claim(&mut ps, &action, 60, -1, 0);
     assert!(matches!(dispatch, RetranscodeClaimDispatch::Pending), "got {dispatch:?}");
     drop(_frame);
@@ -816,7 +816,7 @@ fn a_stale_release_landing_installs_nothing_and_stops_both_encoders() {
     // The two halves the claim worker would run, driven by hand so the race is deterministic.
     let plan = plan_original_recovery(&mut ps, &action.ticket, 60, RecoveryCause::EnhancementReleased)
         .expect("a release the session allows");
-    let OriginalRecoveryNet::Remux(prepared) = run_original_recovery(&plx_base::task::OffFrame::for_test(), &plan).expect("the server answers") else {
+    let OriginalRecoveryNet::Remux(prepared) = run_original_recovery(&ott_base::task::OffFrame::for_test(), &plan).expect("the server answers") else {
         panic!("a remux candidate releases to a remux");
     };
     let replacement = prepared.replacement.clone();
@@ -1203,7 +1203,7 @@ fn eac3_joc_to_ac3_release_immersive_false() {
     let live = Live::start(EnhMode::Honor("ac3"));
     crate::player::restore_audio_enhancements(PREF);
     install(&mut ps, &live, Delivery::Remux(PREF), a2(), Some(candidate(true, a2(), None)), 0);
-    let stream = plx_data::metadata::Stream {
+    let stream = ott_data::metadata::Stream {
         id: 13,
         index: 3,
         codec: "ac3".into(),
@@ -1420,7 +1420,7 @@ fn a_non_playable_pick_on_an_unusable_dv_base_layer_drops_the_candidate() {
     let _g = fresh_registry(&mut ps);
     let live = Live::start(EnhMode::Honor("ac3"));
     let mut cand = candidate(true, a5(), None);
-    cand.dovi = plx_data::metadata::Dovi { present: true, profile: 5, ..plx_data::metadata::Dovi::NONE };
+    cand.dovi = ott_data::metadata::Dovi { present: true, profile: 5, ..ott_data::metadata::Dovi::NONE };
     assert!(cand.dovi.base_layer_unusable());
     install(&mut ps, &live, Delivery::Direct, a5(), Some(cand), 0);
     pick_and_settle(&mut ps, a4());
@@ -1438,7 +1438,7 @@ fn a_direct_played_dv_profile_5_never_rebuilds_as_a_plain_remux() {
     install(&mut ps, &live, Delivery::Direct, a1(), Some(candidate(true, a1(), None)), 0);
     assert!(plain_rebuild_is_remux(&ps), "control: the same route without Dolby Vision stays the remux");
     let mut cand = candidate(true, a1(), None);
-    cand.dovi = plx_data::metadata::Dovi { present: true, profile: 5, ..plx_data::metadata::Dovi::NONE };
+    cand.dovi = ott_data::metadata::Dovi { present: true, profile: 5, ..ott_data::metadata::Dovi::NONE };
     ps.auto_original = Some(cand);
     // a direct-played Profile 5 never set `no_video_copy` on the contract, yet a copy of it is the
     // wrong picture one container down
@@ -1451,14 +1451,14 @@ fn a_direct_played_dv_profile_5_never_rebuilds_as_a_plain_remux() {
 #[test]
 fn a_remux_that_cannot_be_asked_for_codecs_guesses_what_the_server_would_send() {
     let a = |c: &str, ch| CarriedAudio { codec: c.into(), channels: ch, ..a1() };
-    assert_eq!(remux_output_acodec(&plx_platform::devcaps::caps(), false, Some(&a("ac3", 2)), "truehd"), "ac3");
-    assert_eq!(remux_output_acodec(&plx_platform::devcaps::caps(), false, Some(&a("eac3", 6)), "truehd"), "eac3");
+    assert_eq!(remux_output_acodec(&ott_platform::devcaps::caps(), false, Some(&a("ac3", 2)), "truehd"), "ac3");
+    assert_eq!(remux_output_acodec(&ott_platform::devcaps::caps(), false, Some(&a("eac3", 6)), "truehd"), "eac3");
     // a carried track the profile cannot admit is converted to its first target
-    assert_eq!(remux_output_acodec(&plx_platform::devcaps::caps(), false, Some(&a("truehd", 8)), "truehd"), "ac3");
+    assert_eq!(remux_output_acodec(&ott_platform::devcaps::caps(), false, Some(&a("truehd", 8)), "truehd"), "ac3");
     // an enhanced remux re-encodes whatever it carries
-    assert_eq!(remux_output_acodec(&plx_platform::devcaps::caps(), true, Some(&a("eac3", 6)), "truehd"), "ac3");
+    assert_eq!(remux_output_acodec(&ott_platform::devcaps::caps(), true, Some(&a("eac3", 6)), "truehd"), "ac3");
     // no carried track: the file's own default
-    assert_eq!(remux_output_acodec(&plx_platform::devcaps::caps(), false, None, "eac3"), "eac3");
+    assert_eq!(remux_output_acodec(&ott_platform::devcaps::caps(), false, None, "eac3"), "eac3");
 }
 
 #[test]
@@ -2114,12 +2114,12 @@ fn subtitle_repick_while_cold_start_burn_keeps_the_burn() {
     crate::player::restore_audio_enhancements(PREF);
 
     let (port, done, server) = enhancement_pms(MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0);
-    let sid = plx_plex::plex::register_for_test("enh-repick", "127.0.0.1", port, "token", "enh-client");
-    let client = plx_plex::plex::client_for(sid).unwrap();
-    client.set_link(plx_plex::plex::probe::Location::Local);
-    plx_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
+    let sid = ott_plex::plex::register_for_test("enh-repick", "127.0.0.1", port, "token", "enh-client");
+    let client = ott_plex::plex::client_for(sid).unwrap();
+    client.set_link(ott_plex::plex::probe::Location::Local);
+    ott_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
 
-    let audio = plx_data::metadata::Stream {
+    let audio = ott_data::metadata::Stream {
         id: 10976,
         index: 1,
         lang_code: "eng".into(),
@@ -2131,12 +2131,12 @@ fn subtitle_repick_while_cold_start_burn_keeps_the_burn() {
         ..Default::default()
     };
     let sub = selected_sub(10980, "srt");
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "1804");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "1804");
     env.quality = Quality::Auto;
     env.pass = Subscription::Yes;
     env.audio_enhancements = PREF;
     env.cached_item = Some(fourk_item_with_subs(sid, vec![audio], vec![sub]));
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "1804", "/library/parts/3058/1/file.mkv", "hevc", "ac3", &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "1804", "/library/parts/3058/1/file.mkv", "hevc", "ac3", &env);
     assert!(!plan.contract.remux, "cold start must be a real burn re-encode, not a plain remux");
     assert_eq!(query_param(&plan.url, "subtitleStreamID"), Some("10980"), "{}", plan.url);
     assert_eq!(query_param(&plan.url, "subtitles"), Some("burn"), "{}", plan.url);
@@ -2164,7 +2164,7 @@ fn subtitle_repick_while_cold_start_burn_keeps_the_burn() {
     assert_eq!(query_param(d[1], "subtitles"), Some("burn"), "the re-pick must still burn: {}", d[1]);
 
     cleanup(&mut ps);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The FIRST device run's actual entry state (`/tmp/enh-burn-tv/logs/...log`, before its own PUT
@@ -2182,12 +2182,12 @@ fn subtitle_first_pick_while_plain_enhanced_remux_burns_it() {
     crate::player::restore_audio_enhancements(PREF);
 
     let (port, done, server) = enhancement_pms(MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0);
-    let sid = plx_plex::plex::register_for_test("enh-firstpick", "127.0.0.1", port, "token", "enh-client");
-    let client = plx_plex::plex::client_for(sid).unwrap();
-    client.set_link(plx_plex::plex::probe::Location::Local);
-    plx_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
+    let sid = ott_plex::plex::register_for_test("enh-firstpick", "127.0.0.1", port, "token", "enh-client");
+    let client = ott_plex::plex::client_for(sid).unwrap();
+    client.set_link(ott_plex::plex::probe::Location::Local);
+    ott_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
 
-    let audio = plx_data::metadata::Stream {
+    let audio = ott_data::metadata::Stream {
         id: 10976,
         index: 1,
         lang_code: "eng".into(),
@@ -2201,7 +2201,7 @@ fn subtitle_first_pick_while_plain_enhanced_remux_burns_it() {
     // No track carries `selected: true` and no account/show subtitle preference is set, so
     // `pick_dp_subtitle_account` returns `None` — the cold start's own `sub=0`, same as the
     // device's first run.
-    let sub = plx_data::metadata::Stream {
+    let sub = ott_data::metadata::Stream {
         id: 10980,
         index: 0,
         lang_code: "eng".into(),
@@ -2209,12 +2209,12 @@ fn subtitle_first_pick_while_plain_enhanced_remux_burns_it() {
         selected: false,
         ..Default::default()
     };
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "1804");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "1804");
     env.quality = Quality::Auto;
     env.pass = Subscription::Yes;
     env.audio_enhancements = PREF;
     env.cached_item = Some(fourk_item_with_subs(sid, vec![audio], vec![sub]));
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "1804", "/library/parts/3058/1/file.mkv", "hevc", "ac3", &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "1804", "/library/parts/3058/1/file.mkv", "hevc", "ac3", &env);
     assert!(plan.contract.remux, "cold start must be the ORDINARY enhanced remux, no subtitle yet");
     assert_eq!(query_param(&plan.url, "subtitleStreamID"), None, "{}", plan.url);
     assert_eq!(query_param(&plan.url, "normalizeLoudness"), Some("1"), "{}", plan.url);
@@ -2246,7 +2246,7 @@ fn subtitle_first_pick_while_plain_enhanced_remux_burns_it() {
     assert_eq!(query_param(d[1], "subtitles"), Some("burn"), "the pick must burn: {}", d[1]);
 
     cleanup(&mut ps);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 // ---- PR review follow-up: off-main-thread claim PMS I/O, mailbox lifetime, snapshot isolation --
@@ -2316,7 +2316,7 @@ fn commit_track_inside_a_frame_does_not_trip_the_blocking_guard() {
     let _g = fresh_registry(&mut ps);
     let live = Live::start(EnhMode::Honor("ac3"));
     install(&mut ps, &live, Delivery::Direct, a5(), Some(candidate(true, a5(), None)), 0);
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     commit_audio_selection(&mut ps, a3()); // native pick: PUT must not run inline here
     drop(_frame);
     wait_until("the selection worker to drain", selection_queue_idle);
@@ -2589,7 +2589,7 @@ fn a_landing_from_a_torn_down_item_never_reaches_the_next_playback() {
     // the encoder stop the discard owes the landing must not block it (`FrameScope` panics a
     // blocking call outside `allow_blocking`).
     {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         begin_engine_teardown(false);
         assert!(begin_playback_request());
     }
@@ -2636,9 +2636,9 @@ fn the_stale_arms_of_the_drain_stop_their_encoder_off_the_frame_thread() {
             url: String::new(),
             vcodec: "hevc".into(),
             acodec: "ac3".into(),
-            dovi: plx_data::metadata::Dovi::NONE,
-            dv_decision: plx_data::metadata::DvDecision::NONE,
-            contract: plx_plex::plex::EncodeContract::default(),
+            dovi: ott_data::metadata::Dovi::NONE,
+            dv_decision: ott_data::metadata::DvDecision::NONE,
+            contract: ott_plex::plex::EncodeContract::default(),
             enhancement: EnhancementOutcome::Off,
             lanes: crate::player::recovery::Lanes { video: crate::player::recovery::Lane::Copy, audio: crate::player::recovery::Lane::Transcode },
             ticket,
@@ -2651,7 +2651,7 @@ fn the_stale_arms_of_the_drain_stop_their_encoder_off_the_frame_thread() {
     PLAYER_CONTROL.lock().unwrap_or_else(|e| e.into_inner()).phase = ControlPhase::Stable;
     post_claim_landing(landing("stale-phase-session", worker_ticket(), 1));
     {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         assert!(take_ready_retranscode_claim(&mut ps).is_none());
     }
     wait_until("the stale-phase encoder stop", || stop_seen(&log, "stale-phase-session"));
@@ -2663,7 +2663,7 @@ fn the_stale_arms_of_the_drain_stop_their_encoder_off_the_frame_thread() {
     PLAYER_CONTROL.lock().unwrap_or_else(|e| e.into_inner()).phase = ControlPhase::Applying(2);
     post_claim_landing(landing("stale-ticket-session", stale, 2));
     {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         let (_, tail, ..) = take_ready_retranscode_claim(&mut ps).expect("the landing posted above");
         assert_eq!(tail, ClaimTail::Rejected(RETRANSCODE_REJECTED));
     }
@@ -2762,9 +2762,9 @@ fn a_stale_landing_at_drain_time_stops_the_leaked_encoder_instead_of_installing_
             ),
             vcodec: "hevc".into(),
             acodec: "ac3".into(),
-            dovi: plx_data::metadata::Dovi::NONE,
-            dv_decision: plx_data::metadata::DvDecision::NONE,
-            contract: plx_plex::plex::EncodeContract::default(),
+            dovi: ott_data::metadata::Dovi::NONE,
+            dv_decision: ott_data::metadata::DvDecision::NONE,
+            contract: ott_plex::plex::EncodeContract::default(),
             enhancement: EnhancementOutcome::Off,
             lanes: crate::player::recovery::Lanes { video: crate::player::recovery::Lane::Copy, audio: crate::player::recovery::Lane::Transcode },
             ticket: leaked_ticket,
@@ -2822,7 +2822,7 @@ fn a_deferred_audio_pick_replayed_from_settle_route_start_does_not_trip_the_bloc
         },
     ));
 
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     assert!(settle_route_start(&mut ps, attempt, RouteStartResult::Started));
     drop(_frame);
 
@@ -2857,12 +2857,12 @@ fn replacement_stops(log: &RequestLog) -> Vec<String> {
 }
 
 /// A playing remux (`enh-remux-1`) on a slow server, and a seek flight dispatched at 90 s.
-fn seek_flight(delay_ms: u64) -> (PlaybackSession, plx_base::testlock::Serial, Live, RequestLog, u64) {
+fn seek_flight(delay_ms: u64) -> (PlaybackSession, ott_base::testlock::Serial, Live, RequestLog, u64) {
     let mut ps = PlaybackSession::IDLE;
     let g = fresh_registry(&mut ps);
     let (live, log) = slow_live_logged(std::time::Duration::from_millis(delay_ms));
     install(&mut ps, &live, Delivery::Remux(NONE), a1(), Some(candidate(true, a1(), None)), 0);
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatched = dispatch_transcode_seek(&mut ps, 90_000_000_000);
     drop(_frame);
     let SeekDispatch::Flying { serial } = dispatched else { panic!("expected a flight, got {dispatched:?}") };
@@ -2916,7 +2916,7 @@ fn a_seek_landing_outdated_by_a_newer_tap_stops_only_its_replacement() {
     assert!(!stop_seen(&log, "enh-remux-1"), "the discard stopped the encoder that is still playing: {:?}", stops(&log));
 
     // The next frame's flight, at the newest target, goes through.
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     assert!(matches!(dispatch_transcode_seek(&mut ps, 120_000_000_000), SeekDispatch::Flying { .. }));
     drop(_frame);
     let (_, target, verdict) = await_seek_landing(&mut ps, false);
@@ -2992,7 +2992,7 @@ fn a_refused_seek_rebuild_returns_the_reducer_and_keeps_the_route() {
     let _g = fresh_registry(&mut ps);
     let live = always_refusing_live();
     install(&mut ps, &live, Delivery::Remux(NONE), a1(), Some(candidate(true, a1(), None)), 0);
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatched = dispatch_transcode_seek(&mut ps, 90_000_000_000);
     drop(_frame);
     assert!(matches!(dispatched, SeekDispatch::Flying { .. }));
@@ -3019,7 +3019,7 @@ fn an_adaptive_reload_claim_flies_and_lands_as_an_adaptive_tail() {
     request_user_route_intent(&ps, UserRouteIntent::AdaptiveReload);
     let action = claim_route_action().expect("the queued adaptive reload");
 
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch = execute_adaptive_reload_claim(&mut ps, &action, 60, -1, 60_000_000_000);
     drop(_frame);
     assert!(matches!(dispatch, RetranscodeClaimDispatch::Pending), "got {dispatch:?}");
@@ -3066,13 +3066,13 @@ fn posting_over_an_undrained_landing_discards_it() {
     let _g = fresh_registry(&mut ps);
     let (live, log) = slow_live_logged(std::time::Duration::from_millis(10));
     install(&mut ps, &live, Delivery::Remux(NONE), a1(), Some(candidate(true, a1(), None)), 0);
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     assert!(matches!(dispatch_transcode_seek(&mut ps, 30_000_000_000), SeekDispatch::Flying { .. }));
     drop(_frame);
     wait_until("the first landing to post", landing_posted);
     // The suspend drops the flight but the posted landing stays until a drain or a newer post.
     begin_engine_teardown(true);
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     assert!(matches!(dispatch_transcode_seek(&mut ps, 60_000_000_000), SeekDispatch::Flying { .. }));
     drop(_frame);
     wait_until("the first replacement's stop", || !replacement_stops(&log).is_empty());
@@ -3107,7 +3107,7 @@ fn a_teardown_during_a_manual_original_flight_discards_the_landing_and_stops_wha
     let action = claim_route_action().expect("a queued Original pick");
     let before_url = ps.url.clone();
 
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch = execute_recover_original_claim(&mut ps, &action, 60, RecoveryCause::ManualOriginal, -1, 0);
     drop(_frame);
     assert!(matches!(dispatch, RetranscodeClaimDispatch::Pending), "got {dispatch:?}");
@@ -3146,7 +3146,7 @@ fn a_user_claim_queued_mid_automatic_flight_waits_for_the_landing_and_runs_after
     let action = claim_route_action().expect("the Auto worker's handoff");
     assert!(matches!(action.intent, RouteIntent::Automatic(_)));
 
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch =
         execute_recover_original_claim(&mut ps, &action, 60, RecoveryCause::Automatic, -1, 60_000_000_000);
     drop(_frame);
@@ -3195,7 +3195,7 @@ fn a_refused_automatic_original_holds_the_source_gate_on_its_own_encoder_only() 
         AutomaticIntentResult::Accepted,
     );
     let action = claim_route_action().expect("the Auto worker's handoff");
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch =
         execute_recover_original_claim(&mut ps, &action, 60, RecoveryCause::Automatic, -1, 60_000_000_000);
     drop(_frame);
@@ -3232,7 +3232,7 @@ fn an_automatic_direct_original_recovery_is_a_flight_that_holds_nothing() {
         position_ns: 60_000_000_000,
     });
     let action = claim_route_action().expect("the Auto worker's handoff");
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch =
         execute_recover_original_claim(&mut ps, &action, 60, RecoveryCause::Automatic, -1, 60_000_000_000);
     drop(_frame);
@@ -3276,7 +3276,7 @@ fn an_automatic_direct_original_recovery_needs_no_server_on_the_no_plex_fixture(
         AutomaticIntentResult::Accepted,
     );
     let action = claim_route_action().expect("the Auto worker's handoff");
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     let dispatch =
         execute_recover_original_claim(&mut ps, &action, 24, RecoveryCause::Automatic, -1, 24_000_000_000);
     drop(_frame);
@@ -3323,12 +3323,12 @@ fn claim_original_to_hls(position_ns: i64) -> ClaimedRouteAction {
 }
 
 fn dispatch_auto_hls(ps: &mut PlaybackSession, action: &ClaimedRouteAction) -> RetranscodeClaimDispatch {
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     execute_auto_hls_claim(ps, action, 60, 6_000, -1, 60_000_000_000)
 }
 
 /// The fields an attempt writes, for "nothing was written".
-fn route_fields(ps: &PlaybackSession) -> (String, String, bool, plx_plex::plex::EncodeContract, String, String) {
+fn route_fields(ps: &PlaybackSession) -> (String, String, bool, ott_plex::plex::EncodeContract, String, String) {
     (
         ps.url.clone(),
         ps.tsession.clone(),
@@ -3366,7 +3366,7 @@ fn an_automatic_hls_flight_writes_the_session_only_at_the_landing_and_charges_th
     assert!(!ps.cur_auto_original_watched, "an HLS route has no Original under it to watch");
     assert!(matches!(
         ps.cur_contract.delivery,
-        plx_plex::plex::TranscodeDelivery::FixedHls { seconds_per_segment: 2 }
+        ott_plex::plex::TranscodeDelivery::FixedHls { seconds_per_segment: 2 }
     ));
     assert!(!ps.cur_contract.remux && ps.cur_contract.ceiling.is_some());
     assert_eq!((ps.stream_fps, ps.stream_immersive), (0.0, false));
@@ -3667,7 +3667,7 @@ fn a_dolby_vision_burn_still_refuses_with_its_own_reason() {
     install_plain_burn(&mut ps, &live);
     let c = ps.auto_original.as_mut().unwrap();
     c.dovi = p8();
-    c.dv_decision.presentation = plx_data::metadata::DvPresentation::Declare(plx_data::metadata::DolbyHdrInfo {
+    c.dv_decision.presentation = ott_data::metadata::DvPresentation::Declare(ott_data::metadata::DolbyHdrInfo {
         profile_id: 8,
         track_type: "single",
         encryption_type: "clear",
@@ -3704,10 +3704,10 @@ fn a_cold_start_burn_records_the_burned_subtitle_in_the_plan() {
     reset_player_control_for_test(&ps);
     crate::player::restore_audio_enhancements(PREF);
     let (port, done, server) = enhancement_pms(MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0);
-    let sid = plx_plex::plex::register_for_test("enh-cold-sub", "127.0.0.1", port, "token", "enh-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
-    plx_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
-    let audio = plx_data::metadata::Stream {
+    let sid = ott_plex::plex::register_for_test("enh-cold-sub", "127.0.0.1", port, "token", "enh-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
+    ott_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
+    let audio = ott_data::metadata::Stream {
         id: 10976,
         index: 1,
         lang_code: "eng".into(),
@@ -3718,12 +3718,12 @@ fn a_cold_start_burn_records_the_burned_subtitle_in_the_plan() {
         can_normalize_loudness: true,
         ..Default::default()
     };
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "1804");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "1804");
     env.quality = Quality::Auto;
     env.pass = Subscription::Yes;
     env.audio_enhancements = PREF;
     env.cached_item = Some(fourk_item_with_subs(sid, vec![audio], vec![selected_sub(10980, "srt")]));
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "1804", "/library/parts/3058/1/file.mkv", "hevc", "ac3", &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "1804", "/library/parts/3058/1/file.mkv", "hevc", "ac3", &env);
     assert_eq!(query_param(&plan.url, "subtitles"), Some("burn"), "{}", plan.url);
     assert_eq!(plan.sub_sid, 10980, "the burned subtitle is the session's subtitle");
     apply_plan(&mut ps, plan, "1804");
@@ -3731,7 +3731,7 @@ fn a_cold_start_burn_records_the_burned_subtitle_in_the_plan() {
     done.send(()).unwrap();
     let _ = server.join().unwrap();
     cleanup(&mut ps);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 // ---- the subtitle presenter: who draws the subtitle on screen NOW ---------------------------
@@ -3740,14 +3740,14 @@ fn a_cold_start_burn_records_the_burned_subtitle_in_the_plan() {
 fn presenter_of(route: EnhTestFixture) -> SubtitlePresenter {
     let (ps, _sid) = enhancement_test_session(route);
     let presenter = subtitle_presenter(&ps);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     presenter
 }
 
 /// Direct play: whatever is on screen is drawn by the app (text, image or sidecar alike).
 #[test]
 fn presenter_on_direct_play_is_the_client() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for effect in [SubtitleEffect::Embedded, SubtitleEffect::Sidecar] {
         let route = EnhTestFixture { remux: None, subtitle_effect: effect, ..Default::default() };
         assert_eq!(presenter_of(route), SubtitlePresenter::Client, "{effect:?}");
@@ -3757,7 +3757,7 @@ fn presenter_on_direct_play_is_the_client() {
 /// No subtitle selected: nothing to present, on every route family.
 #[test]
 fn presenter_with_no_subtitle_is_none() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for remux in [None, Some(true), Some(false)] {
         let route = EnhTestFixture { remux, subtitle_effect: SubtitleEffect::None, ..Default::default() };
         assert_eq!(presenter_of(route), SubtitlePresenter::None, "{remux:?}");
@@ -3768,7 +3768,7 @@ fn presenter_with_no_subtitle_is_none() {
 /// embedded one, and the reason is the audio conversion. A sidecar is the app's to draw over it.
 #[test]
 fn presenter_on_a_remux_is_the_server_converting_audio() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let embedded = EnhTestFixture { remux: Some(true), subtitle_effect: SubtitleEffect::Embedded, ..Default::default() };
     assert_eq!(presenter_of(embedded), SubtitlePresenter::ServerBurn(BurnReason::AudioConversion));
     let sidecar = EnhTestFixture { remux: Some(true), subtitle_effect: SubtitleEffect::Sidecar, ..Default::default() };
@@ -3778,7 +3778,7 @@ fn presenter_on_a_remux_is_the_server_converting_audio() {
 /// The enhancement's own Burn converts the audio as well.
 #[test]
 fn presenter_on_the_enhancements_own_burn_is_the_server_converting_audio() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let route = EnhTestFixture {
         subtitle_effect: SubtitleEffect::Embedded,
         applied: PREF,
@@ -3792,7 +3792,7 @@ fn presenter_on_the_enhancements_own_burn_is_the_server_converting_audio() {
 /// video copyable) is the same conversion; a capped re-encode (no Original candidate) is quality.
 #[test]
 fn presenter_on_other_burns_names_quality_unless_it_is_the_original_burn() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     restore_quality(Quality::Auto);
     let original = EnhTestFixture {
         remux: Some(false),
@@ -4058,20 +4058,20 @@ fn plain_rebuild_stays_remux_with_a_drawable_sidecar() {
 
 #[test]
 fn transcode_spec_never_names_a_subtitle_on_a_remux() {
-    let caps = plx_platform::devcaps::caps();
+    let caps = ott_platform::devcaps::caps();
     let remux = enhanced_remux_contract(NONE, false);
     let spec = crate::route::plan::transcode_spec(
-        &caps, "5", 0, "s", "s", plx_plex::plex::TranscodeOffset::Fresh, 14, 78, remux,
+        &caps, "5", 0, "s", "s", ott_plex::plex::TranscodeOffset::Fresh, 14, 78, remux,
     );
     assert_eq!(spec.subtitle_stream_id, 0, "no subtitle id rides a remux");
     assert!(spec.client_subtitles, "the app draws it, and the query says so");
     let none = crate::route::plan::transcode_spec(
-        &caps, "5", 0, "s", "s", plx_plex::plex::TranscodeOffset::Fresh, 14, 0, remux,
+        &caps, "5", 0, "s", "s", ott_plex::plex::TranscodeOffset::Fresh, 14, 0, remux,
     );
     assert!(!none.client_subtitles, "no subtitle, nothing to say");
     // Every burn is a `remux: false` contract and keeps its id.
     let burn = crate::route::plan::transcode_spec(
-        &caps, "5", 0, "s", "s", plx_plex::plex::TranscodeOffset::Fresh, 14, 77, enhanced_remux_contract(NONE, true),
+        &caps, "5", 0, "s", "s", ott_plex::plex::TranscodeOffset::Fresh, 14, 77, enhanced_remux_contract(NONE, true),
     );
     assert_eq!((burn.subtitle_stream_id, burn.client_subtitles), (77, false));
 }
@@ -4181,13 +4181,13 @@ fn embedded_pick_on_local_remux_is_client_over_remux() {
 
 #[test]
 fn relay_or_remote_link_burns() {
-    for link in [plx_plex::plex::probe::Location::Relay, plx_plex::plex::probe::Location::Remote] {
+    for link in [ott_plex::plex::probe::Location::Relay, ott_plex::plex::probe::Location::Remote] {
         let mut ps = PlaybackSession::IDLE;
         let _g = fresh_registry(&mut ps);
         let live = Live::start(EnhMode::Honor("ac3"));
         install_truehd_remux(&mut ps, &live);
         admit_side_reader(&mut ps);
-        plx_plex::plex::client_for(live.sid).unwrap().set_link(link);
+        ott_plex::plex::client_for(live.sid).unwrap().set_link(link);
         pick_embedded(&mut ps);
         assert_eq!(subtitle_presenter(&ps), SubtitlePresenter::ServerBurn(BurnReason::AudioConversion), "{link:?}");
         assert!(subtitles_burned(&ps));
@@ -4228,7 +4228,7 @@ fn unknown_bitrate_burns() {
 
 #[test]
 fn side_reader_target_names_the_selected_tracks_ordinal() {
-    plx_base::devtrig::with_private_triggers(|| {
+    ott_base::devtrig::with_private_triggers(|| {
         let mut ps = PlaybackSession::IDLE;
         let _g = fresh_registry(&mut ps);
         let live = Live::start(EnhMode::Honor("ac3"));
@@ -4502,7 +4502,7 @@ fn snapshot_derives_sub_drawn_from_what_the_app_draws() {
     install_truehd_remux(&mut ps, &live);
     admit_side_reader(&mut ps);
     let drawn = |ps: &PlaybackSession| {
-        ResolveEnv::snapshot(ps, plx_data::stores::metadata::MetadataStore::default().view(), live.sid, "rk").sub_drawn
+        ResolveEnv::snapshot(ps, ott_data::stores::metadata::MetadataStore::default().view(), live.sid, "rk").sub_drawn
     };
     assert_eq!(drawn(&ps), None, "no subtitle");
     pick_embedded(&mut ps);

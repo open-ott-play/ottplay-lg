@@ -18,7 +18,7 @@ fn resident(sid: ServerId, browse: &mut TestBrowse) {
 
 fn apply(browse: &mut TestBrowse, sid: ServerId, edit: ViewEdit) -> bool {
     browse.state.run_owned(&browse.adapter, crate::stores::browse::BrowseCmd::ApplyView {
-        at: ViewAt::leaf(sid, "7"), edit }, &ClientKeys::default(), &plx_plex::plex::session::peek(), &mut Vec::new())
+        at: ViewAt::leaf(sid, "7"), edit }, &ClientKeys::default(), &ott_plex::plex::session::peek(), &mut Vec::new())
 }
 
 fn stale(browse: &mut TestBrowse) -> bool {
@@ -27,7 +27,7 @@ fn stale(browse: &mut TestBrowse) -> bool {
 
 #[test]
 fn a_facts_patch_in_an_unwatched_filtered_listing_marks_it_stale_without_requerying() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     assert!(browse.state.set_unwatched(true));
     resident(sid, &mut browse);
@@ -43,7 +43,7 @@ fn a_facts_patch_in_an_unwatched_filtered_listing_marks_it_stale_without_requery
 
 #[test]
 fn the_optimistic_press_alone_does_not_mark_a_listing_stale() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     assert!(browse.state.set_unwatched(true));
     resident(sid, &mut browse);
@@ -53,7 +53,7 @@ fn the_optimistic_press_alone_does_not_mark_a_listing_stale() {
 
 #[test]
 fn a_listing_whose_query_ignores_viewing_stays_current() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     resident(sid, &mut browse);
     assert!(apply(&mut browse, sid, WATCHED_FACTS));
@@ -62,7 +62,7 @@ fn a_listing_whose_query_ignores_viewing_stays_current() {
 
 #[test]
 fn ordering_by_last_viewed_makes_a_facts_patch_stale() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     resident(sid, &mut browse);
     browse.state.state_mut(0).unwrap().sorts = Arc::new(vec![SortEntry {
@@ -73,7 +73,7 @@ fn ordering_by_last_viewed_makes_a_facts_patch_stale() {
 
 #[test]
 fn requery_stale_runs_the_query_once_and_keeps_the_readers_place() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     assert!(browse.state.set_unwatched(true));
     resident(sid, &mut browse);
@@ -104,7 +104,7 @@ fn requery_stale_runs_the_query_once_and_keeps_the_readers_place() {
 
 #[test]
 fn a_stale_section_that_is_not_showing_forgets_its_pages() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     browse.append_sections(0, vec![(2, "Other".into(), SecKind::Movie)]);
     assert!(browse.state.set_unwatched(true));
@@ -119,7 +119,7 @@ fn a_stale_section_that_is_not_showing_forgets_its_pages() {
 
 #[test]
 fn an_agreeing_read_back_still_marks_an_unwatched_filtered_listing_stale() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     assert!(browse.state.set_unwatched(true));
     resident(sid, &mut browse);
@@ -134,7 +134,7 @@ fn an_agreeing_read_back_still_marks_an_unwatched_filtered_listing_stale() {
 
 #[test]
 fn an_agreeing_read_back_resets_a_stale_section_that_is_not_showing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     browse.append_sections(0, vec![(2, "Other".into(), SecKind::Movie)]);
     assert!(browse.state.set_unwatched(true));
@@ -149,12 +149,12 @@ fn an_agreeing_read_back_resets_a_stale_section_that_is_not_showing() {
 
 fn listings_changed(browse: &mut TestBrowse, sid: ServerId, library_on_stack: bool) -> bool {
     browse.state.run_owned(&browse.adapter, crate::stores::browse::BrowseCmd::ListingsChanged { sid, library_on_stack },
-        &ClientKeys::default(), &plx_plex::plex::session::peek(), &mut Vec::new())
+        &ClientKeys::default(), &ott_plex::plex::session::peek(), &mut Vec::new())
 }
 
 #[test]
 fn created_or_removed_items_mark_the_open_section_stale_while_a_library_page_is_up() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     resident(sid, &mut browse);
     let gen = browse.state.query_gen();
@@ -172,7 +172,7 @@ fn created_or_removed_items_mark_the_open_section_stale_while_a_library_page_is_
 
 #[test]
 fn created_or_removed_items_re_query_at_once_when_no_library_page_is_up() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     resident(sid, &mut browse);
     let gen = browse.state.query_gen();
@@ -190,7 +190,7 @@ fn created_or_removed_items_re_query_at_once_when_no_library_page_is_up() {
 
 #[test]
 fn created_or_removed_items_make_the_servers_other_sections_forget_their_pages() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     browse.append_sections(0, vec![(2, "Other".into(), SecKind::Movie)]);
     resident(sid, &mut browse);
@@ -202,7 +202,7 @@ fn created_or_removed_items_make_the_servers_other_sections_forget_their_pages()
 
 #[test]
 fn another_servers_listings_are_left_alone() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     resident(sid, &mut browse);
     let other = ServerId::from_raw(sid.raw().wrapping_add(7));
@@ -214,7 +214,7 @@ fn another_servers_listings_are_left_alone() {
 
 #[test]
 fn a_stale_section_that_is_left_forgets_its_pages_and_a_current_one_keeps_its_window() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     browse.append_sections(0, vec![(2, "Other".into(), SecKind::Movie)]);
     resident(sid, &mut browse);

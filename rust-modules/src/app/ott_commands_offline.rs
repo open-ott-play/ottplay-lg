@@ -200,7 +200,7 @@ pub(super) fn selected_resume(saved: &Saved) -> Option<continuity::ResumePoint> 
         || sources[0]["name"].as_str()? != profile.alias()
         || binding(saved, doc)? != profile.source
         || doc["selected"]["source_key"] != "s0" { return None; }
-    let catalog = plx_data::ott::catalog_from_local_files(&[plx_data::ott::LocalFile {
+    let catalog = ott_data::ott::catalog_from_local_files(&[ott_data::ott::LocalFile {
         relative_path: doc["selected"]["name"].as_str()?.into(),
         size: 0,
         duration_ms: None,
@@ -440,7 +440,7 @@ mod tests {
 
     fn selected_entry(saved: &Saved, path: &str) -> CatalogEntry {
         let profile = &saved.profiles.profiles[profile_index(saved, ProviderKind::Local, 15).unwrap()];
-        plx_data::ott::catalog_from_local_files(&[plx_data::ott::LocalFile {
+        ott_data::ott::catalog_from_local_files(&[ott_data::ott::LocalFile {
             relative_path: path.into(), size: 42, duration_ms: Some(60_000),
         }], profile).unwrap().entries.remove(0)
     }
@@ -521,7 +521,7 @@ mod tests {
 
         #[test]
         fn catalog_load_uses_portable_selection_only_after_current_native_checkpoint() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             for source in ["portable", "saved", "memory", "stale"] {
                 let mut runtime = runtime();
                 let profile = runtime.active().unwrap().clone();
@@ -547,7 +547,7 @@ mod tests {
 
         #[test]
         fn portable_selection_survives_binding_completion_only_for_current_bound_source() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let mut app = crate::app::run::lifecycle_regression_tests::app();
             for change in ["none", "missing", "root", "alias", "selected", "checkpoint"] {
                 let mut runtime = runtime();
@@ -586,7 +586,7 @@ mod tests {
 
         #[test]
         fn imported_selection_starts_first_discovered_then_restores_once() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let mut runtime = runtime();
             let first = selected_entry(&runtime.saved, "Comedy/first.mp4").id;
             let selected = selected_entry(&runtime.saved, "Comedy/example.mkv").id;
@@ -603,7 +603,7 @@ mod tests {
 
         #[test]
         fn missing_imported_selection_finishes_without_restarting_first_item() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let mut runtime = runtime();
             let first = selected_entry(&runtime.saved, "Comedy/first.mp4").id;
             runtime.load_catalog();
@@ -615,7 +615,7 @@ mod tests {
 
         #[test]
         fn portable_selection_cannot_replace_global_favorites_or_newer_intent() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             for change in ["favorites", "http", "stop", "selection", "generation"] {
                 let mut runtime = runtime();
                 let first = selected_entry(&runtime.saved, "Comedy/first.mp4").id;

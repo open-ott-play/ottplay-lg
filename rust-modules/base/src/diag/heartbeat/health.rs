@@ -20,7 +20,7 @@
 //!
 //! **The player route is measured like any other.** Its graphics plane is NOT paced at the video's
 //! 24/30/50 Hz: while the video plane is bound the idle gate presents every iteration
-//! (`plx_machine::idle::should_present`), the swap interval is 1 (`SDL_GL_SetSwapInterval`), and
+//! (`ott_machine::idle::should_present`), the swap interval is 1 (`SDL_GL_SetSwapInterval`), and
 //! the heartbeat's `fps=` reads 60 through playback (the decoded picture is composited by the
 //! television on a surface this process never touches, `vtick=` is its own ~5 Hz liveness). So a
 //! player frame over the slow edge is as late as any other and no route is exempt. If a device

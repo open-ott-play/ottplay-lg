@@ -142,7 +142,7 @@ fn page_valid(data: &Value, request: &Value) -> bool {
 
 #[test]
 fn every_schema_page_obeys_controller_v1() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(ready_app_fixture());
     let mut runtime = app.ott.take().unwrap();
     let mut failures = BTreeSet::new();

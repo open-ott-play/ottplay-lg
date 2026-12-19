@@ -69,8 +69,8 @@ mod http;
 #[test]
 fn paired_live_advancing_wrong_audio_epoch_cannot_extend_acquisition_deadline() {
     use std::io::{Read, Write};
-    let _serial = plx_base::testlock::serial();
-    assert!(plx_net::net::global_init());
+    let _serial = ott_base::testlock::serial();
+    assert!(ott_net::net::global_init());
     assert!(crate::curlio::available());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();

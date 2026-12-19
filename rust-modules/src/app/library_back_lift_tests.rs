@@ -12,8 +12,8 @@
 use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
-use plx_screens::registry::{LibraryCmd, LibraryMenuKind};
-use plx_ui::containers::transition::{PageDip, PagePaint};
+use ott_screens::registry::{LibraryCmd, LibraryMenuKind};
+use ott_ui::containers::transition::{PageDip, PagePaint};
 
 /// One frame of the run: the dip's phase, what the image decision made of the page, whether the
 /// page reported layout motion, and the focused poster's drawn pop (`None` off the Library).
@@ -50,7 +50,7 @@ impl Rig {
         self.frames.push(Frame {
             phase: self.w.d.nav.tabs.stack.transition.phase_word(),
             paint,
-            moving: plx_machine::idle::page_layout_moving(),
+            moving: ott_machine::idle::page_layout_moving(),
             scale,
         });
     }
@@ -103,7 +103,7 @@ impl Rig {
 }
 
 /// The first cell of the row under the focused one.
-fn below(w: &World) -> plx_ui::Rect {
+fn below(w: &World) -> ott_ui::Rect {
     let first = w.poster_cell(0);
     (1..64).map(|i| w.poster_cell(i)).find(|cell| cell.y > first.y + 1.0).expect("premise: a second row")
 }
@@ -212,7 +212,7 @@ fn focus_leaving_the_grid_under_the_back_dips_image_is_slept_through() {
 /// The page's fade alpha (1.0 once it is in) and the focused poster's scale on each frame of the
 /// dissolve a library command starts.
 fn dissolve(rig: &mut Rig) -> Vec<(f32, f32)> {
-    Bridge::library_command(&mut rig.w.d, LibraryCmd::Enter(plx_data::stores::browse::SecKind::Movie));
+    Bridge::library_command(&mut rig.w.d, LibraryCmd::Enter(ott_data::stores::browse::SecKind::Movie));
     (0..30).map(|_| {
         rig.run(1);
         rig.w.library().probe_arrival(rig.w.d.focus())

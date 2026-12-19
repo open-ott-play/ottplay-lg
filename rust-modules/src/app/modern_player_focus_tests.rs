@@ -3,25 +3,25 @@
 // rows are covered by screens::player::classic_hidden_focus_tests.
 // Synthetic state only: no media engine, renderer, worker or device is started.
 use super::*;
-use plx_screens::player::input::HUD_LINGER_MS;
+use ott_screens::player::input::HUD_LINGER_MS;
 use crate::app::bridge;
-use plx_appkit::player_hud::{
+use ott_appkit::player_hud::{
     command::{HudCommand, MorePage},
     geometry::{GROUP_ROW, GROUP_SCRUB},
     ELEM_SCRUB,
 };
-use plx_machine::machine::{Delivery, Fx, Key, MachineId, PressId, ScreenEvent, Tick, UiMode};
-use plx_screens::registry::PlayerReq;
+use ott_machine::machine::{Delivery, Fx, Key, MachineId, PressId, ScreenEvent, Tick, UiMode};
+use ott_screens::registry::PlayerReq;
 
 struct PlaybackStateRestore(u8);
 impl PlaybackStateRestore {
-    fn set(state: plx_media::player::PlaybackState) -> Self {
-        Self(plx_media::player::swap_state_for_test(state))
+    fn set(state: ott_media::player::PlaybackState) -> Self {
+        Self(ott_media::player::swap_state_for_test(state))
     }
 }
 impl Drop for PlaybackStateRestore {
     fn drop(&mut self) {
-        plx_media::player::restore_state_for_test(self.0);
+        ott_media::player::restore_state_for_test(self.0);
     }
 }
 
@@ -57,7 +57,7 @@ fn focus_more(app: &mut App, mode: UiMode) -> u32 {
     let player = bridge::player(&app.pages).unwrap();
     assert_eq!(player.slot.command(player.hud.nav.btn), Some(HudCommand::OpenMore(MorePage::Root)));
     let focused = app.pages.focus().unwrap().elem;
-    assert_eq!(plx_appkit::player_hud::row_index(focused), Some(player.hud.nav.btn));
+    assert_eq!(ott_appkit::player_hud::row_index(focused), Some(player.hud.nav.btn));
     assert!(app.bridge.take_player_reqs().is_empty(), "focus movement never activates playback or More");
     focused
 }
@@ -70,17 +70,17 @@ fn auto_hide_phase(app: &mut App, now: u32) {
 
 #[test]
 fn modern_auto_hide_retires_the_engine_rail_before_a_late_commit_and_reveal() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     {
         let mode = UiMode::Modern;
         let mut app = app();
         let _paused = TransportPaused::set(false);
-        let _state = PlaybackStateRestore::set(plx_media::player::PlaybackState::Playing);
+        let _state = PlaybackStateRestore::set(ott_media::player::PlaybackState::Playing);
         let clocks = SeekGlobals::set(12_000_000_000, 120_000_000_000);
         let more = focus_more(&mut app, mode);
         let owner = app.pages.top_page().unwrap();
         let until = bridge::player(&app.pages).unwrap().hud.until;
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         auto_hide_phase(&mut app, until - 1);
         frame(&mut app, until - 1);
         assert_eq!(app.pages.focus().unwrap().elem, more, "visible rail keeps its focus");
@@ -98,7 +98,7 @@ fn modern_auto_hide_retires_the_engine_rail_before_a_late_commit_and_reveal() {
         assert!(app.bridge.take_player_reqs().is_empty(), "hidden More cannot commit");
         assert!(!app.pages.surface_up());
         assert_eq!(clocks.seek_to(), -1);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
 
         shared_key(&mut app, Key::Up, until + 16);
         assert_eq!(app.pages.focus().unwrap().elem, ELEM_SCRUB, "first hidden generic Up only reveals");
@@ -113,20 +113,20 @@ fn modern_auto_hide_retires_the_engine_rail_before_a_late_commit_and_reveal() {
 
 #[test]
 fn modern_expired_timer_preserves_visible_paused_or_buffering_rail_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     {
         let mode = UiMode::Modern;
         for is_buffering in [false, true] {
             let mut app = app();
             let _paused = TransportPaused::set(false);
-            let _state = PlaybackStateRestore::set(plx_media::player::PlaybackState::Playing);
+            let _state = PlaybackStateRestore::set(ott_media::player::PlaybackState::Playing);
             let focused = focus_more(&mut app, mode);
             let until = bridge::player(&app.pages).unwrap().hud.until;
             let _held_pause = TransportPaused::set(!is_buffering);
             let _held_state = PlaybackStateRestore::set(if is_buffering {
-                plx_media::player::PlaybackState::Buffering
+                ott_media::player::PlaybackState::Buffering
             } else {
-                plx_media::player::PlaybackState::Playing
+                ott_media::player::PlaybackState::Playing
             });
             auto_hide_phase(&mut app, until + 1);
             frame(&mut app, until + 1);

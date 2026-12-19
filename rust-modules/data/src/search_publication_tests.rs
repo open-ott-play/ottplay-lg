@@ -108,7 +108,7 @@ fn a_failed_source_backs_off_alone_and_the_others_still_answer() {
     );
     assert!(!owner.adapter.mailbox(0).busy()
         && !owner.adapter.mailbox(1).busy());
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The duplicate-spawn race [`IN_FLIGHT`] admits to can leave two workers out for one source at
@@ -146,7 +146,7 @@ fn a_late_failure_cannot_unsay_an_answer_this_source_already_gave() {
         RETRY_FRAMES - 1,
         "no backoff — only the sentinel ticked"
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A source's answer read before a Mark Watched was pressed lands carrying the pre-press body; the
@@ -154,7 +154,7 @@ fn a_late_failure_cannot_unsay_an_answer_this_source_already_gave() {
 /// not held against the answer (the server had it), which `landed` models by renumbering the entry.
 #[test]
 fn a_source_answer_in_flight_across_a_watched_edit_lands_watched() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut state = SearchState::default();
     let pressed = crate::viewstate::ViewAt::leaf(ServerId::UNSET, "A");
     let unwatched = || {

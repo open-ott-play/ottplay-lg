@@ -7,10 +7,10 @@
 //! holds is an argument ([`ClientKeys`]), filled by the host immediately before the step.
 //! Landings are applied by [`CollectionState::pump_with_gate`].
 
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::collections::{resolve_tag, CollectionOutcome, CollectionRef};
-use plx_plex::plex::{ClientKey, ClientKeys, ServerId};
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::collections::{resolve_tag, CollectionOutcome, CollectionRef};
+use ott_plex::plex::{ClientKey, ClientKeys, ServerId};
 use crate::pms::{parse_item, PmsMovie};
 use crate::stores::page_cache::{Keep, PageCache, PAGE};
 use std::ops::Range;
@@ -118,7 +118,7 @@ impl Collection {
     /// The index of the loaded row that is `(sid, rk)`, if its page is held. An evicted row has no
     /// index to give until its page is read again.
     pub fn position_of(&self, sid: ServerId, rk: &str) -> Option<usize> {
-        self.pages.loaded_rows().find(|(_, m)| plx_plex::plex::same_item((m.sid, &m.rk), (sid, rk))).map(|(i, _)| i)
+        self.pages.loaded_rows().find(|(_, m)| ott_plex::plex::same_item((m.sid, &m.rk), (sid, rk))).map(|(i, _)| i)
     }
 
     /// The loaded members inside the window the screen asked for (see [`CollectionCmd::Window`]).
@@ -351,14 +351,14 @@ impl CollectionState {
     /// The pump: rebuild for a changed client, take the landing, and emit the next request as a job.
     /// `keys` is the registry's answer as of this call. The job is NOT started here; the owner
     /// takes it (`CollectionStore::take_jobs`) and owes it to a runner in the same turn.
-    pub fn pump_with_gate(&mut self, adapter: &Arc<CollectionAdapter>, gate: &plx_machine::landgate::Gate,
+    pub fn pump_with_gate(&mut self, adapter: &Arc<CollectionAdapter>, gate: &ott_machine::landgate::Gate,
                           keys: &ClientKeys) -> bool {
         let mut changed = self.refresh_if_client_changed(adapter, keys);
         if self.retry_cd > 0 { self.retry_cd -= 1; }
         let reply = crate::stores::tape::take_store_landing(
             gate, crate::stores::StoreId::Collection, "collection", 0, &adapter.fetch, |m| m.gen);
         if let Some(reply) = reply {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
             if reply.gen == self.generation { changed |= self.apply(reply.what); }
         }
         self.maybe_spawn(adapter, keys);
@@ -593,7 +593,7 @@ fn collection_addr(generation: u32) -> Addr {
 /// The request's IO body and its completion: read the server through `client` and post the answer,
 /// or its failure, to `port`. A read that unwinds still answers (`Transport`), so the claim is
 /// always released by the take of its answer.
-pub fn finish_collection_job(port: &CollectionPort, addr: Addr, client: &'static plx_plex::plex::Client,
+pub fn finish_collection_job(port: &CollectionPort, addr: Addr, client: &'static ott_plex::plex::Client,
                              req: CollectionReq) {
     let CollectionReq { sid, work, .. } = req;
     let what = catch_unwind(|| run_job(client, sid, work)).unwrap_or(Landing::Transport);
@@ -614,7 +614,7 @@ struct Header {
 }
 
 impl Header {
-    fn of(row: &plx_plex::plex::Metadata) -> Self {
+    fn of(row: &ott_plex::plex::Metadata) -> Self {
         Self { title: row.title.clone(), thumb: row.thumb.clone(), summary: row.summary.clone(),
             child_count: row.child_count.max(0) as usize, subtype: Some(row.subtype.clone()).filter(|s| !s.is_empty()),
             order: CollectionOrder::of(row.collection_sort) }
@@ -639,7 +639,7 @@ enum Landing {
 /// episode takes `parentThumb` first and falls back to the show's. Its own 16:9 still is never
 /// the portrait art — with both posters absent the cell draws the neutral placeholder rather
 /// than a cropped landscape frame.
-pub fn member(row: &plx_plex::plex::Metadata, sid: ServerId) -> PmsMovie {
+pub fn member(row: &ott_plex::plex::Metadata, sid: ServerId) -> PmsMovie {
     let mut item = parse_item(row, sid);
     if item.kind == 3 {
         item.thumb = if !row.parent_thumb.is_empty() { row.parent_thumb.clone() }
@@ -649,7 +649,7 @@ pub fn member(row: &plx_plex::plex::Metadata, sid: ServerId) -> PmsMovie {
 }
 
 /// A read's page, or the landing its failure is: the one mapping of the server's non-page answers.
-fn answered(outcome: CollectionOutcome) -> Result<plx_plex::plex::MediaContainer, Landing> {
+fn answered(outcome: CollectionOutcome) -> Result<ott_plex::plex::MediaContainer, Landing> {
     match outcome {
         CollectionOutcome::Ok(page) => Ok(page),
         CollectionOutcome::Denied => Err(Landing::Denied),
@@ -658,7 +658,7 @@ fn answered(outcome: CollectionOutcome) -> Result<plx_plex::plex::MediaContainer
     }
 }
 
-fn run_job(client: &'static plx_plex::plex::Client, sid: ServerId, work: Work) -> Landing {
+fn run_job(client: &'static ott_plex::plex::Client, sid: ServerId, work: Work) -> Landing {
     let run = || -> Result<Landing, Landing> {
         Ok(match work {
             Work::Resolve { sec, tag, name } => {
@@ -768,8 +768,8 @@ mod tests {
             name: name.into() }, want: PAGE_SIZE }
     }
 
-    fn row(kind: &str, thumb: &str, parent: &str, grandparent: &str) -> plx_plex::plex::Metadata {
-        plx_plex::plex::Metadata { rating_key: "9".into(), kind: kind.into(), title: "Pilot".into(),
+    fn row(kind: &str, thumb: &str, parent: &str, grandparent: &str) -> ott_plex::plex::Metadata {
+        ott_plex::plex::Metadata { rating_key: "9".into(), kind: kind.into(), title: "Pilot".into(),
             thumb: thumb.into(), parent_thumb: parent.into(), grandparent_thumb: grandparent.into(),
             parent_index: Some(3), index: 4, grandparent_title: "Show".into(), ..Default::default() }
     }
@@ -780,7 +780,7 @@ mod tests {
     #[test]
     fn the_header_reads_the_collections_member_order() {
         let head = |body: &str| {
-            let row: plx_plex::plex::Metadata = serde_json::from_str(body).expect("parses");
+            let row: ott_plex::plex::Metadata = serde_json::from_str(body).expect("parses");
             Header::of(&row).order
         };
         assert_eq!(head(r#"{"title":"Saga","collectionSort":"0"}"#), Some(CollectionOrder::Release));
@@ -830,14 +830,14 @@ mod tests {
     /// reverted) returns empty and the first assertion fails. A superseded request is the next test.
     #[test]
     fn dump_mode_a_request_out_lands_on_the_pump_that_runs_whatever_the_worker() {
-        let _serial = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _serial = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let adapter = Arc::new(CollectionAdapter::default());
         let mut state = CollectionState::default();
         state.run_bare(&adapter, CollectionCmd::Open { target: set_target("50001", 7, "Set") });
         let generation = state.generation();
         adapter.fetch.claim(generation);
-        let gate = plx_machine::landgate::Gate::default();
+        let gate = ott_machine::landgate::Gate::default();
         gate.arm_dump(std::time::Duration::from_secs(20));
         let worker = Arc::clone(&adapter);
         let join = std::thread::spawn(move || {
@@ -855,8 +855,8 @@ mod tests {
     /// release the NEW request's claim, so the new answer lands on the pump that was owed it.
     #[test]
     fn dump_mode_a_superseded_requests_stale_answer_does_not_release_the_new_claim() {
-        let _serial = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _serial = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let adapter = Arc::new(CollectionAdapter::default());
         let mut state = CollectionState::default();
         state.run_bare(&adapter, CollectionCmd::Open { target: set_target("50001", 7, "Set") });
@@ -866,7 +866,7 @@ mod tests {
         let current = state.generation();
         assert_ne!(stale, current);
         adapter.fetch.claim(current); // request B is out
-        let gate = plx_machine::landgate::Gate::default();
+        let gate = ott_machine::landgate::Gate::default();
         gate.arm_dump(std::time::Duration::from_secs(20));
         let worker = Arc::clone(&adapter);
         let join = std::thread::spawn(move || {

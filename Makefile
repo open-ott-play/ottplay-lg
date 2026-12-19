@@ -564,8 +564,8 @@ ARM_PROFILE_FLAG = $(if $(filter release,$(ARM_PROFILE)),--release,--profile $(A
 # The crate stack is a chain (base -> platform -> ui/plex -> data/session -> media -> appkit ->
 # screens -> app), so cargo has little to run side by side, and the front end (parse, type-check,
 # borrow-check) is single-threaded per crate by default. Measured 2026-10-05 on nightly, Apple M4
-# (10 cores), `make build-bench` edit-rebuild rows, medians of 5, non-incremental: plx_base leaf
-# 20.1 s -> 17.8 s, plx_ui 10.7 -> 7.8, plx_screens 8.3 -> 5.7, app 4.8 -> 2.9 (-11% .. -40%). The
+# (10 cores), `make build-bench` edit-rebuild rows, medians of 5, non-incremental: ott_base leaf
+# 20.1 s -> 17.8 s, ott_ui 10.7 -> 7.8, ott_screens 8.3 -> 5.7, app 4.8 -> 2.9 (-11% .. -40%). The
 # price is CPU: the same rebuild uses ~20% more CPU-seconds (user time) to finish sooner, so lanes
 # sharing one Mac pay for it in each other's wall time. N is the core count capped at 8.
 #
@@ -836,7 +836,7 @@ RUST_CFG       = features:$(RUST_FEATFLAGS)$(if $(filter-out release,$(ARM_PROFI
 #     (`check-cargo-lint`, `check-cargo-unit-hostsim`, `check-localization`, `check-c-unit`,
 #     `check-python-harness`), the notices tables, and the set-up and local tooling that writes outside
 #     `pkg/` (a toolchain install, the disk-watch agent, the test media, the demo library, the
-#     simulator's instance root). `make test-crate C=plx_gfx` after a `make ARM_PROFILE=release` build
+#     simulator's instance root). `make test-crate C=ott_gfx` after a `make ARM_PROFILE=release` build
 #     deleted `pkg/plxnative` and rewrote the stamp to `+profile:tvdev` (2026-10-24): it had been missed
 #     when `test-hostsim` and `check-nodef` were listed. Each such goal builds a cargo tree under
 #     `rust-modules/` or runs a script, and none of them reads what the stamp guards.
@@ -951,7 +951,7 @@ $(NANOSVG_STAMP): ci/deps.py ci/dependencies.json
 
 src/svg.o: $(NANOSVG_STAMP)
 
-# One pinned ASS renderer and font stack on every firmware. Only the plx_ass_* facade
+# One pinned ASS renderer and font stack on every firmware. Only the ott_ass_* facade
 # is exported; FreeType/FriBidi/HarfBuzz are static and cannot bind to firmware copies.
 LIBASS_STAGED = pkg/libass-plx.so.0
 LIBASS_INPUTS = ci/build-libass.sh ci/build-libass.py ci/deps.py ci/dependencies.json \
@@ -1640,16 +1640,16 @@ check-cargo-lint: lint
 	@# gate has nothing to reuse a cache for. No `pkg/lab.json` is involved — that file is `make
 	@# LAB=1`'s requirement (a live session secret), not the compiler's.
 	@set -e; cd rust-modules && CARGO_INCREMENTAL=0 PATH="$$HOME/.cargo/bin:$$PATH" \
-	  cargo +$(RUST_TOOLCHAIN) check --lib --tests -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens --features lab-diagnostics
+	  cargo +$(RUST_TOOLCHAIN) check --lib --tests -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens --features lab-diagnostics
 	@# And the demo-video dump build's pixel oracle, `placeholder-sentinel`: in no default set and
-	@# built only by `make site-video-sim`, which no gate runs and which compiles no `plx_ui` tests, so
-	@# this line is what keeps it compiling (its code AND its tests, `--tests`). `plx_ui` is the only
+	@# built only by `make site-video-sim`, which no gate runs and which compiles no `ott_ui` tests, so
+	@# this line is what keeps it compiling (its code AND its tests, `--tests`). `ott_ui` is the only
 	@# crate with a `cfg` on it.
 	@set -e; cd rust-modules && CARGO_INCREMENTAL=0 PATH="$$HOME/.cargo/bin:$$PATH" \
-	  cargo +$(RUST_TOOLCHAIN) check --lib --tests -p plx_ui --features placeholder-sentinel
+	  cargo +$(RUST_TOOLCHAIN) check --lib --tests -p ott_ui --features placeholder-sentinel
 
 # The host unit suite is 14 test binaries (one per crate). `cargo test` runs them one after another,
-# so the suite's wall time was their SUM and one slow binary set it: measured 2026-10-05, `plx_media`
+# so the suite's wall time was their SUM and one slow binary set it: measured 2026-10-05, `ott_media`
 # alone was 28.7 s of 78.8 s because one test held `testlock::serial()` for 16 s. UNIT_RUN builds
 # exactly what the `cargo ... test --lib -p ...` after it names, then runs the binaries side by
 # side (tools/cargo-test-parallel.py: bounded jobs, each in its own PLXNATIVE_RUNTIME_DIR and an
@@ -1659,7 +1659,7 @@ check-cargo-lint: lint
 # `-p` lists in the recipes below (those stay literal because ci/test_ci_split.py greps for them);
 # ci/test_test_crate.py pins the two equal.
 UNIT_RUN = python3 ../tools/cargo-test-parallel.py
-UNIT_SUITE = plxnative-modules plx_base plx_machine plx_platform plx_gfx plx_net plx_ui plx_plex plx_telemetry plx_data plx_session plx_media plx_appkit plx_screens
+UNIT_SUITE = plxnative-modules ott_base ott_machine ott_platform ott_gfx ott_net ott_ui ott_plex ott_telemetry ott_data ott_session ott_media ott_appkit ott_screens
 
 # The default-feature unit suite and everything that drives cargo through ci/ self-tests.
 check-cargo-unit-default:
@@ -1671,7 +1671,7 @@ check-cargo-unit-default:
 	@# because the hostsim pass and the simulator recipes need it; it is not what isolates this pass.
 	@# What does: the session file and the persistent-state root a test does not redirect resolve to
 	@# per-process scratch directories (`session::fallback_file`, `paths::test_default_persistent_state_root`,
-	@# both `plx_base::testscratch::process_dir`), a test that arms a trigger or reads the event log
+	@# both `ott_base::testscratch::process_dir`), a test that arms a trigger or reads the event log
 	@# uses `devtrig::with_private_triggers` / `eventlog::with_private_log` (ci/test_check_collisions.py
 	@# scans for the rest), and the wrapper gives every binary its own empty `TMPDIR` and fails one that
 	@# leaves anything in it. History: the suite once graded itself against its own residue in
@@ -1688,7 +1688,7 @@ check-cargo-unit-default:
 	cd rust-modules && PATH="$$HOME/.cargo/bin:$$PATH" PLXNATIVE_RUNTIME_DIR="$$d" \
 	  $(TELEMETRY_ENV) \
 	  $(HOST_ENV) \
-	  $(UNIT_RUN) -- cargo +$(RUST_TOOLCHAIN) test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens
+	  $(UNIT_RUN) -- cargo +$(RUST_TOOLCHAIN) test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens
 	RUST_TOOLCHAIN=$(RUST_TOOLCHAIN) python3 ci/test_storage_service_package.py
 	cd rust-modules && PATH="$$HOME/.cargo/bin:$$PATH" cargo +$(RUST_TOOLCHAIN) test -p plxnative-storage --bin plxnative-storage
 	@# The helper is its own package, so building it compiles no copy of the app library; this reads
@@ -1722,7 +1722,7 @@ check-cargo-unit-hostsim:
 	cd rust-modules && PATH="$$HOME/.cargo/bin:$$PATH" PLXNATIVE_RUNTIME_DIR="$$d" \
 	  $(TELEMETRY_ENV) \
 	  $(HOST_ENV) \
-	  $(UNIT_RUN) -- cargo +$(RUST_TOOLCHAIN) test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens --features hostsim
+	  $(UNIT_RUN) -- cargo +$(RUST_TOOLCHAIN) test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens --features hostsim
 
 # OPT-IN incremental inner loop: the default-feature unit suite (the same `cargo test --lib` as
 # `check-cargo-unit-default`, same throwaway runtime root and telemetry env) with
@@ -1746,21 +1746,21 @@ test-fast:
 	  PATH="$$HOME/.cargo/bin:$$PATH" PLXNATIVE_RUNTIME_DIR="$$d" \
 	  $(TELEMETRY_ENV) \
 	  $(HOST_ENV) \
-	  $(UNIT_RUN) $(if $(T),--filter '$(T)') -- cargo +$(RUST_TOOLCHAIN) test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens
+	  $(UNIT_RUN) $(if $(T),--filter '$(T)') -- cargo +$(RUST_TOOLCHAIN) test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens
 
-# `make test-crate C=plx_ui [T=filter] [DEPS=1]` -- build and run ONLY the named crate's lib tests, in
+# `make test-crate C=ott_ui [T=filter] [DEPS=1]` -- build and run ONLY the named crate's lib tests, in
 # the same incremental `$(TEST_FAST_TDIR)` tree and with the same flags as `test-fast`, so the two
 # share one cache. An edit in a low crate makes `test-fast` rebuild and relink every dependent test
 # binary; this builds the crate alone (its dependents' rlibs and test binaries are not touched).
-# `C` is a crate name with or without `plx_` (`C=ui`, `C=plx_ui`; the application crate is
+# `C` is a crate name with or without `ott_` (`C=ui`, `C=ott_ui`; the application crate is
 # `C=app`), several allowed. `DEPS=1` adds the crates that DIRECTLY depend on it, read from
 # `cargo metadata` by tools/test-crate.py. The feature set is reconstructed from the full suite's
 # resolution (see that file) so a crate gets its `devtriggers` tests: a bare `cargo test -p
-# plx_plex` runs 458 tests where the suite runs 466. Refused under RELEASE=1 like `test-fast`.
+# ott_plex` runs 458 tests where the suite runs 466. Refused under RELEASE=1 like `test-fast`.
 .PHONY: test-crate
 test-crate:
 	@$(if $(RELEASE),echo "make test-crate: refused under RELEASE=1 -- it runs the default-feature host unit tests incrementally; RELEASE=1 is the shipping feature set (use make check for gates)." >&2; exit 1,:)
-	@$(if $(C),:,echo "make test-crate: name the crate(s): make test-crate C=plx_ui [T=filter] [DEPS=1]  (crates: $(UNIT_SUITE))" >&2; exit 2)
+	@$(if $(C),:,echo "make test-crate: name the crate(s): make test-crate C=ott_ui [T=filter] [DEPS=1]  (crates: $(UNIT_SUITE))" >&2; exit 2)
 	@set -e; d=$$(mktemp -d /tmp/plxnative-check.XXXXXX); trap 'rm -rf "'"$$d"'"' EXIT; \
 	cd rust-modules && CARGO_INCREMENTAL=1 CARGO_TARGET_DIR=$(TEST_FAST_TDIR) \
 	  PATH="$$HOME/.cargo/bin:$$PATH" PLXNATIVE_RUNTIME_DIR="$$d" \
@@ -1770,13 +1770,13 @@ test-crate:
 
 # `make test-hostsim [C=<crate>...] [T=filter]` -- the `hostsim` tests: the ones under
 # `#[cfg(all(test, feature = "hostsim"))]` (the application crate's `app/run.rs`
-# `lifecycle_regression_tests`, the player-return rig; `plx_media`'s `player/engine.rs`, `pump.rs`,
+# `lifecycle_regression_tests`, the player-return rig; `ott_media`'s `player/engine.rs`, `pump.rs`,
 # `route/decision.rs`), which `test-fast` and `test-crate` do not compile because the feature is off
-# in the default set. `C` is the crate under test, spelled as for `test-crate` (`C=plx_media` or
+# in the default set. `C` is the crate under test, spelled as for `test-crate` (`C=ott_media` or
 # `C=media`; the application crate, the default, is `C=app`; several allowed), and it is the ONLY
 # thing `C` changes: the same recipe, the same managed dir, the same `--require-match`. The features
 # are the crate's own plus `hostsim`, not the application crate's defaults the full suite unifies in
-# (`test-crate` documents that gap); `C=plx_media` measured identical to the suite's line (1839
+# (`test-crate` documents that gap); `C=ott_media` measured identical to the suite's line (1839
 # passed, 60 ignored, 2026-10-19). It is the managed form of what AGENTS.md used to hand out as a recipe,
 # `CARGO_INCREMENTAL=1 CARGO_TARGET_DIR=/tmp/<dir> cargo test --lib -p plxnative-modules --features
 # hostsim`: every agent picked its own `/tmp/<dir>`, nothing tracked them, and on 2026-10-19 there
@@ -1805,7 +1805,7 @@ test-crate:
 # matches no test FAIL: libtest prints `0 passed ... N filtered out` and exits 0, which a mistyped
 # `T=` reads exactly like a green run. Refused under RELEASE=1 like `test-fast`.
 TEST_HOSTSIM_TDIR = target-hostsim
-HOSTSIM_PKGS = $(foreach c,$(or $(strip $(C)),app),$(if $(filter app,$(c)),plxnative-modules,$(if $(filter plx_% plxnative-modules,$(c)),$(c),plx_$(c))))
+HOSTSIM_PKGS = $(foreach c,$(or $(strip $(C)),app),$(if $(filter app,$(c)),plxnative-modules,$(if $(filter ott_% plxnative-modules,$(c)),$(c),ott_$(c))))
 .PHONY: test-hostsim
 test-hostsim:
 	@$(if $(RELEASE),echo "make test-hostsim: refused under RELEASE=1 -- it runs the default-plus-hostsim feature set incrementally; RELEASE=1 is the shipping feature set (use make check-nodef for that)." >&2; exit 1,:)
@@ -2375,10 +2375,10 @@ libass-host: $(LIBASS_HOST_STAGED)
 .PHONY: check-ass
 check-ass: $(LIBASS_HOST_STAGED)
 	cd rust-modules && CARGO_INCREMENTAL=0 PLXNATIVE_APP_DIR="$(CURDIR)/pkg" PATH="$$HOME/.cargo/bin:$$PATH" \
-	  cargo +$(RUST_TOOLCHAIN) test --lib -p plx_media player::ass::tests -- --include-ignored
+	  cargo +$(RUST_TOOLCHAIN) test --lib -p ott_media player::ass::tests -- --include-ignored
 	# The same library's UI text surface (ABI 4): Arabic and Hebrew runs, gfx/src/rtl.rs.
 	cd rust-modules && CARGO_INCREMENTAL=0 PLXNATIVE_APP_DIR="$(CURDIR)/pkg" PATH="$$HOME/.cargo/bin:$$PATH" \
-	  cargo +$(RUST_TOOLCHAIN) test --lib -p plx_gfx rtl:: -- --include-ignored
+	  cargo +$(RUST_TOOLCHAIN) test --lib -p ott_gfx rtl:: -- --include-ignored
 
 $(FFMPEG_HOST_INC)/libavformat/avformat.h: ci/build-ffmpeg.sh ci/sanitize-ffmpeg-config.py ci/deps.py ci/dependencies.json
 	HOST=1 ./ci/build-ffmpeg.sh
@@ -2399,7 +2399,7 @@ $(FFMPEG_HOST_STAGED): pkg/%.dylib: $(FFMPEG_HOST_INC)/libavformat/avformat.h ci
 # output to it bit for bit, which is also what proves every decoder `devcaps::APP_DECODED` names is in the build.
 check-ffmpeg: $(FFMPEG_HOST_STAGED) $(LIBASS_HOST_STAGED)
 	cd rust-modules && CARGO_INCREMENTAL=0 PLX_FFMPEG_DIR=$(CURDIR)/pkg PATH="$$HOME/.cargo/bin:$$PATH" \
-	  cargo +$(RUST_TOOLCHAIN) test --lib -p plx_media -- ff::image_subtitle_tests ff::subtitle_charset_tests ff::subside::tests::side_reader_draws_a_shifted_cue_from_a_generated_mkv ff::late_audio_tests ff::pcm_decode_tests ff::external_tests::mp2_tests ff::external_tests::single_window_tests::rolling_live_feed_survives_repeated_fragment_outages ff::external_tests::single_window_tests::local_window_reprobes_the_same_session_after_a_missing_live_segment ff::external_tests::single_window_tests::local_startup_retries_only_the_recognized_interruption_with_slot_cookies ff::external_tests::single_window_tests::local_live_ts_produces_the_first_picture_before_another_segment_exists ff::external_tests::hevc_ac3_tests::generated_h264_ac3_hls_preserves_each_audio_pid_and_feeds_both_lanes --ignored
+	  cargo +$(RUST_TOOLCHAIN) test --lib -p ott_media -- ff::image_subtitle_tests ff::subtitle_charset_tests ff::subside::tests::side_reader_draws_a_shifted_cue_from_a_generated_mkv ff::late_audio_tests ff::pcm_decode_tests ff::external_tests::mp2_tests ff::external_tests::single_window_tests::rolling_live_feed_survives_repeated_fragment_outages ff::external_tests::single_window_tests::local_window_reprobes_the_same_session_after_a_missing_live_segment ff::external_tests::single_window_tests::local_startup_retries_only_the_recognized_interruption_with_slot_cookies ff::external_tests::single_window_tests::local_live_ts_produces_the_first_picture_before_another_segment_exists ff::external_tests::hevc_ac3_tests::generated_h264_ac3_hls_preserves_each_audio_pid_and_feeds_both_lanes --ignored
 # The same ABI gate the cross build runs, at the other pointer width. ci/ffabi-assert.c `#if`s on
 # `__SIZEOF_POINTER__` and carries both tables, so this compile is what holds ff.rs's 64-bit
 # constants in place — and it is the reading that found `AVSubtitleRect`'s field order.

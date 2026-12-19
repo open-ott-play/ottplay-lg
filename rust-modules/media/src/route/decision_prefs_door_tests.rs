@@ -7,11 +7,11 @@ use super::prefs_characterisation_tests::{
     defaults, picked, read, recv, sign_in, stored, writes, LogMark, Restore, Unwritable, TOKEN, WRITE_FAILED,
 };
 use super::*;
-use plx_plex::plex::session::{
+use ott_plex::plex::session::{
     self as session, DeckPress, NextEpisodeMode, QualityPref, SkipInterval, SkipIntervalPref, SubtitlePosition,
     SubtitleSize, SubtitleTone, SubtitleTonePref,
 };
-use plx_plex::plex::AudioEnhancements;
+use ott_plex::plex::AudioEnhancements;
 use std::sync::mpsc;
 
 /// **Delta 6.** Picking the value the record already holds writes nothing, and says it is saved
@@ -19,7 +19,7 @@ use std::sync::mpsc;
 /// The Confirm rows publish and report on it; size and position reply `true`.
 #[test]
 fn confirm_repick_of_the_current_value_writes_nothing_and_reports_saved() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("door-repick");
     sign_in(&session);
     let _restore = Restore::take();
@@ -65,7 +65,7 @@ fn confirm_repick_of_the_current_value_writes_nothing_and_reports_saved() {
 /// value; before, `update` swallowed the refusal and nothing was said.
 #[test]
 fn tone_write_failure_logs_and_keeps_the_live_value() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("door-tone-failure");
     sign_in(&session);
     let _restore = Restore::take();
@@ -76,7 +76,7 @@ fn tone_write_failure_logs_and_keeps_the_live_value() {
 
     crate::player::set_subtitle_tone(SubtitleTone::Grey);
     crate::player::set_audio_enhancements(boost);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 
     assert_eq!(crate::player::subtitle_tone(), SubtitleTone::Grey, "the pick stays live");
     assert_eq!(crate::player::audio_enhancements(), boost);
@@ -94,7 +94,7 @@ impl Parked {
     pub(super) fn new() -> Parked {
         let (release, wait) = mpsc::channel::<()>();
         let (started, running) = mpsc::channel::<()>();
-        drop(plx_base::storage_worker::submit_retained(move || {
+        drop(ott_base::storage_worker::submit_retained(move || {
             let _ = started.send(());
             let _ = wait.recv();
         }));
@@ -114,7 +114,7 @@ impl Parked {
 /// does.
 #[test]
 fn profile_write_queued_across_sign_out_is_dropped() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let temp = session::TempSession::new("door-quality-tenure");
     let _restore = Restore::take();
     defaults();
@@ -129,7 +129,7 @@ fn profile_write_queued_across_sign_out_is_dropped() {
     session::save(&signed_in);
     assert!(!session::cache_revoked(), "the proven sign-in ended the revocation");
     parked.release();
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 
     assert_eq!(picked::<QualityPref>(), None, "the pick was dropped: it belonged to the sign-in that ended");
     assert_eq!(stored().prefs.playback_quality, None, "and no top-level key took it either");

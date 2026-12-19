@@ -20,7 +20,7 @@
 
 use std::ffi::CString;
 
-use plx_machine::machine::Measure;
+use ott_machine::machine::Measure;
 
 use super::hstack::{Align, HStack, Item};
 use super::page_header::{HEIGHT, OVERHANG, TEXT_X0, TOP};
@@ -103,7 +103,7 @@ impl Crumb {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
     #[test]
     fn the_root_text_starts_at_96_and_its_plate_overhangs_by_20() {

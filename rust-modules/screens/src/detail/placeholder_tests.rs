@@ -1,4 +1,4 @@
-//! **The Detail page's placeholder count** (`plx_ui::placeholder`): the backdrop whose art has not
+//! **The Detail page's placeholder count** (`ott_ui::placeholder`): the backdrop whose art has not
 //! arrived. The condition is a pure function so the hook is held by a test, not by a grep: `draw_backdrop`
 //! itself reaches GL (scissor scopes, the ambient wash), which the host cannot run.
 

@@ -11,7 +11,7 @@
 //! the app a whole additional server — an address AND the token to trust it with (see [`servers`])
 //! — and `plxnative-url` replaces the stream the player feeds.
 //!
-//! So every read goes through [`plx_base::devtrig`] — the primitives (`flag`, `read`, `latched_flag!`,
+//! So every read goes through [`ott_base::devtrig`] — the primitives (`flag`, `read`, `latched_flag!`,
 //! `read_sample`, `no_wan`, …), a base-layer module no application type can leak into — and that
 //! door is `#[cfg]`-gated on the `devtriggers` feature. In a `--no-default-features` build
 //! `devtrig::flag` is `false` and `devtrig::read` is `None` at COMPILE time, so no trigger can be
@@ -29,7 +29,7 @@
 //!
 //! Two rules for anything added later:
 //!
-//! 1. **Never open a `/tmp` path directly.** Read through `plx_base::devtrig`. The grep that audits
+//! 1. **Never open a `/tmp` path directly.** Read through `ott_base::devtrig`. The grep that audits
 //!    this (`/tmp/plxnative-` outside this module and the unconditional log sinks) is the only
 //!    thing keeping the property true. The two profiler logs are dev-only and listed in [`DIAG`]
 //!    below.
@@ -44,7 +44,7 @@
 //! another process to steer this one.
 //!
 //! **Since UI restructure phase 10, [`scenarios`] is where a read gets ACTED on.** Both modules
-//! reach `/tmp` only through the one door, [`plx_base::devtrig`] (`flag`/`read`); `dev::scenarios`
+//! reach `/tmp` only through the one door, [`ott_base::devtrig`] (`flag`/`read`); `dev::scenarios`
 //! gathers every ARM — the app-core code that calls through this door and reacts — that used to be scattered
 //! across `app/boot.rs`, `app/run.rs`, `app/content.rs` and `app/mod.rs`, plus the per-arm state
 //! (oscillator phases, retry latches) those arms used to keep on `App` itself. Read that module's
@@ -53,7 +53,7 @@
 pub(crate) mod scenarios;
 
 /// Cold-start diagnostics are process-local, never a Saved preference. SAM supplies its
-/// caller's `params` inside `parameters`; `port::plx_launch_args` captures that envelope before
+/// caller's `params` inside `parameters`; `port::ott_launch_args` captures that envelope before
 /// boot. Warm SDL relaunch payloads deliberately do not pass through this latch.
 #[cfg(feature = "devtriggers")]
 static COLD_LAUNCH_FRAMEDROP: ColdLaunchFramedrop = ColdLaunchFramedrop::new();
@@ -132,7 +132,7 @@ const DIAG: [&str; 42] = [
     "plxnative-gputime.jsonl",
     "plxnative-hwcnt",
     "plxnative-hwcnt.jsonl",
-    // The render thread's own per-phase clock ([`plx_ui::profile`]'s CPU mode). DIAG for the
+    // The render thread's own per-phase clock ([`ott_ui::profile`]'s CPU mode). DIAG for the
     // reason the two GPU profilers are: it observes a screen, and must not move the boot away
     // from the screen it was armed to observe.
     "plxnative-cpuprof",
@@ -146,10 +146,10 @@ const DIAG: [&str; 42] = [
     // suppress — the observer would remove the screen it was armed to watch.
     "plxnative-focus",
     // `fx=` on Home's fingerprint (the focused card's drawn x) and, on every page that draws a
-    // card section, the `cd*` fields (`plx_ui::card_probe`): a pure observer of `focus`.
+    // card section, the `cd*` fields (`ott_ui::card_probe`): a pure observer of `focus`.
     "plxnative-focusx",
     // The two OVERDRAW surfaces, the resting-card split's off switch and the hero-ground fold
-    // ([`plx_gfx::overdraw`], `docs/backdrop-blur-profiling.md` Part 5). All four are measurement knobs whose whole
+    // ([`ott_gfx::overdraw`], `docs/backdrop-blur-profiling.md` Part 5). All four are measurement knobs whose whole
     // method is an A/B against an unmasked control leg — and a non-DIAG trigger suppresses the
     // who's-watching picker, so the control leg and the masked leg would boot to DIFFERENT
     // SCREENS and the difference between them would be the screen, not the class being priced.
@@ -188,7 +188,7 @@ const DIAG: [&str; 42] = [
     // The compositor frame-callback probe (`system.rs`): extra fields on that same line, from one
     // `wl_surface.frame` request per present. An observer for the reason `framedrop` is.
     "plxnative-framecb",
-    // The post-120-present `EGL_BUFFER_AGE` re-ask (`plx_gfx::egl::late_probe`, off unless armed).
+    // The post-120-present `EGL_BUFFER_AGE` re-ask (`ott_gfx::egl::late_probe`, off unless armed).
     // It changes nothing on screen, which is what DIAG membership means: a boot that arms it stays
     // on the screen it was going to, where a non-DIAG trigger would move it off the who's-watching
     // picker. It is NOT free: that one query blocks a swap 13-16 ms on the T820 at present 120, so
@@ -255,20 +255,20 @@ const DIAG: [&str; 42] = [
 /// setting to leave armed while measuring anything about frame pacing.
 #[cfg(feature = "devtriggers")]
 pub(crate) fn arm_gst_logging() {
-    let Some(spec) = plx_base::devtrig::read("gstlog") else { return };
+    let Some(spec) = ott_base::devtrig::read("gstlog") else { return };
     let spec = if spec.is_empty() {
         "dvbin:6,dvsplitter:6,dvsplitter_algo:6,dvmdparse:6,dualsequencer:6".to_string()
     } else {
         spec
     };
-    let log = plx_base::paths::in_runtime_dir(plx_base::paths::runtime_file::GST);
+    let log = ott_base::paths::in_runtime_dir(ott_base::paths::runtime_file::GST);
     // SAFETY: single-threaded here by construction — `plex_run` has not yet minted a worker, and
     // this runs before SDL init. `set_var` is only unsound against a concurrent reader.
     std::env::set_var("GST_DEBUG", &spec);
     std::env::set_var("GST_DEBUG_FILE", &log);
     std::env::set_var("GST_DEBUG_FILE_OVERWRITE", "enable");
     std::env::set_var("GST_DEBUG_NO_COLOR", "1");
-    plx_base::eventlog::log(&format!("gstlog: GST_DEBUG={spec} -> {}", log.display()));
+    ott_base::eventlog::log(&format!("gstlog: GST_DEBUG={spec} -> {}", log.display()));
 }
 #[cfg(not(feature = "devtriggers"))]
 pub(crate) fn arm_gst_logging() {}
@@ -287,7 +287,7 @@ pub(crate) fn arm_gst_logging() {}
 /// pacing from another.
 #[cfg(feature = "devtriggers")]
 pub(crate) fn arm_wayland_debug() {
-    if !plx_base::devtrig::flag("wldebug") {
+    if !ott_base::devtrig::flag("wldebug") {
         return;
     }
     // SAFETY (of the environment write): the caller (`app::pre_boot_diagnostics`) runs this before
@@ -303,7 +303,7 @@ pub(crate) fn arm_wayland_debug() {
         ts.tv_sec as i64 * 1_000_000 + ts.tv_nsec as i64 / 1000
     };
     let (real, mono) = (stamp(libc::CLOCK_REALTIME), stamp(libc::CLOCK_MONOTONIC));
-    plx_base::eventlog::log(&format!("wldebug: WAYLAND_DEBUG=client realtime_us={real} mono_us={mono} offset_us={}", real - mono));
+    ott_base::eventlog::log(&format!("wldebug: WAYLAND_DEBUG=client realtime_us={real} mono_us={mono} offset_us={}", real - mono));
 }
 #[cfg(not(feature = "devtriggers"))]
 pub(crate) fn arm_wayland_debug() {}
@@ -326,7 +326,7 @@ fn parse_server_slot(s: &str) -> Result<u16, String> {
         .trim()
         .parse::<u16>()
         .map_err(|_| format!("{s:?} is not a server slot"))?;
-    if !plx_plex::plex::ServerId::from_raw(slot).is_set() {
+    if !ott_plex::plex::ServerId::from_raw(slot).is_set() {
         return Err(format!("server slot {slot} is the reserved no-server value"));
     }
     Ok(slot)
@@ -339,7 +339,7 @@ fn parse_server_slot(s: &str) -> Result<u16, String> {
 /// server happens to be current.
 #[cfg(feature = "devtriggers")]
 pub(crate) fn server_slot() -> Option<Result<u16, String>> {
-    plx_base::devtrig::read("server").map(|s| parse_server_slot(&s))
+    ott_base::devtrig::read("server").map(|s| parse_server_slot(&s))
 }
 #[cfg(not(feature = "devtriggers"))]
 pub(crate) fn server_slot() -> Option<Result<u16, String>> {
@@ -382,19 +382,19 @@ pub(crate) fn server_slot() -> Option<Result<u16, String>> {
 /// or any screen is created, so it remains reachable when the fault being chased prevents UI boot.
 #[cfg(feature = "devtriggers")]
 pub(crate) fn crash_on_purpose() {
-    let Some(kind) = plx_base::devtrig::read("crashtest") else {
+    let Some(kind) = ott_base::devtrig::read("crashtest") else {
         return;
     };
     if kind == "panic" {
         extern "C" fn callback() {
             panic!("crashtest: deliberate panic");
         }
-        plx_base::eventlog::log("crashtest: DELIBERATE crash, kind=panic (aborts at an extern \"C\" callback)");
+        ott_base::eventlog::log("crashtest: DELIBERATE crash, kind=panic (aborts at an extern \"C\" callback)");
         callback();
         return;
     }
     if kind == "unwind" {
-        plx_base::eventlog::log(
+        ott_base::eventlog::log(
             "crashtest: DELIBERATE crash, kind=unwind (unwinds plex_run to its extern \"C\" boundary)",
         );
         panic!("crashtest: deliberate unwinding panic");
@@ -408,14 +408,14 @@ pub(crate) fn crash_on_purpose() {
         "ill" => 4,
         "trap" => 5,
         other => {
-            plx_base::eventlog::log(&format!("crashtest: unknown kind {other:?} — not crashing"));
+            ott_base::eventlog::log(&format!("crashtest: unknown kind {other:?} — not crashing"));
             return;
         }
     };
-    // Logged BEFORE the fault, and flushed by `plx_base::eventlog::log`'s own O_APPEND write, so the event log
+    // Logged BEFORE the fault, and flushed by `ott_base::eventlog::log`'s own O_APPEND write, so the event log
     // says the death was deliberate. Without this line a deliberate crash is indistinguishable
     // from the real one somebody is hunting.
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "crashtest: DELIBERATE crash, kind={kind} signal={sig}"
     ));
     if sig == 11 {
@@ -457,18 +457,18 @@ pub(crate) fn freeze_on_purpose() {
     if BEATS.fetch_add(1, Ordering::Relaxed) != FREEZE_AFTER_TICKS {
         return;
     }
-    let Some(text) = plx_base::devtrig::read("freeze") else {
+    let Some(text) = ott_base::devtrig::read("freeze") else {
         return;
     };
-    let _ = std::fs::remove_file(plx_base::devtrig::path("freeze"));
+    let _ = std::fs::remove_file(ott_base::devtrig::path("freeze"));
     let Ok(secs) = text.parse::<u64>() else {
-        plx_base::eventlog::log(&format!("freezetest: {text:?} is not a number of seconds — not freezing"));
+        ott_base::eventlog::log(&format!("freezetest: {text:?} is not a number of seconds — not freezing"));
         return;
     };
     let secs = secs.clamp(1, 120);
-    plx_base::eventlog::log(&format!("freezetest: DELIBERATE freeze of the main thread, {secs}s"));
+    ott_base::eventlog::log(&format!("freezetest: DELIBERATE freeze of the main thread, {secs}s"));
     std::thread::sleep(std::time::Duration::from_secs(secs));
-    plx_base::eventlog::log("freezetest: the deliberate freeze is over");
+    ott_base::eventlog::log("freezetest: the deliberate freeze is over");
 }
 #[cfg(not(feature = "devtriggers"))]
 pub(crate) fn freeze_on_purpose() {}
@@ -477,28 +477,28 @@ pub(crate) fn freeze_on_purpose() {}
 #[cfg(feature = "devtriggers")]
 const FREEZE_AFTER_TICKS: u32 = 8;
 
-/// `plxnative-softfloat`: the ARM half of `plx_machine::motion`'s differential claim (spec §4.2). Runs the
+/// `plxnative-softfloat`: the ARM half of `ott_machine::motion`'s differential claim (spec §4.2). Runs the
 /// 4,096-operand table through this binary's own arithmetic, logs its hash beside the host's
 /// pinned one, and writes the words to `plxnative-softfloat.tbl` in the runtime root so a
 /// divergence can be diffed word by word. `make softfloat-probe` is the recipe.
 #[cfg(feature = "devtriggers")]
 pub(crate) fn softfloat_probe() {
-    if !plx_base::devtrig::flag("softfloat") {
+    if !ott_base::devtrig::flag("softfloat") {
         return;
     }
-    let host = plx_machine::motion::DIFFERENTIAL_HASH_HOST;
-    let here = plx_machine::motion::differential_hash();
-    plx_base::eventlog::log(&format!(
+    let host = ott_machine::motion::DIFFERENTIAL_HASH_HOST;
+    let here = ott_machine::motion::differential_hash();
+    ott_base::eventlog::log(&format!(
         "softfloat: n={} hash={here:#018x} host={host:#018x} {}",
-        plx_machine::motion::DIFFERENTIAL_N,
+        ott_machine::motion::DIFFERENTIAL_N,
         if here == host { "MATCH" } else { "DIVERGE" }
     ));
     let mut t = Vec::new();
-    plx_machine::motion::differential_table(&mut t);
+    ott_machine::motion::differential_table(&mut t);
     let body: String = t.iter().map(|w| format!("{w:08x}\n")).collect();
-    let path = plx_base::paths::runtime_dir().join("plxnative-softfloat.tbl");
+    let path = ott_base::paths::runtime_dir().join("plxnative-softfloat.tbl");
     if let Err(e) = std::fs::write(&path, body) {
-        plx_base::eventlog::log(&format!("softfloat: table write failed: {e}"));
+        ott_base::eventlog::log(&format!("softfloat: table write failed: {e}"));
     }
 }
 #[cfg(not(feature = "devtriggers"))]
@@ -511,8 +511,8 @@ pub(crate) fn softfloat_probe() {}
 /// an earlier run. This is deliberately an in-memory boot override: writing the session would
 /// make a test change the owner's real preference. Unknown and empty values fail closed by
 /// producing no override.
-pub(crate) fn playback_quality_override() -> Option<plx_plex::plex::session::PlaybackQuality> {
-    let value = plx_base::devtrig::read("quality")?;
+pub(crate) fn playback_quality_override() -> Option<ott_plex::plex::session::PlaybackQuality> {
+    let value = ott_base::devtrig::read("quality")?;
     parse_playback_quality(&value)
 }
 
@@ -521,8 +521,8 @@ pub(crate) fn playback_quality_override() -> Option<plx_plex::plex::session::Pla
 /// The log line a test greps must carry the SAME string the trigger accepts. `Quality::label()`
 /// is display text ("1080p \u{b7} 8 Mbps") and would make a case state its rung twice, in two
 /// spellings, with nothing keeping them in step — which is the shape that rots.
-pub(crate) fn quality_wire_name(q: plx_plex::plex::session::PlaybackQuality) -> &'static str {
-    use plx_plex::plex::session::PlaybackQuality as Q;
+pub(crate) fn quality_wire_name(q: ott_plex::plex::session::PlaybackQuality) -> &'static str {
+    use ott_plex::plex::session::PlaybackQuality as Q;
     match q {
         Q::Auto => "auto",
         Q::Original => "original",
@@ -534,8 +534,8 @@ pub(crate) fn quality_wire_name(q: plx_plex::plex::session::PlaybackQuality) -> 
     }
 }
 
-fn parse_playback_quality(value: &str) -> Option<plx_plex::plex::session::PlaybackQuality> {
-    use plx_plex::plex::session::PlaybackQuality;
+fn parse_playback_quality(value: &str) -> Option<ott_plex::plex::session::PlaybackQuality> {
+    use ott_plex::plex::session::PlaybackQuality;
     match value {
         "auto" => Some(PlaybackQuality::Auto),
         "original" => Some(PlaybackQuality::Original),
@@ -571,7 +571,7 @@ fn parse_playback_quality(value: &str) -> Option<plx_plex::plex::session::Playba
 /// overrides whatever this left. Both halves are load-bearing; neither alone would make it safe.
 fn parse_quality_switch_script(
     raw: &str,
-) -> Option<(u32, Vec<plx_plex::plex::session::PlaybackQuality>)> {
+) -> Option<(u32, Vec<ott_plex::plex::session::PlaybackQuality>)> {
     let mut steps: Vec<&str> = raw
         .split(',')
         .map(str::trim)
@@ -601,8 +601,8 @@ fn parse_quality_switch_script(
     }
 }
 
-pub(crate) fn quality_switch_script() -> Option<(u32, Vec<plx_plex::plex::session::PlaybackQuality>)> {
-    parse_quality_switch_script(&plx_base::devtrig::read("qualityswitch")?)
+pub(crate) fn quality_switch_script() -> Option<(u32, Vec<ott_plex::plex::session::PlaybackQuality>)> {
+    parse_quality_switch_script(&ott_base::devtrig::read("qualityswitch")?)
 }
 
 /// One synchronized user Pause, optionally followed by Resume —
@@ -670,7 +670,7 @@ fn parse_pause_script(raw: &str) -> Option<PauseScript> {
 }
 
 pub(crate) fn pause_script() -> Option<PauseScript> {
-    parse_pause_script(&plx_base::devtrig::read("autopause")?)
+    parse_pause_script(&ott_base::devtrig::read("autopause")?)
 }
 
 /// One ADDITIONAL server's credentials, injected for an automated run — see [`servers`].
@@ -707,7 +707,7 @@ pub(crate) struct DevServer {
     /// deliberately: a typo'd scheme that quietly meant `http` would be a run grading the thing it
     /// was armed to test as working.
     #[serde(default)]
-    pub(crate) scheme: plx_plex::plex::Scheme,
+    pub(crate) scheme: ott_plex::plex::Scheme,
     /// Proven connection class for a conditioned test origin.
     ///
     /// A LAN proxy can stand in front of a remote PMS so the harness can shape the whole media
@@ -715,7 +715,7 @@ pub(crate) struct DevServer {
     /// original `remote` classification disables the cold source probe the experiment exists to
     /// exercise.  Omitted stays `None`: naming an address is never enough to invent a tier.
     #[serde(default)]
-    pub(crate) tier: Option<plx_plex::plex::probe::Location>,
+    pub(crate) tier: Option<ott_plex::plex::probe::Location>,
     /// This identity's per-(user,server) access token **for this server**. A shared server is a
     /// separate authority: the account token gets a 401 from it, which is the whole reason one
     /// `plxnative-token` cannot express two servers. A SECRET — never logged.
@@ -731,7 +731,7 @@ pub(crate) struct DevServer {
     /// advertises beside a `plex.direct` `uri`, which is what a stored session persists. This is
     /// how a headless run puts a pinned TLS origin through the registry (`/tmp/plxnative-nowan`
     /// beside it is the offline reproduction). It is validated exactly as a session's address is
-    /// ([`plx_plex::plex::ResolvePin::for_origin`]): a value the `host` label does not encode pins
+    /// ([`ott_plex::plex::ResolvePin::for_origin`]): a value the `host` label does not encode pins
     /// nothing. Omitted: no pin, unchanged behaviour for every overlay written before it existed.
     #[serde(default, alias = "address_pin", alias = "resolve")]
     pub(crate) pin: String,
@@ -796,32 +796,32 @@ impl DevServer {
     }
     /// Are these credentials complete enough to reach the server at all?
     ///
-    /// The port is judged by [`plx_plex::plex::probe::dial_port`], not by `> 0`: `app.rs` registers
+    /// The port is judged by [`ott_plex::plex::probe::dial_port`], not by `> 0`: `app.rs` registers
     /// every server that passes this with `s.port as c_int`, and this file is a hand-written JSON
     /// blob under `/tmp` — an out-of-range `i64` wraps in that cast into a port nobody wrote down.
     pub(crate) fn usable(&self) -> bool {
         !self.token.is_empty() && self.origin().is_some()
     }
 
-    /// **Where this server is** — the [`plx_plex::plex::Origin`] to register it at, `None` when the
+    /// **Where this server is** — the [`ott_plex::plex::Origin`] to register it at, `None` when the
     /// trigger did not write enough to dial.
     ///
     /// The port goes through `probe::dial_port` for the reason [`DevServer::usable`] gives: this
     /// is a hand-written JSON blob under `/tmp`, and `port as i32` wraps an out-of-range `i64`
     /// into a plausible-looking one.
-    pub(crate) fn origin(&self) -> Option<plx_plex::plex::Origin> {
+    pub(crate) fn origin(&self) -> Option<ott_plex::plex::Origin> {
         if self.host.is_empty() {
             return None;
         }
-        plx_plex::plex::probe::dial_port(self.port)
-            .map(|p| plx_plex::plex::Origin::new(self.scheme, &self.host, p))
+        ott_plex::plex::probe::dial_port(self.port)
+            .map(|p| ott_plex::plex::Origin::new(self.scheme, &self.host, p))
     }
 
     /// The resolve pin for [`DevServer::origin`], from the `pin` field — `None` when absent or
     /// when the label does not encode it.
-    pub(crate) fn resolve_pin(&self) -> Option<plx_plex::plex::ResolvePin> {
+    pub(crate) fn resolve_pin(&self) -> Option<ott_plex::plex::ResolvePin> {
         let origin = self.origin()?;
-        plx_plex::plex::ResolvePin::for_origin(&origin, &self.pin)
+        ott_plex::plex::ResolvePin::for_origin(&origin, &self.pin)
     }
 }
 
@@ -865,7 +865,7 @@ fn parse_servers(s: &str) -> Result<Vec<DevServer>, String> {
 #[cfg(feature = "devtriggers")]
 pub(crate) fn servers() -> Result<Vec<DevServer>, String> {
     static ONCE: std::sync::OnceLock<Result<Vec<DevServer>, String>> = std::sync::OnceLock::new();
-    ONCE.get_or_init(|| match plx_base::devtrig::read("servers") {
+    ONCE.get_or_init(|| match ott_base::devtrig::read("servers") {
         Some(s) => parse_servers(&s),
         None => Ok(Vec::new()),
     })
@@ -892,7 +892,7 @@ pub(crate) fn servers() -> Result<Vec<DevServer>, String> {
 /// it with a DOT instead. Two independent reasons is the right number for a failure this quiet.
 #[cfg(feature = "devtriggers")]
 pub(crate) fn any_trigger_present() -> bool {
-    std::fs::read_dir(plx_base::paths::runtime_dir())
+    std::fs::read_dir(ott_base::paths::runtime_dir())
         .ok()
         .map(|rd| rd.filter_map(|e| e.ok()).any(|e| is_armed_trigger(&e)))
         .unwrap_or(false)
@@ -903,7 +903,7 @@ pub(crate) fn any_trigger_present() -> bool {
 /// only: a trigger's CONTENT can be a query or a path and never enters a recording.
 #[cfg(feature = "devtriggers")]
 pub(crate) fn armed_triggers() -> Vec<String> {
-    armed_triggers_in(plx_base::paths::runtime_dir())
+    armed_triggers_in(ott_base::paths::runtime_dir())
 }
 #[cfg(feature = "devtriggers")]
 fn armed_triggers_in(root: &std::path::Path) -> Vec<String> {
@@ -1015,7 +1015,7 @@ mod tests {
 
     #[test]
     fn quality_trigger_accepts_only_persisted_policy_spellings() {
-        use plx_plex::plex::session::PlaybackQuality;
+        use ott_plex::plex::session::PlaybackQuality;
 
         assert_eq!(
             super::parse_playback_quality("auto"),
@@ -1039,7 +1039,7 @@ mod tests {
     /// than against a copy of the list, so adding another log sink without listing it fails here.
     #[test]
     fn diag_names_every_log_this_app_writes() {
-        for log in plx_base::paths::runtime_file::LOGS {
+        for log in ott_base::paths::runtime_file::LOGS {
             assert!(super::DIAG.contains(&log), "{log} is written by this app but absent from DIAG — it would suppress the boot picker forever");
         }
     }
@@ -1047,7 +1047,7 @@ mod tests {
     #[cfg(feature = "devtriggers")]
     #[test]
     fn storage_diagnostics_is_never_an_armed_trigger() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let root = std::env::temp_dir().join(format!(".plx-diag-trigger-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         struct Cleanup(std::path::PathBuf);
@@ -1055,7 +1055,7 @@ mod tests {
             fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
         }
         let _cleanup = Cleanup(root.clone());
-        std::fs::write(root.join(plx_platform::storage::diagnostics::NAME), b"schema=1\n").unwrap();
+        std::fs::write(root.join(ott_platform::storage::diagnostics::NAME), b"schema=1\n").unwrap();
         let entry = std::fs::read_dir(&root).unwrap().next().unwrap().unwrap();
         assert!(!super::is_armed_trigger(&entry));
         assert!(super::armed_triggers_in(&root).is_empty());
@@ -1070,7 +1070,7 @@ mod tests {
     #[cfg(feature = "devtriggers")]
     #[test]
     fn the_poster_observers_are_never_armed_triggers() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let root = std::env::temp_dir().join(format!(".plx-poster-observers-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         struct Cleanup(std::path::PathBuf);
@@ -1102,16 +1102,16 @@ mod tests {
     #[cfg(feature = "devtriggers")]
     #[test]
     fn a_directory_is_not_an_armed_trigger() {
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return; // a release build reads nothing
         }
         // Test the exact entry rather than scanning the whole host /tmp. Developers legitimately
         // keep captured TV artifacts there, and their names are intentionally outside DIAG.
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         // Per PROCESS, not a fixed name: the runtime dir is the host's /tmp here, shared with every
         // other `cargo test` on this Mac, and two suites running at once (a second checkout's
         // `make check`) removed each other's entry between the create and the read_dir.
-        let d = plx_base::paths::in_runtime_dir(&format!(
+        let d = ott_base::paths::in_runtime_dir(&format!(
             "plxnative-notatrigger-{}",
             std::process::id()
         ));
@@ -1150,7 +1150,7 @@ mod tests {
         let plain = one(r#"{"machine_id":"m","host":"10.0.0.2","port":32400,"token":"t"}"#);
         assert_eq!(
             plain.scheme,
-            plx_plex::plex::Scheme::Http,
+            ott_plex::plex::Scheme::Http,
             "an overlay that says nothing means http"
         );
         assert_eq!(
@@ -1195,7 +1195,7 @@ mod tests {
         assert_eq!(one(r#"{"host":"10.0.0.2","token":"t"}"#).tier, None);
         assert_eq!(
             one(r#"{"host":"10.0.0.2","token":"t","tier":"remote"}"#).tier,
-            Some(plx_plex::plex::probe::Location::Remote)
+            Some(ott_plex::plex::probe::Location::Remote)
         );
         assert!(
             super::parse_servers(r#"{"host":"10.0.0.2","token":"t","tier":"wan"}"#).is_err(),
@@ -1425,7 +1425,7 @@ mod tests {
     /// correctly and then matches nothing — indistinguishable from the feature not working.
     #[test]
     fn every_quality_wire_name_parses_back_to_itself() {
-        use plx_plex::plex::session::PlaybackQuality as Q;
+        use ott_plex::plex::session::PlaybackQuality as Q;
         for q in [
             Q::Auto,
             Q::Original,
@@ -1449,7 +1449,7 @@ mod tests {
     /// `plxnative-abrpin` documents for its own value.
     #[test]
     fn a_quality_script_fails_closed_and_never_substitutes() {
-        use plx_plex::plex::session::PlaybackQuality as Q;
+        use ott_plex::plex::session::PlaybackQuality as Q;
         let parse = super::parse_quality_switch_script;
         assert_eq!(
             parse("720p_4_mbps"),

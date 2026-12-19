@@ -85,7 +85,7 @@ pub(super) fn provider_settings_uncertain(
 mod settings;
 use crate::app::ott_remote::AfterReply;
 pub(super) use kiosk::Settlement as KioskSettlement;
-use plx_machine::machine::{Edge, InputEvent, InputKind, Key, Source, Tick};
+use ott_machine::machine::{Edge, InputEvent, InputKind, Key, Source, Tick};
 
 #[derive(Default)]
 pub(super) struct Receipts {
@@ -302,7 +302,7 @@ fn provider_matches(query: &str) -> Vec<ProviderKind> {
 fn provider_candidate(
     runtime: &Runtime,
     kind: ProviderKind,
-    servers: &[super::ott_plex_setup::PlexSetupServer],
+    servers: &[super::plex_setup::PlexSetupServer],
 ) -> Result<Saved, &'static str> {
     let mut saved = runtime.saved.clone();
     let usable = |profile: &&ProviderProfile| {
@@ -322,11 +322,11 @@ fn provider_candidate(
                 && servers.iter().any(|server| server.machine_id == p.source)
         })
     {
-        if let super::ott_plex_setup::PlexSetupPlan::Profiles {
+        if let super::plex_setup::PlexSetupPlan::Profiles {
             updated,
             first_profile_id,
             ..
-        } = super::ott_plex_setup::plan(&saved.profiles, servers)?
+        } = super::plex_setup::plan(&saved.profiles, servers)?
         {
             saved.profiles = updated;
             active = Some(first_profile_id);
@@ -438,7 +438,7 @@ fn metadata(saved: &Saved, kind: ProviderKind, number: usize) -> Value {
     let mut result = json!({"number":number,"name":profile.map(|p|p.name.as_str()).unwrap_or(""),
         "active":profile.is_some_and(|p|Some(&p.id)==saved.profiles.active_profile.as_ref()),
         "playlist_configured":kind==ProviderKind::M3u && profile.is_some_and(|p|
-            plx_data::ott::m3u_source_kind(&p.source)==Ok(plx_data::ott::M3uSourceKind::Playlist)),
+            ott_data::ott::m3u_source_kind(&p.source)==Ok(ott_data::ott::M3uSourceKind::Playlist)),
         "history_hours":profile.and_then(|p|saved.settings.get(&format!("history:{}",p.id))).and_then(Value::as_u64).unwrap_or(0)});
     if kind == ProviderKind::VPortal {
         result["vportal_configured"] = json!(profile.is_some_and(|p| !p.source.is_empty()));
@@ -446,7 +446,7 @@ fn metadata(saved: &Saved, kind: ProviderKind, number: usize) -> Value {
     result
 }
 fn hash(value: &Value) -> String {
-    let bytes = plx_base::sha256::sha256(value.to_string().as_bytes());
+    let bytes = ott_base::sha256::sha256(value.to_string().as_bytes());
     use std::fmt::Write;
     let mut result = String::with_capacity(64);
     for byte in bytes {
@@ -842,7 +842,7 @@ fn provider_settings(runtime: &mut Runtime, inv: &Invocation) -> Option<Value> {
     }
     defer(runtime, inv, saved, reload, ok(data))
 }
-pub(super) fn stored_plex(runtime: &Runtime) -> Option<plx_plex::plex::session::SourceRef> {
+pub(super) fn stored_plex(runtime: &Runtime) -> Option<ott_plex::plex::session::SourceRef> {
     let sources = runtime.saved.plex_sources().ok()?;
     let active = runtime.active().filter(|p| p.kind == ProviderKind::Plex);
     sources
@@ -872,7 +872,7 @@ fn plex_settings(runtime: &mut Runtime, inv: &Invocation) -> Option<Value> {
     let current = stored_plex(runtime);
     if compare {
         let matched = current.is_some_and(|s| {
-            let expected = plx_plex::plex::Origin::parse(
+            let expected = ott_plex::plex::Origin::parse(
                 settings["server"]
                     .as_str()
                     .unwrap()
@@ -900,7 +900,7 @@ fn plex_settings(runtime: &mut Runtime, inv: &Invocation) -> Option<Value> {
         .unwrap_or_default();
     // An encrypted previously verified source may carry its original HTTP consent.
     // A remote command cannot silently grant plaintext access to a different origin.
-    let expected = plx_plex::plex::Origin::parse(&address);
+    let expected = ott_plex::plex::Origin::parse(&address);
     let same = current
         .as_ref()
         .filter(|s| expected.is_some() && s.origin().as_ref() == expected.as_ref());
@@ -935,7 +935,7 @@ pub(super) fn bind_local(
     Ok(candidate)
 }
 fn input_key(value: &str) -> Option<(Key, u32, u32)> {
-    use plx_ui::consts::{WCODE_CH_DOWN_KEY, WCODE_CH_UP_KEY};
+    use ott_ui::consts::{WCODE_CH_DOWN_KEY, WCODE_CH_UP_KEY};
     match value {
         "up" => Some((Key::Up, 0, 0)),
         "down" => Some((Key::Down, 0, 0)),
@@ -1150,29 +1150,29 @@ fn playback_command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) -> O
                 (
                     format!(
                         "plex:{}",
-                        plx_media::route::cur_sid(&app.player.session).raw()
+                        ott_media::route::cur_sid(&app.player.session).raw()
                     ),
-                    format!("item:{}", plx_media::route::cur_rk(&app.player.session)),
+                    format!("item:{}", ott_media::route::cur_rk(&app.player.session)),
                 )
             });
-        let target = plx_shared_core::SeekTarget {
+        let target = ott_shared_core::SeekTarget {
             source_id,
             channel_id,
-            kind: plx_shared_core::PlaybackKind::Vod,
+            kind: ott_shared_core::PlaybackKind::Vod,
             archive_start: None,
         };
-        let request = plx_shared_core::SeekRequest::finite(
+        let request = ott_shared_core::SeekRequest::finite(
             if operation == "seek" {
-                plx_shared_core::SeekIntent::Absolute
+                ott_shared_core::SeekIntent::Absolute
             } else {
-                plx_shared_core::SeekIntent::Offset
+                ott_shared_core::SeekIntent::Offset
             },
             value,
             from,
             duration as f64 / 1e9,
         );
-        let position = match plx_shared_core::seek_plan(Some(&target), &request) {
-            Ok(plx_shared_core::SeekPlan::Seek { position }) => position,
+        let position = match ott_shared_core::seek_plan(Some(&target), &request) {
+            Ok(ott_shared_core::SeekPlan::Seek { position }) => position,
             Ok(_) => return Some(unsupported("Seeking is unavailable for this video")),
             Err(_) => return Some(rejected("Unable to calculate the seek position")),
         };
@@ -1673,7 +1673,7 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
             let mut data = json!({"version":1,"player":{"version":env!("PLX_VERSION"),"build_sha":env!("PLX_BUILD_SHA"),"platform":"webos-native","runtime":runtime.remote.runtime(),"standby":app.ott_standby},
                 "input":["up","down","left","right","ok","back","channel_up","channel_down"],"playback":playback,"lifecycle":["exit_app","standby","wake"],
                 "vportal_settings":{"version":1},"player_settings":{"version":1,"operations":["schema","get","set"],"max_page_size":20},
-                "favorites_global":plx_data::ott::favorites_wire::Protocol::capability(),
+                "favorites_global":ott_data::ott::favorites_wire::Protocol::capability(),
                 "favorites_global_items":{"version":1}});
             let (admission, recovery) = if super::local_multiview_enabled(runtime) {
                 runtime.multiview_local.capability_markers(runtime, app)
@@ -1707,10 +1707,10 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
             data["local_media_session"] = crate::app::ott_local_session::extension_capability();
             data["local_media_progressive"] = crate::app::ott_local_session::extension_capability();
             data["native_provider_settings"] = provider_config::capability();
-            data["plex_queue"] = crate::app::ott_plex_queue::queue_capability();
-            data["plex_queue_state_v2"] = crate::app::ott_plex_queue::queue_state_v2_capability();
-            data["plex_queue_repeat"] = crate::app::ott_plex_queue::queue_repeat_capability();
-            data["plex_library"] = crate::app::ott_plex_queue::library_capability();
+            data["plex_queue"] = crate::app::plex_queue::queue_capability();
+            data["plex_queue_state_v2"] = crate::app::plex_queue::queue_state_v2_capability();
+            data["plex_queue_repeat"] = crate::app::plex_queue::queue_repeat_capability();
+            data["plex_library"] = crate::app::plex_queue::library_capability();
             data["plex_library_truncation"] = json!({"version":1});
             if media_tracks::supports_current(runtime, app, Runtime::track_selection_kiosk) {
                 data["media_tracks"] = json!({"version":1});
@@ -1802,7 +1802,7 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
         "settings_compare" | "provider_settings" if provider_config::handles(inv) => {
             let anchor = runtime.clock_anchor.or(runtime.clock_sample).expect("sampled command dispatch");
             provider_config::command(runtime, inv, || {
-                let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).ok()?;
+                let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).ok()?;
                 Some(sample.steady_from(anchor).unix_ms())
             })
         }
@@ -1820,7 +1820,7 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
             Some(catalog_remote::channels(
                 runtime,
                 inv,
-                plx_base::unicode::caseless_key,
+                ott_base::unicode::caseless_key,
             ))
         }
         "channels" => {
@@ -2035,7 +2035,7 @@ pub(super) fn after_tick(runtime: &mut Runtime, app: &mut App) {
                     let current = super::capture_volume_destination(runtime, app);
                     super::with_volume_destination(&source, current.as_ref(), &mut (&mut *runtime, &mut *app),
                         |(runtime, app)| {
-                            if let Some(desired) = plx_media::player::volume::DesiredVolume::new(i32::from(level), muted) {
+                            if let Some(desired) = ott_media::player::volume::DesiredVolume::new(i32::from(level), muted) {
                                 super::set_player_volume_with_runtime(runtime, app, desired);
                                 app.last_input = clock::now();
                                 runtime.changed();
@@ -2087,7 +2087,7 @@ pub(super) fn after_tick(runtime: &mut Runtime, app: &mut App) {
                         },
                     });
                 }
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             }
         }
     }
@@ -2100,7 +2100,7 @@ mod tests {
 
     #[test]
     fn remote_plex_candidate_uses_authorized_metadata_without_copying_credentials() {
-        use super::super::ott_plex_setup::PlexSetupServer;
+        use super::super::plex_setup::PlexSetupServer;
         let mut runtime =
             Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
         let servers = [PlexSetupServer {

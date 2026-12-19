@@ -11,7 +11,7 @@ struct Reset {
 impl Reset {
     fn new(cache_off: bool) -> Self {
         let users = HOST_USERS.swap(1, Relaxed);
-        let frozen = plx_gfx::gfx::set_page_frozen(false);
+        let frozen = ott_gfx::gfx::set_page_frozen(false);
         cache(|c| *c = FrameCache { snapshot: None, off: cache_off, prev: None });
         HELD.set(Held::Nothing);
         CAPTURE_OWED.store(false, Relaxed);
@@ -24,7 +24,7 @@ impl Drop for Reset {
     fn drop(&mut self) {
         invalidate();
         HOST_USERS.store(self.users, Relaxed);
-        plx_gfx::gfx::set_page_frozen(self.frozen);
+        ott_gfx::gfx::set_page_frozen(self.frozen);
         CAPTURE_OWED.store(false, Relaxed);
         CAPTURE_POINTLESS.store(false, Relaxed);
         GROUND_DRAWN.store(false, Relaxed);
@@ -32,7 +32,7 @@ impl Drop for Reset {
 }
 
 fn ink(label: &'static str) {
-    if !plx_gfx::gfx::culled(0.0, 0.0, 1920.0, 1080.0) {
+    if !ott_gfx::gfx::culled(0.0, 0.0, 1920.0, 1080.0) {
         PIXELS.with(|p| p.borrow_mut().push(label));
     }
 }
@@ -60,25 +60,25 @@ fn embedded_alert_frame(settled: bool, later_scope: bool) -> Vec<&'static str> {
             let _container_scrims = live();
         }
     }
-    assert!(!plx_gfx::gfx::page_frozen(), "the page scope must restore its caller");
+    assert!(!ott_gfx::gfx::page_frozen(), "the page scope must restore its caller");
     PIXELS.with(|p| p.borrow().clone())
 }
 
 #[test]
 fn captured_ground_cannot_overwrite_an_embedded_alerts_foreground() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new(false);
     let expected = vec!["page", "scrim", "glass", "title/body/buttons"];
     assert_eq!(embedded_alert_frame(false, true), expected, "opening frame");
     assert_eq!(embedded_alert_frame(true, true), expected, "first settled frame");
     assert_eq!(embedded_alert_frame(true, true), expected, "cached input frame");
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     assert_eq!(embedded_alert_frame(true, true), expected, "host damage recapture");
 }
 
 #[test]
 fn cache_off_and_no_later_scope_explain_the_old_green_paths() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let expected = vec!["page", "scrim", "glass", "title/body/buttons"];
     {
         let _reset = Reset::new(true);
@@ -93,7 +93,7 @@ fn cache_off_and_no_later_scope_explain_the_old_green_paths() {
 #[test]
 fn reconciling_card_content_invalidates_its_cached_ground_only_when_changed() {
     use crate::decision_alert::{Answers, DecisionAlert};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new(false);
     let mut alert = DecisionAlert::new();
     alert.open_card(c"Details", vec!["support".into()], Answers::One);
@@ -111,12 +111,12 @@ fn reconciling_card_content_invalidates_its_cached_ground_only_when_changed() {
 // term to be reached through.
 #[test]
 fn a_field_keeps_its_dither_through_every_motion() {
-    use plx_machine::idle::{frame_begin, note_spring, page_moving, present_moving, MotionScope};
+    use ott_machine::idle::{frame_begin, note_spring, page_moving, present_moving, MotionScope};
     use crate::popover::host::begin_frame;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     frame_begin(1.0 / 60.0);
     begin_frame(false);
-    assert_eq!(plx_gfx::gfx::dither_for_field(700.0, 700.0), plx_gfx::gfx::DITHER_LSB, "at rest, the field pays");
+    assert_eq!(ott_gfx::gfx::dither_for_field(700.0, 700.0), ott_gfx::gfx::DITHER_LSB, "at rest, the field pays");
 
     // A POPOVER's spring: 100 units from its target, stepped inside its own scope, the way
     // `Popover::update` steps every appear spring. The frame is in motion — and the page is not.
@@ -127,8 +127,8 @@ fn a_field_keeps_its_dither_through_every_motion() {
     assert!(present_moving() && !page_moving());
     begin_frame(false);
     assert_eq!(
-        plx_gfx::gfx::dither_for_field(700.0, 700.0),
-        plx_gfx::gfx::DITHER_LSB,
+        ott_gfx::gfx::dither_for_field(700.0, 700.0),
+        ott_gfx::gfx::DITHER_LSB,
         "a field still pays in motion — a focus spring on Settings must not strip its ground"
     );
 
@@ -139,7 +139,7 @@ fn a_field_keeps_its_dither_through_every_motion() {
     note_spring(0.0, 100.0, 0.0);
     assert!(page_moving());
     begin_frame(true);
-    assert_eq!(plx_gfx::gfx::dither_for_field(700.0, 700.0), plx_gfx::gfx::DITHER_LSB, "page motion is not a field's business");
+    assert_eq!(ott_gfx::gfx::dither_for_field(700.0, 700.0), ott_gfx::gfx::DITHER_LSB, "page motion is not a field's business");
 }
 
 /// A caller's own panel radius, deliberately not the board's 22: the morph must END on it.
@@ -150,7 +150,7 @@ const RAD: f32 = 26.0;
 /// back on the pill.
 #[test]
 fn a_morphing_popover_is_one_surface_and_settles_both_ways() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (pill, panel) = (crate::Rect::new(1500.0, 40.0, 196.0, 38.0), crate::Rect::new(1380.0, 40.0, 316.0, 400.0));
     let mut pop = crate::popover::Popover::new().morphing();
     assert_eq!(pop.open_style(), crate::popover::OpenStyle::Morph);
@@ -193,7 +193,7 @@ fn a_morphing_popover_is_one_surface_and_settles_both_ways() {
 /// never opaque on the frame it first appears or last shows.
 #[test]
 fn the_glass_leaves_every_header_opener_as_a_ramp_on_open_and_on_close() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let openers = [
         ("Library Sort & Filter", crate::Rect::new(1589.0, 146.0, 204.0, 60.0)),
         ("Collections +N", crate::Rect::new(1180.0, 146.0, 118.0, 60.0)),
@@ -261,7 +261,7 @@ fn a_panel_hangs_from_its_openers_outer_edge() {
 /// DS7: every popover that does not opt in keeps the shared fade+slide, byte for byte.
 #[test]
 fn the_default_popover_keeps_the_shared_fade_and_slide() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut pop = crate::popover::Popover::new();
     assert_eq!(pop.open_style(), crate::popover::OpenStyle::Appear);
     assert!(pop.morph_frame(None, crate::Rect::FULL, RAD).is_none());
@@ -282,7 +282,7 @@ fn the_default_popover_keeps_the_shared_fade_and_slide() {
 #[test]
 fn a_morphing_panel_grows_from_the_pill_and_its_glass_is_whole_once_it_is_down() {
     use crate::popover_glass::{face_at, tests::{declared_glass, expected, latched, unlatch}};
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _reset = Reset::new(false);
     let tex = 9_751;
     let field = latched(tex);
@@ -334,7 +334,7 @@ fn a_morphing_panel_grows_from_the_pill_and_its_glass_is_whole_once_it_is_down()
 #[test]
 fn a_menu_glass_reads_one_host_capture_through_open_stay_and_close() {
     use crate::popover_glass::tests::{declared_glass, expected, latched, unlatch};
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _reset = Reset::new(false);
     let tex = 9_752;
     let field = latched(tex);
@@ -390,7 +390,7 @@ fn a_menu_glass_reads_one_host_capture_through_open_stay_and_close() {
 /// when the close began; the largest per-frame step across those two seams is graded here.
 #[test]
 fn the_ground_radius_does_not_snap_at_settle_or_at_the_start_of_a_close() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (pill, panel) = (crate::Rect::new(1500.0, 40.0, 196.0, 38.0), crate::Rect::new(1380.0, 40.0, 316.0, 400.0));
     let mut pop = crate::popover::Popover::new().morphing();
     pop.open_from(Some(pill));
@@ -427,7 +427,7 @@ fn the_ground_radius_does_not_snap_at_settle_or_at_the_start_of_a_close() {
 #[test]
 fn morph_rows_are_clipped_to_the_surface_and_wait_for_the_glass() {
     use crate::{popover_morph::rows_anchor, screen::ClipScope, Painter, Rect};
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (pill, panel) = (Rect::new(1500.0, 40.0, 196.0, 38.0), Rect::new(1380.0, 40.0, 316.0, 400.0));
     let row = Rect::new(panel.x + 10.0, panel.y + 100.0, panel.w - 20.0, 60.0);
     let mut pop = crate::popover::Popover::new().morphing();
@@ -496,7 +496,7 @@ fn morph_rows_are_clipped_to_the_surface_and_wait_for_the_glass() {
 /// named so a test sees WHICH page was drawn. The page raises damage (it is moving).
 fn reflow_frame(page: &'static str, moving: bool) -> Vec<&'static str> {
     if moving {
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     begin_frame(false);
     PIXELS.with(|p| p.borrow_mut().clear());
@@ -537,7 +537,7 @@ fn counts() -> (u32, u32, u32, u32, usize) {
 /// `PREV_RELEASES` (the old copy given back).
 #[test]
 fn a_reflowing_page_is_live_under_the_glass_and_the_host_is_retaken_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new(false);
     reset_reflow();
     mock::CAPTURES.with(|c| c.set(0));

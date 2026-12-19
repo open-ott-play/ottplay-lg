@@ -9,7 +9,7 @@
 use super::*;
 use super::test_support::World;
 use super::test_support::tick;
-use plx_screens::library::RecommendedScreen;
+use ott_screens::library::RecommendedScreen;
 
 /// Where focus is, coarsely: enough to state what an Up reaches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -191,8 +191,8 @@ fn the_account_menu_never_opens_over_a_tucked_watchlist() {
 }
 
 /// The chip's stop on the last presented hit map: its rect and clip, or `None` when the bar registered none.
-fn chip_stop(r: &World) -> Option<(plx_ui::Rect, plx_ui::Rect)> {
-    r.d.last_stops().iter().find(|s| s.key.elem == plx_ui::widgets::TAB_KEY_CHIP).map(|s| (s.rect, s.clip))
+fn chip_stop(r: &World) -> Option<(ott_ui::Rect, ott_ui::Rect)> {
+    r.d.last_stops().iter().find(|s| s.key.elem == ott_ui::widgets::TAB_KEY_CHIP).map(|s| (s.rect, s.clip))
 }
 
 /// Press Down until the chrome is part way up (`lo < tuck < hi`), checking every frame of the scroll.
@@ -223,7 +223,7 @@ fn until_tuck_between(r: &mut World, lo: f32, hi: f32) {
 /// Each state mounts its own world, one after the other (a world holds the serial lock, which is not
 /// re-entrant, so the last one is gone before the next is mounted).
 fn a_click_on_the_chip_lands_only_where_the_bar_is_drawn(name: &str, mount: fn() -> World, deep: fn(&mut World)) {
-    use plx_ui::widgets::CHIP_FRAME;
+    use ott_ui::widgets::CHIP_FRAME;
     let menu_after = |r: &mut World, x: f32, y: f32| { r.click(x, y); super::account_menu_up(&r.d) };
     let rest = CHIP_FRAME;
 
@@ -239,7 +239,7 @@ fn a_click_on_the_chip_lands_only_where_the_bar_is_drawn(name: &str, mount: fn()
     {
         let mut r = mount();
         until_tuck_between(&mut r, 0.15, 0.6);
-        let lift = plx_ui::screen::chrome_lift(r.tuck());
+        let lift = ott_ui::screen::chrome_lift(r.tuck());
         r.present_bar();
         let below = (rest.cx(), rest.y + rest.h - 1.0);
         assert!(below.1 > rest.y - lift + rest.h, "{name}: premise: the resting rect's bottom edge is below the lifted chip");
@@ -266,7 +266,7 @@ fn a_click_on_the_chip_lands_only_where_the_bar_is_drawn(name: &str, mount: fn()
         deep(&mut r);
         assert!(r.tuck() > 0.99, "{name}: premise: tucked");
         r.present_bar();
-        let registered = r.d.last_stops().iter().filter(|s| s.key.elem >= plx_ui::dispatch::STRIP_BASE).count();
+        let registered = r.d.last_stops().iter().filter(|s| s.key.elem >= ott_ui::dispatch::STRIP_BASE).count();
         assert!(!menu_after(&mut r, rest.cx(), rest.cy()), "{name}: a click at the chip's resting place, with no bar drawn, opens no menu");
         assert_eq!(registered, 0, "{name}: a fully tucked bar registers no stop for its chip or its pills");
     }
@@ -290,7 +290,7 @@ fn a_click_on_the_chip_lands_only_where_the_watchlist_bar_is_drawn() {
 /// What the frame loop's own glass discovery (`run.rs`: `begin`, a `discover` walk of the whole
 /// dispatcher draw with the chrome's material, `resolve`, `jobs`, then the capture's commit) made of
 /// one frame.
-struct GlassFrame { frame: u32, tuck: f32, scroll_target: f32, declared: Vec<(plx_ui::frame::backdrop::Z, [f32; 4])>, entries: Vec<plx_ui::frame::backdrop::Z>, invalid: usize, jobs: usize }
+struct GlassFrame { frame: u32, tuck: f32, scroll_target: f32, declared: Vec<(ott_ui::frame::backdrop::Z, [f32; 4])>, entries: Vec<ott_ui::frame::backdrop::Z>, invalid: usize, jobs: usize }
 
 impl std::fmt::Display for GlassFrame {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -305,8 +305,8 @@ fn lines(frames: &[&GlassFrame]) -> String { frames.iter().map(|f| f.to_string()
 /// One frame of `r` (`inputs`), then the discovery of what it drew, against `glass`, which persists
 /// from frame to frame as the application's does (an entry from the frame before is what a
 /// returning glass meets).
-fn glass_step(r: &mut World, glass: &mut plx_ui::frame::glass::GlassPlan, inputs: Vec<InputEvent<u32>>) -> GlassFrame {
-    use plx_ui::frame::backdrop;
+fn glass_step(r: &mut World, glass: &mut ott_ui::frame::glass::GlassPlan, inputs: Vec<InputEvent<u32>>) -> GlassFrame {
+    use ott_ui::frame::backdrop;
     r.step(inputs);
     let sources = glass.sources.clone();
     sources.borrow_mut().begin(r.d.backdrop_layers(1.0));
@@ -327,7 +327,7 @@ fn glass_step(r: &mut World, glass: &mut plx_ui::frame::glass::GlassPlan, inputs
 }
 
 /// `key`, then `after` idle frames, each watched.
-fn glass_press(r: &mut World, glass: &mut plx_ui::frame::glass::GlassPlan, key: Key, after: u32) -> Vec<GlassFrame> {
+fn glass_press(r: &mut World, glass: &mut ott_ui::frame::glass::GlassPlan, key: Key, after: u32) -> Vec<GlassFrame> {
     let mut seen = vec![glass_step(r, glass, script_key(key, tick(r.frame + 1)))];
     for _ in 0..after { seen.push(glass_step(r, glass, vec![])); }
     seen
@@ -346,11 +346,11 @@ fn glass_press(r: &mut World, glass: &mut plx_ui::frame::glass::GlassPlan, key: 
 ///    tucked (so the discovery reached both glasses and this is not a vacuous pass).
 #[test]
 fn a_down_into_the_tucked_grid_and_an_up_back_never_leave_a_band_to_capture_inline() {
-    use plx_ui::frame::backdrop::Z;
+    use ott_ui::frame::backdrop::Z;
     let mut r = World::movies_library("route-scroll-glass", true);
     assert!(r.library().probe_capsule_wanted(), "premise: two libraries, so the page draws the capsule");
     assert_eq!(at(&r), Some(At::Grid(0)), "premise: the first row is focused");
-    let mut glass = plx_ui::frame::glass::GlassPlan::new();
+    let mut glass = ott_ui::frame::glass::GlassPlan::new();
     let mut trip = Vec::new();
     for _ in 0..4 { trip.push(glass_step(&mut r, &mut glass, vec![])); }
     let rest = trip.len();

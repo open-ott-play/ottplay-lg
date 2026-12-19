@@ -1,11 +1,11 @@
 use super::*;
-use plx_machine::machine::{Delivery, InstanceId, Stamped, UiMode};
-use plx_screens::registry::{AppMsg, OttClockSample};
-use plx_ui::screen::ScreenEvent;
+use ott_machine::machine::{Delivery, InstanceId, Stamped, UiMode};
+use ott_screens::registry::{AppMsg, OttClockSample};
+use ott_ui::screen::ScreenEvent;
 
 #[derive(Default)]
 struct ClockTap(Vec<(InstanceId, OttClockSample)>);
-impl plx_ui::dispatch::Tap<bridge::AppHost> for ClockTap {
+impl ott_ui::dispatch::Tap<bridge::AppHost> for ClockTap {
     fn effect(&mut self, _: u64, stamped: &Stamped<bridge::AppHost>) {
         if let Fx::Deliver(MachineId::Instance(owner), Delivery::Screen(ScreenEvent::App(AppMsg::OttClock(label)))) = &stamped.fx {
             self.0.push((*owner, label.clone()));
@@ -39,7 +39,7 @@ fn mounted() -> App {
 
 #[test]
 fn clock_publication_is_addressed_and_does_not_rebuild_the_catalogue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let runtime = app.ott.as_ref().unwrap();
     let before = (runtime.revision, runtime.generation, runtime.catalog_revision,
@@ -62,7 +62,7 @@ fn clock_publication_is_addressed_and_does_not_rebuild_the_catalogue() {
 
 #[test]
 fn missing_utc_sample_clears_once_and_recovers_from_the_real_runtime_clock() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let first = publish(&mut app);
     assert_eq!(first.len(), 1);
@@ -84,8 +84,8 @@ fn missing_utc_sample_clears_once_and_recovers_from_the_real_runtime_clock() {
 #[test]
 fn controlled_modes_suppress_live_clock_and_live_return_republishes() {
     use crate::app::{bootstrap::{Initial, Preflight}, recorder::{Recplay, ReplayMode, state_fp}};
-    use plx_ui::rec::{Header, Recording, MemSink};
-    let _serial = plx_base::testlock::serial();
+    use ott_ui::rec::{Header, Recording, MemSink};
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     assert_eq!(publish(&mut app).len(), 1);
     let initial = Initial::synthetic_home(1, 32517, None).unwrap();

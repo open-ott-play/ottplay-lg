@@ -2,8 +2,8 @@ use super::*;
 use super::test_support::*;
 
 fn owner() -> Owner {
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("recent", "127.0.0.1", 9, "synthetic", "fixture");
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("recent", "127.0.0.1", 9, "synthetic", "fixture");
     let mut owner = Owner::default();
     let mut shelf = page(0, 12, true).shelves.remove(0);
     shelf.title = "Recent".into();
@@ -33,13 +33,13 @@ fn ask(owner: &mut Owner, before: bool) -> Option<HubRequest> {
 fn deliver(owner: &mut Owner, request: HubRequest, build: Option<SourceBuild>) {
     let result = request.complete_for_test(build);
     let encoded = record::encode(&result);
-    let result = record::decode(encoded, |_| plx_plex::plex::client_for(sid(0))).unwrap();
+    let result = record::decode(encoded, |_| ott_plex::plex::client_for(sid(0))).unwrap();
     let _ = super::land(&mut owner.state, &owner.adapter, &result);
 }
 
 #[test]
 fn recent_paging_crosses_many_windows_and_returns_without_growing_the_catalog() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut owner = owner();
     let heroes: Vec<_> = (0..hubs_snapshot(&owner.state).view().hero_count())
         .map(|i| hubs_snapshot(&owner.state).view().hero(i).unwrap().item.rk.clone()).collect();
@@ -64,12 +64,12 @@ fn recent_paging_crosses_many_windows_and_returns_without_growing_the_catalog() 
     deliver(&mut owner, request, Some(page(1176, 24, true)));
     assert_eq!(rks(&owner.state, 0)[0], "1176");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn failed_pages_retry_without_blanking_home_and_old_profile_results_are_rejected() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut owner = owner();
     let before = rks(&owner.state, 0);
     let request = ask(&mut owner, false).unwrap();
@@ -81,16 +81,16 @@ fn failed_pages_retry_without_blanking_home_and_old_profile_results_are_rejected
         &mut |request| { held = Some(request); });
     let request = held.unwrap();
     assert_eq!(request.page.as_ref().unwrap().start, 12);
-    plx_plex::plex::client_for(sid(0)).unwrap().set_token("changed-profile");
+    ott_plex::plex::client_for(sid(0)).unwrap().set_token("changed-profile");
     deliver(&mut owner, request, Some(page(0, 24, true)));
     assert_eq!(rks(&owner.state, 0), before);
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_short_or_empty_last_page_stops_further_requests() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for count in [0, 18] {
         let mut owner = owner();
         let request = ask(&mut owner, false).unwrap();
@@ -100,20 +100,20 @@ fn a_short_or_empty_last_page_stops_further_requests() {
         assert!(ask(&mut owner, true).is_none());
         reset(&mut owner.state, &owner.adapter);
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_page_reads_the_provider_listing_and_counts_raw_results_before_filtering() {
     use std::io::{Read, Write};
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let port = listener.local_addr().unwrap().port();
     let server = std::thread::spawn(move || {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         let (mut socket, _) = loop {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok(socket) => break socket,
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock && std::time::Instant::now() < deadline =>
                     std::thread::sleep(std::time::Duration::from_millis(5)),
@@ -130,9 +130,9 @@ fn a_page_reads_the_provider_listing_and_counts_raw_results_before_filtering() {
           {"ratingKey":"13","type":"movie","title":"No poster","librarySectionID":7}]}}"#;
         write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
     });
-    plx_plex::plex::reset_servers_for_test();
-    let registered = plx_plex::plex::register_for_test("page-http", "127.0.0.1", i32::from(port), "synthetic", "fixture");
-    let client = plx_plex::plex::client_for(registered).unwrap();
+    ott_plex::plex::reset_servers_for_test();
+    let registered = ott_plex::plex::register_for_test("page-http", "127.0.0.1", i32::from(port), "synthetic", "fixture");
+    let client = ott_plex::plex::client_for(registered).unwrap();
     let page = fetch_page(client, registered, &PageQuery { id: "home.movies.recent".into(),
         key: "/hubs/home/recentlyAdded?type=1&sectionID=7".into(), start: 12, before: false, hidden: Vec::new(), reload: false }, 0).unwrap();
     server.join().unwrap();
@@ -141,7 +141,7 @@ fn a_page_reads_the_provider_listing_and_counts_raw_results_before_filtering() {
     assert!(!page.shelves[0].more);
     assert_eq!(page.shelves[0].items[0].sid, sid(0));
     assert_eq!(page.shelves[0].items[0].sec, 7);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -156,7 +156,7 @@ fn a_profile_refetch_starts_at_the_preview_instead_of_the_old_window() {
 
 fn check_refetch_window(change_profile: bool) {
     use std::io::{Read, Write};
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -164,7 +164,7 @@ fn check_refetch_window(change_profile: bool) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         let mut paths = Vec::new();
         while std::time::Instant::now() < deadline && paths.len() < 3 {
-            let (mut socket, _) = match plx_base::testnet::accept(&listener) {
+            let (mut socket, _) = match ott_base::testnet::accept(&listener) {
                 Ok(socket) => socket,
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(std::time::Duration::from_millis(5));
@@ -193,11 +193,11 @@ fn check_refetch_window(change_profile: bool) {
         }
         paths
     });
-    plx_plex::plex::reset_servers_for_test();
-    let registered = plx_plex::plex::register_for_test("refresh-http", "127.0.0.1", i32::from(port), "synthetic", "fixture");
+    ott_plex::plex::reset_servers_for_test();
+    let registered = ott_plex::plex::register_for_test("refresh-http", "127.0.0.1", i32::from(port), "synthetic", "fixture");
     let mut owner = Owner::default();
     seed(&mut owner.state, vec![src(registered.raw(), "", HubState::Ready, Some(page(36,24,true)))]);
-    if change_profile { plx_plex::plex::client_for(registered).unwrap().set_token("new-synthetic-profile"); }
+    if change_profile { ott_plex::plex::client_for(registered).unwrap().set_token("new-synthetic-profile"); }
     let mut held = None;
     let _ = request_refetch_hubs_with_scope(&mut owner.state, &owner.adapter, &BrowseScope::standalone(),
         &mut |request| { held = Some(request); });
@@ -210,19 +210,19 @@ fn check_refetch_window(change_profile: bool) {
     assert_eq!(paths.iter().any(|path| path.contains("X-Plex-Container-Start=36")),!change_profile);
     assert_eq!(hubs_snapshot(&owner.state).view().hub(0).unwrap().items[0].title,"Refreshed movie");
     reset(&mut owner.state,&owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_page_that_never_succeeds_stops_retrying_and_releases_the_source() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut owner = owner();
     let cards = rks(&owner.state, 0);
     let mut request = ask(&mut owner, false).unwrap();
     for attempt in 0..3 {
         deliver(&mut owner, request, None);
         let mut retry = None;
-        let _ = step_landings_with(&mut owner.state, &owner.adapter, Some(plx_plex::plex::retry::RETRY_MAX_S), Vec::new,
+        let _ = step_landings_with(&mut owner.state, &owner.adapter, Some(ott_plex::plex::retry::RETRY_MAX_S), Vec::new,
             &mut |request| { retry = Some(request); });
         if attempt == 2 {
             assert!(retry.is_none(), "a page has a finite retry budget");
@@ -234,12 +234,12 @@ fn a_page_that_never_succeeds_stops_retrying_and_releases_the_source() {
     assert!(owner.state.srcs[0].page.is_none());
     assert!(ask(&mut owner, false).is_some(), "new demand can retry the row");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn leaving_a_page_releases_another_row_and_rejects_the_abandoned_result() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for failed in [false, true] {
         let mut owner = owner();
         let mut tv = page(0, 12, true).shelves.remove(0);
@@ -270,20 +270,20 @@ fn leaving_a_page_releases_another_row_and_rejects_the_abandoned_result() {
         assert_eq!(owner.state.srcs[0].last.as_ref().unwrap().shelves[1].items.len(),24);
         reset(&mut owner.state,&owner.adapter);
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn paging_a_sparse_pinned_row_retains_its_selected_visible_card() {
     use std::io::{Read, Write};
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let port = listener.local_addr().unwrap().port();
     let server = std::thread::spawn(move || {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
         while std::time::Instant::now() < deadline {
-            let (mut socket, _) = match plx_base::testnet::accept(&listener) {
+            let (mut socket, _) = match ott_base::testnet::accept(&listener) {
                 Ok(socket) => socket,
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(std::time::Duration::from_millis(5)); continue;
@@ -304,8 +304,8 @@ fn paging_a_sparse_pinned_row_retains_its_selected_visible_card() {
             write!(socket,"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
         }
     });
-    plx_plex::plex::reset_servers_for_test();
-    let registered=plx_plex::plex::register_for_test("pinned-http","127.0.0.1",i32::from(port),"synthetic","fixture");
+    ott_plex::plex::reset_servers_for_test();
+    let registered=ott_plex::plex::register_for_test("pinned-http","127.0.0.1",i32::from(port),"synthetic","fixture");
     let mut owner=Owner::default();
     let mut build=page(0,24,true);
     for (i,item) in build.shelves[0].items.iter_mut().enumerate() {
@@ -331,10 +331,10 @@ fn paging_a_sparse_pinned_row_retains_its_selected_visible_card() {
     assert!(hub.items.iter().all(|item| item.sec==7));
     assert!(hub.items.len()<=24);
     reset(&mut owner.state,&owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
-fn filtered_listing(start: usize, size: usize) -> plx_plex::plex::MediaContainer {
+fn filtered_listing(start: usize, size: usize) -> ott_plex::plex::MediaContainer {
     let metadata: Vec<_> = (start..(start + size).min(500)).map(|i| serde_json::json!({
         "ratingKey":i.to_string(),"type":"movie","title":"Movie","thumb":"/poster",
         "librarySectionID":if i<12 || i>=300 { 7 } else { 8 }
@@ -344,7 +344,7 @@ fn filtered_listing(start: usize, size: usize) -> plx_plex::plex::MediaContainer
 
 #[test]
 fn fully_hidden_pages_advance_in_both_directions_without_losing_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut current = page(0,12,true).shelves.remove(0);
     for item in &mut current.items { Arc::make_mut(item).sec=7; }
     let mut query = PageQuery { id:current.hub_id.clone(),key:current.key.clone(),start:12,before:false,hidden:vec![8],reload:false };
@@ -390,7 +390,7 @@ fn fully_hidden_pages_advance_in_both_directions_without_losing_focus() {
 
 #[test]
 fn refreshing_a_sparse_window_scans_its_existing_range() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let query=PageQuery { id:"home.movies.recent".into(),key:"/hubs/recent".into(),
         start:0,before:false,hidden:vec![8],reload:false };
     let result=fetch_window(sid(0),&query,None,312,|start,size| Some(filtered_listing(start,size))).unwrap();
@@ -402,12 +402,12 @@ fn refreshing_a_sparse_window_scans_its_existing_range() {
 
 #[test]
 fn observed_recently_added_response_shape_stops_at_the_short_last_page() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let response = |start: usize, count: usize| {
         let metadata: Vec<_> = (start..start + count).map(|i| serde_json::json!({
             "ratingKey":i.to_string(),"type":"movie","title":"Movie","thumb":"/poster"
         })).collect();
-        serde_json::from_value::<plx_plex::plex::MediaContainer>(serde_json::json!({
+        serde_json::from_value::<ott_plex::plex::MediaContainer>(serde_json::json!({
             "offset":start,"size":count,"totalSize":50,"Metadata":metadata
         })).unwrap()
     };
@@ -430,7 +430,7 @@ fn observed_recently_added_response_shape_stops_at_the_short_last_page() {
     assert!(!shelf.more);
 }
 
-fn walk_listing(start: usize, size: usize, total: usize, hidden_middle: bool) -> plx_plex::plex::MediaContainer {
+fn walk_listing(start: usize, size: usize, total: usize, hidden_middle: bool) -> ott_plex::plex::MediaContainer {
     let metadata: Vec<_> = (start..(start + size).min(total)).map(|i| serde_json::json!({
         "ratingKey":i.to_string(),"type":"movie","title":"Movie","thumb":"/poster",
         "librarySectionID":if hidden_middle && (40..70).contains(&i) { 8 } else { 7 }
@@ -441,7 +441,7 @@ fn walk_listing(start: usize, size: usize, total: usize, hidden_middle: bool) ->
 // Walks forward to a window near the end of the list, then backward to the start, asserting that
 // every visible position is reached and no window exceeds the card cap.
 fn check_backward_walk(hidden_middle: bool) {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     const TOTAL: usize = 110;
     let hidden = if hidden_middle { vec![8] } else { Vec::new() };
     let visible = |p: usize| !(hidden_middle && (40..70).contains(&p));
@@ -486,7 +486,7 @@ fn walking_backward_over_a_hidden_section_visits_every_visible_position() {
 #[test]
 fn a_failed_window_reload_keeps_the_first_page_instead_of_failing_the_refresh() {
     use std::io::{Read, Write};
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -494,7 +494,7 @@ fn a_failed_window_reload_keeps_the_first_page_instead_of_failing_the_refresh() 
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         let mut served = 0;
         while std::time::Instant::now() < deadline && served < 3 {
-            let (mut socket, _) = match plx_base::testnet::accept(&listener) {
+            let (mut socket, _) = match ott_base::testnet::accept(&listener) {
                 Ok(socket) => socket,
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(std::time::Duration::from_millis(5));
@@ -521,8 +521,8 @@ fn a_failed_window_reload_keeps_the_first_page_instead_of_failing_the_refresh() 
             served += 1;
         }
     });
-    plx_plex::plex::reset_servers_for_test();
-    let registered = plx_plex::plex::register_for_test("window-fail-http", "127.0.0.1", i32::from(port), "synthetic", "fixture");
+    ott_plex::plex::reset_servers_for_test();
+    let registered = ott_plex::plex::register_for_test("window-fail-http", "127.0.0.1", i32::from(port), "synthetic", "fixture");
     let mut owner = Owner::default();
     seed(&mut owner.state, vec![src(registered.raw(), "", HubState::Ready, Some(page(36,24,true)))]);
     let mut held = None;
@@ -537,7 +537,7 @@ fn a_failed_window_reload_keeps_the_first_page_instead_of_failing_the_refresh() 
     assert_eq!(build.shelves[0].offset, 0);
     assert_eq!(build.shelves[0].items.len(), 12);
     reset(&mut owner.state,&owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 // The window one level down, so a test can read the re-anchor flag beside its rows.
@@ -558,7 +558,7 @@ fn row_positions(rows: &[paging::Row]) -> Vec<usize> {
 }
 
 fn step(rows: &[paging::Row], info: paging::PageInfo, start: usize, before: bool, hidden: &[i64],
-    fetch: impl FnMut(usize, usize) -> Option<plx_plex::plex::MediaContainer>) -> (Vec<paging::Row>, paging::PageInfo) {
+    fetch: impl FnMut(usize, usize) -> Option<ott_plex::plex::MediaContainer>) -> (Vec<paging::Row>, paging::PageInfo) {
     paging::fetch_window(sid(0), &paging::Ask { start, before, hidden }, Some((rows, info)), 0, fetch).unwrap()
 }
 
@@ -569,7 +569,7 @@ fn first_window(start: usize) -> Shelf {
 
 #[test]
 fn a_forward_edge_that_moved_more_than_the_retained_half_is_found_on_the_other_side() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // Rows 60..=83 are read. A forward ask keeps the last twelve, 72..=83, so 83 is the edge.
     let first = first_window(60);
     // Twenty rows before the window are removed, so every key now sits twenty positions lower:
@@ -584,7 +584,7 @@ fn a_forward_edge_that_moved_more_than_the_retained_half_is_found_on_the_other_s
 
 #[test]
 fn a_forward_edge_missing_from_both_reads_returns_the_window_unchanged_and_unstable() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let first = first_window(0);
     // Key 23, the edge, is removed; no page of the listing holds it any more.
     let mut removed = serve(|p| if p < 23 { p } else { p + 1 }, 100, Some(100), 0);
@@ -597,7 +597,7 @@ fn a_forward_edge_missing_from_both_reads_returns_the_window_unchanged_and_unsta
 
 #[test]
 fn a_backward_ask_re_anchors_on_the_edge_after_an_item_is_added_at_the_head() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let first = first_window(12);
     // Between the asks one item lands at the head, so every position moves up by one: key 12 is at 13.
     let mut shifted = serve(|p| if p == 0 { 999 } else { p - 1 }, 100, Some(100), 0);
@@ -610,7 +610,7 @@ fn a_backward_ask_re_anchors_on_the_edge_after_an_item_is_added_at_the_head() {
 
 #[test]
 fn a_backward_ask_re_anchors_on_the_edge_after_an_earlier_item_is_removed() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let first = first_window(12);
     // Key 5 is removed, so the edge, key 12, moves down to position 11 and the page at 0..=12 holds it.
     let mut shifted = serve(|p| if p < 5 { p } else { p + 1 }, 100, Some(100), 0);
@@ -625,7 +625,7 @@ fn a_backward_ask_re_anchors_on_the_edge_after_an_earlier_item_is_removed() {
 
 #[test]
 fn a_gapped_ask_verifies_the_edge_where_it_stands_and_reads_past_the_hidden_rows() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // Visible rows 0..=11 at positions 0..=11, then hidden rows (section 8) up to position 60.
     let mut first = page(0, 12, true).shelves.remove(0);
     for item in &mut first.items { Arc::make_mut(item).sec = 7; }
@@ -637,7 +637,7 @@ fn a_gapped_ask_verifies_the_edge_where_it_stands_and_reads_past_the_hidden_rows
             serde_json::json!({"ratingKey": key.to_string(), "type": "movie", "title": "Movie", "thumb": "/poster",
                 "librarySectionID": if key < 12 || key >= 300 { 7 } else { 8 }})
         }).collect();
-        Some(serde_json::from_value::<plx_plex::plex::MediaContainer>(
+        Some(serde_json::from_value::<ott_plex::plex::MediaContainer>(
             serde_json::json!({"offset": start, "totalSize": 500, "Metadata": metadata})).unwrap())
     };
     let (rows, info) = step(&window_rows(&first), info, 60, false, &[8], shifted);
@@ -658,7 +658,7 @@ fn recent_query(start: usize) -> PageQuery {
 // A listing of `len` rows whose row at server position `p` has rating key `key_at(p)`. `total` is
 // the response's `totalSize` (omitted when `None`); `overfill` adds rows beyond the page asked for.
 fn serve(key_at: impl Fn(usize) -> usize, len: usize, total: Option<i64>, overfill: usize)
-    -> impl FnMut(usize, usize) -> Option<plx_plex::plex::MediaContainer> {
+    -> impl FnMut(usize, usize) -> Option<ott_plex::plex::MediaContainer> {
     move |start, size| {
         let metadata: Vec<_> = (start..(start + size + overfill).min(len)).map(|p| serde_json::json!({
             "ratingKey": key_at(p).to_string(), "type": "movie", "title": "Movie", "thumb": "/poster"
@@ -679,7 +679,7 @@ fn key_range(keys: std::ops::RangeInclusive<usize>) -> Vec<String> {
 
 #[test]
 fn a_paged_response_without_total_size_is_read_from_its_page_size_alone() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut listing = serve(|p| p, 30, None, 0);
     let mut query = recent_query(0);
     let first = fetch_window(sid(0), &query, None, 0, &mut listing).unwrap().shelves.remove(0);
@@ -703,7 +703,7 @@ fn a_paged_response_without_total_size_is_read_from_its_page_size_alone() {
 
 #[test]
 fn a_server_returning_more_rows_than_asked_keeps_only_the_page_asked_for() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut listing = serve(|p| p, 200, Some(100), 16);
     let mut calls = Vec::new();
     let shelf = fetch_window(sid(0), &recent_query(0), None, 0, |start, size| {
@@ -719,7 +719,7 @@ fn a_server_returning_more_rows_than_asked_keeps_only_the_page_asked_for() {
 
 #[test]
 fn a_response_echoing_a_different_offset_drops_the_whole_page() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut listing = serve(|p| p, 100, Some(100), 0);
     let query = recent_query(0);
     let first = fetch_window(sid(0), &query, None, 0, &mut listing).unwrap().shelves.remove(0);
@@ -735,7 +735,7 @@ fn a_response_echoing_a_different_offset_drops_the_whole_page() {
 
 #[test]
 fn an_item_added_at_the_head_between_asks_shifts_the_window_without_a_duplicate() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let first = fetch_window(sid(0), &recent_query(0), None, 0, serve(|p| p, 100, Some(100), 0))
         .unwrap().shelves.remove(0);
     // Between the asks the listing gains one row at position 0, so every later position moves by one.
@@ -755,7 +755,7 @@ fn an_item_added_at_the_head_between_asks_shifts_the_window_without_a_duplicate(
 
 #[test]
 fn a_held_item_removed_between_asks_loses_the_item_after_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let first = fetch_window(sid(0), &recent_query(0), None, 0, serve(|p| p, 100, Some(100), 0))
         .unwrap().shelves.remove(0);
     // Key 20 is removed from the listing, so every later row moves up by one. The edge, key 23, is
@@ -773,7 +773,7 @@ fn a_held_item_removed_between_asks_loses_the_item_after_it() {
 
 #[test]
 fn a_page_of_only_held_rows_adds_nothing_and_stops_at_the_request_bound() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let first = fetch_window(sid(0), &recent_query(0), None, 0, serve(|p| p, 100, Some(100), 0))
         .unwrap().shelves.remove(0);
     // Every page from here on repeats rows 12..=23, which the retained half already holds. The first
@@ -798,7 +798,7 @@ fn a_page_of_only_held_rows_adds_nothing_and_stops_at_the_request_bound() {
 /// from under a card that had no room to stay where it was drawn.
 #[test]
 fn an_ask_computed_from_a_window_the_store_has_since_moved_is_refused() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut owner = owner();
     let cmd = |seen: u32| Some(crate::stores::hubs::HubsCmd::Page { sid: sid(0), id: "home.movies.recent".into(),
         key: "/hubs/home/recentlyAdded?type=1".into(), before: false, seen });
@@ -816,7 +816,7 @@ fn an_ask_computed_from_a_window_the_store_has_since_moved_is_refused() {
     let _ = controlled_work(&mut owner.state, &owner.adapter, cmd(now), 0.0, &mut |_| { launched += 1; true });
     assert_eq!(launched, 1);
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Reach survives the guard: every landing is met by an ask from the window it replaced (the worst
@@ -824,7 +824,7 @@ fn an_ask_computed_from_a_window_the_store_has_since_moved_is_refused() {
 /// the row still walks window by window to its end.
 #[test]
 fn a_row_whose_every_landing_meets_a_stale_ask_still_reaches_its_last_window() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut owner = owner();
     let cmd = |seen: u32| Some(crate::stores::hubs::HubsCmd::Page { sid: sid(0), id: "home.movies.recent".into(),
         key: "/hubs/home/recentlyAdded?type=1".into(), before: false, seen });
@@ -840,5 +840,5 @@ fn a_row_whose_every_landing_meets_a_stale_ask_still_reaches_its_last_window() {
         assert_eq!(hubs_snapshot(&owner.state).view().hub(0).unwrap().offset, start);
     }
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

@@ -16,7 +16,7 @@
 use super::test_support::*;
 use super::test_support::apply_plan;
 use super::*;
-use plx_plex::plex::serverinfo::Subscription;
+use ott_plex::plex::serverinfo::Subscription;
 use std::sync::atomic::Ordering;
 
 type RequestLog = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
@@ -47,7 +47,7 @@ enum Shape {
 
 pub(crate) struct FlightRig {
     /// `None` only once [`FlightRig::close`] has handed the lock to the test.
-    _serial: Option<plx_base::testlock::Serial>,
+    _serial: Option<ott_base::testlock::Serial>,
     done: std::sync::mpsc::Sender<()>,
     server: Option<std::thread::JoinHandle<()>>,
     log: RequestLog,
@@ -107,7 +107,7 @@ impl FlightRig {
 
     fn start_shaped(ps: &mut PlaybackSession, delay: std::time::Duration, shape: Shape) -> FlightRig {
         let serial = fresh_registry(ps);
-        assert!(plx_net::net::global_init() && crate::curlio::available());
+        assert!(ott_net::net::global_init() && crate::curlio::available());
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
         let port = listener.local_addr().unwrap().port() as i32;
         listener.set_nonblocking(true).unwrap();
@@ -123,7 +123,7 @@ impl FlightRig {
         let decision_body: std::sync::Arc<std::sync::Mutex<&'static [u8]>> = std::sync::Arc::new(std::sync::Mutex::new(MDE_TRANSCODE_COPY));
         let serve_body = decision_body.clone();
         let server = std::thread::spawn(move || loop {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((mut socket, _)) => {
                     let line = drain_http(&mut socket);
                     let probe = line.contains("/decision?") && line.contains("hasMDE=1");
@@ -168,19 +168,19 @@ impl FlightRig {
                 Err(e) => panic!("fixture accept: {e}"),
             }
         });
-        let sid = plx_plex::plex::register_for_test("flight-rig", "127.0.0.1", port, "token", "flight-client");
-        plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
-        plx_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
+        let sid = ott_plex::plex::register_for_test("flight-rig", "127.0.0.1", port, "token", "flight-client");
+        ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
+        ott_plex::plex::serverinfo::store_for_test(sid, Subscription::Yes, "1.43.4");
         let (url, contract) = match shape {
             Shape::Progressive => (
                 format!("http://127.0.0.1:{port}/video/:/transcode/universal/start.mkv?session=rig-1"),
-                enhanced_remux_contract(plx_plex::plex::AudioEnhancements::NONE, false),
+                enhanced_remux_contract(ott_plex::plex::AudioEnhancements::NONE, false),
             ),
             Shape::AutoOriginal => {
                 restore_quality(Quality::Auto);
                 (
                     format!("http://127.0.0.1:{port}/video/:/transcode/universal/start.mkv?session=rig-1"),
-                    enhanced_remux_contract(plx_plex::plex::AudioEnhancements::NONE, false),
+                    enhanced_remux_contract(ott_plex::plex::AudioEnhancements::NONE, false),
                 )
             }
             Shape::Direct | Shape::DirectAutoOriginal => {
@@ -193,8 +193,8 @@ impl FlightRig {
                 restore_quality(Quality::Auto);
                 (
                     format!("http://127.0.0.1:{port}/video/:/transcode/universal/start.m3u8?session=rig-1"),
-                    plx_plex::plex::EncodeContract {
-                        delivery: plx_plex::plex::TranscodeDelivery::FixedHls { seconds_per_segment: 2 },
+                    ott_plex::plex::EncodeContract {
+                        delivery: ott_plex::plex::TranscodeDelivery::FixedHls { seconds_per_segment: 2 },
                         ceiling: Some(crate::abr::Rung::P1080High.ceiling()),
                         ..Default::default()
                     },
@@ -206,7 +206,7 @@ impl FlightRig {
         // `devcaps::assumed_shared()` rather than the table the thread installed. The rig begins
         // it on this thread's answer, so a rig test plans from the same table it installs
         // ([`FlightRig::plan_on`] re-begins on another value, for a set installed after the rig).
-        ps.begin_attempt(plx_platform::devcaps::caps());
+        ps.begin_attempt(ott_platform::devcaps::caps());
         apply_plan(
             ps,
             Plan {
@@ -241,7 +241,7 @@ impl FlightRig {
     pub(crate) fn begin_attempt(&mut self, ps: &PlaybackSession) {
         let generation = crate::player::report::requested(
             ps,
-            plx_plex::plex::ServerId::UNSET,
+            ott_plex::plex::ServerId::UNSET,
             crate::player::report::AttemptOrigin::Fresh,
         );
         ACTIVE_TRACE_GENERATION.store(generation, Ordering::SeqCst);
@@ -258,7 +258,7 @@ impl FlightRig {
     /// would have ([`PlaybackSession::begin_attempt`]). The rig already began it on the thread's
     /// `devcaps::caps()` when it started; a test that installs its set AFTER the rig (a
     /// `firmware_on_this_thread_for_test` guard taken once the route is up) re-begins on that set.
-    pub(crate) fn plan_on(ps: &mut PlaybackSession, caps: std::sync::Arc<plx_platform::devcaps::Caps>) {
+    pub(crate) fn plan_on(ps: &mut PlaybackSession, caps: std::sync::Arc<ott_platform::devcaps::Caps>) {
         ps.begin_attempt(caps);
     }
 
@@ -319,7 +319,7 @@ impl FlightRig {
     /// ([`RecoveryFlavour::Remux`]) rather than the Part (`None` when no candidate is stored).
     pub(crate) fn original_recovery_is_remux(ps: &PlaybackSession) -> Option<bool> {
         ps.auto_original.as_ref().map(|candidate| {
-            matches!(recovery_flavour(candidate, plx_plex::plex::AudioEnhancements::NONE), RecoveryFlavour::Remux(_))
+            matches!(recovery_flavour(candidate, ott_plex::plex::AudioEnhancements::NONE), RecoveryFlavour::Remux(_))
         })
     }
 
@@ -452,7 +452,7 @@ impl FlightRig {
     /// (already past `fresh_registry`, waiting on its `/decision`) and makes that test's worker
     /// ticket stale, so its `arm_original_trial` returns `None`.
     #[must_use = "the lock is released when this is dropped; run the test's cleanup first"]
-    pub(crate) fn close(mut self) -> plx_base::testlock::Serial {
+    pub(crate) fn close(mut self) -> ott_base::testlock::Serial {
         self.teardown();
         self._serial.take().expect("the rig holds the lock until it is closed")
     }
@@ -464,10 +464,10 @@ impl FlightRig {
         self.held.store(false, Ordering::SeqCst);
         // The flight's worker (and any encoder stop it queued) finishes against THIS rig's server
         // before the server goes away and the lock is released.
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         let _ = self.done.send(());
         let _ = server.join();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         // A landing a failed test left in the mailbox belongs to no later test.
         drop(take_claim_landing());
         crate::player::claim_hold::clear();

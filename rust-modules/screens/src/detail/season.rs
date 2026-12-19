@@ -2,19 +2,19 @@
 
 use std::hash::{Hash, Hasher};
 
-use plx_data::metadata::Detail;
-use plx_machine::machine::{GroupId, Measure};
-use plx_ui::widgets::{self, SelMark, StripLay, TabGround, TabStrip};
-use plx_ui::{theme, Painter, Rect};
+use ott_data::metadata::Detail;
+use ott_machine::machine::{GroupId, Measure};
+use ott_ui::widgets::{self, SelMark, StripLay, TabGround, TabStrip};
+use ott_ui::{theme, Painter, Rect};
 
 pub const SEASON_ELEM_RANGE_START: u32 = super::SECTION_BLOCK;
 pub const SEASON_ELEM_RANGE_END: u32 = 2 * super::SECTION_BLOCK;
 pub const SEASON_GROUP: GroupId = GroupId(1);
-pub const ROW_H: f32 = plx_ui::widgets::StatusOverlay::CTRL_H;
+pub const ROW_H: f32 = ott_ui::widgets::StatusOverlay::CTRL_H;
 pub const SETTLE_S: f32 = 0.2;
 /// Content-space x of the first season's LABEL — one pill padding in from the content edge, so the
 /// first pill's frame starts exactly on `MARGIN_X` at scroll 0.
-const LEAD_LABEL_X: f32 = plx_ui::consts::MARGIN_X + widgets::STRIP_PAD;
+const LEAD_LABEL_X: f32 = ott_ui::consts::MARGIN_X + widgets::STRIP_PAD;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RestoreStep {
@@ -65,13 +65,13 @@ pub fn locate(key: u32) -> Option<usize> {
         .then(|| (key - SEASON_ELEM_RANGE_START) as usize)
 }
 
-pub fn watch_state(season: &plx_data::metadata::Season) -> plx_ui::widgets::PosterMark {
+pub fn watch_state(season: &ott_data::metadata::Season) -> ott_ui::widgets::PosterMark {
     if season.watched() {
-        plx_ui::widgets::PosterMark::Watched
+        ott_ui::widgets::PosterMark::Watched
     } else if season.viewed_leaf_count > 0 {
-        plx_ui::widgets::PosterMark::InProgress
+        ott_ui::widgets::PosterMark::InProgress
     } else {
-        plx_ui::widgets::PosterMark::None
+        ott_ui::widgets::PosterMark::None
     }
 }
 
@@ -131,7 +131,7 @@ impl Metrics {
         }
         self.layout_dirty = false;
         self.lays = widgets::strip_layout_measured(
-            self.inputs.iter().map(|(index, title)| plx_ui::fmt::season_identity(*index, title)),
+            self.inputs.iter().map(|(index, title)| ott_ui::fmt::season_identity(*index, title)),
             // The LABEL origin: the first pill's FRAME then starts on the page's content edge
             // (`MARGIN_X`), the same leading edge as the hero buttons above it and the season
             // group's own focus extent — the Library's strip lays out from the same origin.
@@ -167,7 +167,7 @@ impl Metrics {
             let (x, w) = left_edge_and_width(lay);
             x + w <= 0.0
         });
-        let end = self.lays.partition_point(|lay| left_edge_and_width(lay).0 < plx_ui::consts::SCR_W);
+        let end = self.lays.partition_point(|lay| left_edge_and_width(lay).0 < ott_ui::consts::SCR_W);
         first..end.max(first)
     }
 
@@ -176,9 +176,9 @@ impl Metrics {
             return current;
         };
         let lo = r.x + r.w + widgets::STRIP_ADVANCE
-            - (plx_ui::consts::SCR_W - plx_ui::consts::MARGIN_X);
-        let hi = r.x - widgets::STRIP_ADVANCE - plx_ui::consts::MARGIN_X;
-        plx_ui::cards::reveal(current, lo, hi, f32::MAX)
+            - (ott_ui::consts::SCR_W - ott_ui::consts::MARGIN_X);
+        let hi = r.x - widgets::STRIP_ADVANCE - ott_ui::consts::MARGIN_X;
+        ott_ui::cards::reveal(current, lo, hi, f32::MAX)
     }
 }
 
@@ -227,14 +227,14 @@ mod tests {
     fn detail() -> Detail {
         Detail {
             seasons: vec![
-                plx_data::metadata::Season {
+                ott_data::metadata::Season {
                     rk: "s1".into(),
                     index: 1,
                     title: "Season 1".into(),
                     leaf_count: 1,
                     viewed_leaf_count: 0,
                 },
-                plx_data::metadata::Season {
+                ott_data::metadata::Season {
                     rk: "s3".into(),
                     index: 3,
                     title: "Season 3".into(),
@@ -293,9 +293,9 @@ mod tests {
     #[test]
     fn the_first_season_pill_starts_on_the_content_edge_at_scroll_zero() {
         let mut metrics = Metrics::new();
-        metrics.update(&detail(), &plx_ui::fixture::FixtureMeasure);
+        metrics.update(&detail(), &ott_ui::fixture::FixtureMeasure);
         let first = metrics.rect(0, 0.0, 0.0).expect("a first pill");
-        assert_eq!(first.x, plx_ui::consts::MARGIN_X, "first pill plate x at scroll 0");
+        assert_eq!(first.x, ott_ui::consts::MARGIN_X, "first pill plate x at scroll 0");
         // and the scroll target for that pill leaves the row where it is
         assert_eq!(metrics.scroll_target(0.0, 0), 0.0);
     }
@@ -304,7 +304,7 @@ mod tests {
     fn season_tab_pills_cover_their_note_and_never_overlap() {
         let d = detail();
         let mut metrics = Metrics::new();
-        metrics.update(&d, &plx_ui::fixture::FixtureMeasure);
+        metrics.update(&d, &ott_ui::fixture::FixtureMeasure);
         for pair in metrics.lays().windows(2) {
             let left = widgets::strip_pill_rect(&pair[0], 0.0, ROW_H);
             let right = widgets::strip_pill_rect(&pair[1], 0.0, ROW_H);
@@ -316,16 +316,16 @@ mod tests {
     fn season_watch_state_uses_both_container_endpoints() {
         let mut season = detail().seasons.remove(0);
         season.leaf_count = 2;
-        assert_eq!(watch_state(&season), plx_ui::widgets::PosterMark::None);
+        assert_eq!(watch_state(&season), ott_ui::widgets::PosterMark::None);
         season.viewed_leaf_count = 1;
         assert_eq!(
             watch_state(&season),
-            plx_ui::widgets::PosterMark::InProgress
+            ott_ui::widgets::PosterMark::InProgress
         );
         season.viewed_leaf_count = season.leaf_count;
         assert_eq!(
             watch_state(&season),
-            plx_ui::widgets::PosterMark::Watched
+            ott_ui::widgets::PosterMark::Watched
         );
     }
 
@@ -340,16 +340,16 @@ mod tests {
         d.seasons[0].title = String::new();
         d.seasons[1].title = String::new();
         let mut metrics = Metrics::new();
-        metrics.update(&d, &plx_ui::fixture::FixtureMeasure);
+        metrics.update(&d, &ott_ui::fixture::FixtureMeasure);
         let labels: Vec<_> = metrics.lays().iter().map(|lay| lay.label.to_str().unwrap().to_string()).collect();
         assert_eq!(labels, ["Specials", "Season 3"]);
     }
 
     #[test]
     fn locale_refresh_remeasures_retained_season_labels_without_metadata() {
-        use plx_platform::i18n::{self, Preference};
+        use ott_platform::i18n::{self, Preference};
         let _english = i18n::language_on_this_thread_for_test(Preference::En);
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let mut d = detail();
         d.seasons[0].index = 0;
         d.seasons[0].title.clear();
@@ -367,7 +367,7 @@ mod tests {
         assert_eq!(metrics.fingerprint, fingerprint);
         assert!(!metrics.dirty);
         let translated = metrics.lays().iter().map(|lay| lay.label.to_str().unwrap().to_owned()).collect::<Vec<_>>();
-        assert_eq!(translated, [plx_ui::fmt::season_identity(0, ""), plx_ui::fmt::season_identity(3, "")]);
+        assert_eq!(translated, [ott_ui::fmt::season_identity(0, ""), ott_ui::fmt::season_identity(3, "")]);
         assert_ne!(translated, labels);
         assert_ne!(metrics.rect(1, 0.0, 0.0).unwrap().w, width);
         let expected = widgets::strip_layout_measured(
@@ -380,19 +380,19 @@ mod tests {
 
     #[test]
     fn locale_prepare_preserves_pending_metadata_and_reuses_unchanged_layout() {
-        use plx_platform::i18n::{self, Preference};
+        use ott_platform::i18n::{self, Preference};
         let _english = i18n::language_on_this_thread_for_test(Preference::En);
         struct CountMeasure(std::cell::Cell<usize>);
         impl Measure for CountMeasure {
             fn width(&self, text: &std::ffi::CStr, size: i32, bold: bool) -> f32 {
                 self.0.set(self.0.get() + 1);
-                plx_ui::fixture::FixtureMeasure.width(text, size, bold)
+                ott_ui::fixture::FixtureMeasure.width(text, size, bold)
             }
             fn cap_h(&self, size: i32) -> f32 {
-                plx_ui::fixture::FixtureMeasure.cap_h(size)
+                ott_ui::fixture::FixtureMeasure.cap_h(size)
             }
             fn line_h(&self, size: i32) -> f32 {
-                plx_ui::fixture::FixtureMeasure.line_h(size)
+                ott_ui::fixture::FixtureMeasure.line_h(size)
             }
         }
         let measure = CountMeasure(std::cell::Cell::new(0));
@@ -427,7 +427,7 @@ mod tests {
     fn locale_prepare_before_metadata_keeps_the_strip_empty() {
         let mut metrics = Metrics::new();
         metrics.locale_changed();
-        metrics.prepare(&plx_ui::fixture::FixtureMeasure);
+        metrics.prepare(&ott_ui::fixture::FixtureMeasure);
         assert!(metrics.dirty);
         assert!(metrics.inputs.is_empty() && metrics.lays().is_empty());
         assert_eq!(metrics.fingerprint, 0);
@@ -435,7 +435,7 @@ mod tests {
 
     #[test]
     fn season_metrics_rebuild_once_after_a_same_identity_landing() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let mut metrics = Metrics::new();
         let mut d = detail();
         metrics.update(&d, &measure);

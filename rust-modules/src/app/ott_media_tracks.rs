@@ -4,8 +4,8 @@ use super::*;
 use super::super::input_policy;
 use crate::app::ott_remote::media_tracks as wire;
 use crate::app::{ott_kiosk_policy as kiosk, ott_work_policy as work};
-use plx_media::ff::inspect::{InspectedTrack, TrackKind};
-use plx_media::route::{self, ExternalTrackChoice, ExternalTracks, TrackAvailability};
+use ott_media::ff::inspect::{InspectedTrack, TrackKind};
+use ott_media::route::{self, ExternalTrackChoice, ExternalTracks, TrackAvailability};
 
 #[path = "ott_media_tracks_plex.rs"]
 mod plex;
@@ -129,17 +129,17 @@ fn capture(runtime: &Runtime, app: &App, policy: PolicyReader) -> Result<Owner, 
     if !route::has_url(ps) {
         return Err(wire::Error::NoPlayback);
     }
-    match plx_media::player::state(ps) {
-        plx_media::player::PlaybackState::Idle | plx_media::player::PlaybackState::Error => {
+    match ott_media::player::state(ps) {
+        ott_media::player::PlaybackState::Idle | ott_media::player::PlaybackState::Error => {
             return Err(wire::Error::NoPlayback)
         }
-        plx_media::player::PlaybackState::Resolving
-        | plx_media::player::PlaybackState::Connecting => return Err(wire::Error::Busy),
+        ott_media::player::PlaybackState::Resolving
+        | ott_media::player::PlaybackState::Connecting => return Err(wire::Error::Busy),
         _ => {}
     }
     let playback = route::playback_identity(ps).ok_or(wire::Error::NoPlayback)?;
     let inventory = match route::external_source(ps) {
-        Some(plx_media::ff::ExternalSource::Hls(_)) => {
+        Some(ott_media::ff::ExternalSource::Hls(_)) => {
             if !super::super::hls_tracks::source_available(runtime) { return Err(wire::Error::Unavailable); }
             let tracks = route::hls_track_catalog(ps).ok_or(wire::Error::Unsupported)?;
             if !hls::complete(&tracks) { return Err(wire::Error::CatalogIncomplete); }
@@ -172,8 +172,8 @@ fn label(track: &InspectedTrack) -> String {
     if !track.title.trim().is_empty() {
         return track.title.clone();
     }
-    if let Some(key) = plx_data::metadata::lang_key(&track.language) {
-        return plx_plex::plex::languages::label(&key).to_string();
+    if let Some(key) = ott_data::metadata::lang_key(&track.language) {
+        return ott_plex::plex::languages::label(&key).to_string();
     }
     format!("Track {}", track.ordinal + 1)
 }
@@ -509,7 +509,7 @@ pub(super) fn poll_pending(
 #[cfg(test)]
 mod local_projection_tests {
     use super::*;
-    use plx_media::ff::inspect::TrackInventory;
+    use ott_media::ff::inspect::TrackInventory;
     use route::{ExternalTrackError, LocalSubtitleTrack, SidecarFormat};
 
     fn local(title: &str) -> LocalSubtitleTrack {

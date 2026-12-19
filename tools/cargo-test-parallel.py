@@ -8,7 +8,7 @@ binaries and RUNS THEM ONE AFTER ANOTHER (cargo has no parallel test execution).
 one binary held every test, so a slow test overlapped with 5000 others; now each binary's slowest
 test (or its longest chain of `testlock::serial()` tests) is a wall-clock tail nothing overlaps
 with. Measured 2026-10-05: the sequential per-binary times sum to the suite's wall time, and
-`plx_media` alone was 28.7 s of 78.8 s. Running the binaries side by side turns the sum into a
+`ott_media` alone was 28.7 s of 78.8 s. Running the binaries side by side turns the sum into a
 max. See docs/agent-reference.md ("Unit suite").
 
 What it does, in order:
@@ -162,7 +162,7 @@ class Run:
         self.env["CARGO_CRATE_NAME"] = self.name
         self.env["CARGO_PRIMARY_PACKAGE"] = "1"
         pkg = msg["package_id"]
-        # `path+file:///…/rust-modules/base#plx_base@0.0.0` (or the old `plx_base 0.0.0 (path+…)`).
+        # `path+file:///…/rust-modules/base#ott_base@0.0.0` (or the old `ott_base 0.0.0 (path+…)`).
         if "#" in pkg:
             tail = pkg.rsplit("#", 1)[1]
             if "@" in tail:
@@ -333,7 +333,7 @@ def main() -> int:
                 r.output += ("\ncargo-test-parallel: this binary left " + str(len(r.leaked)) +
                              " entr" + ("y" if len(r.leaked) == 1 else "ies") +
                              " in its TMPDIR after it exited (a fixture that creates scratch space "
-                             "and never removes it; plx_base::testscratch removes per-process "
+                             "and never removes it; ott_base::testscratch removes per-process "
                              "directories at exit): " + ", ".join(r.leaked[:8]) + "\n").encode()
                 if r.code == 0:
                     r.code = 1

@@ -2,7 +2,7 @@
 //! installation is real; Playing below is a modeled callback, not a decoder.
 //! Revoked writes prove pre-I/O failure. Injected Saved is not disk durability.
 use super::*;
-use plx_media::player::{self, PlaybackState};
+use ott_media::player::{self, PlaybackState};
 struct Globals(u8);
 impl Globals {
     fn capture() -> Self {
@@ -13,7 +13,7 @@ impl Drop for Globals {
     fn drop(&mut self) {
         player::SHARED.reset_session();
         player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
         player::restore_state_for_test(self.0);
     }
 }
@@ -37,7 +37,7 @@ fn fixture() -> App {
     runtime.catalog_loading = false;
     runtime.resolver_busy = true;
     let arm = crate::app::ott_kiosk_stored::Stored::armed(
-        plx_data::ott::favorites::Origin {
+        ott_data::ott::favorites::Origin {
             provider: "vportal".into(),
             profile: profile.name.clone(),
             subprofile: None,
@@ -79,7 +79,7 @@ fn install_playing(app: &mut App) {
     info.audio_channels = 2;
     info.audio_sample_rate = 48_000;
     info.audio_bit_depth = 16;
-    let source = plx_media::ff::ExternalSource::Http("https://media.invalid/kiosk-fixture".into());
+    let source = ott_media::ff::ExternalSource::Http("https://media.invalid/kiosk-fixture".into());
     // Match the production replacement boundary: an old URL is still owned
     // until teardown, and must not be silently overwritten by a new install.
     playback::replace_player(
@@ -89,25 +89,25 @@ fn install_playing(app: &mut App) {
         &mut app.refresh_hubs,
         &mut app.pages,
     );
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    plx_media::route::request_external_source(
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::route::request_external_source(
         &mut app.player.session,
         &info,
         source.clone(),
         "Chosen",
         "Fixture",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    let source = plx_media::route::external_source(&app.player.session)
+    let source = ott_media::route::external_source(&app.player.session)
         .expect("canonical source actually installed by the native route");
-    let start = plx_media::route::pending_route_start().expect("prepared native route");
-    let attempt = plx_media::route::claim_route_start_attempt(start)
+    let start = ott_media::route::pending_route_start().expect("prepared native route");
+    let attempt = ott_media::route::claim_route_start_attempt(start)
         .expect("addressed native start attempt");
     // Model only the native callback, through its actual transaction owner.
     // This is not decoder or physical playback evidence.
-    assert!(plx_media::route::settle_route_start(
-        &mut app.player.session, attempt, plx_media::route::RouteStartResult::Started,
+    assert!(ott_media::route::settle_route_start(
+        &mut app.player.session, attempt, ott_media::route::RouteStartResult::Started,
     ));
     runtime.play_target = None;
     runtime.resolver_next = None;
@@ -118,7 +118,7 @@ fn install_playing(app: &mut App) {
         kiosk_selection: None,
         transient_owner: None,
         local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile,
         entry: entry.clone(),
         selection_id: entry.id,
@@ -155,7 +155,7 @@ fn capture_write(app: &mut App) -> (Job, Saved) {
 }
 #[test]
 fn old_playing_and_buffering_do_not_claim_a_new_arm() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     install_playing(&mut app);
@@ -169,7 +169,7 @@ fn old_playing_and_buffering_do_not_claim_a_new_arm() {
 }
 #[test]
 fn explicit_first_playing_capture_definite_failure_keeps_armed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     select_remote(&mut app);
@@ -202,7 +202,7 @@ fn explicit_first_playing_capture_definite_failure_keeps_armed() {
 }
 #[test]
 fn background_late_playing_cancels_only_unwritten_capture() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     select_remote(&mut app);
@@ -220,7 +220,7 @@ fn background_late_playing_cancels_only_unwritten_capture() {
 }
 #[test]
 fn dispatched_capture_still_publishes_after_background_without_wake() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     select_remote(&mut app);
@@ -253,7 +253,7 @@ fn dispatched_capture_still_publishes_after_background_without_wake() {
 }
 #[test]
 fn capture_unknown_clears_receipt_but_never_reports_an_empty_off_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     select_remote(&mut app);
@@ -274,7 +274,7 @@ fn capture_unknown_clears_receipt_but_never_reports_an_empty_off_policy() {
 }
 #[test]
 fn final_native_admission_rebind_rejects_a_changed_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     select_remote(&mut app);
@@ -283,7 +283,7 @@ fn final_native_admission_rebind_rejects_a_changed_source() {
     runtime.saved.profiles.profiles[0].source =
         "portal::[key:other]https://other.invalid/api".into();
     let source = ReadySource::External(
-        plx_media::ff::ExternalSource::Http("https://media.invalid/old".into()),
+        ott_media::ff::ExternalSource::Http("https://media.invalid/old".into()),
         unsupported_info(),
         None,
     );
@@ -302,7 +302,7 @@ fn final_native_admission_rebind_rejects_a_changed_source() {
 
 #[test]
 fn protected_first_capture_is_denied_before_writer_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     select_remote(&mut app);
@@ -322,7 +322,7 @@ fn protected_first_capture_is_denied_before_writer_admission() {
 
 #[test]
 fn strict_only_saved_preserves_an_armed_explicit_choice_and_captures_current_strict() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     select_remote(&mut app);
@@ -373,7 +373,7 @@ fn strict_only_saved_preserves_an_armed_explicit_choice_and_captures_current_str
 
 #[test]
 fn changed_policy_then_same_arm_cannot_reuse_the_old_explicit_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     select_remote(&mut app);

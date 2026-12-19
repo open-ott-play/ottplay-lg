@@ -7,7 +7,7 @@
 
 use super::test_support::World;
 use super::under_posters_shelf_route_tests::{set, Cell};
-use plx_plex::plex::session::UnderPostersDetails as Details;
+use ott_plex::plex::session::UnderPostersDetails as Details;
 
 pub(super) const PICKERS: [Details; 5] =
     [Details::YearLength, Details::Genre, Details::Video, Details::AgeRatingScore, Details::None];
@@ -26,7 +26,7 @@ fn the_episodes_listings_caption_clears_the_next_row_under_every_setting() {
             let (below, _) = w.library().probe_cell(cols);
             let setting = format!("title {title}, details {details:?}");
             let drawn = w.drawn();
-            let date = plx_ui::fmt::pretty_date("2019-01-03", 2019);
+            let date = ott_ui::fmt::pretty_date("2019-01-03", 2019);
             let under: Vec<_> = drawn.runs.iter()
                 .filter(|run| run.at.y >= card.y + card.h && run.at.y < below.y
                     && run.at.x >= card.x - 1.0 && run.at.x < card.x + card.w)
@@ -49,8 +49,8 @@ fn the_episodes_listings_caption_clears_the_next_row_under_every_setting() {
 /// poster holds focus; the page is a Library grid, the Collections page, the Watchlist or the
 /// Collection screen's members (`World::poster_cell`).
 fn grade_grid_bands(w: &mut World, surface: &str) {
-    use plx_ui::caption_policy::{band_h, CaptionPolicy};
-    use plx_screens::registry::caption_policy_of;
+    use ott_ui::caption_policy::{band_h, CaptionPolicy};
+    use ott_screens::registry::caption_policy_of;
     let _cell = Cell::default();
     focus_first_poster(w, surface);
     // the first cell of the row after the focused one
@@ -65,7 +65,7 @@ fn grade_grid_bands(w: &mut World, surface: &str) {
     for (title, details, band, want) in [(true, Details::YearLength, 112.0, 72.0), (false, Details::YearLength, 80.0, 40.0),
         (true, Details::None, 80.0, 40.0), (false, Details::None, 0.0, 0.0)] {
         set(w, title, details);
-        let policy: CaptionPolicy = caption_policy_of(plx_plex::plex::session::UnderPosters { title, details, show_sort_info: false });
+        let policy: CaptionPolicy = caption_policy_of(ott_plex::plex::session::UnderPosters { title, details, show_sort_info: false });
         assert_eq!(band_h(&policy), band, "{surface}: premise: the policy's band");
         let (card, next) = (w.poster_cell(0), below(w));
         let opened = gap(w) - closed;
@@ -128,8 +128,8 @@ fn the_collection_screen_opens_the_band_its_setting_asks_for() {
 }
 
 /// A film a server describes by its name alone.
-fn member(sid: plx_plex::plex::ServerId, rk: &str) -> plx_data::pms::PmsMovie {
-    plx_data::pms::PmsMovie { sid, sec: 1, rk: rk.into(), title: format!("M{rk}"), kind: 0, year: 1999,
+fn member(sid: ott_plex::plex::ServerId, rk: &str) -> ott_data::pms::PmsMovie {
+    ott_data::pms::PmsMovie { sid, sec: 1, rk: rk.into(), title: format!("M{rk}"), kind: 0, year: 1999,
         dur_ns: 100 * 60 * 1_000_000_000, ..Default::default() }
 }
 
@@ -150,9 +150,9 @@ fn member(sid: plx_plex::plex::ServerId, rk: &str) -> plx_data::pms::PmsMovie {
 /// `captions::deck_policy` (its progress line is always shown, so Nothing keeps one line): the same
 /// grade, with each band and the closed baseline read through that policy.
 fn grade_shelf_bands(w: &mut World, surface: &str, focused: &str, next: &str, deck: bool) {
-    use plx_screens::registry::caption_policy_of;
-    use plx_ui::caption_policy::{band_h, CaptionPolicy};
-    use plx_ui::cards::band_open_for;
+    use ott_screens::registry::caption_policy_of;
+    use ott_ui::caption_policy::{band_h, CaptionPolicy};
+    use ott_ui::cards::band_open_for;
     let _cell = Cell::default();
     let pitch = |w: &mut World, title: bool, details: Details| {
         set(w, title, details);
@@ -167,11 +167,11 @@ fn grade_shelf_bands(w: &mut World, surface: &str, focused: &str, next: &str, de
         to - from
     };
     let closed = pitch(w, false, Details::None);
-    let effective = |policy: CaptionPolicy| if deck { plx_screens::registry::captions::deck_policy(&policy) } else { policy };
-    let baseline = band_open_for(band_h(&effective(caption_policy_of(plx_plex::plex::session::UnderPosters { title: false, details: Details::None, show_sort_info: false }))));
+    let effective = |policy: CaptionPolicy| if deck { ott_screens::registry::captions::deck_policy(&policy) } else { policy };
+    let baseline = band_open_for(band_h(&effective(caption_policy_of(ott_plex::plex::session::UnderPosters { title: false, details: Details::None, show_sort_info: false }))));
     for (title, details, band, grows) in [(true, Details::YearLength, 112.0, 72.0), (false, Details::YearLength, 80.0, 40.0),
         (true, Details::None, 80.0, 40.0), (false, Details::None, 0.0, 0.0), (true, Details::Genre, 112.0, 72.0)] {
-        let policy: CaptionPolicy = caption_policy_of(plx_plex::plex::session::UnderPosters { title, details, show_sort_info: false });
+        let policy: CaptionPolicy = caption_policy_of(ott_plex::plex::session::UnderPosters { title, details, show_sort_info: false });
         assert_eq!(band_h(&policy), band, "{surface}: premise: the policy's band for title {title}, {details:?}");
         assert!((band_open_for(band) - grows).abs() < 0.5, "{surface}: premise: the layout's growth for a {band} band");
         let (band, grows) = (band_h(&effective(policy)), band_open_for(band_h(&effective(policy))) - baseline);
@@ -205,13 +205,13 @@ fn recommended_opens_the_band_its_setting_asks_for() {
 /// Detail: Related is the focused shelf (three Downs from the top), About the section below it.
 #[test]
 fn detail_related_opens_the_band_its_setting_asks_for() {
-    use plx_data::pms::PmsMovie;
-    let sid = plx_plex::plex::ServerId::UNSET;
+    use ott_data::pms::PmsMovie;
+    let sid = ott_plex::plex::ServerId::UNSET;
     let member = |rk: &str| PmsMovie { sid, sec: 1, rk: rk.into(), title: format!("M{rk}"), kind: 0, year: 1999,
         dur_ns: 100 * 60 * 1_000_000_000, ..Default::default() };
-    let detail = plx_data::metadata::Detail {
+    let detail = ott_data::metadata::Detail {
         sid, rk: "movie".into(), kind: "movie".into(),
-        collection: Some(plx_data::metadata::CollectionShelf { title: "Trilogy".into(), section: 1, tag: 812,
+        collection: Some(ott_data::metadata::CollectionShelf { title: "Trilogy".into(), section: 1, tag: 812,
             members: vec![member("c1"), member("c2")], count: 2 }),
         related: vec![member("r1"), member("r2")],
         ..Default::default()
@@ -227,10 +227,10 @@ fn detail_related_opens_the_band_its_setting_asks_for() {
 /// Detail: the collection shelf is the first poster shelf, Related the one below it.
 #[test]
 fn detail_collection_shelf_opens_the_band_its_setting_asks_for() {
-    let sid = plx_plex::plex::ServerId::UNSET;
-    let detail = plx_data::metadata::Detail {
+    let sid = ott_plex::plex::ServerId::UNSET;
+    let detail = ott_data::metadata::Detail {
         sid, rk: "movie".into(), kind: "movie".into(),
-        collection: Some(plx_data::metadata::CollectionShelf { title: "Trilogy".into(), section: 1, tag: 812,
+        collection: Some(ott_data::metadata::CollectionShelf { title: "Trilogy".into(), section: 1, tag: 812,
             members: vec![member(sid, "c1"), member(sid, "c2")], count: 2 }),
         related: vec![member(sid, "r1"), member(sid, "r2")],
         ..Default::default()
@@ -245,10 +245,10 @@ fn detail_collection_shelf_opens_the_band_its_setting_asks_for() {
 /// shelf its policy, `cards/stack.rs`'s `Body::Shelf` arm).
 #[test]
 fn search_opens_the_band_its_setting_asks_for() {
-    use plx_data::search::{Item, Kind, Shelf};
+    use ott_data::search::{Item, Kind, Shelf};
     let mut w = World::search_results("band-search", |sid| {
         let shelf = |kind, items| Shelf { epoch: 0, window: Default::default(), kind, items };
-        let show = plx_data::pms::PmsMovie { kind: 1, ..member(sid, "s1") };
+        let show = ott_data::pms::PmsMovie { kind: 1, ..member(sid, "s1") };
         vec![
             shelf(Kind::Movie, vec![Item::Media(member(sid, "m1")), Item::Media(member(sid, "m2"))]),
             shelf(Kind::Show, vec![Item::Media(show)]),
@@ -262,9 +262,9 @@ fn search_opens_the_band_its_setting_asks_for() {
 /// The person page's filmography: the Movies shelf is the focused one, the Shows shelf below it.
 #[test]
 fn the_filmography_opens_the_band_its_setting_asks_for() {
-    use plx_platform::i18n::msg;
-    let sid = plx_plex::plex::ServerId::UNSET;
-    let show = plx_data::pms::PmsMovie { kind: 1, ..member(sid, "s1") };
+    use ott_platform::i18n::msg;
+    let sid = ott_plex::plex::ServerId::UNSET;
+    let show = ott_data::pms::PmsMovie { kind: 1, ..member(sid, "s1") };
     let mut w = World::person_page("band-person", vec![member(sid, "m1"), member(sid, "m2")], vec![show], &["", ""]);
     let _cell = Cell::default();
     focus_first_poster(&mut w, "Filmography");
@@ -279,8 +279,8 @@ fn the_filmography_opens_the_band_its_setting_asks_for() {
 /// the kind word in place of "EPISODE 0", beside the cards that keep "EPISODE N".
 #[test]
 fn detail_names_an_untitled_season_zero_and_an_unnumbered_episode_by_their_identity() {
-    use plx_data::metadata::{Detail, Episode, EpisodeList, Season};
-    let sid = plx_plex::plex::ServerId::UNSET;
+    use ott_data::metadata::{Detail, Episode, EpisodeList, Season};
+    let sid = ott_plex::plex::ServerId::UNSET;
     let mut episodes = EpisodeList::with_total(2);
     episodes.set_page(0, vec![
         Episode { rk: "e1".into(), index: 1, season: 0, title: "Numbered".into(), dur_ms: 60_000, ..Default::default() },
@@ -303,7 +303,7 @@ fn detail_names_an_untitled_season_zero_and_an_unnumbered_episode_by_their_ident
         seen.extend(w.drawn().words.into_iter().map(|(text, _)| text));
         w.press(super::Key::Down);
     }
-    let kind = plx_platform::i18n::msg::browse_kind_episode().to_uppercase();
+    let kind = ott_platform::i18n::msg::browse_kind_episode().to_uppercase();
     let has = |text: &str| seen.iter().any(|seen| seen == text);
     assert!(has("Specials"), "the untitled season 0's tab reads its identity: {seen:?}");
     assert!(!has("Season 0"), "never Season 0: {seen:?}");

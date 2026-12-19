@@ -13,9 +13,9 @@
 //!   asking for a page or a directory, even on a table that has a Library section and a client for
 //!   it, which is the table that DOES ask outside a controlled run (the first test).
 
-use plx_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
-use plx_data::stores::{StoreJob, StoreWork};
-use plx_plex::plex::ServerId;
+use ott_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
+use ott_data::stores::{StoreJob, StoreWork};
+use ott_plex::plex::ServerId;
 
 use super::*;
 
@@ -24,25 +24,25 @@ use super::*;
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_base::task::drain_workers_for_test();
-        plx_plex::plex::reset_servers_for_test();
+        ott_base::task::drain_workers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// Two servers registered at ports nothing listens on, so a fetch that does start fails at once.
-fn two_servers() -> (ServerId, ServerId, &'static plx_plex::plex::Client) {
-    plx_plex::plex::reset_servers_for_test();
-    let own = plx_plex::plex::register_for_test("listing-admission", "127.0.0.1", 9, "t", "cid");
-    let shared = plx_plex::plex::register_for_test("listing-admission-shared", "127.0.0.1", 10, "t", "cid");
-    assert!(plx_plex::plex::set_current(own));
-    (own, shared, plx_plex::plex::client_for(own).expect("registered"))
+fn two_servers() -> (ServerId, ServerId, &'static ott_plex::plex::Client) {
+    ott_plex::plex::reset_servers_for_test();
+    let own = ott_plex::plex::register_for_test("listing-admission", "127.0.0.1", 9, "t", "cid");
+    let shared = ott_plex::plex::register_for_test("listing-admission-shared", "127.0.0.1", 10, "t", "cid");
+    assert!(ott_plex::plex::set_current(own));
+    (own, shared, ott_plex::plex::client_for(own).expect("registered"))
 }
 
 /// One message to a store, as the central dispatcher delivers it.
 fn deliver(bridge: &mut Bridge, msg: AppMsg) {
     let parts = CxParts { tick: Tick::default(), press: Default::default(),
         focus: Default::default(), owner: InputOwner::Entry(EntryId(0)) };
-    let mut present = plx_machine::present::Present::default();
+    let mut present = ott_machine::present::Present::default();
     let mut out = Vec::new();
     let to = MachineId::Store(StoreId::Browse.ord());
     let mut fx = Effects::new(&mut out, to, &mut present);
@@ -60,10 +60,10 @@ fn seeded(bridge: &mut Bridge, own: ServerId, shared: ServerId) -> SectionAddres
 }
 
 /// A discovery landing for source 0 of `bridge`'s table that brings a Movies section, as a recording
-/// carries it (`plx_data::browse::record::decode` of its wire form).
-fn discovery_landing(bridge: &Bridge, client: &'static plx_plex::plex::Client) -> plx_data::browse::record::Result {
+/// carries it (`ott_data::browse::record::decode` of its wire form).
+fn discovery_landing(bridge: &Bridge, client: &'static ott_plex::plex::Client) -> ott_data::browse::record::Result {
     let epoch = bridge.stores.browse.borrow().table_epoch_for_test();
-    plx_data::browse::record::decode(serde_json::json!({
+    ott_data::browse::record::decode(serde_json::json!({
         "kind": "discovery", "version": 1, "epoch": epoch, "source": 0, "sid": client.id().raw(),
         "client": client.instance_gen(), "token_gen": client.token_gen(), "name": "home",
         "what": { "Sections": [[1, "Movies", "movie"]] },
@@ -85,7 +85,7 @@ fn assert_no_listing_read(bridge: &Bridge, after: &str) {
 /// emits.
 #[test]
 fn outside_a_controlled_run_the_same_table_asks_for_a_directory_and_a_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (own, shared, _client) = two_servers();
     let mut bridge = Bridge::for_test(|| 0);
@@ -107,9 +107,9 @@ fn outside_a_controlled_run_the_same_table_asks_for_a_directory_and_a_page() {
 /// for a page or a directory, on a table that has a section and a client for it, in both modes.
 #[test]
 fn a_controlled_runs_browse_commands_emit_no_page_or_directory_read() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     for replay in [false, true] {
         let (own, shared, client) = two_servers();
         let initial = crate::app::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
@@ -132,7 +132,7 @@ fn a_controlled_runs_browse_commands_emit_no_page_or_directory_read() {
 /// recording holds it and no replay can reach it.
 #[test]
 fn the_controlled_encoder_refuses_every_way_to_ask_for_a_page_or_a_directory() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (own, shared, client) = two_servers();
     let mut bridge = Bridge::for_test(|| 0);

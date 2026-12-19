@@ -18,7 +18,7 @@ fn settings_alone() -> App {
     finish_strict_dismissal(&mut app);
     // More has no Settings row. Use the existing shared Settings presenter,
     // also called by the ordinary LoopReq::AccountSettings ingress.
-    assert!(plx_plex::plex::account::PreferenceRequest::capture().is_none(),
+    assert!(ott_plex::plex::account::PreferenceRequest::capture().is_none(),
         "generic Settings fixture must have no account request capable of IO");
     bridge::open_settings(&mut app.pages);
     idle(&mut app);
@@ -40,7 +40,7 @@ fn flush_dismissals(app: &mut App) {
 
 #[test]
 fn strict_saved_closes_standalone_settings_without_changing_paused_player() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = settings_alone();
@@ -60,7 +60,7 @@ fn strict_saved_closes_standalone_settings_without_changing_paused_player() {
 
 #[test]
 fn strict_saved_closes_standalone_more_without_changing_paused_player() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = standalone_player();
@@ -77,7 +77,7 @@ fn strict_saved_closes_standalone_more_without_changing_paused_player() {
 
 #[test]
 fn strict_saved_keeps_info_while_dismissing_covering_more() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = standalone_player();
@@ -103,7 +103,7 @@ fn strict_saved_keeps_info_while_dismissing_covering_more() {
 
 #[test]
 fn strict_saved_keeps_standalone_info_without_dismissal() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = standalone_player();
@@ -121,7 +121,7 @@ fn strict_saved_keeps_standalone_info_without_dismissal() {
 
 #[test]
 fn strict_failed_save_keeps_standalone_settings_and_paused_player() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = settings_alone();
@@ -139,7 +139,7 @@ fn strict_failed_save_keeps_standalone_settings_and_paused_player() {
 
 #[test]
 fn strict_uncertain_save_keeps_standalone_settings_presentation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = settings_alone();

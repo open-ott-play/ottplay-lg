@@ -5,15 +5,15 @@
 //! ends in `…` on the television. The Belarusian root shipped exactly that way ("Неабавязковыя
 //! справаздачы, звесткі пра прыватнасць і лака…"), invisible in the simulator because its newer
 //! SDL_ttf sums fractional advances while the device rounds each glyph to a whole pixel.
-//! [`plx_base::fontcov::advances::ShippedMeasure`] measures the shipped faces the device's way, so
+//! [`ott_base::fontcov::advances::ShippedMeasure`] measures the shipped faces the device's way, so
 //! these assertions are about the television, not the Mac. The Legal notices and Privacy & data
 //! pages carry the same guard in their own modules (`legal.rs`, `consent_text_fit_tests.rs`).
 
 use super::*;
-use plx_base::fontcov::advances::ShippedMeasure;
-use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-use plx_ui::route_screen::RouteLayout;
-use plx_ui::table::TableView;
+use ott_base::fontcov::advances::ShippedMeasure;
+use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+use ott_ui::route_screen::RouteLayout;
+use ott_ui::table::TableView;
 
 /// The app-owned findings for `table` at the Settings column's width.
 fn overflowing(page: &str, table: &TableView, out: &mut Vec<String>) {
@@ -27,8 +27,8 @@ fn base_root_inputs() -> RootInputs {
     RootInputs {
         signed_in: true, multi_user: false, library_count: 0,
         auto_sign_in: false, trailer_autoplay: true, resolution: UiResolution::Auto, resolution_offered: true,
-        language: plx_platform::i18n::Preference::System,
-        under_posters: plx_plex::plex::session::UnderPosters::DEFAULT, plaintext: Vec::new(),
+        language: ott_platform::i18n::Preference::System,
+        under_posters: ott_plex::plex::session::UnderPosters::DEFAULT, plaintext: Vec::new(),
     }
 }
 
@@ -90,21 +90,21 @@ fn every_settings_row_fits_its_column_in_every_language() {
                         &RootInputs { plaintext: vec![PlaintextRowInput {
                             machine: ServerMachineId("machine".into()),
                             name: if named { "some-server-machine-name-that-is-very-long".into() }
-                                  else { plx_platform::i18n::msg::settings_plaintext_server().into() },
+                                  else { ott_platform::i18n::msg::settings_plaintext_server().into() },
                             named, on, connected,
                         }], ..base_root_inputs() }, &mut out);
                 }
             }
         }
     }
-    plx_ui::table::assert_no_fit_failures(&out);
+    ott_ui::table::assert_no_fit_failures(&out);
 }
 
 /// The measure itself: whole pixels per glyph from each shipped face's own metrics, and a longer
 /// string never measures narrower.
 #[test]
 fn the_shipped_measure_sums_whole_pixel_advances_like_the_device() {
-    use plx_machine::machine::Measure;
+    use ott_machine::machine::Measure;
     let m = ShippedMeasure;
     let a = m.width_str("Privacy & data", theme::size::CAPTION, false);
     let b = m.width_str("Privacy & data, and more", theme::size::CAPTION, false);
@@ -116,19 +116,19 @@ fn the_shipped_measure_sums_whole_pixel_advances_like_the_device() {
 }
 
 /// **The Language page's restart hint fits under its copy, on one line, in every language.**
-/// A [`KeyHint`](plx_ui::widgets::KeyHint) never elides and `Header::paint` drops one that would
+/// A [`KeyHint`](ott_ui::widgets::KeyHint) never elides and `Header::paint` drops one that would
 /// reach the action band, so a translation that is too wide or a copy that grew too tall would
 /// lose the only sentence saying how to restart. Measured under every copy the page can show.
 #[test]
 fn the_restart_hint_fits_the_language_narrative_in_every_language() {
-    use plx_ui::text_view::TextView;
-    use plx_ui::widgets::KeyHint;
+    use ott_ui::text_view::TextView;
+    use ott_ui::widgets::KeyHint;
     let layout = RouteLayout::screen();
     let mut out = Vec::new();
     for language in SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
         let tag = language.tag();
-        let message = plx_platform::i18n::msg::settings_language_restart_hint("\u{fffc}");
+        let message = ott_platform::i18n::msg::settings_language_restart_hint("\u{fffc}");
         if message.matches('\u{fffc}').count() != 1 {
             out.push(format!("{tag}: needs exactly one key placeholder: {message:?}"));
         }
@@ -136,13 +136,13 @@ fn the_restart_hint_fits_the_language_narrative_in_every_language() {
         if w > layout.narrative.w {
             out.push(format!("{tag}: {w:.0}px wider than the {:.0}px narrative column", layout.narrative.w));
         }
-        let title = plx_platform::i18n::msg::settings_language_title();
+        let title = ott_platform::i18n::msg::settings_language_title();
         let frame = layout.narrative_copy_frame(true, title, layout.action.y, &ShippedMeasure);
         for copy in [
-            plx_platform::i18n::msg::settings_language_copy(),
-            plx_platform::i18n::msg::settings_language_pending(),
-            plx_platform::i18n::msg::settings_language_saving(),
-            plx_platform::i18n::msg::settings_language_save_failed(),
+            ott_platform::i18n::msg::settings_language_copy(),
+            ott_platform::i18n::msg::settings_language_pending(),
+            ott_platform::i18n::msg::settings_language_saving(),
+            ott_platform::i18n::msg::settings_language_save_failed(),
         ] {
             let copy_h = TextView::new(copy, theme::size::LABEL, theme::TEXT_READING)
                 .leading(theme::size::LABEL as f32 + theme::space::XS)

@@ -28,9 +28,9 @@
 //! too. A number or gap keyed on one cannot be (it would be a different layout per card): the base value
 //! applies and the compile reports a [`CompileFinding`], never a silent default.
 //!
-//! **Layout.** Bands stack bottom-up in one `plx_ui::vstack::VStack` (a band's `gap_before` is the gap
+//! **Layout.** Bands stack bottom-up in one `ott_ui::vstack::VStack` (a band's `gap_before` is the gap
 //! to the band above it, an absent band gives and takes none). A band's cells pack per alignment group
-//! in `plx_ui::hstack::HStack` runs, `gap` apart, with `gap_before`/`gap_after` as `Item::before` /
+//! in `ott_ui::hstack::HStack` runs, `gap` apart, with `gap_before`/`gap_after` as `Item::before` /
 //! `Item::after`; a segment is one `HStack` of controls; a `vstack` is a `VStack`. Widths come from the
 //! same widget functions the hand-written layout calls (`TabPill::width_measured`,
 //! `Button::pill_w_measured`, `classic::stand_in_w`, `up_next::layout_at`), never a re-derived padding.
@@ -52,13 +52,13 @@
 
 use std::ffi::CString;
 
-use plx_machine::machine::Measure;
-use plx_media::player::text_style::HudBand;
-use plx_ui::consts::{SAFE, SCR_H, SCR_W};
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::widgets::{Button, TabPill, CTRL_FOCUS_SCALE, HAIRLINE_H};
-use plx_ui::{theme, Rect};
+use ott_machine::machine::Measure;
+use ott_media::player::text_style::HudBand;
+use ott_ui::consts::{SAFE, SCR_H, SCR_W};
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::widgets::{Button, TabPill, CTRL_FOCUS_SCALE, HAIRLINE_H};
+use ott_ui::{theme, Rect};
 
 use super::parse::{Cond, CondTerm, Object, Package, Val};
 use super::reach::{Layout, Slot, State, Valuation};
@@ -82,7 +82,7 @@ pub type Rgba = [f32; 4];
 // ---------------------------------------------------------------------------------------------------
 
 /// The app's own strings a layout measures, in the viewer's language. Plain data: the caller builds it
-/// (from `plx_platform::i18n` in the app), so the compiler reads no registry.
+/// (from `ott_platform::i18n` in the app), so the compiler reads no registry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppLabels {
     /// the Info tab (`widgets_player_info`), also the text of a `label.info` binding

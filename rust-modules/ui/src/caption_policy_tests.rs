@@ -4,7 +4,7 @@
 use super::*;
 use crate::card_row::{self, LABEL_BAND_COLLAPSED};
 use crate::poster_grid::{self, GridBand};
-use plx_platform::i18n::{self, Language, Preference};
+use ott_platform::i18n::{self, Language, Preference};
 
 fn show(unwatched: u32) -> CaptionFacts {
     CaptionFacts {
@@ -198,7 +198,7 @@ fn a_policy_label_is_shadowed_and_drops_absent_lines() {
 }
 
 struct Flat;
-impl plx_machine::machine::Measure for Flat {
+impl ott_machine::machine::Measure for Flat {
     fn width(&self, s: &std::ffi::CStr, size: i32, _: bool) -> f32 { s.to_bytes().len() as f32 * size as f32 * 0.5 }
     fn cap_h(&self, _: i32) -> f32 { 20.0 }
     fn line_h(&self, _: i32) -> f32 { 36.0 }
@@ -206,7 +206,7 @@ impl plx_machine::machine::Measure for Flat {
 
 #[test]
 fn the_details_line_under_a_poster_is_white_at_82_percent() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut l = card_row::TileLabel::from_lines([None, Some("2019 · 2h 6m".into())]);
     l.reveal = None;
     let runs = crate::draw_census::capture_runs(|| {
@@ -271,9 +271,9 @@ fn a_tile_with_no_facts_and_no_identity_says_what_kind_it_is() {
         with_language(l, |cx| {
             for details in pickers {
                 for (f, word) in [
-                    (&movie, plx_platform::i18n::msg::browse_kind_movie_in(cx)),
-                    (&show, plx_platform::i18n::msg::browse_kind_show_in(cx)),
-                    (&collection, plx_platform::i18n::msg::browse_collection_kind_in(cx)),
+                    (&movie, ott_platform::i18n::msg::browse_kind_movie_in(cx)),
+                    (&show, ott_platform::i18n::msg::browse_kind_show_in(cx)),
+                    (&collection, ott_platform::i18n::msg::browse_collection_kind_in(cx)),
                 ] {
                     assert_eq!(at(details, f, cx).as_deref(), Some(&*word), "{l:?} {details:?}");
                 }
@@ -336,9 +336,9 @@ fn every_kind_ends_its_identity_chain_in_a_word() {
     for &l in Language::SHIPPED.iter() {
         with_language(l, |cx| {
             assert_eq!(caption_lines(&CaptionPolicy { title: false, details: DetailsKind::Genre }, &bare_episode, cx)[1].as_deref(),
-                Some(&*plx_platform::i18n::msg::browse_kind_episode_in(cx)), "{l:?}");
+                Some(&*ott_platform::i18n::msg::browse_kind_episode_in(cx)), "{l:?}");
             assert_eq!(caption_lines(&CaptionPolicy { title: false, details: DetailsKind::Genre }, &untitled_season(0, None), cx)[1].as_deref(),
-                Some(&*plx_platform::i18n::msg::browse_detail_specials_in(cx)), "{l:?}");
+                Some(&*ott_platform::i18n::msg::browse_detail_specials_in(cx)), "{l:?}");
         });
     }
 }

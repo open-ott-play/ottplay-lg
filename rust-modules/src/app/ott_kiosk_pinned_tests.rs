@@ -120,7 +120,7 @@ fn source_configuration_change_is_detected_by_prepared_proof() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn initial_loaded_stages_typed_item_without_global_favorites_or_io() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let app = crate::app::run::lifecycle_regression_tests::app();
     let (mut runtime, _) = fixture();
     assert!(stage_startup_item(&mut runtime, &app).unwrap());
@@ -138,7 +138,7 @@ fn initial_loaded_stages_typed_item_without_global_favorites_or_io() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn newer_navigation_prevents_startup_from_claiming_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let app = crate::app::run::lifecycle_regression_tests::app();
     let (mut runtime, _) = fixture();
     runtime.navigation_epoch = 1;
@@ -148,7 +148,7 @@ fn newer_navigation_prevents_startup_from_claiming_playback() {
 
 #[test]
 fn pinned_marker_does_not_bypass_exact_archive_request_validation() {
-    use plx_data::ott::{archive::{ArchiveInterval, CatchupMode, CatchupSource}, guide::ChannelMetadata};
+    use ott_data::ott::{archive::{ArchiveInterval, CatchupMode, CatchupSource}, guide::ChannelMetadata};
     let (runtime, _) = fixture();
     let prepared = prepare(&runtime).unwrap();
     let Activation::Pinned(selection) = prepared.activation else { panic!("typed item") };

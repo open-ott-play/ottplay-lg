@@ -31,10 +31,10 @@ pub(super) fn current<'a>(runtime: &'a Runtime, app: &App) -> Option<&'a Playing
         || runtime.playback_epoch != failed.playback_epoch
         || runtime.view_selection() != (failed.category.as_str(), failed.favorites)
         || (!failed.favorites && runtime.effective_profile() != Some(&playing.profile))
-        || plx_media::route::play_pending() || retained_request_replaces_installed(app)
-        || plx_media::route::playback_identity(&app.player.session).as_ref()
+        || ott_media::route::play_pending() || retained_request_replaces_installed(app)
+        || ott_media::route::playback_identity(&app.player.session).as_ref()
             .is_some_and(|identity| Some(identity) != playing.identity.as_ref())
-        || plx_media::route::external_source(&app.player.session).as_ref()
+        || ott_media::route::external_source(&app.player.session).as_ref()
             .is_some_and(|source| Some(source) != playing.source.as_ref())
     { return None; }
     Some(playing)

@@ -17,7 +17,7 @@
 //! is what the page DREW (`World::drawn`) and where `place(.., At::Drawn)` puts a card, every frame.
 
 use super::*;
-use plx_ui::screen::Focusable;
+use ott_ui::screen::Focusable;
 use super::test_support::World;
 use super::home_chrome_route_tests::{drawn, headings, home_hero_of, home_shelves_of, to_shelf, Heading, TITLES};
 
@@ -45,7 +45,7 @@ fn y_of(frame: &[Heading], title: &str) -> Option<f32> {
 /// first Down from the billboard may show the first two shelves and no others.
 fn deep_headings(frame: &[Heading]) -> Vec<(&'static str, f32)> {
     frame.iter()
-        .filter(|h| drawn(h) && h.rect.y > 0.0 && h.rect.y < plx_ui::consts::SCR_H)
+        .filter(|h| drawn(h) && h.rect.y > 0.0 && h.rect.y < ott_ui::consts::SCR_H)
         .filter(|h| TITLES.iter().position(|t| *t == h.title).is_some_and(|i| i >= 2))
         .map(|h| (h.title, h.rect.y))
         .collect()

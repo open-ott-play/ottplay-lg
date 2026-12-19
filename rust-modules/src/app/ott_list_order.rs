@@ -3,7 +3,7 @@
 use super::*;
 use crate::app::ott_local_session::OwnerToken;
 use crate::app::ott_runtime::ui_projection::row;
-use plx_platform::i18n::msg;
+use ott_platform::i18n::msg;
 
 #[path = "ott_list_order_context.rs"]
 mod contextual;
@@ -191,8 +191,8 @@ fn reset_available(runtime: &Runtime, context: &Context) -> bool {
 }
 
 fn classic_search_visible(runtime: &Runtime) -> bool {
-    runtime.interface_mode() == plx_machine::machine::UiMode::Classic
-        && menu_visibility::visibility(runtime).visible(plx_appkit::menu_visibility::Item::Search)
+    runtime.interface_mode() == ott_machine::machine::UiMode::Classic
+        && menu_visibility::visibility(runtime).visible(ott_appkit::menu_visibility::Item::Search)
 }
 
 impl Runtime {
@@ -222,7 +222,7 @@ impl Runtime {
             context.overlay
         ]))
         .ok()?;
-        Some(plx_data::ott::favorites_wire::hash(&encoded))
+        Some(ott_data::ott::favorites_wire::hash(&encoded))
     }
     pub(in crate::app::ott_runtime) fn local_order_view(&self) -> OttView {
         let menu = self.organization.order_menu.as_ref();

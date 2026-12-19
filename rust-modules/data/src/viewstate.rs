@@ -91,7 +91,7 @@
 //!   (`docs/shared-servers.md` §1) — a fan-out matched on the key would confidently mark a
 //!   DIFFERENT film watched on the other machine, which is a bug this repo has already had once
 //!   (`ui::detail`'s note on posting a borrowed item's key to our own server).
-//!   [`plx_plex::plex::Client::find_by_guid`] is the lookup, the same one "Also available" resolves
+//!   [`ott_plex::plex::Client::find_by_guid`] is the lookup, the same one "Also available" resolves
 //!   its rows with.
 //! * **No resume position is ever COPIED from one server to another — only the watched flag
 //!   travels.** This is the subtle half. A resume offset is about a file you are streaming from one
@@ -138,9 +138,9 @@
 //! completions even within one adapter. There is no process-global ViewState transport or state.
 
 use crate::stores::{StoreId, StoreJob};
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::{Client, ClientKey, ClientKeys, KeyedClients, ServerId};
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::{Client, ClientKey, ClientKeys, KeyedClients, ServerId};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
 
@@ -298,7 +298,7 @@ impl ViewAt {
 
     /// Is `(sid, rk)` the addressed item itself?
     pub fn is_item(&self, sid: ServerId, rk: &str) -> bool {
-        plx_plex::plex::same_item((sid, rk), (self.sid, &self.rk))
+        ott_plex::plex::same_item((sid, rk), (self.sid, &self.rk))
     }
 
     /// Does a row with these identities fall under the change: the item itself, or a descendant
@@ -408,7 +408,7 @@ impl Write {
     }
 
     /// Perform it. WORKER THREAD — `c` was resolved by the runner, through the key the step named.
-    fn perform(self, c: &plx_plex::plex::Client, rk: &str) -> bool {
+    fn perform(self, c: &ott_plex::plex::Client, rk: &str) -> bool {
         match self {
             Write::Watched => c.scrobble(rk),
             Write::Unwatched => c.unscrobble(rk),
@@ -587,7 +587,7 @@ pub fn finish_view_write_job(
         Done { ok, also }
     }))
     .unwrap_or_else(|_| {
-        plx_base::eventlog::log("viewstate: write worker panicked");
+        ott_base::eventlog::log("viewstate: write worker panicked");
         Done::default()
     });
     port.done(addr, done);
@@ -694,7 +694,7 @@ impl ViewStateState {
     // items from 1). None is a slot the registry holds no client for — a view-state write is exactly
     // the operation to skip and log rather than take to the wrong machine.
     let Some(key) = keys.key(sid) else {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "viewstate: rk={rk} {} DROPPED — server {} is not registered",
             w.name(),
             sid.raw()
@@ -770,7 +770,7 @@ pub fn publish_view(
         person(crate::stores::person::PersonCmd::ApplyView { at: at.clone(), edit });
         collection(crate::stores::collection::CollectionCmd::ApplyView { at, edit });
     }
-    plx_machine::idle::invalidate(); // the tick/veil/bar just changed with no spring behind it
+    ott_machine::idle::invalidate(); // the tick/veil/bar just changed with no spring behind it
     endpoints
 }
 
@@ -788,8 +788,8 @@ impl ViewStateState {
         keys: &ClientKeys, profile: u32) -> bool {
         // One server has no other copy to reach: the request would only cost a second hub refetch.
         let Some(key) = keys.key(sid) else { return false };
-        if plx_plex::plex::server_ids().nth(1).is_none()
-            || self.queue.iter().chain(self.sent.iter()).any(|r| plx_plex::plex::same_item((r.sid, &r.rk), (sid, rk)))
+        if ott_plex::plex::server_ids().nth(1).is_none()
+            || self.queue.iter().chain(self.sent.iter()).any(|r| ott_plex::plex::same_item((r.sid, &r.rk), (sid, rk)))
         {
             return false;
         }
@@ -804,7 +804,7 @@ impl ViewStateState {
 
     fn coalesce(&mut self, sid: ServerId, rk: &str, w: Write) {
     let fam = w.family();
-    self.queue.retain(|r| !(plx_plex::plex::same_item((r.sid, &r.rk), (sid, rk)) && r.w.family() == fam));
+    self.queue.retain(|r| !(ott_plex::plex::same_item((r.sid, &r.rk), (sid, rk)) && r.w.family() == fam));
     }
 
 /// Spend one frame of the refused-launch ladder; true when the next attempt is due. Split out so the
@@ -833,7 +833,7 @@ impl ViewStateState {
             let Some(req) = self.admit(req, keys, profile) else { continue };
             // An end-of-stream request writes nothing on its origin: say what it does.
             let what = if req.origin_done { "fanout-only" } else { req.w.name() };
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "viewstate: rk={} {} → server {} (sent to the runner)",
                 req.rk,
                 what,
@@ -892,7 +892,7 @@ impl ViewStateState {
     /// Drop a write that will not go out: the log says why and its ledger entry is retired (it never
     /// left, so nothing will ever confirm it).
     fn drop_queued(&mut self, req: &Req, why: &str) {
-        plx_base::eventlog::log(&format!("viewstate: rk={} {} DROPPED — {why}", req.rk, req.w.name()));
+        ott_base::eventlog::log(&format!("viewstate: rk={} {} DROPPED — {why}", req.rk, req.w.name()));
         self.ledger.retire(req.seq);
     }
 
@@ -903,7 +903,7 @@ impl ViewStateState {
     /// survives it met a client that did not move, so the refusal was the system's (the thread
     /// ceiling) and the retry waits out the ladder, exactly as `search.rs`/`browse.rs` do.
     fn restart_refused(&mut self, req: Req, keys: &ClientKeys, profile: u32) {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "viewstate: rk={} {} not started by the runner",
             req.rk,
             req.w.name()
@@ -932,7 +932,7 @@ impl ViewStateState {
 pub fn pump_with_gate(
     &mut self,
     adapter: &Arc<ViewStateAdapter>,
-    gate: &plx_machine::landgate::Gate,
+    gate: &ott_machine::landgate::Gate,
     keys: &ClientKeys,
     profile: u32,
     browse: &mut dyn FnMut(crate::stores::browse::BrowseCmd) -> bool,
@@ -944,7 +944,7 @@ pub fn pump_with_gate(
 ) -> crate::stores::EndpointRefreshSet {
     let mut endpoints = crate::stores::EndpointRefreshSet::default();
     let due = self.retry_tick();
-    // the landing GATE (§3.3 step 3, `plx_machine::landgate`): under a replay the server's answer is taken
+    // the landing GATE (§3.3 step 3, `ott_machine::landgate`): under a replay the server's answer is taken
     // on the frame the recording took it on. The retry tick and `kick` below stay outside it.
     // DUMP MODE: owed while a write is on the wire (`sent`, set when its job is emitted and cleared by the
     // landing it answers). A completion that answers no in-flight request is dropped INSIDE the take
@@ -955,7 +955,7 @@ pub fn pump_with_gate(
         if self.sent.as_ref().is_some_and(|request| request.id == completion.id) {
             return Some(completion);
         }
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "viewstate: completion {} ignored — in-flight identity is {}",
             completion.id,
             self.sent.as_ref().map(|request| request.id.to_string())
@@ -974,7 +974,7 @@ pub fn pump_with_gate(
     };
     if let Some(done) = landed {
         let r = self.sent.take().expect("the exact in-flight request remains present");
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "viewstate: rk={} {} ok={} others={}",
             r.rk,
             r.w.name(),
@@ -1038,7 +1038,7 @@ pub fn pump_with_gate(
         // the same staleness, one screen over: a library's own shelves carry watch state and its
         // own Continue Watching row, so the burst that made Home's hubs stale made these stale too
         browse(crate::stores::browse::BrowseCmd::HubsInvalidateAll);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     endpoints
 }
@@ -1056,7 +1056,7 @@ pub fn pump(
     search: &mut dyn FnMut(crate::stores::search::SearchCmd) -> bool,
     metadata: &mut dyn FnMut(crate::stores::metadata::MetadataCmd) -> bool,
 ) -> crate::stores::EndpointRefreshSet {
-    self.pump_with_gate(adapter, plx_machine::landgate::fixture_gate(), &ClientKeys::default(), 0, browse, hubs,
+    self.pump_with_gate(adapter, ott_machine::landgate::fixture_gate(), &ClientKeys::default(), 0, browse, hubs,
         person, collection, search, metadata)
 }
 
@@ -1166,7 +1166,7 @@ impl ViewStateState {
 /// One source's answer to *"do you hold this guid, and under which key?"*. `None` is **did not
 /// answer**, `Some(keys)` is what it holds — `Some(empty)` included, which is the source saying it
 /// does not have the title. The two are deliberately not collapsed, for the same reason
-/// [`plx_plex::plex::Client::find_by_guid`] refuses to collapse them: a share that is merely asleep is
+/// [`ott_plex::plex::Client::find_by_guid`] refuses to collapse them: a share that is merely asleep is
 /// not a share that lacks the film, and only one of those is a fact about a library.
 type Answer = (ServerId, Option<Vec<String>>);
 
@@ -1187,14 +1187,14 @@ type Answer = (ServerId, Option<Vec<String>>);
 /// servers under the next profile's credential, into another person's viewing record. A source the
 /// snapshot never held, or whose credential moved, is answered "no answer" and gets no request.
 fn fan_out(
-    c: &plx_plex::plex::Client,
+    c: &ott_plex::plex::Client,
     clients: KeyedClients<'_>,
     sid: ServerId,
     rk: &str,
     guid: &str,
     w: Write,
 ) -> Vec<(ServerId, String)> {
-    let sources: Vec<ServerId> = plx_plex::plex::server_ids().collect();
+    let sources: Vec<ServerId> = ott_plex::plex::server_ids().collect();
     if sources.len() < 2 {
         // A one-server install pays NOTHING for this feature: no guid lookup, no query, no line in
         // the log. Checked before the lookup below for exactly that reason.
@@ -1204,7 +1204,7 @@ fn fan_out(
         // Never a silent no-op. With two sources registered, a title that cannot be identified
         // portably is one whose watch state WILL disagree between them, and this line is the only
         // place that says so.
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "viewstate: fanout SKIPPED — rk={rk} on server {} has no guid",
             sid.raw()
         ));
@@ -1220,7 +1220,7 @@ fn fan_out(
             continue;
         };
         let ok = w.perform(dst, &key);
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "viewstate: fanout {guid} {} → server {} rk={key} ok={}",
             w.name(),
             id.raw(),
@@ -1242,7 +1242,7 @@ fn fan_out(
 /// costs one extra GET, on this worker, and only where a second source is registered. `None` is a
 /// server that did not answer or an item it has no portable id for — both leave the caller with a
 /// log line rather than a quiet nothing.
-fn resolved_guid(c: &plx_plex::plex::Client, rk: &str, given: &str) -> Option<String> {
+fn resolved_guid(c: &ott_plex::plex::Client, rk: &str, given: &str) -> Option<String> {
     if !given.is_empty() {
         return Some(given.to_string()); // the press knew it; no round trip at all
     }
@@ -1272,7 +1272,7 @@ fn ask_sources(sources: &[ServerId], clients: KeyedClients<'_>, guid: &str) -> V
                 Some(k) if k.is_empty() => "not held".to_string(),
                 Some(k) => format!("holds {}", k.len()),
             };
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "viewstate: fanout {guid} server {}: {outcome}",
                 id.raw()
             ));
@@ -1296,8 +1296,8 @@ fn fanout_targets(origin: (ServerId, &str), answers: &[Answer]) -> Vec<(ServerId
             let pair = (*id, k.as_str());
             let listed = out
                 .iter()
-                .any(|(s, e)| plx_plex::plex::same_item((*s, e), pair));
-            if listed || plx_plex::plex::same_item(pair, origin) {
+                .any(|(s, e)| ott_plex::plex::same_item((*s, e), pair));
+            if listed || ott_plex::plex::same_item(pair, origin) {
                 continue;
             }
             out.push((*id, k.clone()));
@@ -1353,9 +1353,9 @@ pub fn run(
 mod tests {
     #[test]
     fn owner_callback_receives_the_optimistic_browse_edit_before_run_returns() {
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "viewstate-owner", "127.0.0.1", 9, "synthetic", "fixture");
         let mut store = crate::stores::viewstate::ViewStateStore::default();
         store.hold_inflight_for_test(sid, "held");
@@ -1411,15 +1411,15 @@ mod tests {
             "the optimistic edit reaches {} before run returns", crate::stores::StoreId::Metadata.name());
         assert!(store.take_notice().is_some(), "the owning ViewState store notices its command");
         crate::metadata::install_for_test(metadata_store.state_mut(), None);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// Search holds the show S and three of its episodes (two in season 1, one in season 2) plus an
     /// unrelated episode of another show. Returns the Stores and the sid.
     fn search_with_show_and_episodes() -> (crate::stores::Stores, ServerId) {
         use crate::search::{Item, Kind, Shelf};
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "viewstate-scope", "127.0.0.1", 9, "synthetic", "fixture");
         let row = |rk: &str, kind: i32, show_rk: &str, season_index: i32| Item::Media(crate::pms::PmsMovie {
             sid, rk: rk.into(), kind, show_rk: show_rk.into(), season_index,
@@ -1449,7 +1449,7 @@ mod tests {
 
     #[test]
     fn marking_a_show_watched_marks_every_episode_row_search_holds() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut stores, sid) = search_with_show_and_episodes();
         let directory = crate::stores::browse::DirectorySnapshot::default();
         assert!(stores.viewstate_run(crate::stores::viewstate::ViewStateCmd::Request {
@@ -1463,14 +1463,14 @@ mod tests {
         }
         assert_eq!(mark("other"), ("other".into(), false, true, 5_000), "another show's episode is untouched");
         drop(stores);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// The press is recorded in the publish order the stores share, once, at the scope it was
     /// pressed with — the half of the ledger a read landing later depends on.
     #[test]
     fn a_press_is_recorded_in_the_ledger_the_stores_share() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut stores, sid) = search_with_show_and_episodes();
         let directory = crate::stores::browse::DirectorySnapshot::default();
         let before = stores.view_ledger.stamp();
@@ -1482,14 +1482,14 @@ mod tests {
         assert_eq!(seen[0].0, ViewAt { sid, rk: "S".into(), scope: Scope::Show });
         assert_eq!(seen[0].1, ViewEdit::Watched(true));
         drop(stores);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// The server's word (`Facts`, `Offset`) patches Search's rows in place, only where it differs
     /// from what is drawn, and returns "nothing changed" otherwise so no notice is raised.
     #[test]
     fn the_servers_facts_and_offset_patch_the_search_rows_only_where_they_differ() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut stores, sid) = search_with_show_and_episodes();
         let directory = crate::stores::browse::DirectorySnapshot::default();
         let run = |stores: &mut crate::stores::Stores, rk: &str, edit| {
@@ -1509,12 +1509,12 @@ mod tests {
         assert_eq!(marks.iter().find(|m| m.0 == "e11").unwrap().3, 9_000);
         assert!(!marks.iter().find(|m| m.0 == "e11").unwrap().1, "an offset leaves the watched state alone");
         drop(stores);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn marking_a_show_unwatched_clears_every_episode_row_search_holds() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut stores, sid) = search_with_show_and_episodes();
         let directory = crate::stores::browse::DirectorySnapshot::default();
         for rk in ["e11", "e12", "e21"] {
@@ -1528,12 +1528,12 @@ mod tests {
             assert!(!watched && unwatched, "{rk} reads unwatched after its show was marked unwatched");
         }
         drop(stores);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn marking_a_season_watched_marks_only_that_seasons_episode_rows() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut stores, sid) = search_with_show_and_episodes();
         let directory = crate::stores::browse::DirectorySnapshot::default();
         assert!(stores.viewstate_run(crate::stores::viewstate::ViewStateCmd::Request {
@@ -1546,14 +1546,14 @@ mod tests {
         assert!(!watched("e21"), "season 2's episode is not in the season");
         assert!(!watched("S") && !watched("other"));
         drop(stores);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn stores_route_the_optimistic_edit_to_the_addressed_browse_owner() {
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "viewstate-stores-owner", "127.0.0.1", 9, "synthetic", "fixture");
         let mut selected = crate::stores::Stores::default();
         selected.browse.borrow_mut().seed_registered_table_for_test([sid, sid]);
@@ -1575,12 +1575,12 @@ mod tests {
         assert!(decoy.browse.borrow_mut().listing_snapshot().view().item(0).is_none(),
             "the unaddressed decoy is not used by the owner-aware callback");
         drop((selected, decoy));
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn owner_callback_receives_fanout_edits_and_the_terminal_hubs_invalidation() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
                 let origin = ServerId::from_raw(0);
         let other = ServerId::from_raw(1);
         let mut state = ViewStateState::default();
@@ -1622,10 +1622,10 @@ mod tests {
 
     #[test]
     fn endpoint_outcomes_survive_the_viewstate_refetch_pump() {
-        let _g = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("endpoint-viewstate");
-        plx_plex::plex::reset_servers_for_test();
-                let sid = plx_plex::plex::register_for_test("endpoint-viewstate", "127.0.0.1", 9, "synthetic", "cid");
+        let _g = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("endpoint-viewstate");
+        ott_plex::plex::reset_servers_for_test();
+                let sid = ott_plex::plex::register_for_test("endpoint-viewstate", "127.0.0.1", 9, "synthetic", "cid");
         let mut stores = crate::stores::Stores::default();
         stores.viewstate.borrow_mut().owe_hubs_refresh_for_test();
         let directory = crate::stores::browse::DirectorySnapshot::default();
@@ -1636,17 +1636,17 @@ mod tests {
         assert_eq!(settled.endpoints.iter().map(|r| r.sid).collect::<Vec<_>>(), [sid]);
         assert_eq!(stores.viewstate_pump(directory.view(), &crate::pms::registry_keys_for_test(), 0).iter().count(), 0,
             "refetch is consumed once");
-                plx_plex::plex::reset_servers_for_test();
+                ott_plex::plex::reset_servers_for_test();
     }
 
     /// A launch the runner refused is settled by the next Hubs step, and a view edit's `ApplyView` is
     /// such a step: the refreshes it owes leave with the call that ran it, not into `let _`.
     #[test]
     fn a_refusal_settled_by_a_view_edit_step_is_carried_out_of_the_press_and_the_stop_patch() {
-        let _g = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("endpoint-view-edit");
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("endpoint-view-edit", "127.0.0.1", 9, "synthetic", "cid");
+        let _g = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("endpoint-view-edit");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("endpoint-view-edit", "127.0.0.1", 9, "synthetic", "cid");
         let keys = crate::pms::registry_keys_for_test();
         let directory = crate::stores::browse::DirectorySnapshot::default();
         let refused_refetch = |stores: &mut crate::stores::Stores| {
@@ -1669,7 +1669,7 @@ mod tests {
         let stop = StopRecord { sid, rk: "7".into(), pos_ms: 30_000, dur_ms: 60_000, ok: false, was_watched: false };
         assert_eq!(sids(stores.stops_landed(vec![stop], directory.view(), &keys)), [sid],
             "the stop patch's ApplyView step settled the refusal");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
     use super::*;
 
@@ -1840,7 +1840,7 @@ mod tests {
     fn frame(state: &mut ViewStateState, adapter: &Arc<ViewStateAdapter>, keys: &ClientKeys, profile: u32)
         -> Vec<crate::stores::hubs::HubsCmd> {
         let mut hubs = Vec::new();
-        let _ = state.pump_with_gate(adapter, plx_machine::landgate::fixture_gate(), keys, profile,
+        let _ = state.pump_with_gate(adapter, ott_machine::landgate::fixture_gate(), keys, profile,
             &mut |_| false,
             &mut |cmd| { hubs.push(cmd); crate::stores::StoreOutcome::default() },
             &mut |_| false, &mut |_| false, &mut |_| false, &mut |_| false);
@@ -2024,12 +2024,12 @@ mod tests {
     #[test]
     fn a_worker_that_panics_answers_a_failed_write_and_never_not_started() {
         fn panicking_lookup(_: ServerId) -> Option<&'static Client> { panic!("registry read panicked") }
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let a = plx_plex::plex::register_for_test("viewstate-panic-a", "127.0.0.1", 9, "token", "panic-a");
-        let b = plx_plex::plex::register_for_test("viewstate-panic-b", "127.0.0.1", 9, "token", "panic-b");
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let a = ott_plex::plex::register_for_test("viewstate-panic-a", "127.0.0.1", 9, "token", "panic-a");
+        let b = ott_plex::plex::register_for_test("viewstate-panic-b", "127.0.0.1", 9, "token", "panic-b");
         let keys = crate::pms::registry_keys_for_test();
-        let origin = plx_plex::plex::client_for(a).expect("registered");
+        let origin = ott_plex::plex::client_for(a).expect("registered");
         let adapter = Arc::new(ViewStateAdapter::default());
         let job = ViewWriteReq {
             sid: a, key: keys.key(a).expect("keyed"), rk: "1".into(), w: Write::Watched,
@@ -2043,7 +2043,7 @@ mod tests {
         assert_eq!(answer.id, 77);
         assert!(matches!(&answer.outcome, Outcome::Written(done) if !done.ok && done.also.is_empty()),
             "a failed write with nothing fanned out, not a refusal");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// DUMP MODE at the ViewState site, through the real pump: a write on the wire when the pump
@@ -2052,13 +2052,13 @@ mod tests {
     /// Serial like every test that arms a gate.
     #[test]
     fn dump_mode_a_write_on_the_wire_lands_on_the_pump_that_runs_whatever_the_worker() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut state = ViewStateState::default();
         let adapter = Arc::new(ViewStateAdapter::default());
         let sent = req(&mut state, "7", Write::Watched);
         let id = sent.id;
         state.sent = Some(sent);
-        let gate = plx_machine::landgate::Gate::default();
+        let gate = ott_machine::landgate::Gate::default();
         gate.arm_dump(std::time::Duration::from_secs(20));
         let worker = Arc::clone(&adapter);
         let join = std::thread::spawn(move || {
@@ -2080,7 +2080,7 @@ mod tests {
     /// neither ends the dump wait nor stands in for the write still on the wire.
     #[test]
     fn dump_mode_a_stale_completion_does_not_end_the_wait_for_the_write_on_the_wire() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut state = ViewStateState::default();
         let adapter = Arc::new(ViewStateAdapter::default());
         let stale = req(&mut state, "6", Write::Watched).id;
@@ -2088,7 +2088,7 @@ mod tests {
         let id = sent.id;
         state.sent = Some(sent);
         assert_ne!(stale, id);
-        let gate = plx_machine::landgate::Gate::default();
+        let gate = ott_machine::landgate::Gate::default();
         gate.arm_dump(std::time::Duration::from_secs(20));
         let worker = Arc::clone(&adapter);
         let join = std::thread::spawn(move || {
@@ -2126,7 +2126,7 @@ mod tests {
 
     #[test]
     fn an_origin_done_fanout_that_reached_no_copy_owes_no_hub_refetch() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let hubs = land_origin_done(Vec::new());
         assert!(!hubs.iter().any(|c| matches!(c, crate::stores::hubs::HubsCmd::RefetchHubs)),
             "nothing changed past what the origin's own read-back brings");
@@ -2134,21 +2134,21 @@ mod tests {
 
     #[test]
     fn an_origin_done_fanout_that_reached_a_copy_owes_one_hub_refetch() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let hubs = land_origin_done(vec![(ServerId::from_raw(1), "70".into())]);
         assert_eq!(hubs.iter().filter(|c| matches!(c, crate::stores::hubs::HubsCmd::RefetchHubs)).count(), 1);
     }
 
     #[test]
     fn a_one_server_install_queues_no_origin_done_fanout() {
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("viewstate-one-server", "127.0.0.1", 9, "synthetic", "fixture");
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("viewstate-one-server", "127.0.0.1", 9, "synthetic", "fixture");
         let mut state = ViewStateState::default();
         let adapter = Arc::new(ViewStateAdapter::default());
         assert!(!state.fan_out_origin_watched(&adapter, sid, "7", &crate::pms::registry_keys_for_test(), 0));
         assert!(!state.is_busy(), "no request for a fan-out that has nowhere to go");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// A stop at or past the server's watched threshold has no resume point: PMS clears `viewOffset`
@@ -2283,7 +2283,7 @@ mod tests {
     /// this, for every copy the worker reported, is the next test — this one is about the edit.)
     #[test]
     fn the_landing_flips_another_sources_copy_the_press_could_not_reach() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut metadata_store = crate::stores::metadata::MetadataStore::default();
         // the page is mounted on the SHARE's copy, which the press on our own copy never touched
         crate::metadata::install_for_test(metadata_store.state_mut(), Some(crate::metadata::Detail {
@@ -2354,7 +2354,7 @@ mod tests {
     /// pure test above would still be green.
     #[test]
     fn the_landing_applies_the_workers_whole_report_and_retires_the_write() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut metadata_store = crate::stores::metadata::MetadataStore::default();
         // the mounted page is the SHARE's copy — the one the press could not reach
         crate::metadata::install_for_test(metadata_store.state_mut(), Some(crate::metadata::Detail {
@@ -2493,7 +2493,7 @@ mod tests {
 
     #[test]
     fn only_the_exact_monotone_request_identity_can_retire_a_flight() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut state = ViewStateState::default();
         let adapter = Arc::new(ViewStateAdapter::default());
         let first = req(&mut state, "before-reset", Write::Watched);

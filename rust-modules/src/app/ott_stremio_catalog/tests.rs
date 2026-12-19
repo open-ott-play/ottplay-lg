@@ -226,7 +226,7 @@ fn empty_pages_stop_and_catalog_limit_is_respected() {
     let request = manifest().catalog_request("open/catalog", None, 0).unwrap();
     assert_eq!(page(&request, json!([])).unwrap().next_offset, None);
     let request = manifest()
-        .catalog_request("open/catalog", None, plx_data::ott::MAX_CATALOG_ENTRIES)
+        .catalog_request("open/catalog", None, ott_data::ott::MAX_CATALOG_ENTRIES)
         .unwrap();
     assert_eq!(
         page(&request, json!([movie("open:1")]))
@@ -236,7 +236,7 @@ fn empty_pages_stop_and_catalog_limit_is_respected() {
     );
     assert_eq!(
         manifest()
-            .catalog_request("open/catalog", None, plx_data::ott::MAX_CATALOG_ENTRIES + 1)
+            .catalog_request("open/catalog", None, ott_data::ott::MAX_CATALOG_ENTRIES + 1)
             .err(),
         Some(Error::InvalidRequest)
     );

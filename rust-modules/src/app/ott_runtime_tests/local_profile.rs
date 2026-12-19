@@ -3,7 +3,7 @@
 //! stated; actual Job completion runs, but no protected write/decoder starts.
 use super::*;
 use crate::app::ott_local_sources::{FolderDescriptor, LocalSourceKind, RememberedFolders};
-use plx_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
+use ott_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
 
 fn fixture() -> App {
     let mut app = app_fixture();
@@ -48,7 +48,7 @@ fn submit_screen(app: &mut App, value: &str) {
 fn validate(app: &mut App) -> ott_catalog::LocalBindings {
     let r=app.ott.as_mut().unwrap();
     let Some(ott_catalog::Task::LocalBindings(request))=transient::take_binding_task(r) else {panic!("existing binding task")};
-    ott_catalog::validate_local_bindings_for_test(&plx_base::task::OffFrame::for_test(),request,&r.cancel).unwrap()
+    ott_catalog::validate_local_bindings_for_test(&ott_base::task::OffFrame::for_test(),request,&r.cancel).unwrap()
 }
 /// Reuse actual validation and candidate construction, then model only the
 /// accepted writer slot. Job::Saved/Uncertain below use their real consumers.
@@ -73,7 +73,7 @@ fn complete(app:&mut App,job:Job) {
 
 #[test]
 fn local_profile_add_and_edit_publish_the_validated_grant_only_after_saved() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let temp=local_integration::TempDir::new(); let first=temp.folder("first"); let second=temp.folder("second");
     let mut app=fixture();
     let mut ids=Vec::new();
@@ -112,7 +112,7 @@ fn local_profile_add_and_edit_publish_the_validated_grant_only_after_saved() {
 
 #[test]
 fn duplicate_local_submit_preserves_its_generation_navigation_and_binding_task() {
-    let _serial=plx_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
+    let _serial=ott_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
     let mut app=fixture(); let editor=open(&mut app,"profile.add"); submit(&mut app,&editor,&path);
     let r=app.ott.as_ref().unwrap(); let state=(r.generation,r.navigation_epoch); let cancel=r.cancel.clone();
     submit(&mut app,&editor,&path);
@@ -124,7 +124,7 @@ fn duplicate_local_submit_preserves_its_generation_navigation_and_binding_task()
 
 #[test]
 fn missing_folder_and_writer_refusal_leave_no_profile_or_live_inventory() {
-    let _serial=plx_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("exists");
+    let _serial=ott_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("exists");
     for missing in [true,false] {
         let mut app=fixture(); let editor=open(&mut app,"profile.add");
         submit(&mut app,&editor,&if missing {format!("{path}/missing")} else {path.clone()});
@@ -141,7 +141,7 @@ fn missing_folder_and_writer_refusal_leave_no_profile_or_live_inventory() {
 
 #[test]
 fn cancelled_or_replaced_validation_cannot_save_or_retire_new_playback() {
-    let _serial=plx_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
+    let _serial=ott_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
     for replacement in 0..3 {
         let mut app=fixture(); let editor=open(&mut app,"profile.add"); submit(&mut app,&editor,&path); let bound=validate(&mut app);
         let mut r=app.ott.take().unwrap(); let generation=r.generation;
@@ -149,9 +149,9 @@ fn cancelled_or_replaced_validation_cannot_save_or_retire_new_playback() {
             0 => r.cancel_editor(),
             1 => r.playback_epoch=r.playback_epoch.wrapping_add(1),
             _ => {
-                let before=plx_media::route::play_request_ticket();
-                plx_media::route::cancel_play(&mut app.player.session);
-                assert!(!plx_media::route::play_request_is_current(before));
+                let before=ott_media::route::play_request_ticket();
+                ott_media::route::cancel_play(&mut app.player.session);
+                assert!(!ott_media::route::play_request_is_current(before));
             }
         }
         let cancel=r.cancel.clone(); let playback=r.playback_epoch;
@@ -165,7 +165,7 @@ fn cancelled_or_replaced_validation_cannot_save_or_retire_new_playback() {
 
 #[test]
 fn failed_or_uncertain_save_releases_staging_and_uncertain_can_reconcile_then_retry() {
-    let _serial=plx_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
+    let _serial=ott_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
     for uncertain in [false,true] {
         let mut app=fixture(); let editor=open(&mut app,"profile.add"); submit(&mut app,&editor,&path); let (_saved,_held)=staged(&mut app);
         complete(&mut app,if uncertain {Job::Uncertain(None,None)} else {Job::Saved(Err("fixture refused"),None,true,ok(json!({})))});
@@ -212,7 +212,7 @@ fn failed_or_uncertain_save_releases_staging_and_uncertain_can_reconcile_then_re
 
 #[test]
 fn saved_with_changed_descriptor_kind_or_departing_editor_never_publishes_staging() {
-    let _serial=plx_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
+    let _serial=ott_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
     for change in 0..4 {
         let mut app=fixture(); let editor=open(&mut app,"profile.add"); submit(&mut app,&editor,&path); let (mut saved,held)=staged(&mut app);
         match change {
@@ -231,7 +231,7 @@ fn saved_with_changed_descriptor_kind_or_departing_editor_never_publishes_stagin
 
 #[test]
 fn same_session_retry_discards_old_failure_before_screen_dispatch() {
-    let _serial=plx_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
+    let _serial=ott_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
     let mut app=fixture(); let editor=open(&mut app,"profile.add"); submit_screen(&mut app,&path);
     assert!(app.ott.as_ref().unwrap().transient.local_candidate().is_some());
     let mut r=app.ott.take().unwrap(); let generation=r.generation;
@@ -248,7 +248,7 @@ fn same_session_retry_discards_old_failure_before_screen_dispatch() {
 
 #[test]
 fn local_ui_uses_collision_free_id_and_preserves_http_source_path() {
-    let _serial=plx_base::testlock::serial(); let temp=local_integration::TempDir::new(); let old=temp.folder("old"); let path=temp.folder("new");
+    let _serial=ott_base::testlock::serial(); let temp=local_integration::TempDir::new(); let old=temp.folder("old"); let path=temp.folder("new");
     let mut app=fixture();
     {let r=app.ott.as_mut().unwrap(); RememberedFolders::read(&r.saved.settings).unwrap().with_connected(FolderDescriptor{
         id:"local-ui-0".into(),name:"old".into(),path:old,kind:LocalSourceKind::Folder,usb:None}).unwrap().put_into(&mut r.saved.settings).unwrap();}
@@ -269,7 +269,7 @@ fn local_ui_uses_collision_free_id_and_preserves_http_source_path() {
 
 #[test]
 fn usb_path_intent_retains_the_existing_save_then_verified_picker_route() {
-    let _serial=plx_base::testlock::serial(); let temp=local_integration::TempDir::new(); let remembered=temp.folder("usb-rebound");
+    let _serial=ott_base::testlock::serial(); let temp=local_integration::TempDir::new(); let remembered=temp.folder("usb-rebound");
     for (path,portable) in [("/tmp/usb/disk/part/Deep/Movies".to_owned(),false),(remembered.clone(),true)] {
         let mut app=fixture();
         if portable {
@@ -294,7 +294,7 @@ fn usb_path_intent_retains_the_existing_save_then_verified_picker_route() {
 
 #[test]
 fn unrelated_saved_during_validation_does_not_consume_or_acknowledge_the_editor() {
-    let _serial=plx_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
+    let _serial=ott_base::testlock::serial(); let temp=local_integration::TempDir::new(); let path=temp.folder("source");
     let mut app=fixture(); let editor=open(&mut app,"profile.add"); submit(&mut app,&editor,&path);
     let saved=app.ott.as_ref().unwrap().saved.clone();
     {let r=app.ott.as_mut().unwrap();r.saving=true;r.save_navigation=SaveNavigation::Preserve;r.save_ui_owner=None;}

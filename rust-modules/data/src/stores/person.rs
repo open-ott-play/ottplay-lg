@@ -6,8 +6,8 @@
 //! and the part of the registry it decides from, which client each server holds, arrives as
 //! [`ClientKeys`], filled by the host right before the call.
 
-use plx_plex::plex::{ClientKeys, ServerId};
-use plx_machine::machine::{Cx, Effects, Handled, Host, Machine};
+use ott_plex::plex::{ClientKeys, ServerId};
+use ott_machine::machine::{Cx, Effects, Handled, Host, Machine};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
@@ -82,7 +82,7 @@ impl PersonStore {
         let same = match arg {
             ContentArg::Person { .. } => arg.same_item(&ContentArg::Person {
                 sid: p.sid, key: p.key.clone(), guid: p.guid.clone(), name: String::new(), thumb: String::new() }),
-            ContentArg::Filmography { sid, key } => plx_plex::plex::same_item((p.sid, &p.key), (*sid, key)),
+            ContentArg::Filmography { sid, key } => ott_plex::plex::same_item((p.sid, &p.key), (*sid, key)),
             _ => false,
         };
         if !same { return keys; }
@@ -111,7 +111,7 @@ impl PersonStore {
     /// in the same turn (the one production caller is `Bridge::person_pump`; the application's test
     /// rigs fail a frame that ends with a job still here,
     /// `Bridge::assert_no_store_jobs_left_for_test`).
-    pub fn pump(&mut self, gate: &plx_machine::landgate::Gate, keys: &ClientKeys,
+    pub fn pump(&mut self, gate: &ott_machine::landgate::Gate, keys: &ClientKeys,
         input: &crate::person::PersonInput) -> bool {
         let changed = self.state.pump_with_gate(&self.adapter, gate, keys, input);
         if changed {
@@ -206,7 +206,7 @@ impl<H: Host> Machine<H> for PersonStore {
                 // profile and keys, then drain the jobs, as `Bridge::person_pump` does.
                 // Missing authority cannot be substituted with a default profile.
                 debug_assert!(false, "a pump reached a step handed no profile");
-                plx_base::eventlog::log("person: a pump reached a step handed no profile - dropped");
+                ott_base::eventlog::log("person: a pump reached a step handed no profile - dropped");
             }
         }
         Handled::Yes

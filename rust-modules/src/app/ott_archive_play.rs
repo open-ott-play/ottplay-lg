@@ -1,6 +1,6 @@
 //! Source-bound archive intent carried by the existing playback resolver.
 use super::{profile_fingerprint, CatalogEntry, MediaLocator, ProviderKind, ProviderProfile};
-use plx_data::ott::{archive, guide::ChannelMetadata};
+use ott_data::ott::{archive, guide::ChannelMetadata};
 
 #[derive(Clone, PartialEq, Eq)]
 struct ProgrammeMetadata {
@@ -31,7 +31,7 @@ impl std::fmt::Debug for Intent {
 
 fn media_fingerprint(entry: &CatalogEntry) -> Result<String, &'static str> {
     let value = serde_json::to_vec(&entry.media).map_err(|_| "Invalid archive media binding")?;
-    Ok(plx_data::ott::favorites_wire::hash(&value))
+    Ok(ott_data::ott::favorites_wire::hash(&value))
 }
 
 #[derive(serde::Deserialize)]
@@ -50,7 +50,7 @@ fn operator_archive(profile: &ProviderProfile, source: &archive::CatchupSource) 
     let policy: OperatorArchive = serde_json::from_str(&source.source).ok()?;
     if policy.operator != id.canonical_id() || !matches!(policy.mode.as_str(),
         "utc"|"auto-utc-now"|"only4"|"itv"|"club"|"archive"|"antifriz"|"kb")
-        || policy.streammode > 9 || plx_data::ott::http_url(&policy.url).is_none()
+        || policy.streammode > 9 || ott_data::ott::http_url(&policy.url).is_none()
         || [&policy.url,&policy.first,&policy.second].iter().any(|s| s.len()>16384 || s.chars().any(char::is_control)) { return None; }
     Some(policy)
 }
@@ -110,7 +110,7 @@ impl Intent {
     /// Presentation only: the interval must already match the admitted intent.
     pub(super) fn with_programme(
         mut self,
-        programme: &plx_data::ott::epg::Programme,
+        programme: &ott_data::ott::epg::Programme,
     ) -> Result<Self, &'static str> {
         if programme.start != self.interval.start || programme.end != self.interval.end {
             return Err("Archive programme does not match the selected interval");
@@ -123,10 +123,10 @@ impl Intent {
         Ok(self)
     }
 
-    pub(super) fn programme(&self) -> Option<plx_data::ott::epg::Programme> {
+    pub(super) fn programme(&self) -> Option<ott_data::ott::epg::Programme> {
         self.programme
             .as_ref()
-            .map(|programme| plx_data::ott::epg::Programme {
+            .map(|programme| ott_data::ott::epg::Programme {
                 channel: programme.channel.clone(),
                 start: self.interval.start,
                 end: self.interval.end,
@@ -224,16 +224,16 @@ pub(super) fn epoch_seconds(unix_ms: u64) -> Result<i64, &'static str> {
 /// Validate the captured source both before and after the bounded provider IO.
 pub(super) fn resolve_provider(
     intent: &Intent, profile: &ProviderProfile, entry: &CatalogEntry,
-    worker: &plx_base::task::OffFrame, cancel: &std::sync::atomic::AtomicBool,
+    worker: &ott_base::task::OffFrame, cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<crate::app::ott_catalog::Resolved, &'static str> {
     if !intent.provider_route() { return Err("Provider archive route unavailable"); }
-    let now = || plx_base::task::time::ClockSample::capture(worker)
+    let now = || ott_base::task::time::ClockSample::capture(worker)
         .map_err(|_| "Archive clock is unavailable").and_then(|clock| epoch_seconds(clock.unix_ms()));
     if cancel.load(std::sync::atomic::Ordering::Acquire) { return Err("Provider request cancelled"); }
     let observed = now()?;
     intent.validate(profile, entry, observed)?;
     let url = if let Some(policy) = intent.channel.catchup.as_ref().and_then(|source| operator_archive(profile,source)) {
-        plx_shared_core::operators::archive_url(&policy.mode,&policy.url,&policy.first,&policy.second,
+        ott_shared_core::operators::archive_url(&policy.mode,&policy.url,&policy.first,&policy.second,
             intent.interval.start,intent.interval.end,observed,policy.streammode)
             .map_err(|_| "Operator archive interval is unavailable")?
     } else {
@@ -241,7 +241,7 @@ pub(super) fn resolve_provider(
     };
     if cancel.load(std::sync::atomic::Ordering::Acquire) { return Err("Provider request cancelled"); }
     intent.validate(profile, entry, now()?)?;
-    let url = plx_data::ott::http_url(&url).ok_or("Invalid archive transport")?;
+    let url = ott_data::ott::http_url(&url).ok_or("Invalid archive transport")?;
     Ok(crate::app::ott_catalog::Resolved { url, lease: None })
 }
 
@@ -250,7 +250,7 @@ pub(super) fn resolved(
     profile: &ProviderProfile,
     entry: &CatalogEntry,
     mut resolved: crate::app::ott_catalog::Resolved,
-    worker: &plx_base::task::OffFrame,
+    worker: &ott_base::task::OffFrame,
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<crate::app::ott_catalog::Resolved, &'static str> {
     if intent.provider_route() && resolved.lease.is_none() {
@@ -261,7 +261,7 @@ pub(super) fn resolved(
     let result = if resolved.lease.is_some() {
         Err("Archive requires a direct HTTP source")
     } else {
-        plx_base::task::time::ClockSample::capture(worker)
+        ott_base::task::time::ClockSample::capture(worker)
             .map_err(|_| "Archive clock is unavailable")
             .and_then(|clock| epoch_seconds(clock.unix_ms()))
             .and_then(|now| intent.apply(profile, entry, &resolved.url, now))

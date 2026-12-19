@@ -1,7 +1,7 @@
 //! Real category selection projection and writer/settlement boundaries.
 //! Synthetic Saved completions do not claim persistence durability.
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 fn profile(id: &str) -> ProviderProfile {
     ProviderProfile { id: id.into(), name: id.into(), kind: ProviderKind::M3u,
@@ -67,7 +67,7 @@ fn deliver(app: &mut App, result: Result<Saved, &'static str>) {
 
 #[test]
 fn profile_category_a_b_a_roundtrip_retains_global_favorites_document_and_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let r = app.ott.as_mut().unwrap();
     let favorite = selection::capture(&profile("A"), &entry("news", "News")).unwrap();
@@ -92,7 +92,7 @@ fn profile_category_a_b_a_roundtrip_retains_global_favorites_document_and_select
 
 #[test]
 fn changed_profile_source_cannot_inherit_previous_category() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let r = app.ott.as_mut().unwrap();
     r.saved = r.category_choice_candidate(Some("News")).unwrap();
@@ -105,7 +105,7 @@ fn changed_profile_source_cannot_inherit_previous_category() {
 
 #[test]
 fn partial_and_completed_missing_category_fallback_never_erases_saved_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let r = app.ott.as_mut().unwrap();
     r.saved = r.category_choice_candidate(Some("Later")).unwrap();
@@ -124,7 +124,7 @@ fn partial_and_completed_missing_category_fallback_never_erases_saved_choice() {
 
 #[test]
 fn category_selection_publishes_only_after_saved_and_failure_preserves_old_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let candidate = stage(&mut app, OttAction::SelectCategory("News".into()));
     assert!(app.ott.as_ref().unwrap().saved.category.is_empty());
@@ -143,7 +143,7 @@ fn category_selection_publishes_only_after_saved_and_failure_preserves_old_selec
 
 #[test]
 fn newer_navigation_blocks_only_old_browse_effect_not_durable_favorites_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let candidate = stage(&mut app, OttAction::ShowFavorites);
     let r = app.ott.as_mut().unwrap();
@@ -158,7 +158,7 @@ fn newer_navigation_blocks_only_old_browse_effect_not_durable_favorites_selectio
 
 #[test]
 fn transient_local_selection_uses_global_favorites_and_preserves_persistent_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_root_dir, mut app, _root) = super::local_integration::setup();
     let r = app.ott.as_mut().unwrap();
     let profiles = r.saved.profiles.clone();
@@ -174,7 +174,7 @@ fn transient_local_selection_uses_global_favorites_and_preserves_persistent_prov
 
 #[test]
 fn uncertain_category_write_discards_the_pending_browse_effect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let _candidate = stage(&mut app, OttAction::ShowFavorites);
     app.ott.as_ref().unwrap().tx.send(Job::Uncertain(None, None))
@@ -189,7 +189,7 @@ fn uncertain_category_write_discards_the_pending_browse_effect() {
 
 #[test]
 fn channel_command_uses_same_missing_category_projection_as_the_list() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     app.ott.as_mut().unwrap().saved.category = "Later".into();
     for complete in [false, true] {
@@ -211,9 +211,9 @@ fn mixed_favorites(r: &mut Runtime) {
     let first = selection::capture(&profile("A"), &entry("news", "News")).unwrap();
     let second = Favorite {
         title: "Library film".into(),
-        origin: plx_data::ott::favorites::Origin { provider: "plex".into(),
+        origin: ott_data::ott::favorites::Origin { provider: "plex".into(),
             profile: "Library".into(), subprofile: None, source_alias: "Server".into() },
-        locator: plx_data::ott::favorites::Locator::Plex {
+        locator: ott_data::ott::favorites::Locator::Plex {
             server_id: "synthetic-server".into(), rating_key: "42".into() },
     };
     r.saved.favorites.toggle(first).unwrap();
@@ -222,7 +222,7 @@ fn mixed_favorites(r: &mut Runtime) {
 
 #[test]
 fn global_favorites_projection_remains_mixed_when_the_active_profile_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let r = app.ott.as_mut().unwrap();
     mixed_favorites(r);
@@ -250,7 +250,7 @@ fn global_favorites_projection_remains_mixed_when_the_active_profile_changes() {
 
 #[test]
 fn favorites_categories_all_exits_only_after_saved_without_deleting_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for empty in [true, false] {
         let mut app = ready();
         let mut r = app.ott.take().unwrap();
@@ -287,7 +287,7 @@ fn favorites_categories_all_exits_only_after_saved_without_deleting_favorites() 
 
 #[test]
 fn category_saved_after_transient_owner_retired_has_no_old_browse_effect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_root_dir, mut app, _root) = super::local_integration::setup();
     let r = app.ott.as_mut().unwrap();
     r.saving = false;
@@ -371,13 +371,13 @@ fn old_category_action_cannot_write_replacement_profile(kind: ProviderKind) {
 
 #[test]
 fn old_m3u_category_action_cannot_write_new_m3u_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     old_category_action_cannot_write_replacement_profile(ProviderKind::M3u);
 }
 
 #[test]
 fn old_m3u_category_action_cannot_write_new_vportal_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     old_category_action_cannot_write_replacement_profile(ProviderKind::VPortal);
 }
 
@@ -404,7 +404,7 @@ fn load_without_active_profile(favorites: bool, navigation: u64, mode: UiMode) -
 
 #[test]
 fn initial_global_favorites_without_active_profile_reopens_list_without_playing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, incoming) = load_without_active_profile(true, 0, UiMode::Classic);
     let r = app.ott.as_ref().unwrap();
     assert!(r.loaded && r.saved.profiles.active_profile.is_none());
@@ -415,12 +415,12 @@ fn initial_global_favorites_without_active_profile_reopens_list_without_playing(
     assert_eq!(r.saved.favorites, incoming.favorites);
     assert!(r.play_target.is_none() && r.resume_pending.is_none() && r.playing.is_none());
     assert!(!r.catalog_loading && r.catalog_next.is_none());
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
 }
 
 #[test]
 fn initial_no_active_profile_without_favorites_opens_the_root_for_its_mode() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (mode, root) in [(UiMode::Classic, "channels"), (UiMode::Modern, "providers")] {
         let (app, _) = load_without_active_profile(false, 0, mode);
         let r = app.ott.as_ref().unwrap();
@@ -432,7 +432,7 @@ fn initial_no_active_profile_without_favorites_opens_the_root_for_its_mode() {
 
 #[test]
 fn late_global_favorites_load_without_active_profile_cannot_replace_newer_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, _) = load_without_active_profile(true, 1, UiMode::Classic);
     let r = app.ott.as_ref().unwrap();
     assert!(r.saved.favorites_selected);
@@ -443,7 +443,7 @@ fn late_global_favorites_load_without_active_profile_cannot_replace_newer_naviga
 
 #[test]
 fn category_row_context_survives_new_batches_but_not_same_label_source_aba() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let runtime = app.ott.as_mut().unwrap();
     runtime.sync_saved_context();
@@ -472,7 +472,7 @@ fn category_row_context_survives_new_batches_but_not_same_label_source_aba() {
 
 #[test]
 fn category_all_is_scoped_but_global_favorites_and_internal_selection_are_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let runtime = app.ott.as_mut().unwrap();
     let view = runtime.view();
@@ -490,7 +490,7 @@ fn category_all_is_scoped_but_global_favorites_and_internal_selection_are_not() 
 
 #[test]
 fn stale_screen_preview_cannot_target_replacement_profile_with_same_entry_id() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     app.running = true;
     {
@@ -574,7 +574,7 @@ fn preview_ready() -> App {
 
 #[test]
 fn preview_context_survives_batches_but_not_source_aba_and_keeps_internal_action() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = preview_ready();
     let r = app.ott.as_mut().unwrap();
     let context = r.view().preview_context.expect("active catalogue preview context");
@@ -592,7 +592,7 @@ fn preview_context_survives_batches_but_not_source_aba_and_keeps_internal_action
 
 #[test]
 fn preview_favorites_context_covers_inactive_actual_owner_not_only_active_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = preview_ready();
     let r = app.ott.as_mut().unwrap();
     let favorite = selection::capture(&profile("B"), &entry("news", "News")).unwrap();
@@ -611,7 +611,7 @@ fn preview_favorites_context_covers_inactive_actual_owner_not_only_active_profil
 
 #[test]
 fn preview_context_tracks_transient_local_owner_and_does_not_touch_saved() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_root_dir, mut app, _root) = super::local_integration::setup();
     app.running = true;
     runtime_tick(&mut app);
@@ -631,7 +631,7 @@ fn preview_context_tracks_transient_local_owner_and_does_not_touch_saved() {
 
 #[test]
 fn preview_fenced_action_is_non_navigating_and_never_starts_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = preview_ready();
     bridge::show_page(&mut app.pages, AppArg::Ott); settle_pages(&mut app);
     runtime_tick(&mut app); settle_pages(&mut app);
@@ -653,8 +653,8 @@ fn preview_fenced_action_is_non_navigating_and_never_starts_playback() {
 
 #[test]
 fn caption_projects_effective_category_all_and_favorites_without_relabeling_profile() {
-    let _serial = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _serial = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let mut app = ready(); let r = app.ott.as_mut().unwrap();
     r.page = "channels"; r.saved.favorites_selected = false;
     assert_eq!(r.view().category_label.as_deref(), Some("All"));
@@ -675,7 +675,7 @@ fn focus_row(app: &mut App, id: &str) {
 
 #[test]
 fn browse_focus_roundtrip_is_independent_of_playing_checkpoint_and_autoplay() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = preview_ready();
     {
         let r = app.ott.as_mut().unwrap();
@@ -710,7 +710,7 @@ fn browse_focus_roundtrip_is_independent_of_playing_checkpoint_and_autoplay() {
 
 #[test]
 fn metadata_dwell_does_not_become_browse_intent_and_stale_focus_is_rejected() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = preview_ready();
     let mut r = app.ott.take().unwrap(); r.selected = Some("news".into());
     let context = r.view().preview_context.unwrap();
@@ -727,7 +727,7 @@ fn metadata_dwell_does_not_become_browse_intent_and_stale_focus_is_rejected() {
 
 #[test]
 fn completed_absence_uses_normal_fallback_without_retargeting_saved_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = preview_ready(); focus_row(&mut app, "movie");
     {
         let r = app.ott.as_mut().unwrap(); r.selected = Some("news".into());
@@ -746,7 +746,7 @@ fn completed_absence_uses_normal_fallback_without_retargeting_saved_focus() {
 
 #[test]
 fn failed_or_busy_writer_does_not_clear_pending_browse_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = preview_ready(); focus_row(&mut app, "movie");
     let r = app.ott.as_mut().unwrap(); r.saving = true;
     browse_focus::request_flush(r); browse_focus::flush(r);
@@ -764,7 +764,7 @@ fn failed_or_busy_writer_does_not_clear_pending_browse_focus() {
 
 #[test]
 fn explicit_ui_play_replaces_missing_focus_but_remote_play_does_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = preview_ready(); focus_row(&mut app, "movie");
     let mut r = app.ott.take().unwrap();
     r.catalog.entries.retain(|row| row.id != "movie"); r.catalog_complete = true; r.catalog_revision += 1;
@@ -782,10 +782,10 @@ fn explicit_ui_play_replaces_missing_focus_but_remote_play_does_not() {
 
 #[test]
 fn saved_vportal_structural_category_and_focus_restore_together() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = preview_ready();
     let profile = synthetic_profile();
-    let catalog = plx_data::ott::parse_vportal_response(&json!({
+    let catalog = ott_data::ott::parse_vportal_response(&json!({
         "type":"videoportal", "items":[{"type":"category", "title":"Series", "items":[
             {"type":"category", "title":"Season", "items":[
                 {"type":"stream", "id":"first", "title":"First", "request":{"id":"first"}},
@@ -979,7 +979,7 @@ fn mixed_favorites_restart_image() -> (Vec<u8>, Vec<String>) {
 
 #[test]
 fn mixed_favorites_restart_preserves_profile_categories_and_requires_new_local_binding() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (image, ids) = mixed_favorites_restart_image();
     let mut app = ready();
     let r = app.ott.as_mut().unwrap();

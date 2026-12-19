@@ -97,8 +97,8 @@ impl Runtime {
         if self.m3u_attachments.is_current(receipt) { return; }
         // Do not stop an unrelated native route that has already replaced us.
         if playing_matches(playing, app) {
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-            plx_media::route::cancel_play(&mut app.player.session);
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            ott_media::route::cancel_play(&mut app.player.session);
         }
         self.retire_catalog_playback(app);
         self.playing_attachment = None;
@@ -121,9 +121,9 @@ impl Runtime {
             .map_err(|error| error.message())?;
         let mut candidate = self.saved.clone();
         if parent.kind == ProviderKind::M3u
-            && plx_data::ott::m3u_source_kind(&parent.source) == Ok(plx_data::ott::M3uSourceKind::PortalOnly)
+            && ott_data::ott::m3u_source_kind(&parent.source) == Ok(ott_data::ott::M3uSourceKind::PortalOnly)
         {
-            if !parent.enabled || plx_data::ott::parse_vportal_link(value).is_err() {
+            if !parent.enabled || ott_data::ott::parse_vportal_link(value).is_err() {
                 return Err(crate::app::ott_m3u_attachment::Error::InvalidLink.message());
             }
             // A media-only parent cannot survive clearing its only real source.

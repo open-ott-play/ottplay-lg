@@ -1,11 +1,11 @@
 //! Real UI action admission and public preference settlement; no renderer or decoder is started.
 use super::*;
-use plx_machine::machine::{Host, UiMode};
+use ott_machine::machine::{Host, UiMode};
 
-struct TypographyReset(plx_machine::machine::FontScale);
+struct TypographyReset(ott_machine::machine::FontScale);
 impl Drop for TypographyReset {
     fn drop(&mut self) {
-        plx_gfx::text::set_ui_typography(self.0);
+        ott_gfx::text::set_ui_typography(self.0);
     }
 }
 fn mounted() -> App {
@@ -61,8 +61,8 @@ fn open(app: &mut App) {
 
 #[test]
 fn fresh_install_defaults_to_classic_until_a_saved_mode_overrides_it() {
-    let _serial = plx_base::testlock::serial();
-    let _typography = TypographyReset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _typography = TypographyReset(ott_ui::typography::current());
     let app = mounted();
     let runtime = app.ott.as_ref().unwrap();
     assert_eq!(runtime.interface_mode(), UiMode::Classic);
@@ -77,8 +77,8 @@ fn fresh_install_defaults_to_classic_until_a_saved_mode_overrides_it() {
 
 #[test]
 fn mode_picker_cancel_preserves_selection_source_and_all_saved_data() {
-    let _serial = plx_base::testlock::serial();
-    let _typography = TypographyReset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _typography = TypographyReset(ott_ui::typography::current());
     let (_root_dir, mut app, root) = super::local_integration::setup();
     super::local_integration::install(&mut app, Some(&root), "first");
     let runtime = app.ott.as_mut().unwrap();
@@ -93,8 +93,8 @@ fn mode_picker_cancel_preserves_selection_source_and_all_saved_data() {
         runtime.playback_epoch,
         runtime.navigation_epoch,
     );
-    let identity = plx_media::route::playback_identity(&app.player.session);
-    let source = plx_media::route::external_source(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
+    let source = ott_media::route::external_source(&app.player.session);
     open(&mut app);
     assert_eq!(app.ott.as_ref().unwrap().view().rows.len(), 3);
     act(&mut app, OttAction::Back).unwrap();
@@ -115,19 +115,19 @@ fn mode_picker_cancel_preserves_selection_source_and_all_saved_data() {
         Some(transient::TransientMedia::Local(_))
     ));
     assert_eq!(
-        plx_media::route::playback_identity(&app.player.session),
+        ott_media::route::playback_identity(&app.player.session),
         identity
     );
     assert_eq!(
-        plx_media::route::external_source(&app.player.session),
+        ott_media::route::external_source(&app.player.session),
         source
     );
 }
 
 #[test]
 fn rejected_mode_save_never_publishes_a_draft() {
-    let _serial = plx_base::testlock::serial();
-    let _typography = TypographyReset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _typography = TypographyReset(ott_ui::typography::current());
     for revoked_at_admission in [true, false] {
         let mut app = mounted();
         open(&mut app);
@@ -164,8 +164,8 @@ fn rejected_mode_save_never_publishes_a_draft() {
 
 #[test]
 fn committed_mode_reaches_outer_and_nested_views_and_restores_on_restart() {
-    let _serial = plx_base::testlock::serial();
-    let _typography = TypographyReset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _typography = TypographyReset(ott_ui::typography::current());
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = mounted();
         let runtime = app.ott.as_mut().unwrap();
@@ -178,7 +178,7 @@ fn committed_mode_reaches_outer_and_nested_views_and_restores_on_restart() {
             runtime.navigation_epoch,
         );
         let snapshot = public_preferences::Snapshot {
-            value: plx_platform::storage::public_preferences::Preferences {
+            value: ott_platform::storage::public_preferences::Preferences {
                 interface_mode: Some(mode.index() as u8), ..Default::default()
             }, revision: 1, epoch: 1,
         };
@@ -229,8 +229,8 @@ fn committed_mode_reaches_outer_and_nested_views_and_restores_on_restart() {
 
 #[test]
 fn stale_picker_choice_cannot_commit_after_navigation_or_preference_change() {
-    let _serial = plx_base::testlock::serial();
-    let _typography = TypographyReset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _typography = TypographyReset(ott_ui::typography::current());
     let mut app = mounted();
     open(&mut app);
     let stale = classic_choice(&app);
@@ -250,8 +250,8 @@ fn stale_picker_choice_cannot_commit_after_navigation_or_preference_change() {
 
 #[test]
 fn mode_picker_actions_do_not_advance_navigation_through_the_real_dispatcher() {
-    let _serial = plx_base::testlock::serial();
-    let _typography = TypographyReset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _typography = TypographyReset(ott_ui::typography::current());
     let mut app = mounted();
     let before = app.ott.as_ref().unwrap().navigation_epoch;
     for action in [
@@ -272,7 +272,7 @@ fn mode_picker_actions_do_not_advance_navigation_through_the_real_dispatcher() {
         &mut app.pages,
         &mut app.bridge,
         tick,
-        bridge::script_key(plx_machine::machine::Key::Ok, tick),
+        bridge::script_key(ott_machine::machine::Key::Ok, tick),
     );
     runtime_tick(&mut app);
     settle_pages(&mut app);
@@ -282,8 +282,8 @@ fn mode_picker_actions_do_not_advance_navigation_through_the_real_dispatcher() {
 
 #[test]
 fn source_replacement_invalidates_a_picker_without_exposing_private_source() {
-    let _serial = plx_base::testlock::serial();
-    let _typography = TypographyReset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _typography = TypographyReset(ott_ui::typography::current());
     let mut app = mounted();
     let profile = synthetic_profile();
     let runtime = app.ott.as_mut().unwrap();
@@ -302,8 +302,8 @@ fn source_replacement_invalidates_a_picker_without_exposing_private_source() {
 
 #[test]
 fn retired_picker_choice_cannot_commit_to_a_reopened_picker() {
-    let _serial = plx_base::testlock::serial();
-    let _typography = TypographyReset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _typography = TypographyReset(ott_ui::typography::current());
     let mut app = mounted();
     ui(&mut app, OttAction::EditSetting("interfaceMode".into()));
     let retired_choice = classic_choice(&app);

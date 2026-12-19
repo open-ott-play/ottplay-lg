@@ -22,7 +22,7 @@ impl Measure for Mono {
 fn row_rect_steps_by_width_plus_gap_from_the_margin() {
     let widths = [200.0, CD, 90.0];
     let r0 = row_rect(&widths, 0, 7.0);
-    assert_eq!((r0.x, r0.y, r0.w, r0.h), (plx_ui::consts::MARGIN_X, 7.0, 200.0, CD));
+    assert_eq!((r0.x, r0.y, r0.w, r0.h), (ott_ui::consts::MARGIN_X, 7.0, 200.0, CD));
     let r1 = row_rect(&widths, 1, 7.0);
     assert_eq!(r1.x, r0.x + 200.0 + CGAP);
     assert_eq!(r1.w, CD);
@@ -35,7 +35,7 @@ fn row_rect_steps_by_width_plus_gap_from_the_margin() {
 fn row_rect_past_the_end_lands_one_gap_after_the_last_control() {
     let widths = [200.0, 90.0];
     let past = row_rect(&widths, 5, 0.0);
-    assert_eq!(past.x, plx_ui::consts::MARGIN_X + 200.0 + CGAP + 90.0 + CGAP);
+    assert_eq!(past.x, ott_ui::consts::MARGIN_X + 200.0 + CGAP + 90.0 + CGAP);
     assert_eq!(past.w, 90.0);
 }
 
@@ -43,14 +43,14 @@ fn row_rect_past_the_end_lands_one_gap_after_the_last_control() {
 fn row_rect_of_an_empty_row_is_a_zero_width_control_at_the_margin() {
     // Not reachable from the Detail row (see `row_rect`); pinned so a change is deliberate.
     let r = row_rect(&[], 0, 3.0);
-    assert_eq!((r.x, r.y, r.w, r.h), (plx_ui::consts::MARGIN_X, 3.0, 0.0, CD));
+    assert_eq!((r.x, r.y, r.w, r.h), (ott_ui::consts::MARGIN_X, 3.0, 0.0, CD));
 }
 
-const CHEV: Option<plx_ui::icons::Icon> = Some(plx_ui::icons::Icon::ChevronDown);
+const CHEV: Option<ott_ui::icons::Icon> = Some(ott_ui::icons::Icon::ChevronDown);
 
 /// The trailing chevron counts as its INK (`icons::ink_x`), not its box, at a 20 px type size.
 fn chevron_ink() -> f32 {
-    let (l, r) = plx_ui::icons::ink_x(plx_ui::icons::Icon::ChevronDown);
+    let (l, r) = ott_ui::icons::ink_x(ott_ui::icons::Icon::ChevronDown);
     (r - l) * 20.0 * HERO_ICON_RATIO
 }
 
@@ -59,7 +59,7 @@ fn pill_w_adds_icon_boxes_only_when_asked() {
     let label = CString::new("Play").unwrap();
     let text = 4.0 * GLYPH;
     let plain = pill_w(&Mono, &label, 20, false, None);
-    assert_eq!(plain, text + plx_ui::widgets::BTN_PILL_AIR);
+    assert_eq!(plain, text + ott_ui::widgets::BTN_PILL_AIR);
     let lead = pill_w(&Mono, &label, 20, true, None);
     assert_eq!(lead, plain + 20.0 * 1.15 + 12.0);
     let both = pill_w(&Mono, &label, 20, true, CHEV);
@@ -106,7 +106,7 @@ fn pill_w_gaps_only_the_icons_it_carries() {
     let label = CString::new("Play").unwrap();
     let text = 4.0 * GLYPH;
     let box_w = 20.0 * HERO_ICON_RATIO;
-    let air = plx_ui::widgets::BTN_PILL_AIR;
+    let air = ott_ui::widgets::BTN_PILL_AIR;
     assert_eq!(pill_w(&Mono, &label, 20, false, None), text + air);
     assert_eq!(pill_w(&Mono, &label, 20, true, None), box_w + text + HERO_ICON_GAP + air);
     assert_eq!(pill_w(&Mono, &label, 20, false, CHEV), text + chevron_ink() + HERO_ICON_GAP + air);

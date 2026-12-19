@@ -4,7 +4,7 @@
 use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
-use plx_machine::machine::Measure as _;
+use ott_machine::machine::Measure as _;
 
 /// Spec §14 phase 8: `Family::Settings`'s scrim/entrance composition reads
 /// `DrawFrame::nav_page_alpha` rather than the `ui::nav` statics — these two pin the
@@ -39,8 +39,8 @@ fn settings_scrim_and_entrance_alpha_compose_local_and_nav_page_alpha() {
 
 #[test]
 fn nested_draw_preserves_navigation_at_rest_and_through_push_and_pop() {
-    use plx_ui::containers::stack::Entry;
-    use plx_ui::screen::NavPresentation;
+    use ott_ui::containers::stack::Entry;
+    use ott_ui::screen::NavPresentation;
     use std::{cell::RefCell, rc::Rc};
 
     let navigation = NavPresentation {
@@ -75,10 +75,10 @@ fn nested_draw_preserves_navigation_at_rest_and_through_push_and_pop() {
         let mut surface = RouteSurface {
             entry: EntryId(0), id: InstanceId(0), kind: Family::Settings,
             boot: None, inner, ids: Minter::default(),
-            push: Push { route: plx_ui::route_screen::RoutePush::at(pos), open: target == 1.0,
+            push: Push { route: ott_ui::route_screen::RoutePush::at(pos), open: target == 1.0,
                 leaving: popping.then(|| instance(3)) },
             ground: RouteGround::new(), ground_ready: false, remembered: Vec::new(),
-            back_labels: [plx_platform::i18n::msg::settings_back_c()],
+            back_labels: [ott_platform::i18n::msg::settings_back_c()],
             back_pop: CtlPop::new(), back_armed: None,
         };
         let outer = cx(None);
@@ -101,7 +101,7 @@ fn nested_draw_preserves_navigation_at_rest_and_through_push_and_pop() {
 ///
 /// [`RootPage::rebuild`] asks [`signed_in`] whether this television has an account, once at
 /// construction and again on `Enter`, so TWICE per open. That question used to go through
-/// [`plx_plex::plex::session::load`] — the read-modify-WRITE door, whose own doc says a read that
+/// [`ott_plex::plex::session::load`] — the read-modify-WRITE door, whose own doc says a read that
 /// can turn into a save "is not [an acceptable trade] on a path a keypress can reach", and
 /// "do not add a per-frame reader of this file". On this television the key manager is
 /// unusable ("session protection: no usable key manager; using the 0600 file fallback"), so
@@ -118,7 +118,7 @@ fn nested_draw_preserves_navigation_at_rest_and_through_push_and_pop() {
 #[test]
 fn opening_settings_never_writes_the_session_file() {
     use std::os::unix::fs::MetadataExt;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let sess = scratch_session("surface-no-session-write");
     let file = sess.path();
     let before = std::fs::metadata(&file).expect("the scratch session exists");
@@ -154,9 +154,9 @@ fn opening_settings_never_writes_the_session_file() {
 /// budget specifically. The device capture is still what finally settles a real elide.
 #[test]
 fn every_root_detail_line_fits_a_known_good_width() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-detail-widths");
-    let page = RootPage::new(EntryId(0), plx_data::stores::browse::DirectoryView::empty_for_test());
+    let page = RootPage::new(EntryId(0), ott_data::stores::browse::DirectoryView::empty_for_test());
     let sz = theme::size::CAPTION;
     let known_good = "Privacy, licences, source code, trademarks and contact.";
     let budget = MEASURE.width_str(known_good, sz, false);
@@ -192,7 +192,7 @@ fn every_root_detail_line_fits_a_known_good_width() {
 /// use the real shared stack and page constructors; no intermediate lifecycle is discarded.
 #[test]
 fn direct_picker_boot_commits_parents_once_and_nonpickers_stay_roots() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _session = seated_scratch_session("settings-boot-trail");
     let cases = [
         (Family::Settings, SettingsPage::Picker(PickerKind::Quality),

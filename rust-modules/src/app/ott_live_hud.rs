@@ -1,8 +1,8 @@
 //! Actual-playing live facts. This owner keeps request proofs only; bounded EPG
 //! facts remain in the existing metadata projection and selected-guide slot.
 use super::*;
-use plx_data::metadata::{NowPlaying, OttLivePlaying, OttNowPlaying};
-use plx_data::ott::guide::Query;
+use ott_data::metadata::{NowPlaying, OttLivePlaying, OttNowPlaying};
+use ott_data::ott::guide::Query;
 use live_witness::LiveWitness;
 
 #[derive(Default)]
@@ -161,7 +161,7 @@ pub(super) fn publish(runtime: &mut Runtime, app: &mut App, changed: bool) -> bo
         let now = NowPlaying { ott: Some(projection), is_episode: false, is_real_episode: false,
             title, ep_title: String::new(), season: 0, index: 0, summary, year: 0, dur_ms: 0,
             rating: String::new(), thumb: String::new(), detail_rk: String::new() };
-        app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
+        app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
         runtime.programme_metadata_generation = Some(app.bridge.metadata_mut().gen());
     }
     true

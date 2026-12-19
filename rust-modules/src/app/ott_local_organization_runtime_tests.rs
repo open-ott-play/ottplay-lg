@@ -2,7 +2,7 @@
 //! editor and Saved ACK. Roots and rejected writers reuse the existing fixtures.
 use super::*;
 use crate::app::ott_runtime::tests::local_integration;
-use plx_data::ott::{catalog_from_local_files, LocalFile};
+use ott_data::ott::{catalog_from_local_files, LocalFile};
 
 fn local_fixture(permanent: bool) -> (local_integration::TempDir, Box<App>) {
     let (directory, mut app, _) = local_integration::setup();
@@ -43,7 +43,7 @@ fn replace_or_revoke(runtime: &mut Runtime, replacement: bool) {
     if replacement {
         let descriptor = runtime.local_inventory.sources[0].descriptor().clone();
         let source = crate::app::ott_local_root::LocalSource::acquire_authorized(
-            &plx_base::task::OffFrame::for_test(), descriptor, &mut || true,
+            &ott_base::task::OffFrame::for_test(), descriptor, &mut || true,
         ).unwrap();
         runtime.local_inventory.install(vec![source], runtime.generation);
     } else {
@@ -62,7 +62,7 @@ fn begin_change(app: &mut App, operation: Operation) -> Saved {
 
 #[test]
 fn permanent_local_manage_commits_create_rename_and_logical_membership_only_after_ack() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = local_fixture(true);
     let before = app.ott.as_ref().unwrap().saved.clone();
     let raw = app.ott.as_ref().unwrap().catalog.clone();
@@ -98,7 +98,7 @@ fn permanent_local_manage_commits_create_rename_and_logical_membership_only_afte
 
 #[test]
 fn local_grant_revocation_or_same_descriptor_replacement_rejects_an_open_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replacement in [false, true] {
         let (_directory, mut app) = local_fixture(true);
         open(&mut app);
@@ -120,7 +120,7 @@ fn local_grant_revocation_or_same_descriptor_replacement_rejects_an_open_editor(
 
 #[test]
 fn local_grant_replacement_does_not_reuse_a_captured_candidate_context() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = local_fixture(true);
     open(&mut app);
     let runtime = app.ott.as_mut().unwrap();
@@ -139,7 +139,7 @@ fn local_grant_replacement_does_not_reuse_a_captured_candidate_context() {
 
 #[test]
 fn local_pending_view_and_saved_ack_cannot_revive_a_revoked_or_replaced_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replacement in [false, true] {
         let (_directory, mut app) = local_fixture(true);
         open(&mut app);
@@ -161,7 +161,7 @@ fn local_pending_view_and_saved_ack_cannot_revive_a_revoked_or_replaced_grant() 
 
 #[test]
 fn local_manage_refuses_transient_ambiguous_unavailable_and_partial_sources() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = local_fixture(false);
     assert!(app.ott.as_ref().unwrap().transient.accepted.is_some());
     assert!(!app.ott.as_ref().unwrap().organization_available());

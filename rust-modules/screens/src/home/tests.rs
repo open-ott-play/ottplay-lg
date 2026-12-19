@@ -1,12 +1,12 @@
 use super::*;
 
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::focus::{FocusEngine, Outcome};
-use plx_ui::hit::{HitMap, PointerKind};
-use plx_machine::machine::{
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::focus::{FocusEngine, Outcome};
+use ott_ui::hit::{HitMap, PointerKind};
+use ott_machine::machine::{
     Chrome, FocusRead, Host, InputOwner, PressRead, ScreenId, Source, Stamped, Tick,
 };
-use plx_ui::screen::{ScreenArg, ScreenEvent};
+use ott_ui::screen::{ScreenArg, ScreenEvent};
 
 /// How many rows the layout sweeps cover: past the data layer's own cap, which is not Home's.
 const SWEEP_ROWS: usize = 40;
@@ -81,11 +81,11 @@ fn step(
 ) -> (Handled, Vec<Stamped<TestHost>>, bool) {
     let context = cx(view, focus);
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let handled = {
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(InstanceId(9)),
+            ott_machine::machine::MachineId::Instance(InstanceId(9)),
             &mut present,
         );
         Machine::<TestHost>::step(s, event, &context, &mut fx)
@@ -122,8 +122,8 @@ impl HomeScreen {
         let mut shelves = std::mem::take(&mut self.grid.shelves);
         let src = self.cards(view, 0);
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
-        let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Instance(InstanceId(9)), &mut present);
+        let mut present = ott_machine::present::Present::new();
+        let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Instance(InstanceId(9)), &mut present);
         shelves[0].on(&ScreenEvent::FocusMoved { from: None, to: key, by: By::Dir }, &context, &src, &mut fx);
         for frame in 0..3 {
             shelves[0].on(&ScreenEvent::Tick(Tick { ms: frame * 16, dt_us: 16_667 }), &context, &src, &mut fx);
@@ -135,8 +135,8 @@ impl HomeScreen {
     /// `update_grid` with a throwaway effect sink and a tick of `dt` seconds.
     fn update_grid_for_test(&mut self, view: HubsView<'_>, cx: &Cx<'_, TestHost>, dt: f32) {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
-        let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Instance(InstanceId(9)), &mut present);
+        let mut present = ott_machine::present::Present::new();
+        let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Instance(InstanceId(9)), &mut present);
         self.update_grid(view, cx, cx.focus.current, &mut fx, Tick { ms: 0, dt_us: (dt * 1_000_000.0).round() as u32 });
     }
 }
@@ -184,11 +184,11 @@ fn top_band_focus_walks_to_the_last_section_whatever_the_count() {
 
 #[test]
 fn set_hero_focus_clamps_onto_the_last_drawable_pill() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let s = screen(snapshot.view());
     let mut groups = Vec::new();
     Focusable::<TestHost>::groups(&s, &cx(snapshot.view(), None), &mut groups);
@@ -196,16 +196,16 @@ fn set_hero_focus_clamps_onto_the_last_drawable_pill() {
     assert_eq!(groups[0].len, 2);
     assert!(groups
         .iter()
-        .all(|g| g.id != plx_ui::containers::tabs::STRIP));
+        .all(|g| g.id != ott_ui::containers::tabs::STRIP));
 }
 
 #[test]
 fn the_pager_is_not_a_focus_stop_and_the_rows_end_pages_instead() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let context = cx(
         snapshot.view(),
@@ -236,23 +236,23 @@ fn the_pager_is_not_a_focus_stop_and_the_rows_end_pages_instead() {
 
 #[test]
 fn the_top_band_reports_the_chip_and_the_pills_as_one_answer() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 1, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 1, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let s = screen(snapshot.view());
     let mut links = Vec::new();
     <HomeScreen as Screen<TestHost>>::links(&s, &mut links);
     assert!(links.contains(&Link {
-        from: plx_ui::containers::tabs::STRIP,
+        from: ott_ui::containers::tabs::STRIP,
         dir: Dir::Down,
         to: HERO_GROUP
     }));
     assert!(links.contains(&Link {
         from: HERO_GROUP,
         dir: Dir::Up,
-        to: plx_ui::containers::tabs::STRIP
+        to: ott_ui::containers::tabs::STRIP
     }));
 }
 
@@ -269,11 +269,11 @@ fn the_top_band_walks_permanent_pills_not_the_section_table() {
 
 #[test]
 fn step_row_stays_inside_the_addressable_rows() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let s = screen(snapshot.view());
     let first = first_card(&s);
     assert!(matches!(
@@ -292,23 +292,23 @@ fn step_row_stays_inside_the_addressable_rows() {
 
 #[test]
 fn the_status_readout_tells_loading_empty_and_failed_apart() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     for (hub_state, kind, action) in [
-        (plx_data::pms::HubState::Loading, StatusKind::Working, false),
-        (plx_data::pms::HubState::Failed, StatusKind::Failed, true),
-        (plx_data::pms::HubState::Ready, StatusKind::Empty, true),
+        (ott_data::pms::HubState::Loading, StatusKind::Working, false),
+        (ott_data::pms::HubState::Failed, StatusKind::Failed, true),
+        (ott_data::pms::HubState::Ready, StatusKind::Empty, true),
     ] {
-        plx_data::pms::seed_for_test(&mut state, &adapter, 0, hub_state);
-        let snapshot = plx_data::pms::hubs_snapshot(&state);
+        ott_data::pms::seed_for_test(&mut state, &adapter, 0, hub_state);
+        let snapshot = ott_data::pms::hubs_snapshot(&state);
         let (_, got, got_action) = status_read(snapshot.view()).unwrap();
         assert_eq!(got, kind);
         assert_eq!(got_action.is_some(), action);
     }
-    for hub_state in [plx_data::pms::HubState::Ready, plx_data::pms::HubState::Failed] {
-        plx_data::pms::seed_for_test(&mut state, &adapter, 3, hub_state);
-        assert!(status_read(plx_data::pms::hubs_snapshot(&state).view()).is_none(),
+    for hub_state in [ott_data::pms::HubState::Ready, ott_data::pms::HubState::Failed] {
+        ott_data::pms::seed_for_test(&mut state, &adapter, 3, hub_state);
+        assert!(status_read(ott_data::pms::hubs_snapshot(&state).view()).is_none(),
             "a failed refresh retains playable content, not a replacement readout");
     }
 }
@@ -320,22 +320,22 @@ fn the_status_readout_tells_loading_empty_and_failed_apart() {
 /// built from the same overlay the draw uses.
 #[test]
 fn a_failed_home_stands_on_the_page_readout_lines() {
-    use plx_ui::widgets::StatusOverlay;
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Failed);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    use ott_ui::widgets::StatusOverlay;
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Failed);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let (caption, kind, action) = status_read(snapshot.view()).unwrap();
     assert_eq!((caption.to_str().unwrap(), kind), ("Can\u{2019}t reach your Plex server", StatusKind::Failed));
     assert_eq!(action.unwrap().to_str().unwrap(), "Try again");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let no_offer = OfferWatch::default();
     let overlay = status_overlay(snapshot.view(), &no_offer, &ClockWatch::default()).unwrap();
     let verdict = overlay.verdict_band_measured(&measure);
     assert_eq!(verdict.y, StatusOverlay::FULL_ANCHOR_TOP);
     let drawn = overlay.action_frame_measured(&measure).unwrap();
-    assert_eq!(drawn.y, verdict.y + verdict.h + plx_ui::theme::space::LG);
+    assert_eq!(drawn.y, verdict.y + verdict.h + ott_ui::theme::space::LG);
     let hit = screen(snapshot.view()).hero_button_rect(snapshot.view(), 0, &measure).unwrap();
     assert_eq!([hit.x, hit.y, hit.w, hit.h], [drawn.x, drawn.y, drawn.w, drawn.h]);
 }
@@ -347,17 +347,17 @@ fn a_failed_home_stands_on_the_page_readout_lines() {
 /// reason having moved the action row.
 #[test]
 fn a_failed_home_names_a_wrong_clock_when_key_mode_cannot_help() {
-    use plx_net::net::keypin::{self, Blocked};
-    use plx_ui::icons::Icon;
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::grant::reset_for_test();
+    use ott_net::net::keypin::{self, Blocked};
+    use ott_ui::icons::Icon;
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::grant::reset_for_test();
     let key = keypin::key_of("home-clock.invalid", 32400);
     let _scoped = keypin::Scoped::watch_machine("home-clock-machine", &key);
     let _current = current_server_for_test("home-clock-machine");
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Failed);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Failed);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let mut s = screen(view);
     let measure = FixtureMeasure;
@@ -373,7 +373,7 @@ fn a_failed_home_names_a_wrong_clock_when_key_mode_cannot_help() {
     assert_eq!(before_tick.reason, None, "the held fact does not change between ticks");
     step(&mut s, view, None, &ScreenEvent::Tick(Tick::default()));
     let overlay = status_overlay(view, &s.plaintext, &s.clock).unwrap();
-    assert_eq!(overlay.reason, Some(plx_platform::i18n::msg::browse_clock_no_key_c()));
+    assert_eq!(overlay.reason, Some(ott_platform::i18n::msg::browse_clock_no_key_c()));
     assert_eq!((overlay.glyph, overlay.action), (Some(Icon::ClockBadgeAlert), Some(c"Try again")));
     assert_eq!(overlay.caption, plain_caption.as_c_str(), "the verdict is unchanged");
     let drawn = overlay.action_frame_measured(&measure).unwrap();
@@ -385,29 +385,29 @@ fn a_failed_home_names_a_wrong_clock_when_key_mode_cannot_help() {
     step(&mut s, view, None, &ScreenEvent::Tick(Tick::default()));
     let overlay = status_overlay(view, &s.plaintext, &s.clock).unwrap();
     assert_eq!(s.clock.blocked(), Some(Blocked::KeyChanged));
-    assert_eq!(overlay.reason, Some(plx_platform::i18n::msg::browse_clock_key_changed_c()));
+    assert_eq!(overlay.reason, Some(ott_platform::i18n::msg::browse_clock_key_changed_c()));
 
     // A read-out that has not failed takes no reason, whatever the fact says.
-    for hub_state in [plx_data::pms::HubState::Loading, plx_data::pms::HubState::Ready] {
-        plx_data::pms::seed_for_test(&mut state, &adapter, 0, hub_state);
-        let snapshot = plx_data::pms::hubs_snapshot(&state);
+    for hub_state in [ott_data::pms::HubState::Loading, ott_data::pms::HubState::Ready] {
+        ott_data::pms::seed_for_test(&mut state, &adapter, 0, hub_state);
+        let snapshot = ott_data::pms::hubs_snapshot(&state);
         let overlay = status_overlay(snapshot.view(), &s.plaintext, &s.clock).unwrap();
         assert_eq!((overlay.reason, overlay.glyph), (None, None), "{hub_state:?}");
     }
 
     // The plaintext offer's reason (and its glyph) win: its own cause is the one the person can act on.
-    let verdict = plx_plex::plex::grant::PlaintextVerdict {
+    let verdict = ott_plex::plex::grant::PlaintextVerdict {
         machine_id: "lan-machine".into(), name: "Home".into(), shared_by: String::new(),
-        eligibility: plx_plex::plex::probe::PlaintextEligibility::Eligible,
-        choice: plx_plex::plex::session::PlaintextChoice::Undecided,
+        eligibility: ott_plex::plex::probe::PlaintextEligibility::Eligible,
+        choice: ott_plex::plex::session::PlaintextChoice::Undecided,
     };
-    plx_plex::plex::grant::offered(plx_plex::plex::grant::scope(), verdict.clone());
+    ott_plex::plex::grant::offered(ott_plex::plex::grant::scope(), verdict.clone());
     step(&mut s, view, None, &ScreenEvent::Tick(Tick::default()));
     let overlay = status_overlay(view, &s.plaintext, &s.clock).unwrap();
-    let offer = plx_session::auth::plaintext_copy(Some(&verdict), plx_session::auth::ReadoutSurface::SignedIn);
+    let offer = ott_session::auth::plaintext_copy(Some(&verdict), ott_session::auth::ReadoutSurface::SignedIn);
     assert_eq!(overlay.reason.and_then(|r| r.to_str().ok()), Some(offer.as_ref()));
     assert_eq!((overlay.glyph, overlay.action), (Some(Icon::ServerBadgeMinus), Some(plaintext_question::connect())));
-    plx_plex::plex::grant::reset_for_test();
+    ott_plex::plex::grant::reset_for_test();
 }
 
 /// Make `machine` the current server (the one a failed Home speaks about) for a test, and put the
@@ -416,13 +416,13 @@ fn current_server_for_test(machine: &str) -> impl Drop {
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_pinned_with_client_id(machine, &plx_plex::plex::Origin::http("192.168.1.53", 32400),
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_pinned_with_client_id(machine, &ott_plex::plex::Origin::http("192.168.1.53", 32400),
         "", None, "client", Default::default());
-    assert!(plx_plex::plex::set_current(sid) || plx_plex::plex::current_server() == sid, "the test server is current");
+    assert!(ott_plex::plex::set_current(sid) || ott_plex::plex::current_server() == sid, "the test server is current");
     Reset
 }
 
@@ -430,16 +430,16 @@ fn current_server_for_test(machine: &str) -> impl Drop {
 /// `net::keypin::blocked_for` about the current server only.
 #[test]
 fn a_failed_home_ignores_a_clock_fact_about_another_server() {
-    use plx_net::net::keypin;
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::grant::reset_for_test();
+    use ott_net::net::keypin;
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::grant::reset_for_test();
     let elsewhere = keypin::key_of("home-elsewhere.invalid", 32400);
     let _scoped = keypin::Scoped::watch_machine("home-elsewhere-machine", &elsewhere);
     let _current = current_server_for_test("home-here-machine");
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Failed);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Failed);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let mut s = screen(view);
 
@@ -448,14 +448,14 @@ fn a_failed_home_ignores_a_clock_fact_about_another_server() {
     step(&mut s, view, None, &ScreenEvent::Tick(Tick::default()));
     assert_eq!(s.clock.blocked(), None);
     let overlay = status_overlay(view, &s.plaintext, &s.clock).unwrap();
-    assert_eq!((overlay.reason, overlay.glyph), (None, Some(plx_ui::icons::Icon::ServerBadgeMinus)));
+    assert_eq!((overlay.reason, overlay.glyph), (None, Some(ott_ui::icons::Icon::ServerBadgeMinus)));
 }
 
 // The observer consumes the same final geometry as widgets::card; the screen
 // supplies no independent motion signal that could omit one of these terms.
-fn observe_card(h: &mut plx_ui::card_motion::History, s: &HomeScreen, view: HubsView<'_>, ms: u32) -> plx_ui::card_motion::Verdict {
+fn observe_card(h: &mut ott_ui::card_motion::History, s: &HomeScreen, view: HubsView<'_>, ms: u32) -> ott_ui::card_motion::Verdict {
     h.begin();
-    h.observe(plx_ui::card_motion::Identity { owner: 1, asset: 1 }, drawn_rect(s, view, None, 0, 0), ms)
+    h.observe(ott_ui::card_motion::Identity { owner: 1, asset: 1 }, drawn_rect(s, view, None, 0, 0), ms)
 }
 
 /// A shelf draws at its real offset whatever the dive is doing (it used to draw the offset TIMES the
@@ -464,12 +464,12 @@ fn observe_card(h: &mut plx_ui::card_motion::History, s: &HomeScreen, view: Hubs
 /// the same for a shelf that holds an offset as for one that does not.
 #[test]
 fn a_retained_shelf_offset_adds_no_motion_to_the_late_dive() {
-    use plx_ui::card_motion::{History, Verdict};
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    use ott_ui::card_motion::{History, Verdict};
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let late_dive_frame = |offset: f32| {
         let mut s = screen(snapshot.view());
         s.snap.jump(0.9);
@@ -487,12 +487,12 @@ fn a_retained_shelf_offset_adds_no_motion_to_the_late_dive() {
 
 #[test]
 fn the_hero_to_grid_dive_is_observed_from_card_placement_and_then_settles() {
-    use plx_ui::card_motion::{History, Verdict};
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    use ott_ui::card_motion::{History, Verdict};
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let mut h = History::default();
     s.snap.jump(0.0);
@@ -521,11 +521,11 @@ fn no_shelves_means_no_grid_snap() {
 
 #[test]
 fn the_status_screen_takes_ok_but_never_the_top_band() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Failed);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Failed);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let entry = s.entry;
     let (_, retry, _) = step(
@@ -548,8 +548,8 @@ fn the_status_screen_takes_ok_but_never_the_top_band() {
         assert!(!out.iter().any(|s| matches!(&s.fx,
             Fx::App(AppFx::Store(StoreId::Hubs, StoreCmd::Hubs(HubsCmd::Retry))))));
     }
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Failed);
-    let populated = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Failed);
+    let populated = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(populated.view());
     let (_, out, _) = step(&mut s, populated.view(), None, &ScreenEvent::Activate(HERO_PLAY_ELEM));
     assert!(has_home(&out, |r| matches!(r, HomeReq::Play { .. })));
@@ -571,11 +571,11 @@ fn pointer_hit_column_matches_the_drawn_card_at_every_scroll() {
 
 #[test]
 fn drawn_hero_geometry_follows_slide_and_the_captured_press_scale() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.outgoing = s.carousel.clone();
     assert!(s.outgoing.is_some());
@@ -592,7 +592,7 @@ fn drawn_hero_geometry_follows_slide_and_the_captured_press_scale() {
                 let drawn = Focusable::<TestHost>::place(&s, &key.elem, &context, At::Drawn).unwrap();
                 let target = Focusable::<TestHost>::place(&s, &key.elem, &context, At::SpringTarget).unwrap();
                 assert!((drawn.rect.cx() - base.cx() - dir * (1.0 - slide) * SCR_W).abs() < 0.01);
-                assert!((drawn.rect.w - base.w * plx_ui::widgets::CTRL_FOCUS_SCALE * press).abs() < 0.01);
+                assert!((drawn.rect.w - base.w * ott_ui::widgets::CTRL_FOCUS_SCALE * press).abs() < 0.01);
                 assert!((target.rect.cx() - base.cx()).abs() < 0.01);
                 if dir == 1.0 && slide == 0.8 {
                     let mut frame = DrawFrame::new(&context, Painter::root());
@@ -612,14 +612,14 @@ fn drawn_hero_geometry_follows_slide_and_the_captured_press_scale() {
 
 #[test]
 fn status_action_geometry_does_not_inherit_the_previous_hero_pop_or_slide() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Failed);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Failed);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     for _ in 0..80 { s.hero_pop.step(Some(0), 0.016); }
-    s.outgoing = Some((plx_plex::plex::ServerId::UNSET, "old".into()));
+    s.outgoing = Some((ott_plex::plex::ServerId::UNSET, "old".into()));
     s.hero_slide.jump(0.5);
     let key = FocusKey { entry: s.entry, elem: HERO_PLAY_ELEM };
     let mut context = cx(snapshot.view(), Some(key));
@@ -632,11 +632,11 @@ fn status_action_geometry_does_not_inherit_the_previous_hero_pop_or_slide() {
 
 #[test]
 fn drawn_card_geometry_includes_press_but_its_rest_anchor_does_not() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     let key = first_card(&s);
@@ -939,7 +939,7 @@ fn env_at(sp: f32) -> Env {
 /// hero SLIDE is the layered gradient up to the cull and flat from it, like any other frame.
 #[test]
 fn the_ground_goes_flat_only_once_the_hero_is_culled() {
-    use plx_ui::draw_census;
+    use ott_ui::draw_census;
     let mut b = Backdrop::new();
     b.wash.jump([
         [0.30, 0.10, 0.10, 1.0],
@@ -951,7 +951,7 @@ fn the_ground_goes_flat_only_once_the_hero_is_culled() {
     // The premise: no host test links GL, so there is no ink program and the layered ground hands
     // the ramp back for the caller to draw as rects. (With one, a layered frame would carry the
     // ramp in the wash and the ramp rects would not be a tell.)
-    assert!(!plx_gfx::gfx::wash_ink_ok(), "a host build has no wash ink program");
+    assert!(!ott_gfx::gfx::wash_ink_ok(), "a host build has no wash ink program");
     // `(is the ground one colour, how many ramp rects follow it)` for one frame at `sp`.
     let frame = |sp: f32, slide: Option<(f32, f32)>| {
         let env = env_at(sp);
@@ -1028,10 +1028,10 @@ fn the_ground_is_skipped_only_when_opaque_art_covers_it() {
 #[test]
 fn the_home_hero_logo_never_reaches_the_top_bar() {
     const META_H: f32 = 28.0 * 1.32;
-    let synopsis = plx_ui::hero_syn_h(plx_ui::HERO_SYN_MAXLINES);
+    let synopsis = ott_ui::hero_syn_h(ott_ui::HERO_SYN_MAXLINES);
     let band = hero_logo::band_h(LogoRung::Hero);
-    let top = plx_ui::landing_hero::hero_stack(band, META_H, Some(synopsis)).title.y;
-    assert!(top - (theme::logo::HERO_H_MAX - band) > plx_ui::widgets::TOP_BAR_BOTTOM);
+    let top = ott_ui::landing_hero::hero_stack(band, META_H, Some(synopsis)).title.y;
+    assert!(top - (theme::logo::HERO_H_MAX - band) > ott_ui::widgets::TOP_BAR_BOTTOM);
 }
 
 #[test]
@@ -1128,8 +1128,8 @@ fn a_continue_watching_episode_is_captioned_by_its_address_not_its_show() {
 }
 
 fn top_band_bottom() -> f32 {
-    let chip = plx_ui::widgets::CHIP_CAP_MAX;
-    assert_eq!(chip.y + chip.h, plx_ui::widgets::TOP_BAR_BOTTOM,
+    let chip = ott_ui::widgets::CHIP_CAP_MAX;
+    assert_eq!(chip.y + chip.h, ott_ui::widgets::TOP_BAR_BOTTOM,
         "the chip capsule and the tab track are one band");
     chip.y + chip.h
 }
@@ -1167,7 +1167,7 @@ fn no_shelf_heading_settles_inside_the_shared_top_band() {
             let scroll = rest_scroll(focus_row, rows, band_open_of(false));
             for row in 0..rows {
                 let place = heading_place(row, focus_row, scroll);
-                let clear = plx_ui::scroll_chrome::clearance_under_shown_chrome(place);
+                let clear = ott_ui::scroll_chrome::clearance_under_shown_chrome(place);
                 assert!(clear == 0.0 || clear == 1.0,
                     "rows {rows}, focus {focus_row}: shelf {row}'s heading rests at {place}, {clear} clear of the chrome");
                 if clear == 1.0 {
@@ -1196,7 +1196,7 @@ fn the_focused_shelfs_heading_rests_at_one_y_whatever_the_band() {
 
 #[test]
 fn every_settled_row_keeps_its_focused_label_block_above_the_overscan_bottom() {
-    use plx_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
+    use ott_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
     // Every block the Under posters setting can draw: two lines, one line, nothing.
     for (title, details) in [(true, Details::Genre), (false, Details::YearLength), (false, Details::None)] {
         crate::registry::captions::TEST_UNDER_POSTERS.with(|cell| cell.set(Some(UnderPosters { title, details, show_sort_info: false })));
@@ -1227,9 +1227,9 @@ fn the_grids_resting_top_is_the_highest_a_shelf_may_settle() {
 /// focus rests the first shelf, a card or a heading its own row, all by the one shared rule.
 #[test]
 fn the_page_rests_by_the_engines_focus_while_the_picture_still_shows_the_deep_shelf() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let view = snapshot.view();
     let tick = |s: &mut HomeScreen, focus: FocusKey<u32>| {
@@ -1508,7 +1508,7 @@ fn an_over_long_handle_truncates_rather_than_wrapping() {
 
 #[test]
 fn the_meta_lines_bound_keeps_the_run_inside_the_hero_wedge() {
-    use plx_ui::widgets::hero_scrim_a;
+    use ott_ui::widgets::hero_scrim_a;
     assert!(
         hero_scrim_a(HERO_META_R, 1.0) > 0.0,
         "the line ends where the wedge has already given up"
@@ -1531,11 +1531,11 @@ fn the_meta_lines_bound_keeps_the_run_inside_the_hero_wedge() {
 
 #[test]
 fn engine_links_hero_to_the_first_shelf_and_back() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let s = screen(snapshot.view());
     let owner = InputOwner::Entry(s.entry);
     let hero = FocusKey {
@@ -1555,23 +1555,23 @@ fn engine_links_hero_to_the_first_shelf_and_back() {
 
 #[test]
 fn down_from_the_first_shelf_chooses_the_next_shelf_not_the_folded_hero() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let second_elem = s.elem_for(HomeItemIdentity::Item {
         hub: HomeHubIdentity::Key {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             key: "/hubs/second".into(),
         },
-        sid: plx_plex::plex::ServerId::UNSET,
+        sid: ott_plex::plex::ServerId::UNSET,
         rk: "second".into(),
     });
     s.rows.push(HubProjection {
         identity: HomeHubIdentity::Key {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             key: "/hubs/second".into(),
         },
         group: GroupId(FIRST_HUB_GROUP + 1),
@@ -1602,11 +1602,11 @@ fn down_from_the_first_shelf_chooses_the_next_shelf_not_the_folded_hero() {
 
 #[test]
 fn down_from_the_last_shelf_never_reenters_the_offscreen_hero() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -1632,15 +1632,15 @@ fn repeated_item_keys_are_scoped_by_hub_identity() {
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     let a = HomeItemIdentity::Item {
         hub: HomeHubIdentity::ContinueWatching,
-        sid: plx_plex::plex::ServerId::UNSET,
+        sid: ott_plex::plex::ServerId::UNSET,
         rk: "7".into(),
     };
     let b = HomeItemIdentity::Item {
         hub: HomeHubIdentity::Key {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             key: "/hubs/new".into(),
         },
-        sid: plx_plex::plex::ServerId::UNSET,
+        sid: ott_plex::plex::ServerId::UNSET,
         rk: "7".into(),
     };
     let ka = s.elem_for(a.clone());
@@ -1669,10 +1669,10 @@ fn memory_round_trip_preserves_registries_and_carousel_identity() {
     a.group_for(&hub);
     a.elem_for(HomeItemIdentity::Item {
         hub,
-        sid: plx_plex::plex::ServerId::UNSET,
+        sid: ott_plex::plex::ServerId::UNSET,
         rk: "42".into(),
     });
-    a.carousel = Some((plx_plex::plex::ServerId::UNSET, "42".into()));
+    a.carousel = Some((ott_plex::plex::ServerId::UNSET, "42".into()));
     a.strip_chosen = true;
     let memory = match <HomeScreen as Screen<TestHost>>::memory(&a) {
         PageMemory::Home(m) => m,
@@ -1688,23 +1688,23 @@ fn memory_round_trip_preserves_registries_and_carousel_identity() {
 
 #[test]
 fn activation_across_the_snap_midpoint_is_not_a_canonical_collision() {
-    let _guard = plx_base::testlock::serial();
-    let _press = deck_press_is(plx_media::route::DeckPress::Play);
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let _press = deck_press_is(ott_media::route::DeckPress::Play);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut hero_picture = screen(snapshot.view());
     let mut grid_picture = screen(snapshot.view());
     for s in [&mut hero_picture, &mut grid_picture] {
-        s.carousel = Some((plx_plex::plex::ServerId::UNSET, "2".into()));
+        s.carousel = Some((ott_plex::plex::ServerId::UNSET, "2".into()));
         s.snap_target = 1.0;
         s.visible_activation = Some(HERO_PLAY_ELEM);
     }
     hero_picture.snap.jump(0.49);
     grid_picture.snap.jump(0.51);
     let card = first_card(&hero_picture);
-    let event = ScreenEvent::PressCommit(plx_machine::machine::PressId(1));
+    let event = ScreenEvent::PressCommit(ott_machine::machine::PressId(1));
     let (_, a, _) = step(&mut hero_picture, snapshot.view(), Some(card), &event);
     let (_, b, _) = step(&mut grid_picture, snapshot.view(), Some(card), &event);
     assert!(has_home(&a, |r| matches!(r, HomeReq::Play { rk, .. } if rk == "2")));
@@ -1715,18 +1715,18 @@ fn activation_across_the_snap_midpoint_is_not_a_canonical_collision() {
 
 #[test]
 fn the_home_census_covers_input_motion_and_current_projection() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let baseline = screen(snapshot.view()).hash();
     let changes: &[fn(&mut HomeScreen, HubsView<'_>)] = &[
         |s, _| s.snap.vel = 1.0,
         |s, _| s.hero_slide.pos = 0.4,
         |s, _| s.hero_slide.vel = 1.0,
         |s, _| s.hero_dir = -1.0,
-        |s, _| s.outgoing = Some((plx_plex::plex::ServerId::UNSET, "old".into())),
+        |s, _| s.outgoing = Some((ott_plex::plex::ServerId::UNSET, "old".into())),
         |s, _| s.grid.scroll_y.vel = 1.0,
         |s, _| s.grid.scroll_target = 100.0,
         |s, _| s.rows[0].elems.swap(0, 1),
@@ -1753,7 +1753,7 @@ fn the_home_census_covers_input_motion_and_current_projection() {
     assert_ne!(shelf_canon(&popped), rest, "a pop spring is part of the canon");
     // These extents are part of SHAPE, not merely runtime sequence lengths.
     assert_eq!(HERO_NBTN, 3);
-    assert_eq!(plx_ui::cards::MAX_ROW_ITEMS, 24);
+    assert_eq!(ott_ui::cards::MAX_ROW_ITEMS, 24);
 }
 
 /// `search` caps its shelves at the data layer's `pms::MAX_SHELF_ITEMS` (`person` used to, and no
@@ -1763,7 +1763,7 @@ fn the_home_census_covers_input_motion_and_current_projection() {
 /// place that sees both.
 #[test]
 fn the_data_shelf_cap_is_the_card_rows_capacity() {
-    assert_eq!(plx_data::pms::MAX_SHELF_ITEMS, plx_ui::cards::MAX_ROW_ITEMS);
+    assert_eq!(ott_data::pms::MAX_SHELF_ITEMS, ott_ui::cards::MAX_ROW_ITEMS);
 }
 
 #[test]
@@ -1773,17 +1773,17 @@ fn paint_only_backdrop_and_spinner_state_do_not_change_the_canonical_hash() {
     b.status_ms = 900.0;
     b.backdrop.art.pos = 0.5;
     assert_eq!(a.hash(), b.hash());
-    a.carousel = Some((plx_plex::plex::ServerId::UNSET, "a".into()));
+    a.carousel = Some((ott_plex::plex::ServerId::UNSET, "a".into()));
     assert_ne!(a.hash(), b.hash());
 }
 
 #[test]
 fn an_explicit_hero_reseat_keeps_the_fold_animation_unlike_page_restoration() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -1800,11 +1800,11 @@ fn an_explicit_hero_reseat_keeps_the_fold_animation_unlike_page_restoration() {
 /// slept through those ticks, and the wake must not turn the restore into a deliberate arrival.
 #[test]
 fn restore_after_n_idle_ticks_at_the_hero_arrives_popped() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let full = RowStyle::HOME.focus_scale;
     for idle in [0, 3] {
@@ -1828,11 +1828,11 @@ fn restore_after_n_idle_ticks_at_the_hero_arrives_popped() {
 /// wake, after the same idle ticks.
 #[test]
 fn a_deliberate_dive_after_idle_ticks_at_the_hero_grows_from_rest() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let full = RowStyle::HOME.focus_scale;
     let mut s = screen(view);
@@ -1859,11 +1859,11 @@ fn a_deliberate_dive_after_idle_ticks_at_the_hero_grows_from_rest() {
 /// follows the element, and no other tile is lifted.
 #[test]
 fn a_landing_the_row_cannot_honour_clamps_the_scroll_and_the_pop_follows() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 1, 8);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 1, 8);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -1871,8 +1871,8 @@ fn a_landing_the_row_cannot_honour_clamps_the_scroll_and_the_pop_follows() {
     pop_card(&mut s, snapshot.view(), key, 120);
     let max = RowStyle::HOME.max_scroll(8);
     assert!(max > 0.0);
-    plx_data::pms::reverse_test_shelves(&mut state);
-    let landed = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::reverse_test_shelves(&mut state);
+    let landed = ott_data::pms::hubs_snapshot(&state);
     let view = landed.view();
     s.sync_catalog(&cx(view, Some(key)));
     assert_eq!(s.rows[0].elems.iter().position(|&e| e == key.elem), Some(6), "the card moved to column 6");
@@ -1894,16 +1894,16 @@ fn a_landing_the_row_cannot_honour_clamps_the_scroll_and_the_pop_follows() {
 
 #[test]
 fn shelf_viewports_follow_identity_across_a_catalog_reorder() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 2, 24);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 2, 24);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let identity = s.rows[0].identity.clone();
     s.grid.shelves[0].restore_scroll(900.0, 24);
-    plx_data::pms::reverse_test_hubs(&mut state);
-    let changed = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::reverse_test_hubs(&mut state);
+    let changed = ott_data::pms::hubs_snapshot(&state);
     s.sync_catalog(&cx(changed.view(), None));
     assert_eq!(s.rows[1].identity, identity);
     assert_eq!(s.grid.shelves[1].scroll(), 900.0);
@@ -1912,18 +1912,18 @@ fn shelf_viewports_follow_identity_across_a_catalog_reorder() {
 
 #[test]
 fn the_grid_holds_one_motion_row_per_published_row() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 5, 24);
-    let five = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 5, 24);
+    let five = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(five.view());
     assert_eq!(s.rows.len(), 5);
     assert_eq!(s.grid.shelves.len(), s.rows.len());
     let kept = s.rows[1].identity.clone();
     s.grid.shelves[1].restore_scroll(900.0, 24);
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 3, 24);
-    let three = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 3, 24);
+    let three = ott_data::pms::hubs_snapshot(&state);
     s.sync_catalog(&cx(three.view(), None));
     assert_eq!(s.rows.len(), 3);
     assert_eq!(s.grid.shelves.len(), 3, "the grid shrinks with the published rows");
@@ -1935,16 +1935,16 @@ fn the_grid_holds_one_motion_row_per_published_row() {
 
 #[test]
 fn an_empty_loading_publication_does_not_consume_restored_viewports() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 2, 24);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 2, 24);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut original = screen(snapshot.view());
     original.grid.shelves[1].restore_scroll(900.0, 24);
     let PageMemory::Home(memory) = <HomeScreen as Screen<TestHost>>::memory(&original) else { unreachable!() };
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Loading);
-    let loading = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Loading);
+    let loading = ott_data::pms::hubs_snapshot(&state);
     let mut restored = screen(loading.view());
     restored.restore(&memory);
     restored.sync_catalog(&cx(loading.view(), None));
@@ -1952,8 +1952,8 @@ fn an_empty_loading_publication_does_not_consume_restored_viewports() {
     let PageMemory::Home(pending) = <HomeScreen as Screen<TestHost>>::memory(&restored) else { unreachable!() };
     let mut restored = screen(loading.view());
     restored.restore(&pending);
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 2, 24);
-    let ready = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 2, 24);
+    let ready = ott_data::pms::hubs_snapshot(&state);
     restored.sync_catalog(&cx(ready.view(), None));
     assert_eq!(restored.grid.shelves[1].scroll(), 900.0);
 }
@@ -1970,11 +1970,11 @@ fn viewport_memory_is_canonical_because_return_reuses_it() {
 
 #[test]
 fn visible_tick_emits_both_store_work_requests_after_the_step() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Loading);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Loading);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let (_, out, _) = step(
         &mut s,
@@ -1997,15 +1997,15 @@ fn visible_tick_emits_both_store_work_requests_after_the_step() {
 
 /// Sets the Continue Watching setting for one test and puts the prior value back. The caller
 /// holds `testlock::serial()`, which `restore_deck_press` asserts.
-struct DeckPressGuard(plx_media::route::DeckPress);
+struct DeckPressGuard(ott_media::route::DeckPress);
 impl Drop for DeckPressGuard {
     fn drop(&mut self) {
-        plx_media::route::restore_deck_press(self.0);
+        ott_media::route::restore_deck_press(self.0);
     }
 }
-fn deck_press_is(mode: plx_media::route::DeckPress) -> DeckPressGuard {
-    let prior = DeckPressGuard(plx_media::route::deck_press());
-    plx_media::route::restore_deck_press(mode);
+fn deck_press_is(mode: ott_media::route::DeckPress) -> DeckPressGuard {
+    let prior = DeckPressGuard(ott_media::route::deck_press());
+    ott_media::route::restore_deck_press(mode);
     prior
 }
 
@@ -2014,18 +2014,18 @@ fn deck_press_is(mode: plx_media::route::DeckPress) -> DeckPressGuard {
 /// drawn with before the stop (G8: a Play taken from a stale row resumed at the old offset).
 #[test]
 fn a_cards_play_carries_the_resume_point_a_stop_patched_in() {
-    use plx_data::stores::hubs::HubsCmd;
-    use plx_data::viewstate::{ViewAt, ViewEdit};
-    let _guard = plx_base::testlock::serial();
-    let _press = deck_press_is(plx_media::route::DeckPress::Play);
-    let mut hubs = plx_data::stores::hubs::HubsStore::default();
-    hubs.seed_for_test(2, plx_data::pms::HubState::Ready);
-    let play = |hubs: &plx_data::stores::hubs::HubsStore| {
+    use ott_data::stores::hubs::HubsCmd;
+    use ott_data::viewstate::{ViewAt, ViewEdit};
+    let _guard = ott_base::testlock::serial();
+    let _press = deck_press_is(ott_media::route::DeckPress::Play);
+    let mut hubs = ott_data::stores::hubs::HubsStore::default();
+    hubs.seed_for_test(2, ott_data::pms::HubState::Ready);
+    let play = |hubs: &ott_data::stores::hubs::HubsStore| {
         let snapshot = hubs.snapshot();
         let mut s = screen(snapshot.view());
         let card = first_card(&s);
         let (_, out, _) = step(&mut s, snapshot.view(), Some(card),
-            &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)));
+            &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)));
         out.into_iter().find_map(|e| match e.fx {
             Fx::App(AppFx::Home(HomeReq::Play { rk, resume_ns, .. })) => Some((rk, resume_ns)),
             _ => None,
@@ -2033,7 +2033,7 @@ fn a_cards_play_carries_the_resume_point_a_stop_patched_in() {
     };
     assert_eq!(play(&hubs), Some(("1".to_string(), 0)), "premise: the card has no resume point");
     let edit = hubs.run(HubsCmd::ApplyView {
-        at: ViewAt::leaf(plx_plex::plex::ServerId::UNSET, "1"),
+        at: ViewAt::leaf(ott_plex::plex::ServerId::UNSET, "1"),
         edit: ViewEdit::Offset { ms: 150_000 },
     });
     assert!(edit.changed, "the stop's offset reached the card");
@@ -2042,16 +2042,16 @@ fn a_cards_play_carries_the_resume_point_a_stop_patched_in() {
 
 #[test]
 fn continue_watching_commit_follows_the_setting_while_an_ordinary_shelf_opens_detail() {
-    use plx_media::route::DeckPress;
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    use ott_media::route::DeckPress;
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let card = first_card(&s);
     let commit = |s: &mut HomeScreen, id| {
-        step(s, snapshot.view(), Some(card), &ScreenEvent::PressCommit(plx_machine::machine::PressId(id))).1
+        step(s, snapshot.view(), Some(card), &ScreenEvent::PressCommit(ott_machine::machine::PressId(id))).1
     };
     {
         let _press = deck_press_is(DeckPress::Play);
@@ -2067,7 +2067,7 @@ fn continue_watching_commit_follows_the_setting_while_an_ordinary_shelf_opens_de
     }
     let _press = deck_press_is(DeckPress::Play);
     s.rows[0].identity = HomeHubIdentity::Key {
-        sid: plx_plex::plex::ServerId::UNSET,
+        sid: ott_plex::plex::ServerId::UNSET,
         key: "/hubs/recent".into(),
     };
     let detail = commit(&mut s, 3);
@@ -2077,9 +2077,9 @@ fn continue_watching_commit_follows_the_setting_while_an_ordinary_shelf_opens_de
 /// The amber ▶ promises the press plays, so the deck's title line carries it in Play mode only.
 #[test]
 fn the_deck_title_carries_the_play_glyph_only_while_the_press_plays() {
-    use plx_media::route::DeckPress;
-    let _guard = plx_base::testlock::serial();
-    let titled = plx_ui::caption_policy::CaptionPolicy { title: true, ..Default::default() };
+    use ott_media::route::DeckPress;
+    let _guard = ott_base::testlock::serial();
+    let titled = ott_ui::caption_policy::CaptionPolicy { title: true, ..Default::default() };
     let item = PmsMovie { title: "Show".into(), ..Default::default() };
     let deck_label = |is_deck: bool| crate::registry::captions::shelf_label(&titled, &item, is_deck);
     {
@@ -2094,11 +2094,11 @@ fn the_deck_title_carries_the_play_glyph_only_while_the_press_plays() {
 
 #[test]
 fn holding_a_shelf_card_opens_the_item_menu_without_activation() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 1, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 1, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -2107,7 +2107,7 @@ fn holding_a_shelf_card_opens_the_item_menu_without_activation() {
         &mut s,
         snapshot.view(),
         Some(card),
-        &ScreenEvent::PressHold(plx_machine::machine::PressId(1)),
+        &ScreenEvent::PressHold(ott_machine::machine::PressId(1)),
     );
     assert!(has_home(
         &out,
@@ -2121,11 +2121,11 @@ fn holding_a_shelf_card_opens_the_item_menu_without_activation() {
 
 #[test]
 fn a_partially_visible_focused_row_allows_hover_to_its_neighbors_only() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     let first = first_card(&s);
@@ -2146,11 +2146,11 @@ fn a_partially_visible_focused_row_allows_hover_to_its_neighbors_only() {
 
 #[test]
 fn drawn_stops_feed_the_real_hit_map_with_scoped_card_keys() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let card = first_card(&s);
     s.snap.jump(1.0);
@@ -2175,14 +2175,14 @@ fn drawn_stops_feed_the_real_hit_map_with_scoped_card_keys() {
 
 #[test]
 fn quick_down_then_ok_activates_the_hero_still_visible_before_the_snap_midpoint() {
-    let _guard = plx_base::testlock::serial();
-    let _press = deck_press_is(plx_media::route::DeckPress::Play);
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let _press = deck_press_is(ott_media::route::DeckPress::Play);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
-    s.carousel = Some((plx_plex::plex::ServerId::UNSET, "2".into()));
+    s.carousel = Some((ott_plex::plex::ServerId::UNSET, "2".into()));
     let hero = FocusKey {
         entry: s.entry,
         elem: HERO_PLAY_ELEM,
@@ -2200,7 +2200,7 @@ fn quick_down_then_ok_activates_the_hero_still_visible_before_the_snap_midpoint(
         &mut s,
         snapshot.view(),
         Some(card),
-        &ScreenEvent::PressCommit(plx_machine::machine::PressId(7)),
+        &ScreenEvent::PressCommit(ott_machine::machine::PressId(7)),
     );
     assert!(has_home(
         &out,
@@ -2214,11 +2214,11 @@ fn quick_down_then_ok_activates_the_hero_still_visible_before_the_snap_midpoint(
 
 #[test]
 fn back_from_grid_folds_to_hero_before_root_back() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 1, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 1, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let card = first_card(&s);
     s.snap.jump(1.0);
@@ -2264,11 +2264,11 @@ fn enter_target(out: &[Stamped<TestHost>]) -> Option<FocusTarget<u32>> {
 
 #[test]
 fn addressed_focus_commands_reseat_only_through_enter_fresh() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let card = first_card(&s);
 
@@ -2309,11 +2309,11 @@ fn addressed_focus_commands_reseat_only_through_enter_fresh() {
 
 #[test]
 fn addressed_carousel_commands_mutate_the_owned_identity_not_focus() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
 
     let (handled, _, _) = step(
@@ -2338,16 +2338,16 @@ fn addressed_carousel_commands_mutate_the_owned_identity_not_focus() {
 
 #[test]
 fn loading_has_no_phantom_hero_and_terminal_status_has_one_action() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     for (hub_state, expected) in [
-        (plx_data::pms::HubState::Loading, 0),
-        (plx_data::pms::HubState::Failed, 1),
-        (plx_data::pms::HubState::Ready, 1),
+        (ott_data::pms::HubState::Loading, 0),
+        (ott_data::pms::HubState::Failed, 1),
+        (ott_data::pms::HubState::Ready, 1),
     ] {
-        plx_data::pms::seed_for_test(&mut state, &adapter, 0, hub_state);
-        let snapshot = plx_data::pms::hubs_snapshot(&state);
+        ott_data::pms::seed_for_test(&mut state, &adapter, 0, hub_state);
+        let snapshot = ott_data::pms::hubs_snapshot(&state);
         let s = screen(snapshot.view());
         let context = cx(snapshot.view(), None);
         let mut groups = Vec::new();
@@ -2370,19 +2370,19 @@ fn loading_has_no_phantom_hero_and_terminal_status_has_one_action() {
 
 #[test]
 fn first_catalog_landing_reseats_the_default_cta_unless_the_strip_was_chosen() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Loading);
-    let empty = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Loading);
+    let empty = ott_data::pms::hubs_snapshot(&state);
     let mut automatic = screen(empty.view());
     let fallback = FocusKey {
         entry: automatic.entry,
         elem: STRIP_ACCOUNT_ELEM,
     };
 
-    plx_data::pms::seed_for_test(&mut state, &adapter, 1, plx_data::pms::HubState::Ready);
-    let landed = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_for_test(&mut state, &adapter, 1, ott_data::pms::HubState::Ready);
+    let landed = ott_data::pms::hubs_snapshot(&state);
     let (_, out, _) = step(
         &mut automatic,
         landed.view(),
@@ -2397,8 +2397,8 @@ fn first_catalog_landing_reseats_the_default_cta_unless_the_strip_was_chosen() {
         Some(FocusTarget::ContainerGroup(HERO_GROUP))
     ));
 
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Loading);
-    let empty = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Loading);
+    let empty = ott_data::pms::hubs_snapshot(&state);
     let mut chosen = screen(empty.view());
     let moved = ScreenEvent::FocusMoved {
         from: None,
@@ -2406,8 +2406,8 @@ fn first_catalog_landing_reseats_the_default_cta_unless_the_strip_was_chosen() {
         by: By::Pointer,
     };
     let _ = step(&mut chosen, empty.view(), Some(fallback), &moved);
-    plx_data::pms::seed_for_test(&mut state, &adapter, 1, plx_data::pms::HubState::Ready);
-    let landed = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_for_test(&mut state, &adapter, 1, ott_data::pms::HubState::Ready);
+    let landed = ott_data::pms::hubs_snapshot(&state);
     let (_, out, _) = step(
         &mut chosen,
         landed.view(),
@@ -2422,11 +2422,11 @@ fn first_catalog_landing_reseats_the_default_cta_unless_the_strip_was_chosen() {
 
 #[test]
 fn addressed_item_menu_uses_the_current_owned_grid_item() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 1, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 1, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -2449,11 +2449,11 @@ fn addressed_item_menu_uses_the_current_owned_grid_item() {
 /// not a card, names none. Pinned at rest and during the hero-to-grid dive (`snap` <= 0.5).
 #[test]
 fn the_focused_card_is_the_grid_item_and_the_rect_the_opener_measured_before() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     // The seeded hubs are one shelf of two items, rating keys "1" and "2" on the unset server.
     assert_eq!(s.rows[0].elems.len(), 2);
@@ -2466,7 +2466,7 @@ fn the_focused_card_is_the_grid_item_and_the_rect_the_opener_measured_before() {
             let card = Screen::<TestHost>::focused_card(&s, &context, Some(key), Some(At::Drawn))
                 .unwrap_or_else(|| panic!("col {col} at snap {snap} is a focused card"));
             let item = card.item.downcast_ref::<PmsMovie>().unwrap();
-            assert_eq!((item.sid, item.rk.as_str()), (plx_plex::plex::ServerId::UNSET, rk), "col {col} at snap {snap}");
+            assert_eq!((item.sid, item.rk.as_str()), (ott_plex::plex::ServerId::UNSET, rk), "col {col} at snap {snap}");
             let placed = Focusable::<TestHost>::place(&s, &key.elem, &context, At::Drawn).unwrap();
             assert_eq!(card.rect, Some(placed.rect), "col {col} at snap {snap}");
             assert!(card.rect.is_some() && card.rest_rect.is_some());
@@ -2488,18 +2488,18 @@ fn the_focused_card_is_the_grid_item_and_the_rect_the_opener_measured_before() {
 /// `focused_card_rect` still answers its rect (the item-resolving `focused_card` does not).
 #[test]
 fn the_opener_rect_survives_a_hubs_snapshot_that_shrank_after_the_hold() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.layout_grid();
     let key = FocusKey { entry: s.entry, elem: s.rows[0].elems[1] };
     let held = Focusable::<TestHost>::place(&s, &key.elem, &cx(snapshot.view(), Some(key)), At::Drawn).unwrap().rect;
-    plx_data::pms::seed_for_test(&mut state, &adapter, 1, plx_data::pms::HubState::Ready);
-    let shrunk = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_for_test(&mut state, &adapter, 1, ott_data::pms::HubState::Ready);
+    let shrunk = ott_data::pms::hubs_snapshot(&state);
     let context = cx(shrunk.view(), Some(key));
     assert!(s.focused_item(Some(key), &context).is_none(), "the second card is gone from the snapshot");
     assert!(Screen::<TestHost>::focused_card(&s, &context, Some(key), Some(At::Drawn)).is_none());
@@ -2508,11 +2508,11 @@ fn the_opener_rect_survives_a_hubs_snapshot_that_shrank_after_the_hold() {
 
 #[test]
 fn parent_read_only_api_projects_engine_focus_without_setters() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let s = screen(snapshot.view());
     let card = first_card(&s);
     let context = cx(snapshot.view(), Some(card));
@@ -2550,16 +2550,16 @@ fn parent_read_only_api_projects_engine_focus_without_setters() {
 /// have failed.
 #[test]
 fn a_settled_hero_counting_down_lets_the_gate_close_and_still_flips() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     assert!(view.hero_count() > 1, "the auto-advance only arms with more than one hero slot");
     let mut s = screen(view);
     let context = cx(view, None);
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     // `take` at tick_ms 0 throughout keeps the keepalive term out: this counts only what the
     // screen itself asked for. The first take drains the fresh gate's first-frame `dirty`.
     present.take(0);
@@ -2571,7 +2571,7 @@ fn a_settled_hero_counting_down_lets_the_gate_close_and_still_flips() {
         {
             let mut fx = Effects::new(
                 &mut out,
-                plx_machine::machine::MachineId::Instance(InstanceId(9)),
+                ott_machine::machine::MachineId::Instance(InstanceId(9)),
                 &mut present,
             );
             let tick = ScreenEvent::Tick(Tick { ms: frame * 16, dt_us: 16_000 });
@@ -2598,11 +2598,11 @@ fn a_settled_hero_counting_down_lets_the_gate_close_and_still_flips() {
 
 #[test]
 fn the_hero_does_not_advance_while_a_modal_covers_home() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     assert!(view.hero_count() > 1, "the auto-advance only arms with more than one hero slot");
     let mut s = screen(view);
@@ -2627,11 +2627,11 @@ fn the_hero_does_not_advance_while_a_modal_covers_home() {
 
 #[test]
 fn the_hero_countdown_restarts_when_the_last_modal_is_dismissed() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let mut s = screen(view);
     s.hero_auto = 0.25;
@@ -2661,11 +2661,11 @@ fn the_hero_countdown_restarts_when_the_last_modal_is_dismissed() {
 /// uncovered, so a capture taken at any settled moment shows the same billboard.
 #[test]
 fn a_pinned_hero_never_auto_advances() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let mut s = screen(view);
     let (handled, _, _) = step(&mut s, view, None, &ScreenEvent::App(AppMsg::Home(HomeCmd::PinHero(1))));
@@ -2687,26 +2687,26 @@ fn a_pinned_hero_never_auto_advances() {
 /// points at Settings.
 #[test]
 fn a_failed_home_over_an_offered_server_asks_the_shared_question() {
-    use plx_plex::plex::session::PlaintextChoice;
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::grant::reset_for_test();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 0, plx_data::pms::HubState::Failed);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    use ott_plex::plex::session::PlaintextChoice;
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::grant::reset_for_test();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 0, ott_data::pms::HubState::Failed);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let mut s = screen(view);
     let entry = s.entry;
-    let verdict = plx_plex::plex::grant::PlaintextVerdict {
+    let verdict = ott_plex::plex::grant::PlaintextVerdict {
         machine_id: "lan-machine".into(), name: "Home".into(), shared_by: String::new(),
-        eligibility: plx_plex::plex::probe::PlaintextEligibility::Eligible, choice: PlaintextChoice::Undecided,
+        eligibility: ott_plex::plex::probe::PlaintextEligibility::Eligible, choice: PlaintextChoice::Undecided,
     };
-    plx_plex::plex::grant::offered(plx_plex::plex::grant::scope(), verdict.clone());
+    ott_plex::plex::grant::offered(ott_plex::plex::grant::scope(), verdict.clone());
     step(&mut s, view, None, &ScreenEvent::Tick(Tick::default()));
     let measure = FixtureMeasure;
     let overlay = status_overlay(view, &s.plaintext, &s.clock).unwrap();
     assert_eq!(overlay.action, Some(plaintext_question::connect()));
-    let reason = plx_session::auth::plaintext_copy(Some(&verdict), plx_session::auth::ReadoutSurface::SignedIn);
+    let reason = ott_session::auth::plaintext_copy(Some(&verdict), ott_session::auth::ReadoutSurface::SignedIn);
     assert_eq!(overlay.reason.and_then(|r| r.to_str().ok()), Some(reason.as_ref()));
     let drawn = overlay.action_frame_measured(&measure).unwrap();
     let hit = s.hero_button_rect(view, 0, &measure).unwrap();
@@ -2729,16 +2729,16 @@ fn a_failed_home_over_an_offered_server_asks_the_shared_question() {
         "seated on Not now");
 
     let connect = Some(FocusKey { entry, elem: PLAINTEXT_CONNECT_ELEM });
-    let (_, answered, _) = step(&mut s, view, connect, &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)));
+    let (_, answered, _) = step(&mut s, view, connect, &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)));
     let answers: Vec<_> = answered.iter().filter_map(|st| match &st.fx {
-        Fx::App(AppFx::Session(plx_session::auth::SessionCmd::AnswerPlaintext { machine_id, choice, .. }))
+        Fx::App(AppFx::Session(ott_session::auth::SessionCmd::AnswerPlaintext { machine_id, choice, .. }))
             if machine_id == "lan-machine" => Some(*choice),
         _ => None,
     }).collect();
     assert_eq!(answers, [PlaintextChoice::Allowed]);
     assert!(!s.plaintext_alert.is_open());
 
-    plx_plex::plex::grant::answer("account", "lan-machine", PlaintextChoice::Declined);
+    ott_plex::plex::grant::answer("account", "lan-machine", PlaintextChoice::Declined);
     step(&mut s, view, None, &ScreenEvent::Tick(Tick::default()));
     let overlay = status_overlay(view, &s.plaintext, &s.clock).unwrap();
     assert_eq!(overlay.action, Some(plaintext_question::try_again()));
@@ -2747,7 +2747,7 @@ fn a_failed_home_over_an_offered_server_asks_the_shared_question() {
     let (_, retried, _) = step(&mut s, view, hero, &ScreenEvent::Activate(HERO_PLAY_ELEM));
     assert!(retries(&retried), "an answered question is not put again from a failure");
     assert!(!s.plaintext_alert.is_open());
-    plx_plex::plex::grant::reset_for_test();
+    ott_plex::plex::grant::reset_for_test();
 }
 
 // ---- linked collection shelves (#205) -------------------------------------------------------
@@ -2759,11 +2759,11 @@ const COLLECTION_ROWS: [(&str, &str, &str); 3] = [
 ];
 
 fn collection_home(
-    state: &mut plx_data::pms::PmsState,
-    adapter: &std::sync::Arc<plx_data::pms::PmsAdapter>,
-) -> plx_data::pms::HubsSnapshot {
-    plx_data::pms::seed_named_hubs_for_test(state, adapter, 6, &COLLECTION_ROWS);
-    plx_data::pms::hubs_snapshot(state)
+    state: &mut ott_data::pms::PmsState,
+    adapter: &std::sync::Arc<ott_data::pms::PmsAdapter>,
+) -> ott_data::pms::HubsSnapshot {
+    ott_data::pms::seed_named_hubs_for_test(state, adapter, 6, &COLLECTION_ROWS);
+    ott_data::pms::hubs_snapshot(state)
 }
 
 fn on_grid(s: &mut HomeScreen) {
@@ -2792,9 +2792,9 @@ fn move_from(
 
 #[test]
 fn only_a_promoted_collection_shelf_gets_a_linked_heading() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let s = screen(snapshot.view());
     assert_eq!(s.rows.len(), 3);
@@ -2817,9 +2817,9 @@ fn only_a_promoted_collection_shelf_gets_a_linked_heading() {
 
 #[test]
 fn up_from_any_collection_card_reaches_the_heading_and_down_returns_to_that_card() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let mut s = screen(snapshot.view());
     on_grid(&mut s);
@@ -2851,9 +2851,9 @@ fn up_from_any_collection_card_reaches_the_heading_and_down_returns_to_that_card
 
 #[test]
 fn down_from_the_shelf_above_stops_on_the_heading_and_plain_shelves_keep_projection() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let mut s = screen(snapshot.view());
     on_grid(&mut s);
@@ -2878,9 +2878,9 @@ fn down_from_the_shelf_above_stops_on_the_heading_and_plain_shelves_keep_project
 
 #[test]
 fn ok_on_the_linked_heading_opens_the_collection_page() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let mut s = screen(snapshot.view());
     on_grid(&mut s);
@@ -2899,9 +2899,9 @@ fn ok_on_the_linked_heading_opens_the_collection_page() {
 
 #[test]
 fn the_heading_keeps_focus_on_the_grid_and_reveals_its_row() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let mut s = screen(snapshot.view());
     on_grid(&mut s);
@@ -2923,9 +2923,9 @@ fn the_heading_keeps_focus_on_the_grid_and_reveals_its_row() {
 
 #[test]
 fn the_linked_heading_is_a_hover_focus_stop_that_wins_over_the_cards() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let mut s = screen(snapshot.view());
     on_grid(&mut s);
@@ -2952,9 +2952,9 @@ fn the_linked_heading_is_a_hover_focus_stop_that_wins_over_the_cards() {
 
 #[test]
 fn back_from_the_collection_page_returns_focus_to_the_heading() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let original = screen(snapshot.view());
     let heading = heading_key(&original, 1);
@@ -2976,11 +2976,11 @@ fn back_from_the_collection_page_returns_focus_to_the_heading() {
 /// next shelf's title pop in at full ink instead of sliding up with the page.
 #[test]
 fn a_shelf_heading_on_screen_is_drawn_while_its_cards_are_still_below_the_edge() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let mut s = screen(view);
     s.snap.jump(1.0);
@@ -2988,7 +2988,7 @@ fn a_shelf_heading_on_screen_is_drawn_while_its_cards_are_still_below_the_edge()
     s.layout_grid();
     let title = view.hub(0).unwrap().title.to_string();
     let drawn = |s: &HomeScreen| {
-        plx_gfx::text::capture_text_runs_for_test(|| {
+        ott_gfx::text::capture_text_runs_for_test(|| {
             let env = s.env(0.0);
             let context = cx(view, None);
             let frame = DrawFrame::new(&context, Painter::recording());
@@ -3026,28 +3026,28 @@ struct HeroArtState {
 
 /// A poster source that answers READY only for what the test delivered, and records the rest.
 struct HeroArtSpy;
-impl plx_ui::tex::Source for HeroArtSpy {
-    fn probe(&self, _: u16, path: &str, _: i32, _: i32, _: bool) -> Option<plx_machine::machine::PosterKey> {
+impl ott_ui::tex::Source for HeroArtSpy {
+    fn probe(&self, _: u16, path: &str, _: i32, _: i32, _: bool) -> Option<ott_machine::machine::PosterKey> {
         HERO_ART.with(|a| {
             let mut a = a.borrow_mut();
             a.probed.push(path.into());
             a.delivered
                 .iter()
                 .position(|p| p == path)
-                .map(|i| plx_machine::machine::PosterKey(i as u32))
+                .map(|i| ott_machine::machine::PosterKey(i as u32))
         })
     }
-    fn warm(&self, _: u16, path: &str, _: i32, _: i32, _: bool) -> plx_ui::tex::Warm {
+    fn warm(&self, _: u16, path: &str, _: i32, _: i32, _: bool) -> ott_ui::tex::Warm {
         HERO_ART.with(|a| a.borrow_mut().warmed.push(path.into()));
-        plx_ui::tex::Warm::Claimed
+        ott_ui::tex::Warm::Claimed
     }
-    fn logo(&self, _: u16, _: &str) -> Option<plx_machine::machine::PosterKey> {
+    fn logo(&self, _: u16, _: &str) -> Option<ott_machine::machine::PosterKey> {
         None
     }
-    fn logo_warm(&self, _: u16, _: &str) -> plx_ui::tex::Warm {
-        plx_ui::tex::Warm::Known
+    fn logo_warm(&self, _: u16, _: &str) -> ott_ui::tex::Warm {
+        ott_ui::tex::Warm::Known
     }
-    fn unresident(&self, _: plx_machine::machine::PosterKey, _: bool) {}
+    fn unresident(&self, _: ott_machine::machine::PosterKey, _: bool) {}
     fn idle(&self) -> bool {
         HERO_ART.with(|a| !a.borrow().busy)
     }
@@ -3070,13 +3070,13 @@ fn hero_edge_right() -> ScreenEvent<TestHost> {
 /// PREPARE step would: from here on a draw probe of it resolves to a resident texture.
 fn deliver_hero_art(path: &str) {
     struct StubUp(u32);
-    impl plx_ui::tex::Uploader for StubUp {
-        fn upload(&mut self, d: &plx_ui::tex::Decoded) -> plx_ui::tex::Tex {
+    impl ott_ui::tex::Uploader for StubUp {
+        fn upload(&mut self, d: &ott_ui::tex::Decoded) -> ott_ui::tex::Tex {
             self.0 += 1;
-            plx_ui::tex::Tex { id: 100 + self.0, w: d.w, h: d.h }
+            ott_ui::tex::Tex { id: 100 + self.0, w: d.w, h: d.h }
         }
-        fn warm(&mut self, _: plx_ui::tex::Tex) {}
-        fn free(&mut self, _: plx_ui::tex::Tex) {}
+        fn warm(&mut self, _: ott_ui::tex::Tex) {}
+        fn free(&mut self, _: ott_ui::tex::Tex) {}
     }
     let key = HERO_ART.with(|a| {
         let mut a = a.borrow_mut();
@@ -3086,16 +3086,16 @@ fn deliver_hero_art(path: &str) {
         a.delivered.push(path.into());
         a.delivered.len() - 1
     });
-    plx_ui::tex::accept(plx_ui::tex::PosterReady {
-        key: plx_machine::machine::PosterKey(key as u32),
-        result: Ok(plx_ui::tex::Decoded { w: 16, h: 9, rgba: vec![0; 16 * 9 * 4].into_boxed_slice() }),
+    ott_ui::tex::accept(ott_ui::tex::PosterReady {
+        key: ott_machine::machine::PosterKey(key as u32),
+        result: Ok(ott_ui::tex::Decoded { w: 16, h: 9, rgba: vec![0; 16 * 9 * 4].into_boxed_slice() }),
     });
-    let mut budget = plx_ui::frame::Budget::new();
+    let mut budget = ott_ui::frame::Budget::new();
     budget.begin_frame(0);
-    let mut present = plx_machine::present::Present::new();
-    let mut handle = plx_machine::machine::PresentHandle::of(&mut present);
+    let mut present = ott_machine::present::Present::new();
+    let mut handle = ott_machine::machine::PresentHandle::of(&mut present);
     let mut up = StubUp(key as u32 * 10);
-    plx_ui::tex::prepare(&mut budget, &mut up, &mut handle, || 0);
+    ott_ui::tex::prepare(&mut budget, &mut up, &mut handle, || 0);
 }
 
 /// **Owner field report (2026-09-30): a MANUAL hero flip blinks; the 8 s auto-advance never does.**
@@ -3114,15 +3114,15 @@ fn deliver_hero_art(path: &str) {
 /// re-arms the new neighbours on the flip itself — the same mechanism for both paths.
 #[test]
 fn a_manual_hero_flip_lands_on_a_preloaded_backdrop_with_no_ground_frame() {
-    let _guard = plx_base::testlock::serial();
-    plx_ui::tex::install(&HeroArtSpy);
-    plx_ui::tex::reset_for_test(64 << 20);
+    let _guard = ott_base::testlock::serial();
+    ott_ui::tex::install(&HeroArtSpy);
+    ott_ui::tex::reset_for_test(64 << 20);
     HERO_ART.with(|a| *a.borrow_mut() = HeroArtState { busy: true, ..Default::default() });
 
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 4, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 4, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let n = view.hero_count();
     assert!(n >= 3, "the test needs two distinct neighbours, got {n} hero slots");
@@ -3206,15 +3206,15 @@ fn a_manual_hero_flip_lands_on_a_preloaded_backdrop_with_no_ground_frame() {
 /// which textures the recording painter was handed.
 #[test]
 fn the_first_frame_of_a_manual_flip_draws_only_the_outgoing_and_incoming_backdrops() {
-    let _guard = plx_base::testlock::serial();
-    plx_ui::tex::install(&HeroArtSpy);
-    plx_ui::tex::reset_for_test(64 << 20);
+    let _guard = ott_base::testlock::serial();
+    ott_ui::tex::install(&HeroArtSpy);
+    ott_ui::tex::reset_for_test(64 << 20);
     HERO_ART.with(|a| *a.borrow_mut() = HeroArtState::default());
 
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 4, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 4, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let n = view.hero_count();
     assert!(n >= 3, "the test needs three distinct heroes, got {n}");
@@ -3224,7 +3224,7 @@ fn the_first_frame_of_a_manual_flip_draws_only_the_outgoing_and_incoming_backdro
     }
     let tex_of = |i: usize| {
         let h = hero(i);
-        plx_ui::widgets::resolve_tex_wh_on(h.item.sid.raw(), &h.item.art, 1280, 720, 0).0
+        ott_ui::widgets::resolve_tex_wh_on(h.item.sid.raw(), &h.item.art, 1280, 720, 0).0
     };
     let who = |tex: u32| (0..n).find(|&i| tex_of(i) == tex);
     let tick = hero_tick;
@@ -3233,9 +3233,9 @@ fn the_first_frame_of_a_manual_flip_draws_only_the_outgoing_and_incoming_backdro
     // What the frame puts on screen: every backdrop-sized textured quad that reaches the panel.
     let backdrops = |s: &mut HomeScreen| {
         let context = cx(view, Some(play(s)));
-        plx_ui::draw_census::capture_tex(|| {
+        ott_ui::draw_census::capture_tex(|| {
             let mut f = DrawFrame::new(&context, Painter::recording());
-            plx_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(s, &mut f));
+            ott_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(s, &mut f));
         })
         .into_iter()
         .filter(|(_, r, a)| r.w >= SCR_W && *a > 0.01 && r.x < SCR_W && r.x + r.w > 0.0)
@@ -3295,11 +3295,11 @@ fn the_first_frame_of_a_manual_flip_draws_only_the_outgoing_and_incoming_backdro
 /// layout motion (`page_layout_moving`), or Home rides the whole 600 ms hold cap.
 #[test]
 fn decorative_wash_and_hero_pop_do_not_hold_page_quiescence() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -3308,10 +3308,10 @@ fn decorative_wash_and_hero_pop_do_not_hold_page_quiescence() {
     let mut saw_decor = false;
     let mut layout_moving_frames = 0;
     for i in 1..40u32 {
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         step(&mut s, snapshot.view(), Some(key), &ScreenEvent::Tick(Tick { ms: i * 16, dt_us: 16_667 }));
-        saw_decor |= plx_machine::idle::page_moving();
-        layout_moving_frames += usize::from(plx_machine::idle::page_layout_moving());
+        saw_decor |= ott_machine::idle::page_moving();
+        layout_moving_frames += usize::from(ott_machine::idle::page_layout_moving());
     }
     assert!(saw_decor, "the hero pop / wash dissolve must still report visible page motion");
     assert_eq!(layout_moving_frames, 0, "decorative springs must not count as page layout motion");
@@ -3319,11 +3319,11 @@ fn decorative_wash_and_hero_pop_do_not_hold_page_quiescence() {
 
 #[test]
 fn locate_agrees_with_a_row_scan() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 5, 7);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 5, 7);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let s = screen(snapshot.view());
     let scan = |elem: u32| s.rows.iter().enumerate().find_map(|(row, hub)| {
         hub.elems.iter().position(|&e| e == elem).map(|col| Located::Item(row, col))
@@ -3343,9 +3343,9 @@ fn locate_agrees_with_a_row_scan() {
 }
 
 /// Publish a `rows` x `items` grid into `s`, as one more provider publication.
-fn republish(s: &mut HomeScreen, state: &mut plx_data::pms::PmsState, adapter: &std::sync::Arc<plx_data::pms::PmsAdapter>, rows: usize, items: usize) {
-    plx_data::pms::seed_grid_for_test(state, adapter, rows, items);
-    let snapshot = plx_data::pms::hubs_snapshot(state);
+fn republish(s: &mut HomeScreen, state: &mut ott_data::pms::PmsState, adapter: &std::sync::Arc<ott_data::pms::PmsAdapter>, rows: usize, items: usize) {
+    ott_data::pms::seed_grid_for_test(state, adapter, rows, items);
+    let snapshot = ott_data::pms::hubs_snapshot(state);
     s.sync_catalog(&cx(snapshot.view(), None));
 }
 
@@ -3365,19 +3365,19 @@ fn assert_shelves_laid_out(s: &HomeScreen) {
 /// tiles drawn over the hero for one frame. The shelves must be placed by the landing itself.
 #[test]
 fn a_catalog_landing_on_an_event_is_laid_out_before_any_tick() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 3, 4);
-    let first = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 3, 4);
+    let first = ott_data::pms::hubs_snapshot(&state);
     step(&mut s, first.view(), None, &ScreenEvent::Mount);
     assert_eq!(s.grid.shelves.len(), 3);
     assert_shelves_laid_out(&s);
     assert_eq!(s.grid.shelves[0].base_y(), PEEK_Y, "the billboard shows the first row as a peek");
 
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 5, 4);
-    let wider = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 5, 4);
+    let wider = ott_data::pms::hubs_snapshot(&state);
     let ord = StoreId::Hubs.ord();
     step(&mut s, wider.view(), None, &ScreenEvent::StoreChanged(ord, wider.view().generation));
     assert_eq!(s.grid.shelves.len(), 5);
@@ -3386,9 +3386,9 @@ fn a_catalog_landing_on_an_event_is_laid_out_before_any_tick() {
 
 #[test]
 fn item_keys_are_stable_across_republication() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     republish(&mut s, &mut state, &adapter, 4, 5);
     let first: Vec<Vec<u32>> = s.rows.iter().map(|r| r.elems.clone()).collect();
@@ -3411,9 +3411,9 @@ fn item_keys_are_stable_across_republication() {
 
 #[test]
 fn restore_merges_saved_keys_without_duplicates() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut a = HomeScreen::new(EntryId(7), InstanceId(9));
     republish(&mut a, &mut state, &adapter, 3, 4);
     let memory = match <HomeScreen as Screen<TestHost>>::memory(&a) {
@@ -3432,7 +3432,7 @@ fn restore_merges_saved_keys_without_duplicates() {
     a.restore(&memory);
     assert_eq!(a.items, before);
     // A screen that restored first republishes onto the saved elements.
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     b.sync_catalog(&cx(snapshot.view(), None));
     assert_eq!(b.rows.iter().map(|r| r.elems.clone()).collect::<Vec<_>>(),
         a.rows.iter().map(|r| r.elems.clone()).collect::<Vec<_>>());
@@ -3441,9 +3441,9 @@ fn restore_merges_saved_keys_without_duplicates() {
 
 #[test]
 fn key_index_agrees_with_a_scan_of_the_table() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     for (rows, items) in [(3, 4), (5, 4), (2, 6)] {
         republish(&mut s, &mut state, &adapter, rows, items);
@@ -3471,20 +3471,20 @@ fn key_index_agrees_with_a_scan_of_the_table() {
 /// leaving gives them up (`rows` rows, `items` cards each). Taken on the second press, so the
 /// placeholder keys of the row that entered on the first are the ones due to leave the table.
 fn ring_step_cost(rows: usize, items: usize) -> SyncCost {
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
-    plx_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (0, 5));
-    s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
+    ott_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (0, 5));
+    s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
     let mut last = SyncCost::default();
     for step in 1..3usize {
         let before = s.cost;
         // The press moves the band: the row that left gives its cards up (one publication) and the
         // read of the row that entered lands (another), each a StoreChanged for the page.
-        assert!(plx_data::pms::hold_for_test(&mut state, step, step + 5));
-        s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
-        assert!(plx_data::pms::land_ring_rows_for_test(&mut state, items, &|_| 0), "step {step} of {rows} rows");
-        s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
+        assert!(ott_data::pms::hold_for_test(&mut state, step, step + 5));
+        s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
+        assert!(ott_data::pms::land_ring_rows_for_test(&mut state, items, &|_| 0), "step {step} of {rows} rows");
+        s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
         last = SyncCost {
             index_inserts: s.cost.index_inserts - before.index_inserts,
             index_rebuilds: s.cost.index_rebuilds - before.index_rebuilds,
@@ -3498,7 +3498,7 @@ fn ring_step_cost(rows: usize, items: usize) -> SyncCost {
 
 #[test]
 fn a_ring_step_costs_the_rows_it_touches_not_the_catalog() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let items = 12;
     let (big, small) = (ring_step_cost(170, items), ring_step_cost(10, items));
     assert_eq!(big.index_rebuilds, 0, "a prune deletes in place: {big:?}");
@@ -3514,19 +3514,19 @@ fn a_ring_step_costs_the_rows_it_touches_not_the_catalog() {
 /// per batch of keys that left the page and not once per publication.
 #[test]
 fn the_key_table_is_swept_once_per_batch_of_departed_keys() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (rows, items, presses) = (170usize, 12usize, 40usize);
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
-    plx_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (0, 5));
-    s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
+    ott_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (0, 5));
+    s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
     let before = s.cost;
     for step in 1..=presses {
-        assert!(plx_data::pms::hold_for_test(&mut state, step, step + 5));
-        s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
-        assert!(plx_data::pms::land_ring_rows_for_test(&mut state, items, &|_| 0));
-        s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
+        assert!(ott_data::pms::hold_for_test(&mut state, step, step + 5));
+        s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
+        assert!(ott_data::pms::land_ring_rows_for_test(&mut state, items, &|_| 0));
+        s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
     }
     let sweeps = s.cost.sweeps - before.sweeps;
     // a press takes at most two rows' cards off the page: 2 * items keys
@@ -3544,11 +3544,11 @@ fn the_key_table_is_swept_once_per_batch_of_departed_keys() {
 
 #[test]
 fn scrolling_inside_the_held_band_does_not_send_the_store_a_new_band() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 60, 12);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 60, 12);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
@@ -3581,11 +3581,11 @@ fn scrolling_inside_the_held_band_does_not_send_the_store_a_new_band() {
 
 #[test]
 fn stops_are_recorded_only_for_rows_on_screen_or_focused() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 16, 3);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 16, 3);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -3625,15 +3625,15 @@ fn stops_are_recorded_only_for_rows_on_screen_or_focused() {
 /// `Ephemeral`.
 fn republish_named(
     s: &mut HomeScreen,
-    state: &mut plx_data::pms::PmsState,
-    adapter: &std::sync::Arc<plx_data::pms::PmsAdapter>,
+    state: &mut ott_data::pms::PmsState,
+    adapter: &std::sync::Arc<ott_data::pms::PmsAdapter>,
     hubs: &[&str],
     items: usize,
     focus: Option<FocusKey<u32>>,
 ) {
     let rows: Vec<(&str, &str, &str)> = hubs.iter().map(|id| (*id, "", "Row")).collect();
-    plx_data::pms::seed_named_hubs_for_test(state, adapter, items, &rows);
-    let snapshot = plx_data::pms::hubs_snapshot(state);
+    ott_data::pms::seed_named_hubs_for_test(state, adapter, items, &rows);
+    let snapshot = ott_data::pms::hubs_snapshot(state);
     s.sync_catalog(&cx(snapshot.view(), focus));
 }
 
@@ -3650,9 +3650,9 @@ fn assert_indexes_agree(s: &HomeScreen) {
 
 #[test]
 fn volatile_keys_do_not_accumulate_across_publications() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     for _ in 0..200 {
         republish_named(&mut s, &mut state, &adapter, &["", "", ""], 4, None);
@@ -3668,9 +3668,9 @@ fn volatile_keys_do_not_accumulate_across_publications() {
 
 #[test]
 fn the_focused_vanished_key_survives_a_prune() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     republish_named(&mut s, &mut state, &adapter, &[""], 4, None);
     let (focused, other) = (s.rows[0].elems[1], s.rows[0].elems[2]);
@@ -3686,21 +3686,21 @@ fn the_focused_vanished_key_survives_a_prune() {
 
 #[test]
 fn focus_recovers_to_the_same_row_after_its_card_rotates_out() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     republish(&mut s, &mut state, &adapter, 4, 5);
     let focused = s.rows[2].elems[3];
     let focus = FocusKey { entry: EntryId(7), elem: focused };
     // The card (rk "4" in every row) leaves the catalog, and a few publications pass.
     for _ in 0..4 {
-        plx_data::pms::seed_grid_for_test(&mut state, &adapter, 4, 5);
-        plx_data::pms::remove_test_item(&mut state, "4");
-        let snapshot = plx_data::pms::hubs_snapshot(&state);
+        ott_data::pms::seed_grid_for_test(&mut state, &adapter, 4, 5);
+        ott_data::pms::remove_test_item(&mut state, "4");
+        let snapshot = ott_data::pms::hubs_snapshot(&state);
         s.sync_catalog(&cx(snapshot.view(), Some(focus)));
     }
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     assert_eq!(s.locate(focused), None, "the card is gone");
     let got = Focusable::<TestHost>::reconcile(&s, focus, &cx(snapshot.view(), Some(focus)));
     assert!(s.rows[2].elems.contains(&got.elem), "recovered outside the row");
@@ -3708,9 +3708,9 @@ fn focus_recovers_to_the_same_row_after_its_card_rotates_out() {
 
 #[test]
 fn memory_shares_the_key_table() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     republish(&mut s, &mut state, &adapter, 4, 5);
     let memory = match <HomeScreen as Screen<TestHost>>::memory(&s) {
@@ -3734,9 +3734,9 @@ fn memory_shares_the_key_table() {
 /// fixtures hash it).
 #[test]
 fn a_stable_home_under_the_cap_prunes_nothing() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     let mut table: Vec<HomeItemKey> = Vec::new();
     for (rows, items) in [(3, 4), (5, 4), (2, 6), (5, 4), (1, 1), (4, 5), (4, 5)] {
@@ -3757,13 +3757,13 @@ fn a_stable_home_under_the_cap_prunes_nothing() {
 /// stepped on every frame for the rest of the session.
 #[test]
 fn walking_focus_down_leaves_every_released_row_at_exact_rest() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     let rows = 12;
     republish(&mut s, &mut state, &adapter, rows, 4);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     s.snap.jump(1.0);
     s.snap_target = 1.0;
     let dt = 1.0 / 60.0;
@@ -3785,9 +3785,9 @@ fn walking_focus_down_leaves_every_released_row_at_exact_rest() {
 
 #[test]
 fn stable_keys_are_bounded_oldest_first() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     let ids: Vec<String> = (0..100).map(|i| format!("hub.{i}")).collect();
     for id in &ids {
@@ -3803,7 +3803,7 @@ fn stable_keys_are_bounded_oldest_first() {
     assert_indexes_agree(&s);
 }
 
-// ---- The standing "Hold OK for options" hint (`plx_ui::hold_hint`) ---------------------------------
+// ---- The standing "Hold OK for options" hint (`ott_ui::hold_hint`) ---------------------------------
 //
 // The schedule itself is `hold_hint`'s own tests; these are Home's half: WHICH focus and WHICH
 // frames feed it. One 16 ms tick is `HINT_TICK_MS`.
@@ -3812,8 +3812,8 @@ const HINT_TICK_MS: u32 = 16;
 
 /// A Home seated on the grid with `rows` shelves, nothing focused yet.
 fn hint_home(view: HubsView<'_>) -> HomeScreen {
-    plx_ui::hold_hint::reset_learned_for_test();
-    plx_ui::hold_hint::reset_shown_for_test();
+    ott_ui::hold_hint::reset_learned_for_test();
+    ott_ui::hold_hint::reset_shown_for_test();
     let mut s = screen(view);
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -3832,7 +3832,7 @@ fn hint_ticks(
 ) -> u32 {
     let mut context = cx(view, focus);
     context.press.held_ms = held_ms;
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut out = Vec::new();
     let mut ms = ms0;
     for _ in 0..frames {
@@ -3855,11 +3855,11 @@ fn second_card(s: &HomeScreen) -> FocusKey<u32> {
 /// Run `body` against a hint-ready Home over three ready shelves, holding the serial lock the
 /// shared stores and the idle gate need for the whole test.
 fn with_hint_home(body: impl FnOnce(HomeScreen, HubsView<'_>)) {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     body(hint_home(view), view);
 }
@@ -3940,11 +3940,11 @@ fn the_hint_never_shows_while_the_page_is_still_gliding() {
 fn a_held_ok_fills_the_cap_from_the_press_clock_and_shows_the_hint_early() {
     with_hint_home(|mut s, view| {
         let card = Some(first_card(&s));
-        let half = plx_ui::press::LONG_MS / 2;
+        let half = ott_ui::press::LONG_MS / 2;
         hint_ticks(&mut s, view, card, Some(half), 0, 30);
         assert!(s.hold_hint.visible(), "the hold shows it without waiting out the dwell");
         assert!((s.hold_hint.fill() - 0.5).abs() < 1e-6, "half of LONG_MS held is a half-filled cap");
-        let input = s.hint_input(&{ let mut c = cx(view, card); c.press.held_ms = Some(plx_ui::press::LONG_MS * 2); c }, false);
+        let input = s.hint_input(&{ let mut c = cx(view, card); c.press.held_ms = Some(ott_ui::press::LONG_MS * 2); c }, false);
         assert_eq!(input.hold, Some(1.0), "the constructor clamps the fraction; no screen divides");
         // released early: the fill drains
         hint_ticks(&mut s, view, card, None, 0, hint_secs(0.4));
@@ -3958,13 +3958,13 @@ fn the_hint_is_retired_for_good_once_a_menu_has_been_opened() {
         let card = Some(first_card(&s));
         let ms = hint_ticks(&mut s, view, card, None, 0, hint_secs(5.0));
         assert!(s.hold_hint.visible());
-        plx_ui::hold_hint::mark_learned();
+        ott_ui::hold_hint::mark_learned();
         let ms = hint_ticks(&mut s, view, card, None, ms, hint_secs(1.5));
         assert!(!s.hold_hint.visible(), "learned: a standing hint goes");
         let other = Some(second_card(&s));
         hint_ticks(&mut s, view, other, Some(100), ms, hint_secs(10.0));
         assert!(!s.hold_hint.visible(), "and neither dwell nor a hold brings it back");
-        plx_ui::hold_hint::reset_learned_for_test();
+        ott_ui::hold_hint::reset_learned_for_test();
     });
 }
 
@@ -3976,7 +3976,7 @@ fn a_settled_hint_lets_the_gate_close() {
         assert!(s.hold_hint.visible());
         // Home settled with the hint standing still: nothing in the tick may ask for a present.
         let context = cx(view, card);
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         present.take(0);
         let mut out = Vec::new();
         let mut asked = 0;
@@ -3999,12 +3999,12 @@ fn a_settled_hint_lets_the_gate_close() {
 fn the_hint_does_not_stand_up_by_itself_while_the_screenshot_clocks_are_held() {
     with_hint_home(|mut s, view| {
         let card = Some(first_card(&s));
-        plx_machine::motion::hold_phase_clocks(Some(4000));
+        ott_machine::motion::hold_phase_clocks(Some(4000));
         let ms = hint_ticks(&mut s, view, card, None, 0, hint_secs(8.0));
         assert!(!s.hold_hint.visible(), "pinned clocks: no self-appearing hint in a documentation figure");
         hint_ticks(&mut s, view, card, Some(100), ms, 30);
         assert!(s.hold_hint.visible(), "a real hold is input and still shows it");
-        plx_machine::motion::hold_phase_clocks(None);
+        ott_machine::motion::hold_phase_clocks(None);
     });
 }
 
@@ -4013,11 +4013,11 @@ fn the_hint_does_not_stand_up_by_itself_while_the_screenshot_clocks_are_held() {
 /// a fresh page puts focus.
 #[test]
 fn the_focus_groups_and_the_first_focus_keep_their_ids_and_order() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 3, 4);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 3, 4);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let s = screen(snapshot.view());
     let mut groups = Vec::new();
     Focusable::<TestHost>::groups(&s, &cx(snapshot.view(), None), &mut groups);
@@ -4041,8 +4041,8 @@ fn the_focus_groups_and_the_first_focus_keep_their_ids_and_order() {
 
 fn drawn_stops(s: &mut HomeScreen, context: &Cx<'_, TestHost>) -> Vec<Stop<u32>> {
     let mut f = DrawFrame::new(context, Painter::recording());
-    plx_ui::screen::record_stops_while_recording(|| {
-        plx_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(s, &mut f));
+    ott_ui::screen::record_stops_while_recording(|| {
+        ott_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(s, &mut f));
     });
     f.into_stops()
 }
@@ -4053,9 +4053,9 @@ fn drawn_stops(s: &mut HomeScreen, context: &Cx<'_, TestHost>) -> Vec<Stop<u32>>
 /// what `place(.., At::Drawn)` reports.
 #[test]
 fn every_shelf_cards_stop_from_the_real_draw_is_the_placed_rect() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let mut s = screen(snapshot.view());
     on_grid(&mut s);
@@ -4086,19 +4086,19 @@ fn every_shelf_cards_stop_from_the_real_draw_is_the_placed_rect() {
 
 #[test]
 fn a_recent_page_keeps_the_focused_card_and_its_drawn_position() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
-    let old = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
+    let old = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(old.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
     let key = FocusKey { entry: s.entry, elem: s.rows[0].elems[18] };
     pop_card(&mut s, old.view(), key, 90);
     let before = drawn_rect(&s, old.view(), Some(key), 0, 18);
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
-    let next = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
+    let next = ott_data::pms::hubs_snapshot(&state);
     step(&mut s, next.view(), Some(key), &ScreenEvent::StoreChanged(StoreId::Hubs.ord(), next.view().generation));
     step(&mut s, next.view(), Some(key), &ScreenEvent::Tick(Tick { ms: 1600, dt_us: 16_667 }));
     assert_eq!(s.rows[0].elems[6], key.elem);
@@ -4111,11 +4111,11 @@ fn a_recent_page_keeps_the_focused_card_and_its_drawn_position() {
 
 #[test]
 fn recent_rows_request_pages_only_when_the_shelves_are_visible() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 12, true);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 12, true);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     let is_page = |out: &[Stamped<TestHost>]| out.iter().any(|fx|
         matches!(fx.fx, Fx::App(AppFx::Store(StoreId::Hubs, StoreCmd::Hubs(HubsCmd::Page { .. })))));
@@ -4140,17 +4140,17 @@ fn recent_rows_request_pages_only_when_the_shelves_are_visible() {
 /// of the screen, which a row scrolled to its start cannot keep there.
 #[test]
 fn a_tick_on_the_view_from_before_the_frames_landing_does_not_move_the_landed_window() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 12, true);
-    let captured = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 12, true);
+    let captured = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(captured.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
     s.layout_grid();
     // the landing: delivered after the capture, before the tick
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
     let focus = Some(FocusKey { entry: s.entry, elem: s.rows[0].elems[10] });
     let tick = ScreenEvent::Tick(Tick { ms: 16, dt_us: 0 });
     let asks: Vec<_> = step(&mut s, captured.view(), focus, &tick).1.into_iter().filter_map(|fx| match fx.fx {
@@ -4158,8 +4158,8 @@ fn a_tick_on_the_view_from_before_the_frames_landing_does_not_move_the_landed_wi
         _ => None,
     }).collect();
     // The ask names the window it was computed from, which is what lets the store refuse it
-    // (`an_ask_computed_from_a_window_the_store_has_since_moved_is_refused`, in `plx_data`).
-    let landed = plx_data::pms::hubs_snapshot(&state);
+    // (`an_ask_computed_from_a_window_the_store_has_since_moved_is_refused`, in `ott_data`).
+    let landed = ott_data::pms::hubs_snapshot(&state);
     assert_eq!(asks, vec![(false, captured.view().generation)], "the captured window ends six cards past the focus");
     assert_ne!(captured.view().generation, landed.view().generation);
     // the next frame captures the landed window: focus is ten cards into 24, and nothing is due
@@ -4177,17 +4177,17 @@ fn a_tick_on_the_view_from_before_the_frames_landing_does_not_move_the_landed_wi
 /// no landing can do the second is `no_landing_ever_leaves_the_focused_card_outside_the_window`.
 #[test]
 fn a_landing_follows_the_focused_element() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
-    let first = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
+    let first = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(first.view());
     let focus = FocusKey { entry: s.entry, elem: s.rows[0].elems[18] };
     let key = |s: &HomeScreen, focus: FocusKey<u32>| s.rows[0].elems.iter().position(|&e| e == focus.elem);
     // one slide: the card at column 18 of 0..24 is column 6 of 12..36, and focus follows it
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
-    let landed = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
+    let landed = ott_data::pms::hubs_snapshot(&state);
     let context = cx(landed.view(), Some(focus));
     s.sync_catalog(&context);
     let seated = Focusable::<TestHost>::reconcile(&s, focus, &context);
@@ -4196,11 +4196,11 @@ fn a_landing_follows_the_focused_element() {
 
 #[test]
 fn the_continue_watching_row_asks_for_a_page_at_its_trailing_edge() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_continue_window_for_test(&mut state, &adapter, 12, true);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_continue_window_for_test(&mut state, &adapter, 12, true);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
@@ -4217,18 +4217,18 @@ fn the_continue_watching_row_asks_for_a_page_at_its_trailing_edge() {
 
 #[test]
 fn returning_to_a_previous_recent_page_does_not_load_the_next_page_again() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
-    let old = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
+    let old = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(old.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
     let key = FocusKey { entry: s.entry, elem: s.rows[0].elems[5] };
     pop_card(&mut s, old.view(), key, 90);
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
-    let next = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
+    let next = ott_data::pms::hubs_snapshot(&state);
     step(&mut s, next.view(), Some(key), &ScreenEvent::StoreChanged(StoreId::Hubs.ord(), next.view().generation));
     assert_eq!(s.rows[0].elems[17], key.elem);
     for frame in 0..90 {
@@ -4241,11 +4241,11 @@ fn returning_to_a_previous_recent_page_does_not_load_the_next_page_again() {
 
 #[test]
 fn a_pending_backward_page_is_repeated_on_a_ladder_not_every_tick() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
@@ -4265,11 +4265,11 @@ fn a_pending_backward_page_is_repeated_on_a_ladder_not_every_tick() {
 
 #[test]
 fn leaving_a_backward_page_edge_allows_a_new_request_on_return() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
@@ -4287,11 +4287,11 @@ fn leaving_a_backward_page_edge_allows_a_new_request_on_return() {
 
 #[test]
 fn covering_home_cancels_its_page_even_after_focus_has_left_the_entry() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
@@ -4315,11 +4315,11 @@ fn page_requests(out: &[Stamped<TestHost>]) -> usize {
 // still set when the owner presses again. A focus move or an at-edge press on that row re-asks.
 #[test]
 fn a_row_whose_page_was_given_up_asks_again_on_the_next_focus_move_or_edge_press() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
@@ -4352,11 +4352,11 @@ fn holds(out: &[Stamped<TestHost>]) -> Vec<(usize, usize)> {
 
 #[test]
 fn the_screen_holds_the_rows_in_view_and_two_either_side_and_says_so_only_when_that_moves() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 60, 12);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 60, 12);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.pos = 1.0;
     s.snap_target = 1.0;
@@ -4377,14 +4377,14 @@ fn the_screen_holds_the_rows_in_view_and_two_either_side_and_says_so_only_when_t
 
 #[test]
 fn a_focus_on_a_placeholder_keeps_its_row_column_and_cell_when_the_cards_land() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (rows, items, row, col) = (40, 12, 20, 5);
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
     // Held Down faster than the reads land: the key reaches a row the ring has released.
-    plx_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (0, 8));
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (0, 8));
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     s.sync_catalog(&cx(snapshot.view(), None));
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -4404,8 +4404,8 @@ fn a_focus_on_a_placeholder_keeps_its_row_column_and_cell_when_the_cards_land() 
     let (_, out, _) = step(&mut s, snapshot.view(), Some(slot), &ScreenEvent::Activate(slot.elem));
     assert!(!has_home(&out, |r| matches!(r, HomeReq::Detail { .. } | HomeReq::Play { .. })), "OK on a placeholder is inert");
     // the row's cards land (the ring moved onto it); the engine reconciles the slot key in the same frame
-    plx_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (row - 4, row + 4));
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (row - 4, row + 4));
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let context = cx(snapshot.view(), Some(slot));
     s.sync_catalog(&context);
     let landed = Focusable::<TestHost>::reconcile(&s, slot, &context);
@@ -4423,20 +4423,20 @@ fn a_focus_on_a_placeholder_keeps_its_row_column_and_cell_when_the_cards_land() 
 
 /// Keys a projection mints when the ring moves one screenful, over a Home of `rows` rows.
 fn keys_minted_by_one_ring_move(rows: usize) -> u32 {
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
-    plx_data::pms::seed_ring_for_test(&mut state, &adapter, rows, 12, &|_| 0, (0, 8));
-    s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
+    ott_data::pms::seed_ring_for_test(&mut state, &adapter, rows, 12, &|_| 0, (0, 8));
+    s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
     let before = s.next_elem;
-    plx_data::pms::seed_ring_for_test(&mut state, &adapter, rows, 12, &|_| 0, (10, 18));
-    s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
+    ott_data::pms::seed_ring_for_test(&mut state, &adapter, rows, 12, &|_| 0, (10, 18));
+    s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
     s.next_elem - before
 }
 
 #[test]
 fn a_ring_move_registers_keys_for_the_rows_it_changes_not_for_every_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (few, many) = (keys_minted_by_one_ring_move(40), keys_minted_by_one_ring_move(400));
     assert!(few <= 2 * 9 * 12, "9 rows leave and 9 enter, 12 cards each: {few}");
     assert_eq!(few, many, "ten times the rows, the same keys");
@@ -4451,17 +4451,17 @@ fn cx_remembering<'a>(view: HubsView<'a>, remembered: &[(GroupId, u32)]) -> Cx<'
 
 #[test]
 fn a_released_rows_remembered_card_is_seated_again_when_the_row_returns() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (rows, items) = (40, 12);
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let mut s = HomeScreen::new(EntryId(7), InstanceId(9));
-    let seed = |state: &mut plx_data::pms::PmsState, epoch: usize, hold: (usize, usize)| {
+    let seed = |state: &mut ott_data::pms::PmsState, epoch: usize, hold: (usize, usize)| {
         let salt = move |row: usize| if row == 3 { 0 } else { epoch };
-        plx_data::pms::seed_ring_for_test(state, &adapter, rows, items, &salt, hold);
+        ott_data::pms::seed_ring_for_test(state, &adapter, rows, items, &salt, hold);
     };
     seed(&mut state, 0, (0, 8));
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     s.sync_catalog(&cx(snapshot.view(), None));
     let (group, card) = (s.rows[3].group, s.rows[3].elems[7]);
     let remembered = [(group, card)];
@@ -4469,17 +4469,17 @@ fn a_released_rows_remembered_card_is_seated_again_when_the_row_returns() {
     // the user goes Down forty rows, and the content of the rows they pass keeps changing
     for epoch in 1..=40 {
         seed(&mut state, epoch, (30, 38));
-        let snapshot = plx_data::pms::hubs_snapshot(&state);
+        let snapshot = ott_data::pms::hubs_snapshot(&state);
         s.sync_catalog(&cx_remembering(snapshot.view(), &remembered));
     }
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let context = cx_remembering(snapshot.view(), &remembered);
     let want = FocusKey { entry: EntryId(7), elem: card };
     assert_eq!(Focusable::<TestHost>::reconcile(&s, want, &context).elem, s.rows[3].elems[7],
         "while the row is a descriptor the remembered card still names its row and column");
     // and comes back with the cards it showed
     seed(&mut state, 41, (0, 8));
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let context = cx_remembering(snapshot.view(), &remembered);
     s.sync_catalog(&context);
     assert_eq!(s.elem_at.get(&card), Some(&(3, 7)), "the card the user left is on the card they left it at");
@@ -4494,15 +4494,15 @@ fn a_released_rows_remembered_card_is_seated_again_when_the_row_returns() {
 /// and is on screen (so its caption is drawn), and a card that stayed keeps its artwork.
 #[test]
 fn a_held_right_over_a_sliding_window_never_moves_the_row_under_the_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     const PITCH: f32 = CARD_W + GAP;
     let mut landings = 0;
     for (key_ms, page_ms, key_first) in [(100u32, 500u32, true), (100, 500, false), (100, 300, true), (100, 800, true), (130, 500, true), (90, 430, false)] {
-        let mut state = plx_data::pms::PmsState::default();
-        let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+        let mut state = ott_data::pms::PmsState::default();
+        let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
         let mut offset = 0usize;
-        plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, offset, 24, true);
-        let mut snap = plx_data::pms::hubs_snapshot(&state);
+        ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, offset, 24, true);
+        let mut snap = ott_data::pms::hubs_snapshot(&state);
         let mut s = screen(snap.view());
         s.snap.pos = 1.0;
         s.snap_target = 1.0;
@@ -4528,8 +4528,8 @@ fn a_held_right_over_a_sliding_window_never_moves_the_row_under_the_focus() {
                 landing = None;
                 landings += 1;
                 offset += 12;
-                plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, offset, 24, true);
-                snap = plx_data::pms::hubs_snapshot(&state);
+                ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, offset, 24, true);
+                snap = ott_data::pms::hubs_snapshot(&state);
                 step(&mut s, snap.view(), Some(key), &ScreenEvent::StoreChanged(StoreId::Hubs.ord(), snap.view().generation));
             }
             if key_due && !key_first { press!(); }
@@ -4563,7 +4563,7 @@ fn a_held_right_over_a_sliding_window_never_moves_the_row_under_the_focus() {
     assert!(landings > 60, "the windows slid under the hold: {landings}");
 }
 
-use plx_ui::fixture::Walk;
+use ott_ui::fixture::Walk;
 
 /// The invariant behind "focus never moves under the user", driven over the real screen and a stand-in
 /// store that applies the commands it is sent the way the hub store does: a `Page` ask is refused when
@@ -4575,17 +4575,17 @@ use plx_ui::fixture::Walk;
 /// held key then reaches the last card and walks back to the first.
 #[test]
 fn no_landing_ever_leaves_the_focused_card_outside_the_window() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     const TOTAL: usize = 24 + 12 * 8;
     for seed in 1..=8u64 {
         let mut rng = Walk(seed);
-        let mut state = plx_data::pms::PmsState::default();
-        let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+        let mut state = ott_data::pms::PmsState::default();
+        let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
         let mut offset = 0usize;
-        let seed_window = |state: &mut plx_data::pms::PmsState, offset: usize|
-            plx_data::pms::seed_recent_window_for_test(state, &adapter, offset, 24, offset + 24 < TOTAL);
+        let seed_window = |state: &mut ott_data::pms::PmsState, offset: usize|
+            ott_data::pms::seed_recent_window_for_test(state, &adapter, offset, 24, offset + 24 < TOTAL);
         seed_window(&mut state, offset);
-        let mut latest = plx_data::pms::hubs_snapshot(&state);
+        let mut latest = ott_data::pms::hubs_snapshot(&state);
         let mut s = screen(latest.view());
         s.snap.pos = 1.0;
         s.snap_target = 1.0;
@@ -4625,7 +4625,7 @@ fn no_landing_ever_leaves_the_focused_card_outside_the_window() {
                     offset = next;
                     seed_window(&mut state, offset);
                 }
-                latest = plx_data::pms::hubs_snapshot(&state);
+                latest = ott_data::pms::hubs_snapshot(&state);
             }
             if due {
                 let dir = if right { Dir::Right } else { Dir::Left };
@@ -4640,7 +4640,7 @@ fn no_landing_ever_leaves_the_focused_card_outside_the_window() {
             for fx in &out {
                 match &fx.fx {
                     Fx::App(AppFx::Store(StoreId::Hubs, StoreCmd::Hubs(HubsCmd::Page { before, seen, .. }))) => {
-                        let current = plx_data::pms::hubs_snapshot(&state).view().generation;
+                        let current = ott_data::pms::hubs_snapshot(&state).view().generation;
                         if *seen == current && pending.is_none() {
                             pending = Some((frame + 1 + rng.below(300) as u32, *before));
                         }
@@ -4674,15 +4674,15 @@ fn no_landing_ever_leaves_the_focused_card_outside_the_window() {
 /// twelve, the window's last card (slot 23 of 24) sits at listing position 35, not 23.
 #[test]
 fn a_slid_row_names_its_cards_by_listing_position() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
-    let snap = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, 24, true);
+    let snap = ott_data::pms::hubs_snapshot(&state);
     let s = screen(snap.view());
     assert_eq!(ui_cards::CardSource::<TestHost>::global(&s.cards(snap.view(), 0), 23), 23);
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
-    let snap = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 12, 24, true);
+    let snap = ott_data::pms::hubs_snapshot(&state);
     let s = screen(snap.view());
     let cards = s.cards(snap.view(), 0);
     assert_eq!(ui_cards::CardSource::<TestHost>::global(&cards, 0), 12);
@@ -4699,16 +4699,16 @@ fn a_slid_row_names_its_cards_by_listing_position() {
 // four corner colours the wash RECORDS (`AmbientWash::drawn_corners`).
 
 /// Twelve cards, card `i` keyed to a colour that is its own: a red ramp up, a blue ramp down.
-fn washed_snapshot() -> (plx_data::pms::PmsState, plx_data::pms::HubsSnapshot) {
+fn washed_snapshot() -> (ott_data::pms::PmsState, ott_data::pms::HubsSnapshot) {
     washed_snapshot_of(12)
 }
 
-fn washed_snapshot_of(cards: usize) -> (plx_data::pms::PmsState, plx_data::pms::HubsSnapshot) {
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, cards, false);
-    plx_data::pms::blur_first_shelf_for_test(&mut state, |i| card_blur(i));
-    let snap = plx_data::pms::hubs_snapshot(&state);
+fn washed_snapshot_of(cards: usize) -> (ott_data::pms::PmsState, ott_data::pms::HubsSnapshot) {
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_recent_window_for_test(&mut state, &adapter, 0, cards, false);
+    ott_data::pms::blur_first_shelf_for_test(&mut state, |i| card_blur(i));
+    let snap = ott_data::pms::hubs_snapshot(&state);
     (state, snap)
 }
 
@@ -4771,7 +4771,7 @@ impl WashRig {
 
 #[test]
 fn a_held_direction_key_leaves_the_wash_alone_across_every_focus_move() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (_state, snap) = washed_snapshot();
     let view = snap.view();
     let mut rig = WashRig::new(view);
@@ -4790,7 +4790,7 @@ fn a_held_direction_key_leaves_the_wash_alone_across_every_focus_move() {
 
 #[test]
 fn the_wash_re_keys_to_the_resting_card_once_the_held_key_is_released() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (_state, snap) = washed_snapshot();
     let view = snap.view();
     let mut rig = WashRig::new(view);
@@ -4808,7 +4808,7 @@ fn the_wash_re_keys_to_the_resting_card_once_the_held_key_is_released() {
 
 #[test]
 fn a_single_press_still_re_keys_the_wash_to_the_card_it_lands_on() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (_state, snap) = washed_snapshot();
     let view = snap.view();
     let mut rig = WashRig::new(view);
@@ -4821,7 +4821,7 @@ fn a_single_press_still_re_keys_the_wash_to_the_card_it_lands_on() {
 
 #[test]
 fn a_settled_wash_records_the_same_bits_frame_after_frame() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (_state, snap) = washed_snapshot();
     let view = snap.view();
     let mut rig = WashRig::new(view);
@@ -4846,10 +4846,10 @@ fn a_settled_wash_records_the_same_bits_frame_after_frame() {
 /// The chrome's two glass surfaces at the geometry the TV logged (`region=8,0,1314,218` before the
 /// non-rising margin): the profile chip's capsule and the tab track, bottom edge `TOP_BAR_BOTTOM`.
 fn chrome_glasses() -> [Rect; 2] {
-    let pad = plx_ui::widgets::TAB_TRACK_PAD;
-    let top = plx_ui::widgets::TOP_BAR_Y - pad;
-    let h = plx_ui::widgets::TAB_PILL_H + 2.0 * pad;
-    let chip = plx_ui::widgets::CHIP_FRAME;
+    let pad = ott_ui::widgets::TAB_TRACK_PAD;
+    let top = ott_ui::widgets::TOP_BAR_Y - pad;
+    let h = ott_ui::widgets::TAB_PILL_H + 2.0 * pad;
+    let chip = ott_ui::widgets::CHIP_FRAME;
     [
         Rect::new(chip.x - pad, top, chip.w + 2.0 * pad, h),
         Rect::new(560.0, top, 674.0, h),
@@ -4858,16 +4858,16 @@ fn chrome_glasses() -> [Rect; 2] {
 
 /// One drawn frame of the page plus the chrome glasses; `true` when the chrome source must be
 /// re-rendered (the frame's compare found a difference, or it has never been captured).
-fn chrome_source_stale(rig: &mut WashRig, view: HubsView<'_>, sources: &std::rc::Rc<std::cell::RefCell<plx_gfx::gfx::backdrop::Sources>>) -> bool {
-    use plx_gfx::gfx::backdrop::{commit, discover, layer, Z};
+fn chrome_source_stale(rig: &mut WashRig, view: HubsView<'_>, sources: &std::rc::Rc<std::cell::RefCell<ott_gfx::gfx::backdrop::Sources>>) -> bool {
+    use ott_gfx::gfx::backdrop::{commit, discover, layer, Z};
     sources.borrow_mut().begin(vec![]);
     {
         let _walk = discover(sources.clone());
         let context = cx(view, Some(rig.key));
         let mut f = DrawFrame::new(&context, Painter::root());
-        plx_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(&mut rig.s, &mut f));
+        ott_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(&mut rig.s, &mut f));
         let _band = layer(Z::CHROME, true);
-        plx_ui::widgets::declare_chrome_glass_for_test(Painter::root(), &chrome_glasses());
+        ott_ui::widgets::declare_chrome_glass_for_test(Painter::root(), &chrome_glasses());
     }
     sources.borrow_mut().resolve();
     let stale = !sources.borrow().entries[&Z::CHROME].valid;
@@ -4880,7 +4880,7 @@ fn chrome_source_stale(rig: &mut WashRig, view: HubsView<'_>, sources: &std::rc:
 /// included, so no ink of it stands over the chip).
 fn heading_px(s: &HomeScreen) -> (f32, u32) {
     let y = heading_y(s.grid.base_y(0), s.grid.lift(0));
-    (plx_gfx::gfx::snap(y), (plx_ui::scroll_chrome::clearance_under_shown_chrome(y) * 255.0).round() as u32)
+    (ott_gfx::gfx::snap(y), (ott_ui::scroll_chrome::clearance_under_shown_chrome(y) * 255.0).round() as u32)
 }
 
 /// A held RIGHT along the first row: the chrome glass's blur source is re-rendered ONLY on frames
@@ -4897,11 +4897,11 @@ fn heading_px(s: &HomeScreen) -> (f32, u32) {
 /// records below one 8-bit code, and the heading text records the pixel it lands on.
 #[test]
 fn a_held_right_along_the_first_row_re_renders_the_chrome_glass_source_only_for_the_heading_settle() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (_state, snap) = washed_snapshot_of(20);
     let view = snap.view();
     let mut rig = WashRig::new(view);
-    let sources = std::rc::Rc::new(std::cell::RefCell::new(plx_gfx::gfx::backdrop::Sources::default()));
+    let sources = std::rc::Rc::new(std::cell::RefCell::new(ott_gfx::gfx::backdrop::Sources::default()));
     // settle: the first capture, then the page at rest
     for _ in 0..3 {
         chrome_source_stale(&mut rig, view, &sources);
@@ -4940,11 +4940,11 @@ fn tick_n(s: &mut HomeScreen, view: HubsView<'_>, focus: Option<FocusKey<u32>>, 
 }
 
 /// A Home on the shelves (snap at 1) showing `items` Continue Watching cards, settled.
-fn landing_home(items: usize) -> (plx_data::pms::PmsState, HomeScreen) {
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, items, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+fn landing_home(items: usize) -> (ott_data::pms::PmsState, HomeScreen) {
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, items, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -4956,11 +4956,11 @@ fn landing_home(items: usize) -> (plx_data::pms::PmsState, HomeScreen) {
 
 #[test]
 fn a_continue_watching_card_that_leaves_fades_out_as_a_ghost_of_the_previous_snapshot() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = landing_home(6);
     assert!(!s.grid.shelves[0].landing_pending(), "premise: the first load played nothing");
-    plx_data::pms::remove_test_item(&mut state, "2");
-    let after = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::remove_test_item(&mut state, "2");
+    let after = ott_data::pms::hubs_snapshot(&state);
     tick_n(&mut s, after.view(), None, 10, 2);
     assert!(s.grid.shelves[0].has_ghosts(), "the removed card is still drawn, from the card the screen kept");
     assert_eq!(s.ghost_cards.len(), 1, "the removed card is kept, by element");
@@ -4974,13 +4974,13 @@ fn a_continue_watching_card_that_leaves_fades_out_as_a_ghost_of_the_previous_sna
 /// that lands while it fades neither replaces it nor makes it show another card.
 #[test]
 fn a_ghost_keeps_its_own_card_when_another_publication_lands_mid_fade() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = landing_home(6);
-    plx_data::pms::remove_test_item(&mut state, "2");
-    let first = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::remove_test_item(&mut state, "2");
+    let first = ott_data::pms::hubs_snapshot(&state);
     tick_n(&mut s, first.view(), None, 10, 2);
-    plx_data::pms::remove_test_item(&mut state, "5");
-    let second = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::remove_test_item(&mut state, "5");
+    let second = ott_data::pms::hubs_snapshot(&state);
     tick_n(&mut s, second.view(), None, 20, 2);
     let shelf = &s.grid.shelves[0];
     let ghosts = s.ghost_source(shelf);
@@ -4993,11 +4993,11 @@ fn a_ghost_keeps_its_own_card_when_another_publication_lands_mid_fade() {
 
 #[test]
 fn a_continue_watching_card_that_arrives_fades_in() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = landing_home(5);
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 6, plx_data::pms::HubState::Ready);
-    let after = plx_data::pms::hubs_snapshot(&state);
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 6, ott_data::pms::HubState::Ready);
+    let after = ott_data::pms::hubs_snapshot(&state);
     tick_n(&mut s, after.view(), None, 10, 2);
     assert_eq!(s.rows[0].elems.len(), 6);
     assert!(s.grid.shelves[0].landing_pending(), "the arrival is playing");
@@ -5007,12 +5007,12 @@ fn a_continue_watching_card_that_arrives_fades_in() {
 
 #[test]
 fn a_dormant_home_adopts_a_landing_without_playing_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = landing_home(6);
     s.snap.jump(0.0);
     s.snap_target = 0.0;
-    plx_data::pms::remove_test_item(&mut state, "2");
-    let after = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::remove_test_item(&mut state, "2");
+    let after = ott_data::pms::hubs_snapshot(&state);
     tick_n(&mut s, after.view(), None, 10, 3);
     assert!(!s.grid.shelves[0].landing_pending());
     assert!(!s.grid.shelves[0].has_ghosts());
@@ -5020,18 +5020,18 @@ fn a_dormant_home_adopts_a_landing_without_playing_it() {
 
 #[test]
 fn a_row_that_is_not_continue_watching_cuts() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 2, 6);
-    let before = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 2, 6);
+    let before = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(before.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
     s.layout_grid();
     tick_n(&mut s, before.view(), None, 0, 6);
-    plx_data::pms::remove_test_item(&mut state, "2");
-    let after = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::remove_test_item(&mut state, "2");
+    let after = ott_data::pms::hubs_snapshot(&state);
     tick_n(&mut s, after.view(), None, 10, 3);
     assert!(s.grid.shelves.iter().all(|sh| !sh.landing_pending() && !sh.has_ghosts()));
 }
@@ -5040,17 +5040,17 @@ fn a_row_that_is_not_continue_watching_cuts() {
 
 /// A Home on the shelves showing `items` Continue Watching EPISODES, each of its own show
 /// (`show<rk>`), settled. A movie is the same card with `kind = 0` and no show.
-fn show_home(items: usize) -> (plx_data::pms::PmsState, HomeScreen) {
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, items, plx_data::pms::HubState::Ready);
+fn show_home(items: usize) -> (ott_data::pms::PmsState, HomeScreen) {
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, items, ott_data::pms::HubState::Ready);
     for i in 1..=items {
-        plx_data::pms::edit_test_item(&mut state, &i.to_string(), &|m| {
+        ott_data::pms::edit_test_item(&mut state, &i.to_string(), &|m| {
             m.kind = 3;
             m.show_rk = format!("show{}", m.rk);
         });
     }
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -5061,8 +5061,8 @@ fn show_home(items: usize) -> (plx_data::pms::PmsState, HomeScreen) {
 
 /// Land `state` on `s` with `focus` held, the way a publication reaches a mounted Home, and play
 /// the row's frames. Returns the key the engine would leave focus on (`Focusable::reconcile`).
-fn land_following(s: &mut HomeScreen, state: &plx_data::pms::PmsState, focus: FocusKey<u32>) -> FocusKey<u32> {
-    let after = plx_data::pms::hubs_snapshot(state);
+fn land_following(s: &mut HomeScreen, state: &ott_data::pms::PmsState, focus: FocusKey<u32>) -> FocusKey<u32> {
+    let after = ott_data::pms::hubs_snapshot(state);
     let context = cx(after.view(), Some(focus));
     s.sync_catalog(&context);
     let seated = Focusable::<TestHost>::reconcile(s, focus, &context);
@@ -5070,19 +5070,19 @@ fn land_following(s: &mut HomeScreen, state: &plx_data::pms::PmsState, focus: Fo
     seated
 }
 
-fn card_rk(state: &plx_data::pms::PmsState, col: usize) -> String {
-    let snapshot = plx_data::pms::hubs_snapshot(state);
+fn card_rk(state: &ott_data::pms::PmsState, col: usize) -> String {
+    let snapshot = ott_data::pms::hubs_snapshot(state);
     snapshot.view().hub(0).unwrap().items[col].rk.to_string()
 }
 
 #[test]
 fn a_next_episode_replacing_the_focused_tile_keeps_its_element_and_the_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(6);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
     // the server answers the finished episode "3" of show3 with its next one
-    plx_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
+    ott_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
     let seated = land_following(&mut s, &state, focus);
     assert_eq!(s.rows[0].elems, before, "the row keeps every element");
     assert_eq!(seated, focus, "focus stays on the tile: no FocusMoved");
@@ -5092,18 +5092,18 @@ fn a_next_episode_replacing_the_focused_tile_keeps_its_element_and_the_focus() {
     assert!(s.ghost_cards.is_empty(), "no card was kept as a ghost");
     // the old key is retired, the new one names the element
     assert!(s.find_item(&HomeItemIdentity::Item { hub: HomeHubIdentity::ContinueWatching,
-        sid: plx_plex::plex::ServerId::UNSET, rk: "3".into() }).is_none());
+        sid: ott_plex::plex::ServerId::UNSET, rk: "3".into() }).is_none());
     assert!(s.find_item(&HomeItemIdentity::Item { hub: HomeHubIdentity::ContinueWatching,
-        sid: plx_plex::plex::ServerId::UNSET, rk: "31".into() }).is_some());
+        sid: ott_plex::plex::ServerId::UNSET, rk: "31".into() }).is_some());
 }
 
 /// [`show_home`] with Continue Watching as the DECK row the product has (row 0, above a Recently
 /// Added shelf), which is what the store's visible-Home rules are phrased over.
-fn deck_home(items: usize) -> (plx_data::pms::PmsState, std::sync::Arc<plx_data::pms::PmsAdapter>, HomeScreen) {
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_deck_home_for_test(&mut state, &adapter, items);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+fn deck_home(items: usize) -> (ott_data::pms::PmsState, std::sync::Arc<ott_data::pms::PmsAdapter>, HomeScreen) {
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_deck_home_for_test(&mut state, &adapter, items);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(snapshot.view());
     s.snap.jump(1.0);
     s.snap_target = 1.0;
@@ -5112,21 +5112,21 @@ fn deck_home(items: usize) -> (plx_data::pms::PmsState, std::sync::Arc<plx_data:
     (state, adapter, s)
 }
 
-fn publish(state: &mut plx_data::pms::PmsState, adapter: &std::sync::Arc<plx_data::pms::PmsAdapter>,
+fn publish(state: &mut ott_data::pms::PmsState, adapter: &std::sync::Arc<ott_data::pms::PmsAdapter>,
     focused_hub: Option<usize>) -> bool {
-    plx_data::pms::run(state, adapter, plx_data::stores::hubs::HubsCmd::Publish {
+    ott_data::pms::run(state, adapter, ott_data::stores::hubs::HubsCmd::Publish {
         home_top_visible: true, focused_hub, press_live: false }).changed
 }
 
 #[test]
 fn focus_follows_show_after_cw_commit() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, adapter, mut s) = deck_home(6);
     assert_eq!(card_rk(&state, 2), "3", "premise: Continue Watching is the first row");
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
     // a quiet read answered the finished episode "3" of show3 with its next one; it waits staged
-    plx_data::pms::stage_test_item(&mut state, "3", &|m| m.rk = "31".into());
+    ott_data::pms::stage_test_item(&mut state, "3", &|m| m.rk = "31".into());
     assert_eq!(card_rk(&state, 2), "3", "premise: the published row still holds the finished episode");
     // the focus is on another row and nothing is pressed: the Continue Watching change lands
     assert!(publish(&mut state, &adapter, Some(1)), "premise: the staged change was published");
@@ -5139,11 +5139,11 @@ fn focus_follows_show_after_cw_commit() {
 
 #[test]
 fn a_cw_change_waits_while_the_focus_is_in_continue_watching() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, adapter, mut s) = deck_home(6);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
-    plx_data::pms::stage_test_item(&mut state, "3", &|m| m.rk = "31".into());
+    ott_data::pms::stage_test_item(&mut state, "3", &|m| m.rk = "31".into());
     assert!(!publish(&mut state, &adapter, Some(0)), "the focus is on the row that would change: nothing lands");
     assert_eq!(card_rk(&state, 2), "3");
     let seated = land_following(&mut s, &state, focus);
@@ -5154,11 +5154,11 @@ fn a_cw_change_waits_while_the_focus_is_in_continue_watching() {
 
 #[test]
 fn the_show_leaving_the_row_seats_focus_at_the_same_index() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(6);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
-    plx_data::pms::remove_test_item(&mut state, "3");
+    ott_data::pms::remove_test_item(&mut state, "3");
     let seated = land_following(&mut s, &state, focus);
     assert_eq!(s.rows[0].elems.len(), 5);
     assert_eq!(s.rows[0].elems.iter().position(|&e| e == seated.elem), Some(2),
@@ -5168,22 +5168,22 @@ fn the_show_leaving_the_row_seats_focus_at_the_same_index() {
 
 #[test]
 fn the_last_show_leaving_the_row_seats_focus_on_the_new_last_tile() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(4);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[3] };
-    plx_data::pms::remove_test_item(&mut state, "4");
+    ott_data::pms::remove_test_item(&mut state, "4");
     let seated = land_following(&mut s, &state, focus);
     assert_eq!(seated.elem, before[2], "the index clamps to the row's end");
 }
 
 #[test]
 fn another_show_does_not_inherit_the_tile() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(6);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
-    plx_data::pms::edit_test_item(&mut state, "3", &|m| { m.rk = "99".into(); m.show_rk = "showX".into(); });
+    ott_data::pms::edit_test_item(&mut state, "3", &|m| { m.rk = "99".into(); m.show_rk = "showX".into(); });
     land_following(&mut s, &state, focus);
     assert_ne!(s.rows[0].elems[2], before[2], "a card of another show gets its own element");
     assert!(!s.rows[0].elems.contains(&before[2]));
@@ -5192,38 +5192,38 @@ fn another_show_does_not_inherit_the_tile() {
 
 #[test]
 fn the_same_rating_key_and_show_on_another_server_does_not_inherit() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(6);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
-    plx_data::pms::edit_test_item(&mut state, "3", &|m| { m.rk = "31".into(); m.sid = plx_plex::plex::ServerId::from_raw(1); });
+    ott_data::pms::edit_test_item(&mut state, "3", &|m| { m.rk = "31".into(); m.sid = ott_plex::plex::ServerId::from_raw(1); });
     land_following(&mut s, &state, focus);
     assert_ne!(s.rows[0].elems[2], before[2], "the next episode on a friend's server is not this server's tile");
 }
 
 #[test]
 fn a_movie_has_no_show_and_keeps_the_clamp() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(6);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
-    plx_data::pms::edit_test_item(&mut state, "3", &|m| { m.rk = "31".into(); m.kind = 0; m.show_rk.clear(); });
+    ott_data::pms::edit_test_item(&mut state, "3", &|m| { m.rk = "31".into(); m.kind = 0; m.show_rk.clear(); });
     land_following(&mut s, &state, focus);
     assert_ne!(s.rows[0].elems[2], before[2], "a card with no show never inherits");
 }
 
 #[test]
 fn two_tiles_of_one_show_each_keep_their_own_element() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(6);
     for rk in ["2", "5"] {
-        plx_data::pms::edit_test_item(&mut state, rk, &|m| m.show_rk = "shared".into());
+        ott_data::pms::edit_test_item(&mut state, rk, &|m| m.show_rk = "shared".into());
     }
-    let first = plx_data::pms::hubs_snapshot(&state);
+    let first = ott_data::pms::hubs_snapshot(&state);
     s.sync_catalog(&cx(first.view(), None));
     let before = s.rows[0].elems.clone();
-    plx_data::pms::edit_test_item(&mut state, "2", &|m| m.rk = "21".into());
-    plx_data::pms::edit_test_item(&mut state, "5", &|m| m.rk = "51".into());
+    ott_data::pms::edit_test_item(&mut state, "2", &|m| m.rk = "21".into());
+    ott_data::pms::edit_test_item(&mut state, "5", &|m| m.rk = "51".into());
     let focus = FocusKey { entry: s.entry, elem: before[4] };
     let seated = land_following(&mut s, &state, focus);
     assert_eq!(s.rows[0].elems, before, "both replaced tiles keep their elements, in column order");
@@ -5232,12 +5232,12 @@ fn two_tiles_of_one_show_each_keep_their_own_element() {
 
 #[test]
 fn a_window_that_slid_is_paging_not_a_replacement() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(6);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
-    plx_data::pms::slide_test_window(&mut state, 3);
-    plx_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
+    ott_data::pms::slide_test_window(&mut state, 3);
+    ott_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
     land_following(&mut s, &state, focus);
     assert_ne!(s.rows[0].elems[2], before[2], "a card of the same show in a slid window does not inherit");
 }
@@ -5251,8 +5251,8 @@ fn memory_of(s: &HomeScreen) -> HomeMemory {
 
 /// A Home evicted while the player ran and mounted again on the CURRENT catalog, then handed its
 /// memory (`ScreenEvent::RestoreMemory`): the path every return to an evicted page takes.
-fn remount(state: &plx_data::pms::PmsState, memory: HomeMemory) -> HomeScreen {
-    let snapshot = plx_data::pms::hubs_snapshot(state);
+fn remount(state: &ott_data::pms::PmsState, memory: HomeMemory) -> HomeScreen {
+    let snapshot = ott_data::pms::hubs_snapshot(state);
     let mut s = screen(snapshot.view());
     step(&mut s, snapshot.view(), None, &ScreenEvent::RestoreMemory(PageMemory::Home(memory)));
     s
@@ -5260,15 +5260,15 @@ fn remount(state: &plx_data::pms::PmsState, memory: HomeMemory) -> HomeScreen {
 
 #[test]
 fn an_evicted_home_remounted_on_the_next_episode_keeps_the_remembered_tile() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, s) = show_home(6);
     let before = s.rows[0].elems.clone();
     let memory = memory_of(&s);
-    plx_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
+    ott_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
     let back = remount(&state, memory);
     assert_eq!(back.rows[0].elems, before, "the tile that held episode 3 holds episode 31 on the same element");
     assert!(back.find_item(&HomeItemIdentity::Item { hub: HomeHubIdentity::ContinueWatching,
-        sid: plx_plex::plex::ServerId::UNSET, rk: "3".into() }).is_none(), "the old episode's key is retired, not re-added");
+        sid: ott_plex::plex::ServerId::UNSET, rk: "3".into() }).is_none(), "the old episode's key is retired, not re-added");
 }
 
 /// What a full projection of `view` over `s`'s key table would give, checked against what the
@@ -5326,14 +5326,14 @@ fn assert_element_map_is_the_rows(s: &HomeScreen, view: HubsView<'_>) {
 /// still lists the elements the fresh page minted.
 #[test]
 fn an_evicted_home_remounted_on_a_next_episode_that_comes_first_moves_the_tile_with_its_card() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, s) = show_home(6);
     let before = s.rows[0].elems.clone();
     let memory = memory_of(&s);
-    plx_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
-    plx_data::pms::promote_test_item(&mut state, "31");
+    ott_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
+    ott_data::pms::promote_test_item(&mut state, "31");
     let back = remount(&state, memory);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     assert_eq!(card_rk(&state, 0), "31", "premise: the next episode is first");
     assert_eq!(back.rows[0].elems[0], before[2], "episode 31 is on the element that held episode 3");
     assert_matches_a_full_projection(&back, snapshot.view());
@@ -5355,8 +5355,8 @@ impl History {
 /// One random change to the catalog the server publishes: the first (Continue Watching) shelf gains,
 /// loses, reorders or replaces a card, the next episode of a show arrives under another rating key,
 /// every shelf reorders its cards, or a plain republication with no change at all.
-fn publish_something(state: &mut plx_data::pms::PmsState, rng: &mut History, fresh: &mut u32, log: &mut Vec<String>) {
-    let shelf = plx_data::pms::hubs_snapshot(state);
+fn publish_something(state: &mut ott_data::pms::PmsState, rng: &mut History, fresh: &mut u32, log: &mut Vec<String>) {
+    let shelf = ott_data::pms::hubs_snapshot(state);
     let cards: Vec<(String, String)> = shelf.view().hub(0).expect("a first row").items.iter()
         .map(|card| (card.rk.clone(), card.show_rk.clone())).collect();
     let at = rng.below(cards.len());
@@ -5366,7 +5366,7 @@ fn publish_something(state: &mut plx_data::pms::PmsState, rng: &mut History, fre
         0 => {
             log.push(format!("the next episode of {} arrives as {new_rk} in place", cards[at].0));
             let new_rk = new_rk.clone();
-            plx_data::pms::edit_first_shelf_for_test(state, move |items| {
+            ott_data::pms::edit_first_shelf_for_test(state, move |items| {
                 let mut card = (*items[at]).clone();
                 card.rk = new_rk;
                 items[at] = Arc::new(card);
@@ -5375,7 +5375,7 @@ fn publish_something(state: &mut plx_data::pms::PmsState, rng: &mut History, fre
         1 => {
             log.push(format!("{new_rk} arrives first as the next episode of {}", cards[at].0));
             let (new_rk, show) = (new_rk.clone(), cards[at].1.clone());
-            plx_data::pms::edit_first_shelf_for_test(state, move |items| {
+            ott_data::pms::edit_first_shelf_for_test(state, move |items| {
                 let mut card = (*items[at]).clone();
                 card.rk = new_rk;
                 card.show_rk = show;
@@ -5385,16 +5385,16 @@ fn publish_something(state: &mut plx_data::pms::PmsState, rng: &mut History, fre
         }
         2 => {
             log.push(format!("{} moves to the front", cards[at].0));
-            plx_data::pms::edit_first_shelf_for_test(state, move |items| { let card = items.remove(at); items.insert(0, card); });
+            ott_data::pms::edit_first_shelf_for_test(state, move |items| { let card = items.remove(at); items.insert(0, card); });
         }
         3 if cards.len() > 2 => {
             log.push(format!("{} leaves", cards[at].0));
-            plx_data::pms::edit_first_shelf_for_test(state, move |items| { items.remove(at); });
+            ott_data::pms::edit_first_shelf_for_test(state, move |items| { items.remove(at); });
         }
         4 if cards.len() < MAX_ITEMS => {
             log.push(format!("{new_rk} joins at {at}"));
             let new_rk = new_rk.clone();
-            plx_data::pms::edit_first_shelf_for_test(state, move |items| {
+            ott_data::pms::edit_first_shelf_for_test(state, move |items| {
                 let mut card = (*items[at]).clone();
                 card.rk = new_rk.clone();
                 card.show_rk = format!("show{new_rk}");
@@ -5403,16 +5403,16 @@ fn publish_something(state: &mut plx_data::pms::PmsState, rng: &mut History, fre
         }
         5 => {
             log.push("every shelf reorders".into());
-            plx_data::pms::rotate_test_shelves_right(state);
+            ott_data::pms::rotate_test_shelves_right(state);
         }
         6 => {
             log.push(format!("{} is answered again under {new_rk} on every shelf", cards[at].0));
             let new_rk = new_rk.clone();
-            plx_data::pms::edit_test_item(state, &cards[at].0, &move |card| card.rk = new_rk.clone());
+            ott_data::pms::edit_test_item(state, &cards[at].0, &move |card| card.rk = new_rk.clone());
         }
         _ => {
             log.push("republished unchanged".into());
-            plx_data::pms::edit_first_shelf_for_test(state, |_| {});
+            ott_data::pms::edit_first_shelf_for_test(state, |_| {});
         }
     }
 }
@@ -5426,19 +5426,19 @@ fn publish_something(state: &mut plx_data::pms::PmsState, rng: &mut History, fre
 /// was the one example of.
 #[test]
 fn the_incremental_sync_equals_a_full_projection_over_random_histories() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for seed in 1..=150u64 {
         let mut rng = History(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-        let mut state = plx_data::pms::PmsState::default();
-        let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-        plx_data::pms::seed_named_hubs_for_test(&mut state, &adapter, 6, &[
+        let mut state = ott_data::pms::PmsState::default();
+        let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+        ott_data::pms::seed_named_hubs_for_test(&mut state, &adapter, 6, &[
             ("home.continue", "", "Continue Watching"), ("home.movies.recent", "/hubs/recent", "Recent"),
             ("home.movies.genre", "/hubs/genre", "Genre"),
         ]);
         for rk in 1..=6 {
-            plx_data::pms::edit_test_item(&mut state, &rk.to_string(), &|card| { card.kind = 3; card.show_rk = format!("show{}", card.rk); });
+            ott_data::pms::edit_test_item(&mut state, &rk.to_string(), &|card| { card.kind = 3; card.show_rk = format!("show{}", card.rk); });
         }
-        let mut s = screen(plx_data::pms::hubs_snapshot(&state).view());
+        let mut s = screen(ott_data::pms::hubs_snapshot(&state).view());
         let (mut fresh, mut log) = (0u32, Vec::new());
         for step in 0..24 {
             let op = rng.below(5);
@@ -5452,12 +5452,12 @@ fn the_incremental_sync_equals_a_full_projection_over_random_histories() {
                 log.push("the page restores its own memory".into());
                 let memory = memory_of(&s);
                 s.restore(&memory);
-                s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
+                s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
             } else {
                 publish_something(&mut state, &mut rng, &mut fresh, &mut log);
-                s.sync_catalog(&cx(plx_data::pms::hubs_snapshot(&state).view(), None));
+                s.sync_catalog(&cx(ott_data::pms::hubs_snapshot(&state).view(), None));
             }
-            let snapshot = plx_data::pms::hubs_snapshot(&state);
+            let snapshot = ott_data::pms::hubs_snapshot(&state);
             let history = || format!("seed {seed}, step {step}: {:?}", log);
             let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 assert_matches_a_full_projection(&s, snapshot.view());
@@ -5478,17 +5478,17 @@ fn the_incremental_sync_equals_a_full_projection_over_random_histories() {
 /// on screen).
 #[test]
 fn a_hub_published_twice_keeps_its_second_rows_elements_when_the_first_row_changes() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_named_hubs_for_test(&mut state, &adapter, 4,
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_named_hubs_for_test(&mut state, &adapter, 4,
         &[("x.twice", "/hubs/twice", "Twice"), ("x.once", "/hubs/once", "Once"), ("x.twice", "/hubs/twice", "Twice")]);
-    let first = plx_data::pms::hubs_snapshot(&state);
+    let first = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(first.view());
     assert_element_map_is_the_rows(&s, first.view());
     // the first row loses its first card; the second keeps all four
-    plx_data::pms::edit_first_shelf_for_test(&mut state, |items| { items.remove(0); });
-    let after = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::edit_first_shelf_for_test(&mut state, |items| { items.remove(0); });
+    let after = ott_data::pms::hubs_snapshot(&state);
     s.sync_catalog(&cx(after.view(), None));
     assert_eq!(s.rows[0].elems.len(), 3, "premise: the first row changed");
     assert_eq!(s.rows[2].elems.len(), 4, "premise: the second row is the one it was");
@@ -5500,12 +5500,12 @@ fn a_hub_published_twice_keeps_its_second_rows_elements_when_the_first_row_chang
 
 #[test]
 fn an_evicted_home_remounted_after_a_card_left_recovers_its_cursor_without_a_collision() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, s) = show_home(6);
     let memory = memory_of(&s);
     // the movie-less, show-less case: card 3 left the row and nothing replaced it, so the fresh
     // page numbers its cards from 1 again and the remembered numbers name different cards
-    plx_data::pms::remove_test_item(&mut state, "3");
+    ott_data::pms::remove_test_item(&mut state, "3");
     let back = remount(&state, memory);
     assert_eq!(back.rows[0].elems.len(), 5);
     let mut seen = std::collections::HashSet::new();
@@ -5514,7 +5514,7 @@ fn an_evicted_home_remounted_after_a_card_left_recovers_its_cursor_without_a_col
 
 #[test]
 fn the_remembered_shows_are_in_column_order() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (_state, s) = show_home(6);
     let memory = memory_of(&s);
     let elems: Vec<u32> = memory.cw_shows.iter().map(|(elem, ..)| *elem).collect();
@@ -5523,29 +5523,29 @@ fn the_remembered_shows_are_in_column_order() {
 
 #[test]
 fn a_next_episode_that_is_already_in_the_row_takes_the_focus_of_the_finished_one() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(6);
     // card 5 is another episode of card 3's show
-    plx_data::pms::edit_test_item(&mut state, "5", &|m| m.show_rk = "show3".into());
-    let first = plx_data::pms::hubs_snapshot(&state);
+    ott_data::pms::edit_test_item(&mut state, "5", &|m| m.show_rk = "show3".into());
+    let first = ott_data::pms::hubs_snapshot(&state);
     s.sync_catalog(&cx(first.view(), None));
     tick_n(&mut s, first.view(), None, 0, 6);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
-    plx_data::pms::remove_test_item(&mut state, "3");
+    ott_data::pms::remove_test_item(&mut state, "3");
     let seated = land_following(&mut s, &state, focus);
     assert_eq!(seated.elem, before[4], "focus follows the show to its next episode, not to the same index");
 }
 
 #[test]
 fn a_next_episode_that_jumps_to_column_zero_keeps_the_element_and_the_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut state, mut s) = show_home(6);
     let before = s.rows[0].elems.clone();
     let focus = FocusKey { entry: s.entry, elem: before[2] };
     // Continue Watching is ordered by last viewed: the next episode comes first
-    plx_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
-    plx_data::pms::promote_test_item(&mut state, "31");
+    ott_data::pms::edit_test_item(&mut state, "3", &|m| m.rk = "31".into());
+    ott_data::pms::promote_test_item(&mut state, "31");
     let seated = land_following(&mut s, &state, focus);
     assert_eq!(card_rk(&state, 0), "31", "premise: the next episode is first");
     assert_eq!(s.rows[0].elems[0], before[2], "the element moved to column 0 with its card");
@@ -5572,11 +5572,11 @@ fn carousel_rk(s: &HomeScreen) -> Option<String> {
 /// way the player found it: the frame that covered it saw the art fully revealed. Delivers the
 /// art the billboard asked for, except `withhold`.
 fn home_resting_on(
-    state: &plx_data::pms::PmsState,
+    state: &ott_data::pms::PmsState,
     on: &str,
     withhold: &[&str],
 ) -> HomeScreen {
-    let snapshot = plx_data::pms::hubs_snapshot(state);
+    let snapshot = ott_data::pms::hubs_snapshot(state);
     let view = snapshot.view();
     let at = (0..view.hero_count()).find(|&i| view.hero(i).unwrap().item.rk == on).expect("premise: a hero");
     let mut s = screen(view);
@@ -5600,8 +5600,8 @@ fn home_resting_on(
 /// The return from the player over a catalog the refetch changed: the landing arrives under the
 /// dip (`StoreChanged` while covered — `app/run.rs` holds the dip for it), then the page is
 /// uncovered and runs `frames` frames. Answers each frame's (carousel rk, billboard cover).
-fn return_over(s: &mut HomeScreen, state: &plx_data::pms::PmsState, from: u32, frames: u32) -> Vec<(Option<String>, f32)> {
-    let snapshot = plx_data::pms::hubs_snapshot(state);
+fn return_over(s: &mut HomeScreen, state: &ott_data::pms::PmsState, from: u32, frames: u32) -> Vec<(Option<String>, f32)> {
+    let snapshot = ott_data::pms::hubs_snapshot(state);
     let view = snapshot.view();
     let _ = step(s, view, None, &ScreenEvent::StoreChanged(StoreId::Hubs.ord(), view.generation));
     let _ = step(s, view, None, &ScreenEvent::Uncover);
@@ -5628,17 +5628,17 @@ fn return_over(s: &mut HomeScreen, state: &plx_data::pms::PmsState, from: u32, f
 /// its next neighbour. And no frame of the change shows the bare wash.
 #[test]
 fn a_finished_hero_hands_the_billboard_to_its_successor_without_a_bare_frame() {
-    let _guard = plx_base::testlock::serial();
-    plx_ui::tex::install(&HeroArtSpy);
-    plx_ui::tex::reset_for_test(64 << 20);
+    let _guard = ott_base::testlock::serial();
+    ott_ui::tex::install(&HeroArtSpy);
+    ott_ui::tex::reset_for_test(64 << 20);
     HERO_ART.with(|a| *a.borrow_mut() = HeroArtState::default());
 
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 5, plx_data::pms::HubState::Ready);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 5, ott_data::pms::HubState::Ready);
     let mut s = home_resting_on(&state, "3", &[]);
 
-    plx_data::pms::edit_first_shelf_for_test(&mut state, |items| items.retain(|m| m.rk != "3"));
+    ott_data::pms::edit_first_shelf_for_test(&mut state, |items| items.retain(|m| m.rk != "3"));
     let trace = return_over(&mut s, &state, 126, 40);
     assert!(
         trace.iter().all(|(rk, _)| rk.as_deref() == Some("4")),
@@ -5657,18 +5657,18 @@ fn a_finished_hero_hands_the_billboard_to_its_successor_without_a_bare_frame() {
 /// new picture may load; it may never load over black.
 #[test]
 fn a_replacement_hero_without_resident_art_loads_over_the_art_it_replaces() {
-    let _guard = plx_base::testlock::serial();
-    plx_ui::tex::install(&HeroArtSpy);
-    plx_ui::tex::reset_for_test(64 << 20);
+    let _guard = ott_base::testlock::serial();
+    ott_ui::tex::install(&HeroArtSpy);
+    ott_ui::tex::reset_for_test(64 << 20);
     HERO_ART.with(|a| *a.borrow_mut() = HeroArtState::default());
 
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 5, plx_data::pms::HubState::Ready);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 5, ott_data::pms::HubState::Ready);
     let mut s = home_resting_on(&state, "3", &["/art/4"]);
     let shown = s.backdrop.tex.0;
 
-    plx_data::pms::edit_first_shelf_for_test(&mut state, |items| items.retain(|m| m.rk != "3"));
+    ott_data::pms::edit_first_shelf_for_test(&mut state, |items| items.retain(|m| m.rk != "3"));
     let waiting = return_over(&mut s, &state, 126, 20);
     assert!(
         waiting.iter().all(|&(_, cover)| cover > 0.999),
@@ -5681,7 +5681,7 @@ fn a_replacement_hero_without_resident_art_loads_over_the_art_it_replaces() {
     );
 
     deliver_hero_art("/art/4");
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let mut landing = Vec::new();
     for frame in 146..=270u32 {
@@ -5698,15 +5698,15 @@ fn a_replacement_hero_without_resident_art_loads_over_the_art_it_replaces() {
 /// rule, `rebind_shows`), and since an episode's backdrop is the show's, the art never changes.
 #[test]
 fn a_watched_episode_hands_the_billboard_to_the_shows_next_episode() {
-    let _guard = plx_base::testlock::serial();
-    plx_ui::tex::install(&HeroArtSpy);
-    plx_ui::tex::reset_for_test(64 << 20);
+    let _guard = ott_base::testlock::serial();
+    ott_ui::tex::install(&HeroArtSpy);
+    ott_ui::tex::reset_for_test(64 << 20);
     HERO_ART.with(|a| *a.borrow_mut() = HeroArtState::default());
 
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 5, plx_data::pms::HubState::Ready);
-    plx_data::pms::edit_first_shelf_for_test(&mut state, |items| {
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 5, ott_data::pms::HubState::Ready);
+    ott_data::pms::edit_first_shelf_for_test(&mut state, |items| {
         for m in items.iter_mut() {
             let m = std::sync::Arc::make_mut(m);
             m.kind = 3;
@@ -5716,7 +5716,7 @@ fn a_watched_episode_hands_the_billboard_to_the_shows_next_episode() {
     let mut s = home_resting_on(&state, "3", &[]);
     let shown = s.backdrop.tex.0;
 
-    plx_data::pms::edit_first_shelf_for_test(&mut state, |items| {
+    ott_data::pms::edit_first_shelf_for_test(&mut state, |items| {
         let at = items.iter().position(|m| m.rk == "3").unwrap();
         let mut next = (*items.remove(at)).clone();
         next.rk = "3n".into();
@@ -5734,18 +5734,18 @@ fn a_watched_episode_hands_the_billboard_to_the_shows_next_episode() {
 /// on the billboard — the same hero, the same texture, fully up from the first uncovered frame.
 #[test]
 fn an_unchanged_refetch_leaves_the_billboard_exactly_as_it_was() {
-    let _guard = plx_base::testlock::serial();
-    plx_ui::tex::install(&HeroArtSpy);
-    plx_ui::tex::reset_for_test(64 << 20);
+    let _guard = ott_base::testlock::serial();
+    ott_ui::tex::install(&HeroArtSpy);
+    ott_ui::tex::reset_for_test(64 << 20);
     HERO_ART.with(|a| *a.borrow_mut() = HeroArtState::default());
 
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 5, plx_data::pms::HubState::Ready);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 5, ott_data::pms::HubState::Ready);
     let mut s = home_resting_on(&state, "3", &[]);
     let shown = s.backdrop.tex.0;
 
-    plx_data::pms::edit_first_shelf_for_test(&mut state, |_| {});
+    ott_data::pms::edit_first_shelf_for_test(&mut state, |_| {});
     let trace = return_over(&mut s, &state, 126, 20);
     assert!(
         trace.iter().all(|(rk, cover)| rk.as_deref() == Some("3") && *cover > 0.999),
@@ -5759,21 +5759,21 @@ fn an_unchanged_refetch_leaves_the_billboard_exactly_as_it_was() {
 /// ordinary shelf's is none, and the band the focused deck opens carries the rows below it down.
 #[test]
 fn home_hands_the_continue_watching_shelf_the_deck_policy_under_nothing() {
-    use plx_plex::plex::session::{UnderPosters, UnderPostersDetails};
+    use ott_plex::plex::session::{UnderPosters, UnderPostersDetails};
     use crate::registry::captions::TEST_UNDER_POSTERS;
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_continue_window_for_test(&mut state, &adapter, 12, true);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
-    for (title, tall) in [(false, plx_ui::caption_policy::BAND_ONE_LINE), (true, plx_ui::caption_policy::BAND_TWO_LINES)] {
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_continue_window_for_test(&mut state, &adapter, 12, true);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
+    for (title, tall) in [(false, ott_ui::caption_policy::BAND_ONE_LINE), (true, ott_ui::caption_policy::BAND_TWO_LINES)] {
         TEST_UNDER_POSTERS.with(|cell| cell.set(Some(UnderPosters { title, details: UnderPostersDetails::None, show_sort_info: false })));
         let s = screen(snapshot.view());
         assert_eq!(s.rows[0].identity, HomeHubIdentity::ContinueWatching);
         assert_eq!(s.grid.shelves[0].band_h(), tall, "title {title}: the deck keeps its progress line's band");
         assert_eq!(band_open_of(true), ui_cards::band_open_for(tall), "title {title}");
         s.grid.shelves.iter().zip(&s.rows).filter(|(_, row)| row.identity != HomeHubIdentity::ContinueWatching)
-            .for_each(|(shelf, _)| assert_eq!(shelf.band_h(), if title { plx_ui::caption_policy::BAND_ONE_LINE } else { 0.0 },
+            .for_each(|(shelf, _)| assert_eq!(shelf.band_h(), if title { ott_ui::caption_policy::BAND_ONE_LINE } else { 0.0 },
                 "title {title}: an ordinary shelf follows the setting"));
         TEST_UNDER_POSTERS.with(|cell| cell.set(None));
     }
@@ -5785,7 +5785,7 @@ fn home_hands_the_continue_watching_shelf_the_deck_policy_under_nothing() {
 /// nothing, one line and two lines.
 #[test]
 fn home_opens_its_focused_shelf_band_by_the_policys_band_h() {
-    use plx_plex::plex::session::{UnderPosters, UnderPostersDetails};
+    use ott_plex::plex::session::{UnderPosters, UnderPostersDetails};
     use crate::registry::captions::TEST_UNDER_POSTERS;
     for (title, details, tall) in [(false, UnderPostersDetails::None, 0.0), (false, UnderPostersDetails::Genre, 80.0),
         (true, UnderPostersDetails::YearLength, 112.0)] {
@@ -5793,7 +5793,7 @@ fn home_opens_its_focused_shelf_band_by_the_policys_band_h() {
         let opened = shelf_top_settled(1, 0, band_open_of(false)) - shelf_top_settled(1, 1, band_open_of(false));
         let policy = crate::registry::captions::policy();
         TEST_UNDER_POSTERS.with(|cell| cell.set(None));
-        assert_eq!(plx_ui::caption_policy::band_h(&policy), tall, "premise: title {title}, details {details:?}");
+        assert_eq!(ott_ui::caption_policy::band_h(&policy), tall, "premise: title {title}, details {details:?}");
         assert_eq!(opened, ui_cards::band_open_for(tall), "title {title}, details {details:?}: the row below is carried down by the band");
     }
 }
@@ -5808,24 +5808,24 @@ fn home_opens_its_focused_shelf_band_by_the_policys_band_h() {
 /// block, and the band the shelf reserves for it, follow it on the next layout.
 #[test]
 fn a_caption_input_that_changes_under_a_kept_row_reaches_the_drawn_block() {
-    use plx_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
+    use ott_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
     use crate::registry::captions::TEST_UNDER_POSTERS;
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (rows, items) = (4usize, 5usize);
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (0, rows - 1));
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_ring_for_test(&mut state, &adapter, rows, items, &|_| 0, (0, rows - 1));
     let setting = |title, details| TEST_UNDER_POSTERS.with(|cell| cell.set(Some(UnderPosters { title, details, show_sort_info: false })));
     // The block the shelf draws under card `col` of `row`, as the card source words it.
-    let block = |s: &HomeScreen, state: &plx_data::pms::PmsState, row: usize, col: usize| {
-        let snapshot = plx_data::pms::hubs_snapshot(state);
+    let block = |s: &HomeScreen, state: &ott_data::pms::PmsState, row: usize, col: usize| {
+        let snapshot = ott_data::pms::hubs_snapshot(state);
         let label = ui_cards::CardSource::<TestHost>::label(&s.cards(snapshot.view(), row), col);
         let text = |line: &Option<std::ffi::CString>| line.as_ref().map(|line| line.to_string_lossy().into_owned());
         [text(&label.title), text(&label.caption)]
     };
 
     setting(true, Details::Genre);
-    let first = plx_data::pms::hubs_snapshot(&state);
+    let first = ott_data::pms::hubs_snapshot(&state);
     let mut s = screen(first.view());
     drop(first);
     let (row, col) = (1usize, 2usize);
@@ -5836,13 +5836,13 @@ fn a_caption_input_that_changes_under_a_kept_row_reaches_the_drawn_block() {
 
     // The server answers row 1 again with card 2's facts changed: a new card, the same rating key.
     let rk = format!("0-{row}-{col}");
-    plx_data::pms::edit_test_item(&mut state, &rk, &|m| {
+    ott_data::pms::edit_test_item(&mut state, &rk, &|m| {
         m.title = "Heat".into();
         m.genre = Some("Crime".into());
         m.video_resolution = Some("4k".into());
     });
     let cost = s.cost;
-    let after = plx_data::pms::hubs_snapshot(&state);
+    let after = ott_data::pms::hubs_snapshot(&state);
     s.sync_catalog(&cx(after.view(), None));
     assert_eq!(s.cost.elem_at_writes - cost.elem_at_writes, items,
         "only the row whose card changed was projected again, and the others were kept whole");
@@ -5868,7 +5868,7 @@ fn a_caption_input_that_changes_under_a_kept_row_reaches_the_drawn_block() {
 
     // Nothing in it is a stale projection: a page remounted on the very same catalog words the same block.
     let remounted = {
-        let snapshot = plx_data::pms::hubs_snapshot(&state);
+        let snapshot = ott_data::pms::hubs_snapshot(&state);
         screen(snapshot.view())
     };
     assert_eq!(block(&remounted, &state, row, col), video);
@@ -5881,9 +5881,9 @@ fn a_caption_input_that_changes_under_a_kept_row_reaches_the_drawn_block() {
 /// moves focus and nothing else, a click brings the page to its card, and a key rests its row.
 #[test]
 fn the_edge_glide_moves_home_a_hover_does_not_and_a_click_rests_its_card() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
     let snapshot = collection_home(&mut state, &adapter);
     let view = snapshot.view();
     let mut s = screen(view);
@@ -5894,7 +5894,7 @@ fn the_edge_glide_moves_home_a_hover_does_not_and_a_click_rests_its_card() {
     let tick = |s: &mut HomeScreen, focus: FocusKey<u32>| {
         for _ in 0..3 { step(s, view, Some(focus), &ScreenEvent::Tick(Tick { ms: 16, dt_us: 16_667 })); }
     };
-    let input = |kind| ScreenEvent::Input(InputEvent { at: Tick::default(), source: plx_machine::machine::Source::Script, kind });
+    let input = |kind| ScreenEvent::Input(InputEvent { at: Tick::default(), source: ott_machine::machine::Source::Script, kind });
     // the glide down leaves the hero for the shelves, then scrolls through them, focus staying put
     step(&mut s, view, Some(hero), &input(InputKind::Wheel { dy: -0.05 }));
     assert_eq!(s.snap_target, 1.0, "down from the hero goes to the shelves");
@@ -5929,11 +5929,11 @@ fn the_edge_glide_moves_home_a_hover_does_not_and_a_click_rests_its_card() {
 /// opens it as usual.
 #[test]
 fn a_card_peeking_under_the_hero_is_clickable_and_its_click_brings_it_into_view() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let mut s = screen(view);
     s.layout_grid();
@@ -5956,9 +5956,9 @@ fn a_card_peeking_under_the_hero_is_clickable_and_its_click_brings_it_into_view(
     // the click as the dispatcher delivers it: focus by the pointer, then the click itself
     step(&mut s, view, Some(card), &ScreenEvent::FocusMoved { from: Some(hero), to: card, by: By::Pointer });
     step(&mut s, view, Some(card), &ScreenEvent::Input(InputEvent { at: Tick::default(),
-        source: plx_machine::machine::Source::Script, kind: InputKind::Click { x, y, hit: Some(card.elem) } }));
+        source: ott_machine::machine::Source::Script, kind: InputKind::Click { x, y, hit: Some(card.elem) } }));
     assert_eq!(s.snap_target, 1.0, "the click brings the page down to the shelf");
-    let commit = |s: &mut HomeScreen, id| step(s, view, Some(card), &ScreenEvent::PressCommit(plx_machine::machine::PressId(id))).1;
+    let commit = |s: &mut HomeScreen, id| step(s, view, Some(card), &ScreenEvent::PressCommit(ott_machine::machine::PressId(id))).1;
     assert!(!has_home(&commit(&mut s, 1), |r| matches!(r, HomeReq::Detail { .. })), "that click does not open the card");
     for i in 1..=90 { step(&mut s, view, Some(card), &ScreenEvent::Tick(Tick { ms: i * 16, dt_us: 16_667 })); }
     assert!(s.snap.pos > 0.99, "the page has come down to the shelf: {}", s.snap.pos);
@@ -5971,11 +5971,11 @@ fn a_card_peeking_under_the_hero_is_clickable_and_its_click_brings_it_into_view(
 /// it to that card again.
 #[test]
 fn the_sideways_glide_moves_the_shelf_under_the_pointer_and_a_click_brings_it_back() {
-    let _guard = plx_base::testlock::serial();
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_grid_for_test(&mut state, &adapter, 3, 20);
-    let snapshot = plx_data::pms::hubs_snapshot(&state);
+    let _guard = ott_base::testlock::serial();
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_grid_for_test(&mut state, &adapter, 3, 20);
+    let snapshot = ott_data::pms::hubs_snapshot(&state);
     let view = snapshot.view();
     let mut s = screen(view);
     s.snap.jump(1.0);
@@ -5986,7 +5986,7 @@ fn the_sideways_glide_moves_the_shelf_under_the_pointer_and_a_click_brings_it_ba
     let tick = |s: &mut HomeScreen, focus| for i in 1..=60 { step(s, view, Some(focus), &ScreenEvent::Tick(Tick { ms: i * 16, dt_us: 16_667 })); };
     tick(&mut s, first);
     let y = s.grid.base_y(0) + CARD_DY + CARD_H / 2.0;
-    let pan = ScreenEvent::Input(InputEvent { at: Tick::default(), source: plx_machine::machine::Source::Script,
+    let pan = ScreenEvent::Input(InputEvent { at: Tick::default(), source: ott_machine::machine::Source::Script,
         kind: InputKind::Pan { dx: 25.0, x: SCR_W - 10.0, y } });
     for _ in 0..20 { step(&mut s, view, Some(first), &pan); }
     assert_eq!(s.grid.shelves[0].scroll(), 500.0, "the shelf under the pointer glides");
@@ -5999,7 +5999,7 @@ fn the_sideways_glide_moves_the_shelf_under_the_pointer_and_a_click_brings_it_ba
     assert_eq!(s.grid.shelves[0].scroll(), 500.0, "nor does a hover");
     step(&mut s, view, Some(first), &ScreenEvent::FocusMoved { from: Some(hovered), to: first, by: By::Pointer });
     step(&mut s, view, Some(first), &ScreenEvent::Input(InputEvent { at: Tick::default(),
-        source: plx_machine::machine::Source::Script, kind: InputKind::Click { x: 0.0, y, hit: Some(first.elem) } }));
+        source: ott_machine::machine::Source::Script, kind: InputKind::Click { x: 0.0, y, hit: Some(first.elem) } }));
     tick(&mut s, first);
     tick(&mut s, first);
     assert!(s.grid.shelves[0].scroll() < 1.0, "a click on its first card brings the shelf back to it: {}", s.grid.shelves[0].scroll());

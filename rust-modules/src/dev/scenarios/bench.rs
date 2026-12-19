@@ -362,7 +362,7 @@ pub(crate) struct PushBench {
     /// The Person target's data, opportunistically refreshed from whichever Detail item is
     /// current (`dev::scenarios::push_bench_refresh_person`) — Person has no ratingKey-shaped
     /// trigger of its own, so this is the only door onto it.
-    pub(crate) person: Option<(plx_plex::plex::ServerId, String, String, String, String)>,
+    pub(crate) person: Option<(ott_plex::plex::ServerId, String, String, String, String)>,
     /// Which target the MOST RECENT `Start` actually opened — may differ from the rotation's
     /// nominal pick at that cycle when `Person` was chosen but no cast data has landed yet (falls
     /// back to `Library` for that one cycle). `Settle` reads this rather than recomputing the
@@ -375,7 +375,7 @@ pub(crate) struct PushBench {
 impl PushBench {
     pub(crate) fn new(n: u32, rk: String) -> Self {
         let targets = if rk.is_empty() {
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "bench: pushbench has no ratingKey (pushbench=<n>,<rk> or navosc=<rk>) — \
                  rotating Library only, Detail/Person skipped",
             );
@@ -440,14 +440,14 @@ impl ModalBench {
     pub(crate) fn new(n: u32, rk: String) -> Self {
         let mut targets = vec![ModalTarget::Settings, ModalTarget::AccountMenu, ModalTarget::About];
         if rk.is_empty() {
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "bench: modalbench has no ratingKey (modalbench=<n>,<rk> or reuse navosc=<rk>) \
                  — item menu skipped from rotation",
             );
         } else {
             targets.insert(2, ModalTarget::ItemMenu);
         }
-        plx_base::eventlog::log(
+        ott_base::eventlog::log(
             "bench: modalbench skips library menu (needs a live, mounted Library page instance) \
              and filmography (needs a live Person page, itself gated on Detail cast data) — both \
              are push-navigation dependencies a modal-only bench should not carry, see ModalBench::new's doc",
@@ -512,7 +512,7 @@ pub(crate) struct DeepBench {
     /// 1 every cycle regardless of which leg ran; a bench whose whole point is NOT popping in
     /// between cannot.
     pub(crate) targets: Vec<PushTarget>,
-    pub(crate) person: Option<(plx_plex::plex::ServerId, String, String, String, String)>,
+    pub(crate) person: Option<(ott_plex::plex::ServerId, String, String, String, String)>,
     /// Logged once, the first time a `Person` step falls back to re-pushing `Detail` for want of
     /// cast data (mirrors `PushBench::person_fallback_logged`; the fallback target differs because
     /// `Library` is not a safe fallback here — see `targets`' doc).
@@ -532,7 +532,7 @@ impl DeepBench {
         let empty_rk = rk.is_empty();
         let depth = if empty_rk { 0 } else { depth };
         if empty_rk {
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "bench: deepbench has no ratingKey (deepbench=<depth>,<rk> or reuse navosc=<rk>) \
                  — Library cannot deepen the stack (its entry point is a peer swap, \
                  NavOp::SelectTab, not a push — see DeepBench::targets's doc), so there is \
@@ -691,8 +691,8 @@ pub(crate) fn press_allowed(menu_up: bool, card_focused: bool) -> bool {
 /// - hold: Back, and only while the item menu is up (Back with no menu would pop a page);
 /// - tap: a direction key, and only while NO menu is up, right then and left next cycle so focus
 ///   walks 0-1-0-1 over two cards and the same card is never pressed past the shelf's end.
-pub(crate) fn press_close_key(kind: PressKind, menu_up: bool, cycle: u32) -> Option<plx_machine::machine::Key> {
-    use plx_machine::machine::Key;
+pub(crate) fn press_close_key(kind: PressKind, menu_up: bool, cycle: u32) -> Option<ott_machine::machine::Key> {
+    use ott_machine::machine::Key;
     match kind {
         PressKind::Hold => menu_up.then_some(Key::Back),
         PressKind::Tap => (!menu_up).then_some(if cycle % 2 == 0 { Key::Right } else { Key::Left }),
@@ -734,7 +734,7 @@ mod tests {
 
     #[test]
     fn the_close_key_is_never_ok_and_only_fits_the_state() {
-        use plx_machine::machine::Key;
+        use ott_machine::machine::Key;
         for kind in [PressKind::Hold, PressKind::Tap] {
             for menu_up in [false, true] {
                 for cycle in 0..4 {
@@ -751,7 +751,7 @@ mod tests {
 
     #[test]
     fn a_hold_outlasts_the_hold_threshold_and_a_tap_does_not() {
-        let long = plx_ui::press::LONG_MS;
+        let long = ott_ui::press::LONG_MS;
         assert!(PressBench::new(1, 1, PressKind::Hold).period_ms > long);
         assert!(PressBench::new(1, 100_000, PressKind::Tap).period_ms < long);
         assert_eq!(PressBench::new(1, DEFAULT_HOLD_PERIOD_MS, PressKind::Hold).period_ms, DEFAULT_HOLD_PERIOD_MS);

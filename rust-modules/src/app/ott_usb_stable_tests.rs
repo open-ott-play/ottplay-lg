@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::ott_local_session::{AuthorityRef, SourceKind};
 use crate::app::ott_usb::{execute_probed, execute_with_identity, Answer, Choice, Task};
-use plx_platform::tv::removable::{self, identity::StableIdentity};
+use ott_platform::tv::removable::{self, identity::StableIdentity};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -379,7 +379,7 @@ fn production_device_check_rejects_an_observation_for_another_filesystem() {
     let off = OffFrame::for_test();
     let source = LocalSource::acquire_authorized(&off, descriptor, &mut || true).unwrap();
     let file = fs::File::open(&f.0).unwrap();
-    let actual = plx_platform::tv::removable::identity::directory_device(&off, &file).unwrap();
+    let actual = ott_platform::tv::removable::identity::directory_device(&off, &file).unwrap();
     let wrong = mount("/tmp/usb/a/a1", "/", 2, actual.0.wrapping_add(1), actual.1);
     assert_eq!(
         check_root_device(&off, &source, &wrong, &AtomicBool::new(false)),
@@ -407,7 +407,7 @@ fn public_fixture_seam_returns_only_a_real_device_matched_receipt() {
     let f = Fixture::new();
     let off = OffFrame::for_test();
     let directory = fs::File::open(&f.0).unwrap();
-    let device = plx_platform::tv::removable::identity::directory_device(&off, &directory).unwrap();
+    let device = ott_platform::tv::removable::identity::directory_device(&off, &directory).unwrap();
     let mount =
         MountCandidate::directory_device_for_test(f.0.to_str().unwrap(), 7, device).unwrap();
     let Answer::Restored { source, relocation } = execute_with_identity(

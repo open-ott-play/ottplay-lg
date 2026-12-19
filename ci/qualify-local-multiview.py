@@ -526,8 +526,8 @@ def qualify(runner, ident, artifact, virtual=False):
     (runner.out / "runtime").mkdir()
     # Exercise the shipped per-pixel hot loops under nine live feeds.
     # Keep test assertions enabled and optimize only the media crate.
-    compiled = runner.run("media-compile", ["cargo", "test", "--locked", "--lib", "-p", "plx_media", "--features", "hostsim",
-                                           "--config", "profile.test.package.plx_media.opt-level=2",
+    compiled = runner.run("media-compile", ["cargo", "test", "--locked", "--lib", "-p", "ott_media", "--features", "hostsim",
+                                           "--config", "profile.test.package.ott_media.opt-level=2",
                                            "--no-run", "--message-format=json"], 1200, env, ROOT / "rust-modules")
     binaries = set()
     for line in compiled.splitlines():
@@ -535,7 +535,7 @@ def qualify(runner, ident, artifact, virtual=False):
         if not line.startswith("{"):
             continue
         item = json.loads(line)
-        if item.get("reason") == "compiler-artifact" and item.get("target", {}).get("name") == "plx_media" and item.get("profile", {}).get("test") and item.get("executable"):
+        if item.get("reason") == "compiler-artifact" and item.get("target", {}).get("name") == "ott_media" and item.get("profile", {}).get("test") and item.get("executable"):
             binaries.add(item["executable"])
     if len(binaries) != 1:
         raise RuntimeError("Expected exactly one media unit-test executable")

@@ -20,10 +20,10 @@
 
 use super::*;
 use super::test_support::{pump_navigation, tick};
-use plx_machine::machine::GroupId;
-use plx_screens::library::{LibraryScreen, RecommendedScreen};
-use plx_screens::watchlist::page::WatchlistScreen;
-use plx_ui::widgets::{TAB_KEY_MOVIES, TAB_KEY_WATCHLIST};
+use ott_machine::machine::GroupId;
+use ott_screens::library::{LibraryScreen, RecommendedScreen};
+use ott_screens::watchlist::page::WatchlistScreen;
+use ott_ui::widgets::{TAB_KEY_MOVIES, TAB_KEY_WATCHLIST};
 
 /// Where focus is, in the model's terms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,17 +119,17 @@ struct Rig {
 impl Rig {
     /// Two registered servers, 120 films in the store and six shelves of three cards.
     fn new() -> Rig {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         crate::app::collections_probe::clear_seeds_for_test();
-        let own = plx_plex::plex::register_for_test("regions-own", "127.0.0.1", 9, "synthetic", "fixture");
-        let shared = plx_plex::plex::register_for_test("regions-shared", "127.0.0.1", 10, "synthetic", "fixture");
-        plx_plex::plex::set_current(own);
+        let own = ott_plex::plex::register_for_test("regions-own", "127.0.0.1", 9, "synthetic", "fixture");
+        let shared = ott_plex::plex::register_for_test("regions-shared", "127.0.0.1", 10, "synthetic", "fixture");
+        ott_plex::plex::set_current(own);
         let d = Dispatcher::<AppHost>::new();
         let mut bridge = Bridge::for_test(|| 0);
         bridge.stores.browse.borrow_mut().seed_registered_table_for_test([own, shared]);
         bridge.refresh_browse_directory();
-        bridge.seed_collections_for_test(plx_plex::plex::collections::CollectionsCount::Count(super::test_support::RIG_COLLECTIONS));
-        bridge.browse_run(plx_data::stores::browse::BrowseCmd::SetCur(0));
+        bridge.seed_collections_for_test(ott_plex::plex::collections::CollectionsCount::Count(super::test_support::RIG_COLLECTIONS));
+        bridge.browse_run(ott_data::stores::browse::BrowseCmd::SetCur(0));
         {
             let mut browse = bridge.stores.browse.borrow_mut();
             browse.seed_items_for_test(120);
@@ -142,7 +142,7 @@ impl Rig {
     fn step(&mut self, inputs: Vec<InputEvent<u32>>) {
         self.frame += 1;
         if let Some(feed) = self.feed { feed(&mut self.d, &mut self.bridge); }
-        plx_machine::idle::frame_begin(0.016);
+        ott_machine::idle::frame_begin(0.016);
         super::frame(&mut self.d, &mut self.bridge, tick(self.frame), inputs);
         self.performed.extend(pump_navigation(&mut self.d, &mut self.bridge));
     }
@@ -181,7 +181,7 @@ impl Rig {
     /// The focused key and the region it is in.
     fn place(&self) -> Option<(Place, FocusKey<u32>)> {
         let key = self.d.focus()?;
-        if key.elem >= plx_ui::dispatch::STRIP_BASE { return Some((Place::Nav, key)); }
+        if key.elem >= ott_ui::dispatch::STRIP_BASE { return Some((Place::Nav, key)); }
         let (_, stops) = self.header();
         Some((if stops.iter().any(|(_, elem)| *elem == key.elem) { Place::Header } else { Place::Content }, key))
     }
@@ -382,11 +382,11 @@ fn opener(row: &Row, f: &mut Fails) {
 
 #[test]
 fn the_pages_that_wear_the_tab_bar_share_one_route_table() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     struct Cleanup;
-    impl Drop for Cleanup { fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); } }
+    impl Drop for Cleanup { fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); } }
     let _cleanup = Cleanup;
-    let session = plx_plex::plex::session::TempSession::new("page-regions");
+    let session = ott_plex::plex::session::TempSession::new("page-regions");
     session.watching("u-page-regions");
     let mut fails = Fails::default();
     for row in &ROWS {
@@ -407,8 +407,8 @@ fn the_pages_that_wear_the_tab_bar_share_one_route_table() {
 /// finding nothing to land on.
 #[test]
 fn the_strip_is_published_exactly_when_the_route_wears_the_tab_bar() {
-    use plx_ui::screen::ScreenArg;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::screen::ScreenArg;
+    let _guard = ott_base::testlock::serial();
     for route in super::super::words::every_route() {
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
@@ -417,7 +417,7 @@ fn the_strip_is_published_exactly_when_the_route_wears_the_tab_bar() {
             super::frame(&mut d, &mut rig, tick(t), vec![]);
         }
         let word = super::super::words::route_word(&route);
-        let wears = route.chrome() == plx_machine::machine::Chrome::TabBar;
+        let wears = route.chrome() == ott_machine::machine::Chrome::TabBar;
         assert_eq!(wears_tab_bar(&route), wears, "{word}: the app's predicate is the registry's table");
         assert_eq!(!d.nav.tabs.strip.is_empty(), wears,
             "{word} ({}): the strip is published exactly when the route wears the tab bar",
@@ -437,11 +437,11 @@ fn the_strip_is_published_exactly_when_the_route_wears_the_tab_bar() {
 /// has no chip path any more, and fails here.
 #[test]
 fn every_route_that_wears_the_tab_bar_owns_the_pointer() {
-    use plx_ui::screen::ScreenArg;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::screen::ScreenArg;
+    let _guard = ott_base::testlock::serial();
     let mut wearers = 0;
     for route in super::super::words::every_route() {
-        if route.chrome() != plx_machine::machine::Chrome::TabBar { continue; }
+        if route.chrome() != ott_machine::machine::Chrome::TabBar { continue; }
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
         super::test_support::frame(&mut d, &mut rig, route.clone(), tick(0), vec![]);
@@ -462,7 +462,7 @@ fn every_route_that_wears_the_tab_bar_owns_the_pointer() {
 /// the Watchlist or Search).
 #[test]
 fn home_up_from_a_far_card_lands_on_the_home_pill() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     rig.stores.hubs.seed_grid_for_test(3, 24);
@@ -478,11 +478,11 @@ fn home_up_from_a_far_card_lands_on_the_home_pill() {
     assert!(rig.home_command(HomeCmd::FocusGrid { row: 0, col: 18 }));
     run(&mut d, &mut rig, &mut i, None, 40);
     let start = d.focus().expect("a card is focused");
-    assert!(start.elem < plx_ui::dispatch::STRIP_BASE, "premise: focus starts in the page, not on the strip");
+    assert!(start.elem < ott_ui::dispatch::STRIP_BASE, "premise: focus starts in the page, not on the strip");
     for _ in 0..4 {
-        if d.focus().is_some_and(|k| k.elem >= plx_ui::dispatch::STRIP_BASE) { break; }
+        if d.focus().is_some_and(|k| k.elem >= ott_ui::dispatch::STRIP_BASE) { break; }
         run(&mut d, &mut rig, &mut i, Some(Key::Up), 30);
     }
-    assert_eq!(d.focus().map(|k| k.elem), Some(plx_ui::widgets::TAB_KEY_HOME),
+    assert_eq!(d.focus().map(|k| k.elem), Some(ott_ui::widgets::TAB_KEY_HOME),
         "Up from the page reaches the nav on the Home pill");
 }

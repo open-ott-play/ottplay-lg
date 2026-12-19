@@ -57,9 +57,9 @@
 //! * Sign-out and *Delete all local data* erase the offer and the seen keys with everything else.
 
 use super::{Command, SessionFx, SessionMachine};
-use plx_telemetry::telemetry::consent::Permission;
-use plx_telemetry::telemetry::incident::{IncidentContext, IncidentKind, LinkClass};
-use plx_machine::machine::Canon;
+use ott_telemetry::telemetry::consent::Permission;
+use ott_telemetry::telemetry::incident::{IncidentContext, IncidentKind, LinkClass};
+use ott_machine::machine::Canon;
 use serde::{Deserialize, Serialize};
 
 /// Which onboarding flow an incident belongs to. Only sign-in raises one in this stage.
@@ -202,7 +202,7 @@ pub fn write_key(w: &mut Canon, key: &IncidentKey) {
 }
 
 pub fn write_context(w: &mut Canon, c: &IncidentContext) {
-    use plx_telemetry::telemetry::incident::keymanager_stage_code;
+    use ott_telemetry::telemetry::incident::keymanager_stage_code;
     write_kind(w, c.kind);
     w.str(c.link.code());
     w.option(c.http_status, |w, s| {

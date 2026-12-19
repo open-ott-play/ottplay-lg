@@ -1,7 +1,7 @@
 //! Complete declared HLS audio/subtitle projection and the addressed remote owner.
 //! No segment inventory, preparation IO, or decoder observation is performed here.
 use super::*;
-use plx_appkit::track_menu::{TrackCommitFailure, TrackCommitOutcome};
+use ott_appkit::track_menu::{TrackCommitFailure, TrackCommitOutcome};
 
 pub(super) fn complete(catalog: &route::HlsTrackCatalog) -> bool {
     let audio = catalog.rows().len();
@@ -114,14 +114,14 @@ mod tests {
 
     #[test]
     fn hls_inventory_preserves_audio_ids_and_keeps_read_only_subtitles_inert() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = route::HlsTrackRequest::test_globals_guard();
-        let playback = plx_media::ff::hls_presentation::HlsPlayback::fixture_with_subtitles_for_test();
+        let playback = ott_media::ff::hls_presentation::HlsPlayback::fixture_with_subtitles_for_test();
         let mut ps = route::PlaybackSession::IDLE;
         route::reset_player_control_for_test(&ps);
         route::request_external_source(&mut ps, &playback.media_info_for_test(),
-            plx_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
-            "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+            ott_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
+            "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
         route::reset_player_control_for_test(&ps);
         let catalog = route::hls_track_catalog(&ps).unwrap();
         for mutable in [false, true] {

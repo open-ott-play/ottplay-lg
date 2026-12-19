@@ -36,7 +36,7 @@ pub(super) fn context(runtime: &Runtime, rows: &[OttRow]) -> Option<String> {
         favorites.then_some(&runtime.saved.favorites),
         favorites.then_some(&runtime.saved.profiles),
     ]);
-    Some(plx_data::ott::favorites_wire::hash(&serde_json::to_vec(&value).ok()?))
+    Some(ott_data::ott::favorites_wire::hash(&serde_json::to_vec(&value).ok()?))
 }
 
 // A bounded rejection sampler avoids modulo bias. SplitMix64 is a local stream
@@ -77,7 +77,7 @@ pub(super) fn resolve(runtime: &Runtime, action: OttAction) -> Result<OttAction,
 mod tests {
     use super::*;
     fn row(id: &str, enabled: bool) -> OttRow {
-        OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, id: id.into(), title: id.into(), detail: String::new(), description: String::new(),
+        OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, id: id.into(), title: id.into(), detail: String::new(), description: String::new(),
             poster: None, media: None, enabled, favorite: false, action: OttAction::Play(id.into()) }
     }
     #[test]

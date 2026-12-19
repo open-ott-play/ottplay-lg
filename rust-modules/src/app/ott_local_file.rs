@@ -2,9 +2,9 @@
 //! descriptor is used only for identity revalidation, never scanning or assets.
 //! Held file identity is not a promise that another writer cannot change bytes.
 use super::{checkpoint, observe_directory, open_directory, same_directory, RootError};
-use plx_base::task::OffFrame;
-use plx_media::ff::HeldLocalFile;
-use plx_platform::storage::readonly;
+use ott_base::task::OffFrame;
+use ott_media::ff::HeldLocalFile;
+use ott_platform::storage::readonly;
 use std::fs::{File, Metadata};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};

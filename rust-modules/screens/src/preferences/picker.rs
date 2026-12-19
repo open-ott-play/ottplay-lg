@@ -18,8 +18,8 @@
 //! page, shows the status and — for the account fields — a Retry row. BACK is held while an account
 //! write is in flight, so the receipt always lands on a page that can publish it to its parent.
 use super::*;
-use plx_ui::decision_prompt::{DecisionPrompt, PromptStep};
-use plx_ui::screen::{At, Dir, Focusable, GroupSpec, Placed, Step};
+use ott_ui::decision_prompt::{DecisionPrompt, PromptStep};
+use ott_ui::screen::{At, Dir, Focusable, GroupSpec, Placed, Step};
 use super::super::family::ALERT_GROUP;
 use super::super::registry::ALERT;
 
@@ -68,7 +68,7 @@ fn option_form(options: Vec<(String, Value)>, current: &Value, busy: bool, retry
         choices = choices.item_keyed(OptionId::Choice(value.clone()), RowKey(i as u32), RowKind::Choice, PickAction::Pick(value), row);
     }
     let retry = FormSection::new("").visible(retry).item_keyed(OptionId::Retry, RowKey(RETRY_KEY), RowKind::Button, PickAction::Retry,
-        Row::new(plx_platform::i18n::msg::settings_audio_retry()).detail(plx_platform::i18n::msg::settings_audio_retry_detail()));
+        Row::new(ott_platform::i18n::msg::settings_audio_retry()).detail(ott_platform::i18n::msg::settings_audio_retry_detail()));
     Form::new().section(choices).section(retry)
 }
 
@@ -76,10 +76,10 @@ impl PickerPage {
     pub fn new(entry: EntryId, field: PickerKind) -> Self {
         let mut s = Self { entry, form: FormTable::new(BAND),
             state: PickerState { field, selected: 0, io: Io { busy: false, status: String::new() },
-                quality: plx_media::route::quality(), direct_play: plx_media::route::direct_play_mode(),
+                quality: ott_media::route::quality(), direct_play: ott_media::route::direct_play_mode(),
                 checked: u32::MAX, confirming: false, affirmative: false, alert_scroll: 0 },
             copy: String::new(), txn: Txn::new(true), current_value: None,
-            alert: DecisionPrompt::new(ALERT_GROUP, ALERT, ALERT + 1, plx_platform::i18n::msg::settings_cancel_c(), plx_platform::i18n::msg::settings_playback_enable_force_c()) };
+            alert: DecisionPrompt::new(ALERT_GROUP, ALERT, ALERT + 1, ott_platform::i18n::msg::settings_cancel_c(), ott_platform::i18n::msg::settings_playback_enable_force_c()) };
         s.rebuild(true);
         s
     }
@@ -93,7 +93,7 @@ impl PickerPage {
     /// falls back to; reading the legacy key alone would call a profile's own pick "not saved" and
     /// write it again on every OK.
     fn durable(&self, value: &Value) -> bool {
-        use plx_plex::plex::session::{current_seat, peek, stored_effective, SubtitlePositionPref, SubtitleSizePref, HdrOverlayBrightnessPref};
+        use ott_plex::plex::session::{current_seat, peek, stored_effective, SubtitlePositionPref, SubtitleSizePref, HdrOverlayBrightnessPref};
         match value {
             Value::SubtitleSize(v) => stored_effective::<SubtitleSizePref>(&peek(), &current_seat()) == *v,
             Value::SubtitlePosition(v) => stored_effective::<SubtitlePositionPref>(&peek(), &current_seat()) == *v,
@@ -131,8 +131,8 @@ impl PickerPage {
     /// Rebuild the list. `seat_current` opens it on the checked option (construction, a snapshot
     /// landing); otherwise the cursor stays on its row by identity.
     fn rebuild(&mut self, seat_current: bool) {
-        self.state.quality = plx_media::route::quality();
-        self.state.direct_play = plx_media::route::direct_play_mode();
+        self.state.quality = ott_media::route::quality();
+        self.state.direct_play = ott_media::route::direct_play_mode();
         let status = self.txn.status_text(&self.state.io);
         self.copy = copy_text(Subject::Picker(self.state.field), &status, self.state.direct_play, &Whose::Nobody).into_owned();
         self.state.confirming = self.alert.is_open(); self.state.affirmative = self.alert.choice();
@@ -149,8 +149,8 @@ impl PickerPage {
         self.state.selected = self.form.key_at(self.form.table.sel.max(0) as usize).map_or(0, |k| k.0);
     }
     fn pop(&self, fx: &mut Effects<'_, InnerHost>) {
-        fx.push(Fx::Nav(plx_machine::machine::NavOp::Pop));
-        fx.invalidate(plx_machine::present::Provenance::Input);
+        fx.push(Fx::Nav(ott_machine::machine::NavOp::Pop));
+        fx.invalidate(ott_machine::present::Provenance::Input);
     }
     fn activate(&mut self, key: u32, fx: &mut Effects<'_, InnerHost>) {
         if self.state.io.busy { return; }
@@ -160,7 +160,7 @@ impl PickerPage {
                 if let Some(update) = self.txn.retry.clone() { self.txn.start_account(&mut self.state.io, Some(update), fx); }
                 else { self.txn.load(&mut self.state.io, fx); }
                 self.rebuild(false);
-                fx.invalidate(plx_machine::present::Provenance::Input);
+                fx.invalidate(ott_machine::present::Provenance::Input);
             }
             None => {}
         }
@@ -171,15 +171,15 @@ impl PickerPage {
         // that changed nothing.
         if self.current() == value && self.durable(&value) { self.pop(fx); return; }
         if value == Value::DirectPlay(DirectPlayMode::Forced) && self.state.direct_play != DirectPlayMode::Forced {
-            self.alert.open(plx_platform::i18n::msg::settings_playback_force_question_c(), plx_platform::i18n::msg::settings_playback_force_body());
+            self.alert.open(ott_platform::i18n::msg::settings_playback_force_question_c(), ott_platform::i18n::msg::settings_playback_force_body());
             self.state.confirming = true; self.state.affirmative = false;
             self.state.alert_scroll = self.alert.scroll_target_bits(); self.focus(fx, ALERT_GROUP);
-            fx.invalidate(plx_machine::present::Provenance::Input);
+            fx.invalidate(ott_machine::present::Provenance::Input);
             return;
         }
         self.commit(value, fx);
         self.rebuild(false);
-        fx.invalidate(plx_machine::present::Provenance::Input);
+        fx.invalidate(ott_machine::present::Provenance::Input);
     }
     fn commit(&mut self, value: Value, fx: &mut Effects<'_, InnerHost>) {
         match value {
@@ -225,12 +225,12 @@ impl Machine<InnerHost> for PickerPage {
                     self.rebuild(false);
                 }
                 self.focus(fx, GroupId(0));
-                fx.invalidate(plx_machine::present::Provenance::Input); return Handled::Yes;
+                fx.invalidate(ott_machine::present::Provenance::Input); return Handled::Yes;
             }
         }
         match ev {
             ScreenEvent::Enter(_) => {
-                if self.start_initial_load(fx) { self.rebuild(true); fx.invalidate(plx_machine::present::Provenance::Input); }
+                if self.start_initial_load(fx) { self.rebuild(true); fx.invalidate(ott_machine::present::Provenance::Input); }
                 Handled::No
             }
             ScreenEvent::Tick(t) => {
@@ -256,17 +256,17 @@ impl Machine<InnerHost> for PickerPage {
                             self.state.selected = RETRY_KEY;
                             self.focus(fx, GroupId(0));
                         } else if !had_rows && cx.focus.current.is_none() { self.focus(fx, GroupId(0)); }
-                        fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Session));
+                        fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Session));
                     }
                     // an optimistic Size/Position pick published its value: move the checkmark now
                     Landed::Nothing if !started && self.checked_position() != self.state.checked => {
                         self.rebuild(false);
-                        fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Session));
+                        fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Session));
                     }
-                    Landed::Nothing if started => { self.rebuild(true); fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Session)); }
+                    Landed::Nothing if started => { self.rebuild(true); fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Session)); }
                     Landed::Nothing => {}
                 }
-                plx_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
+                ott_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
                 Handled::Yes
             }
             ScreenEvent::FocusMoved { to, .. } => {
@@ -340,18 +340,18 @@ impl Screen<InnerHost> for PickerPage {
             let retry = self.account() && !self.state.io.busy && !self.state.io.status.is_empty();
             self.form.refresh(option_form(options, current, self.state.io.busy, retry));
         }
-        self.alert.relabel(plx_platform::i18n::msg::settings_playback_force_question_c(),
-            plx_platform::i18n::msg::settings_playback_force_body(),
-            plx_platform::i18n::msg::settings_cancel_c(), plx_platform::i18n::msg::settings_playback_enable_force_c());
+        self.alert.relabel(ott_platform::i18n::msg::settings_playback_force_question_c(),
+            ott_platform::i18n::msg::settings_playback_force_body(),
+            ott_platform::i18n::msg::settings_cancel_c(), ott_platform::i18n::msg::settings_playback_enable_force_c());
     }
     fn name(&self) -> &'static str { word::PICKER }
     fn state(&self) -> &dyn LogicalState { &self.state }
     fn crumb(&self, _cx: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> {
-        Some(Cow::Borrowed(plx_platform::i18n::msg::settings_title()))
+        Some(Cow::Borrowed(ott_platform::i18n::msg::settings_title()))
     }
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, InnerHost>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, InnerHost>) {
-        plx_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
+        ott_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
         self.alert.draw(f, self.entry);
     }
     fn render(&self) -> RenderStrategy { RenderStrategy::Page }
@@ -369,22 +369,22 @@ mod live_locale_tests {
     use super::*;
     #[test]
     fn locale_refresh_preserves_options_pending_write_and_force_question() {
-        let _serial = plx_base::testlock::serial();
-        let _en = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _serial = ott_base::testlock::serial();
+        let _en = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let mut page = PickerPage::new(EntryId(8), PickerKind::DirectPlay);
         page.form.table.sel = 1;
         page.state.selected = 1;
         let before = page.form.selected_id().cloned();
         let checked = page.state.checked;
         let current = page.current_value.clone();
-        page.alert.open(plx_platform::i18n::msg::settings_playback_force_question_c(), plx_platform::i18n::msg::settings_playback_force_body());
+        page.alert.open(ott_platform::i18n::msg::settings_playback_force_question_c(), ott_platform::i18n::msg::settings_playback_force_body());
         let (tx, rx) = mpsc::channel();
         page.txn.pending = Some(Pending::Local(rx));
         page.state.io.busy = true;
         page.txn.set_status(&mut page.state.io, Status::LocalSaving);
         tx.send(false).unwrap();
         let before_hash = page.state.hash();
-        let _ru = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Ru);
+        let _ru = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Ru);
         page.locale_changed(1);
         assert_eq!(page.form.selected_id(), before.as_ref());
         assert_eq!(page.state.checked, checked);
@@ -393,7 +393,7 @@ mod live_locale_tests {
         assert_eq!(page.state.selected, 1);
         assert!(page.alert.is_open());
         assert!(!page.alert.choice());
-        assert_eq!(page.form.table.sections[0].rows[1].label, plx_platform::i18n::msg::settings_playback_forced());
+        assert_eq!(page.form.table.sections[0].rows[1].label, ott_platform::i18n::msg::settings_playback_forced());
         assert!(matches!(&page.txn.pending, Some(Pending::Local(rx)) if rx.try_recv() == Ok(false)));
     }
 }

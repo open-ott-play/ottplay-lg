@@ -67,7 +67,7 @@ pub enum Namespace { OttControl, OttState }
 impl Namespace {
     pub fn key_name(self) -> String {
         let suffix = match self { Self::OttControl => "control", Self::OttState => "state" };
-        format!("{}.ott.{suffix}.v1", plx_base::paths::app_id())
+        format!("{}.ott.{suffix}.v1", ott_base::paths::app_id())
     }
 }
 

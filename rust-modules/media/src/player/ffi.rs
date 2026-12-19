@@ -24,7 +24,7 @@
 //! own `VideoSink` is `player::ffi_host`. The application's test binary does carry it (`cargo check --lib
 //! --tests` builds the application with this crate's `test-support`, and `port.rs` names `StarfishSink`),
 //! but `port.rs` installs `NoSink` there, so no live code reaches an extern and the linker drops them.
-use plx_base::task::MainThread;
+use ott_base::task::MainThread;
 use std::ffi::CStr;
 use std::os::raw::{c_char, c_int, c_long, c_uint};
 
@@ -82,7 +82,7 @@ mod sys {
 /// private `sys` declarations above.
 pub struct StarfishSink;
 
-impl plx_platform::tv::sink::VideoSink for StarfishSink {
+impl ott_platform::tv::sink::VideoSink for StarfishSink {
     /// **One of the two verbs of this seam that is NOT main-thread (the other is `unload`, on its
     /// `UnloadTicket`), and the missing token is how you can tell.** `Load` blocks for the pipeline construction and the library owns its own GMainContext
     /// behind it, so it runs on the media worker (`threads::load_thread`) by design — putting it on
@@ -157,7 +157,7 @@ impl plx_platform::tv::sink::VideoSink for StarfishSink {
         sys::sf_feed(p, size, pts, es_data)
     }
     #[inline]
-    unsafe fn unload(&self, _: &plx_platform::tv::sink::UnloadTicket) {
+    unsafe fn unload(&self, _: &ott_platform::tv::sink::UnloadTicket) {
         sys::sf_unload()
     }
     #[inline]

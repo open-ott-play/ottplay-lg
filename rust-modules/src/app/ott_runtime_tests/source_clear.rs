@@ -60,7 +60,7 @@ fn admit_clear(app: &mut App, kind: ProviderKind, dedicated: bool) -> (Option<In
 
 #[test]
 fn remote_source_clear_preserves_selection_retires_old_batches_and_never_autoplays() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in [ProviderKind::M3u, ProviderKind::VPortal] {
         for dedicated in [false, true] {
             let mut app = setup(kind, true);
@@ -98,7 +98,7 @@ fn remote_source_clear_preserves_selection_retires_old_batches_and_never_autopla
 
 #[test]
 fn remote_source_clear_keeps_load_disabled_and_edit_available() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in [ProviderKind::M3u, ProviderKind::VPortal] {
         let mut app = setup(kind, true);
         let pending = admit_clear(&mut app, kind, false);
@@ -120,7 +120,7 @@ fn remote_source_clear_keeps_load_disabled_and_edit_available() {
 
 #[test]
 fn remote_source_clear_with_no_active_profile_never_activates_a_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in [ProviderKind::M3u, ProviderKind::VPortal] {
         for dedicated in [false, true] {
             let mut app = setup(kind, false);
@@ -136,7 +136,7 @@ fn remote_source_clear_with_no_active_profile_never_activates_a_slot() {
 
 #[test]
 fn cleared_source_restart_preserves_favorites_view_without_starting_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in [ProviderKind::M3u, ProviderKind::VPortal] {
         let app = setup(kind, true);
         let mut cleared = app.ott.as_ref().unwrap().saved.clone();

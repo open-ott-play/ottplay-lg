@@ -549,7 +549,7 @@ pub fn shifted_under_a_focus_change(mount: Mount) -> Outcome {
 /// Takes `testlock::serial()` for the whole run: every harness reaches thread-local focus, press
 /// and idle state.
 pub fn run_all(table: &[(&'static str, Mount)]) -> Vec<(&'static str, &'static str, Outcome)> {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut out = Vec::new();
     for &(screen, mount) in table {
         for (name, case) in CASES {

@@ -1,8 +1,8 @@
 //! Back crosses the actual screen, dispatcher and OTT runner. No platform Home
 //! operation is performed: its ordinary loop request is observed at the boundary.
 use super::*;
-use plx_machine::machine::{Key, UiMode};
-use plx_screens::registry::LoopReq;
+use ott_machine::machine::{Key, UiMode};
+use ott_screens::registry::LoopReq;
 
 fn mount_ott(app: &mut App, page: &'static str, pushed: bool) {
     // The synthetic Saved fixture is verified. Unloaded state deliberately
@@ -50,7 +50,7 @@ fn press_back(app: &mut App) {
 
 #[test]
 fn modern_back_from_internal_ott_pages_returns_to_its_parent_without_leaving_ott() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (page, parent) in [
         ("profiles", "providers"),
         ("categories", "channels"),
@@ -77,7 +77,7 @@ fn modern_back_from_internal_ott_pages_returns_to_its_parent_without_leaving_ott
 
 #[test]
 fn modern_back_from_pushed_ott_providers_restores_the_existing_host_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     bridge::show_page(&mut app.pages, AppArg::Home);
     settle_pages(&mut app);
@@ -105,7 +105,7 @@ fn modern_back_from_pushed_ott_providers_restores_the_existing_host_page() {
 
 #[test]
 fn modern_back_from_root_ott_providers_requests_standard_root_back_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     app.running = true;
     mount_modern_ott(&mut app, "providers", false);
@@ -146,7 +146,7 @@ fn modern_back_from_root_ott_providers_requests_standard_root_back_once() {
 
 #[test]
 fn back_to_profiles_fences_an_earlier_save_reload_and_its_first_batch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     let profile = ProviderProfile {
         id: "back-save-fixture".into(),
@@ -268,7 +268,7 @@ fn m3u_navigation_entry(id: &str) -> CatalogEntry {
 
 #[test]
 fn category_back_keeps_source_progress_and_accepts_the_next_catalog_batch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for favorites in [false, true] {
         let mut app = m3u_navigation_fixture();
         app.ott.as_mut().unwrap().saved.favorites_selected = favorites;
@@ -304,7 +304,7 @@ fn category_back_keeps_source_progress_and_accepts_the_next_catalog_batch() {
 
 #[test]
 fn category_back_preserves_an_accepted_transient_local_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_root_dir, mut app, _root) = super::local_integration::setup();
     mount_ott(&mut app, "categories", false);
     let runtime = app.ott.as_ref().unwrap();
@@ -337,7 +337,7 @@ fn category_back_preserves_an_accepted_transient_local_source() {
 
 #[test]
 fn channel_back_keeps_m3u_profiles_and_then_returns_to_the_same_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = m3u_navigation_fixture();
     mount_modern_ott(&mut app, "channels", false);
     let playback_epoch = app.ott.as_ref().unwrap().playback_epoch;
@@ -366,7 +366,7 @@ fn channel_back_keeps_m3u_profiles_and_then_returns_to_the_same_provider() {
 
 #[test]
 fn channel_list_return_after_back_restarts_an_unfinished_m3u_catalog_without_playing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for had_first_batch in [false, true] {
         let mut app = m3u_navigation_fixture();
         if !had_first_batch {
@@ -445,7 +445,7 @@ fn show_channel_list(app: &mut App) {
 
 #[test]
 fn channel_list_return_keeps_live_and_completed_m3u_catalogs() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for complete in [false, true] {
         let mut app = m3u_navigation_fixture();
         app.ott.as_mut().unwrap().catalog_loading = !complete;
@@ -476,7 +476,7 @@ fn channel_list_return_keeps_live_and_completed_m3u_catalogs() {
 
 #[test]
 fn interrupted_m3u_return_survives_profile_back_but_not_profile_or_source_replacement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replacement in ["none", "source", "profile"] {
         let mut app = m3u_navigation_fixture();
         mount_modern_ott(&mut app, "channels", false);
@@ -510,7 +510,7 @@ fn interrupted_m3u_return_survives_profile_back_but_not_profile_or_source_replac
 
 #[test]
 fn root_back_confirmation_open_preserves_navigation_and_source_work() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = m3u_navigation_fixture();
     mount_ott(&mut app, "channels", false);
     let mut runtime = app.ott.take().unwrap();
@@ -550,7 +550,7 @@ fn root_exit_action(app: &mut App, action: OttAction) {
 
 #[test]
 fn root_exit_cancel_and_wrong_token_preserve_the_current_question() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = m3u_navigation_fixture();
     mount_ott(&mut app, "channels", false);
     let before = {
@@ -579,7 +579,7 @@ fn root_exit_cancel_and_wrong_token_preserve_the_current_question() {
 
 #[test]
 fn root_exit_answer_rejects_changed_owner_mode_source_root_and_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for changed in 0..7 {
         let mut app = m3u_navigation_fixture();
         mount_ott(&mut app, "channels", false);
@@ -588,15 +588,15 @@ fn root_exit_answer_rejects_changed_owner_mode_source_root_and_policy() {
             0 => {
                 let old_owner = app.pages.top_page();
                 // Root(Ott) over the same sole root is deliberately inert; Replace mints an owner.
-                app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Replace(AppArg::Ott));
+                app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Replace(AppArg::Ott));
                 settle_pages(&mut app);
                 assert_ne!(app.pages.top_page(), old_owner, "the stale-answer case needs a new instance");
             },
             1 => {
                 let previous = app.bridge.ui_mode();
-                let changed = if previous == plx_machine::machine::UiMode::Classic {
-                    plx_machine::machine::UiMode::Modern
-                } else { plx_machine::machine::UiMode::Classic };
+                let changed = if previous == ott_machine::machine::UiMode::Classic {
+                    ott_machine::machine::UiMode::Modern
+                } else { ott_machine::machine::UiMode::Classic };
                 app.bridge.apply_ui_mode(changed);
                 app.ott.as_mut().unwrap().saved.settings.insert("interfaceMode".into(), json!(changed.index()));
                 assert_ne!(previous, app.bridge.ui_mode(), "the stale answer needs an actual mode change");
@@ -616,7 +616,7 @@ fn root_exit_answer_rejects_changed_owner_mode_source_root_and_policy() {
 
 #[test]
 fn root_exit_pending_surface_does_not_open_or_accept_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = m3u_navigation_fixture();
     mount_ott(&mut app, "channels", false);
     let mut runtime = app.ott.take().unwrap();

@@ -38,7 +38,7 @@ enum Entry {
 }
 struct Consumer {
     serial: u64,
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
     invocation: Invocation,
     source: LocalSource,
     generation: u64,
@@ -50,7 +50,7 @@ struct Consumer {
 }
 struct Pending {
     serial: u64,
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
     replied: bool,
     invocation: Invocation,
     request: Request,
@@ -72,7 +72,7 @@ impl RemoteState {
         bytes.extend_from_slice(self.namespace.as_bytes());
         bytes.extend_from_slice(domain.as_bytes());
         bytes.extend_from_slice(&serial.to_be_bytes());
-        Ok(plx_base::sha256::sha256(&bytes)
+        Ok(ott_base::sha256::sha256(&bytes)
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect())
@@ -140,7 +140,7 @@ impl Runtime {
             || p.generation != self.generation
             || p.navigation != self.navigation_epoch
             || p.playback != self.playback_epoch
-            || !plx_media::route::play_request_is_current(p.ticket)
+            || !ott_media::route::play_request_is_current(p.ticket)
         {
             return Err(Error::Stale);
         }
@@ -360,7 +360,7 @@ impl Runtime {
         };
         state.pending = Some(Pending {
             serial,
-            ticket: plx_media::route::play_request_ticket(),
+            ticket: ott_media::route::play_request_ticket(),
             replied: false,
             invocation: inv.clone(),
             request,
@@ -748,7 +748,7 @@ impl Runtime {
             || c.generation != self.generation
             || c.navigation != self.navigation_epoch
             || c.playback != self.playback_epoch
-            || !plx_media::route::play_request_is_current(c.ticket)
+            || !ott_media::route::play_request_is_current(c.ticket)
         {
             return Err(LocalError::RuntimeChanged);
         }
@@ -845,7 +845,7 @@ impl Runtime {
         };
         self.local_inventory.usb.remote.consumer = Some(Consumer {
             serial,
-            ticket: plx_media::route::play_request_ticket(),
+            ticket: ott_media::route::play_request_ticket(),
             invocation: inv.clone(),
             source,
             generation: self.generation,

@@ -95,7 +95,7 @@ fn chronological(runtime: &Runtime) -> OttAction {
 
 #[test]
 fn guide_order_switch_preserves_programme_identity_owner_and_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = opened();
     let alpha = alphabetical(&runtime);
     let before = programmes(&runtime);
@@ -159,7 +159,7 @@ fn guide_order_switch_preserves_programme_identity_owner_and_worker() {
 
 #[test]
 fn guide_order_matches_classic_utf16_title_then_time_without_dropping_repeats() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = opened();
     let alpha = alphabetical(&runtime);
     let input = vec![
@@ -200,7 +200,7 @@ fn guide_order_matches_classic_utf16_title_then_time_without_dropping_repeats() 
 
 #[test]
 fn guide_order_rejects_stale_source_request_detail_page_and_strict_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for case in 0..4 {
         let (mut app, mut runtime) = opened();
         let action = alphabetical(&runtime);
@@ -229,7 +229,7 @@ fn guide_order_rejects_stale_source_request_detail_page_and_strict_policy() {
 
 #[test]
 fn guide_order_keeps_archive_and_reminder_actions_bound_to_original_programmes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = opened();
     let alpha = alphabetical(&runtime);
     let rows = programmes(&runtime);
@@ -263,7 +263,7 @@ fn guide_order_keeps_archive_and_reminder_actions_bound_to_original_programmes()
 
 #[test]
 fn guide_order_dispatch_is_presentation_only_not_source_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = opened();
     // Match the established UI harness: all worker slots remain occupied.
     runtime.plex_refresh_pending = true;
@@ -311,7 +311,7 @@ fn guide_order_dispatch_is_presentation_only_not_source_navigation() {
 
 #[test]
 fn guide_order_roundtrip_restores_original_equal_start_order() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = opened();
     let alpha = alphabetical(&runtime);
     let zulu = programme("Zulu", 1_699_998_600);

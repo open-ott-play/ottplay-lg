@@ -1,14 +1,14 @@
 //! Existing resolver-worker Local input. Retain the authorized root before work,
 //! open once beneath it, then carry that same file through probe and playback.
 use super::*;
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 
 pub(in crate::app::ott_runtime) fn capture_video_root(
     runtime: &Runtime,
     request: &PlaybackRequest,
     profile: &ProviderProfile,
 ) -> Result<Option<LocalSourceRead>, &'static str> {
-    if profile.kind != ProviderKind::Local || plx_data::ott::http_url(&profile.source).is_some() {
+    if profile.kind != ProviderKind::Local || ott_data::ott::http_url(&profile.source).is_some() {
         // Server library shares the Local provider kind but has HTTP authority,
         // not a device-folder root. Keep its existing resolver path unchanged.
         return Ok(None);
@@ -40,7 +40,7 @@ pub(in crate::app::ott_runtime) fn open_video_source(
     profile: &ProviderProfile,
     entry: &CatalogEntry,
     cancel: &AtomicBool,
-) -> Result<plx_media::ff::ExternalSource, &'static str> {
+) -> Result<ott_media::ff::ExternalSource, &'static str> {
     profile.validate().map_err(|_| "Invalid Local profile")?;
     if profile.kind != ProviderKind::Local { return Err("Invalid Local profile"); }
     let MediaLocator::Local { relative_path } = &entry.media else { return Err("Not a Local file"); };
@@ -56,18 +56,18 @@ pub(in crate::app::ott_runtime) fn open_video_source(
         }
         let held = read.source.single_file(relative_path).ok_or("Local file was withdrawn")?;
         if !current() { return Err("Local playback was cancelled"); }
-        return Ok(plx_media::ff::ExternalSource::HeldLocal(held));
+        return Ok(ott_media::ff::ExternalSource::HeldLocal(held));
     }
     let folder = read.folder_read().ok_or("Local folder authority is unavailable")?;
     let root = folder.root.file_if_live(worker).ok_or("Local source was withdrawn")?;
-    let file = plx_platform::storage::readonly::open_regular(root, relative_path, &mut current)
+    let file = ott_platform::storage::readonly::open_regular(root, relative_path, &mut current)
         .map_err(|_| "Could not open authorized Local file")?;
     if !current() { return Err("Local playback was cancelled"); }
-    let held = plx_media::ff::HeldLocalFile::from_authorized(worker, file,
+    let held = ott_media::ff::HeldLocalFile::from_authorized(worker, file,
         std::path::Path::new(&profile.source).join(relative_path), folder.root.withdrawal_fence())
         .map_err(|_| "Could not retain Local file")?;
     if !current() { return Err("Local playback was cancelled"); }
-    Ok(plx_media::ff::ExternalSource::HeldLocal(held))
+    Ok(ott_media::ff::ExternalSource::HeldLocal(held))
 }
 
 #[cfg(all(test, feature = "hostsim"))]

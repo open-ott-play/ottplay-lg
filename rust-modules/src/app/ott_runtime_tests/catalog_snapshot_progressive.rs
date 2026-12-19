@@ -81,7 +81,7 @@ fn assert_idle(f: &Fixture) {
     assert!(runtime.play_target.is_none());
     assert!(!runtime.saving);
     assert!(runtime.playing.is_none());
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
 }
 
 fn queue_exact(f: &mut Fixture, token: &Value, expected: &CatalogEntry) -> Value {
@@ -98,14 +98,14 @@ fn queue_exact(f: &mut Fixture, token: &Value, expected: &CatalogEntry) -> Value
     assert!(!runtime.play_target.as_ref().unwrap().advance_on_failure);
     assert!(!runtime.saving);
     assert!(runtime.playing.is_none());
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
     // Inspect the existing prepared ACK; no native start or transmitted ACK is claimed.
     commands::play_response(runtime, runtime.pending_play.as_ref().unwrap())
 }
 
 #[test]
 fn categories_token_survives_real_append_metadata_and_finished_before_channels() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for change in ["append", "metadata", "finished"] {
         let mut f = loading_fixture();
@@ -143,7 +143,7 @@ fn categories_token_survives_real_append_metadata_and_finished_before_channels()
 
 #[test]
 fn channel_snapshot_keeps_total_order_and_exact_play_while_fresh_root_sees_updates() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for change in ["append", "metadata", "finished"] {
         let mut f = loading_fixture();
@@ -180,7 +180,7 @@ fn channel_snapshot_keeps_total_order_and_exact_play_while_fresh_root_sees_updat
 
 #[test]
 fn channel_snapshot_refuses_replaced_or_missing_locator_before_play_is_captured() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for change in ["locator", "missing"] {
         let mut f = loading_fixture();
@@ -218,7 +218,7 @@ fn channel_snapshot_refuses_replaced_or_missing_locator_before_play_is_captured(
 
 #[test]
 fn snapshots_still_reject_changed_source_profile_generation_runtime_and_idle_expiry() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for phase in ["categories-to-channels", "channels-to-play"] {
         for change in ["source", "profile", "generation", "runtime", "ttl"] {
@@ -264,7 +264,7 @@ fn snapshots_still_reject_changed_source_profile_generation_runtime_and_idle_exp
 
 #[test]
 fn retained_category_snapshot_rechecks_current_membership_before_saved_writer() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = category_mutation_fixture();
     let root = f.categories();
@@ -325,26 +325,26 @@ fn retained_category_snapshot_rechecks_current_membership_before_saved_writer() 
     assert!(!runtime.saving && runtime.pending_category_choice.is_none());
     assert_eq!(runtime.play_generation, generation);
     assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
 }
 
 #[test]
 fn retained_category_id_cannot_be_reinterpreted_as_another_folders_legacy_label() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = category_mutation_fixture();
     {
         let runtime = f.app.ott.as_mut().unwrap();
         runtime.catalog.entries.truncate(2);
         for row in &mut runtime.catalog.entries { row.category.clear(); }
-        runtime.catalog.hierarchy = Some(plx_data::ott::CategoryHierarchy {
+        runtime.catalog.hierarchy = Some(ott_data::ott::CategoryHierarchy {
             nodes: [("old-folder", "Original folder"), ("new-folder", "Other folder")]
-                .into_iter().map(|(id, label)| plx_data::ott::CategoryNode {
+                .into_iter().map(|(id, label)| ott_data::ott::CategoryNode {
                     id: id.into(), label: label.into(), parent: None,
                     anonymous_fingerprint: None, source_identity: None,
                 }).collect(),
             memberships: runtime.catalog.entries.iter().zip(["old-folder", "new-folder"])
-                .map(|(entry, id)| plx_data::ott::CategoryMembership {
+                .map(|(entry, id)| ott_data::ott::CategoryMembership {
                     entry_id: entry.id.clone(), category_id: id.into(),
                 }).collect(),
         });

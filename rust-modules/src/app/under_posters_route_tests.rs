@@ -4,24 +4,24 @@
 //! The Settings page's walk (`screens/src/settings_nav_structure_tests.rs`) is key-driven up to the
 //! write door: OK on the Title switch goes out as a `PreferenceCmd::Choose`. The door's confirmed
 //! write publishes the live cell from the storage worker, which the test lock refuses to let touch
-//! a process global (`plx_base::testlock`), so this test publishes the way the door ends
+//! a process global (`ott_base::testlock`), so this test publishes the way the door ends
 //! (`restore_under_posters`, the cell's own door) and grades the other half: the grid under the
 //! Settings surface words its captions from the new value.
 
 use super::*;
 use super::test_support::World;
-use plx_plex::plex::session::{UnderPosters, UnderPostersDetails};
+use ott_plex::plex::session::{UnderPosters, UnderPostersDetails};
 
 /// Holds the live setting on its default for the test and puts it back after it.
 struct Cell;
 impl Cell {
     fn default() -> Self {
-        plx_media::route::restore_under_posters(UnderPosters::DEFAULT);
+        ott_media::route::restore_under_posters(UnderPosters::DEFAULT);
         Cell
     }
 }
 impl Drop for Cell {
-    fn drop(&mut self) { plx_media::route::restore_under_posters(UnderPosters::DEFAULT); }
+    fn drop(&mut self) { ott_media::route::restore_under_posters(UnderPosters::DEFAULT); }
 }
 
 /// The caption lines the focused poster of the library grid DREW (`Drawn::caption_lines`: the block
@@ -40,10 +40,10 @@ fn the_under_posters_setting_changes_the_caption_under_the_library_grids_posters
 
     // Settings > Libraries > Under posters opens over the grid; the Title switch is turned on, and
     // the grid, back on top, words its captions from the new value.
-    open_settings_at(&mut w.d, plx_screens::family::SettingsPage::UnderPosters);
+    open_settings_at(&mut w.d, ott_screens::family::SettingsPage::UnderPosters);
     w.frames(40);
     assert_eq!(w.elem(), Some(1), "premise: the page is seated on the Title switch");
-    plx_media::route::restore_under_posters(UnderPosters { title: true, details: UnderPostersDetails::YearLength, show_sort_info: false });
+    ott_media::route::restore_under_posters(UnderPosters { title: true, details: UnderPostersDetails::YearLength, show_sort_info: false });
     w.frames(30);
     w.press(Key::Back);
     w.frames(60);
@@ -51,10 +51,10 @@ fn the_under_posters_setting_changes_the_caption_under_the_library_grids_posters
     assert_eq!(caption_under_focused_poster(&mut w), ["Item 0", "Movie"], "the grid under the surface now names each poster");
 
     // And off again: the caption goes with the switch, in both directions.
-    plx_media::route::restore_under_posters(UnderPosters::DEFAULT);
+    ott_media::route::restore_under_posters(UnderPosters::DEFAULT);
     w.frames(30);
     assert_eq!(caption_under_focused_poster(&mut w), ["Movie"], "switching the title off takes the name from under the poster");
-    plx_media::route::restore_under_posters(UnderPosters { title: false, details: UnderPostersDetails::None, show_sort_info: false });
+    ott_media::route::restore_under_posters(UnderPosters { title: false, details: UnderPostersDetails::None, show_sort_info: false });
     w.frames(30);
     assert_eq!(caption_under_focused_poster(&mut w), Vec::<String>::new(), "Nothing opens no band and draws no line");
 }
@@ -87,7 +87,7 @@ fn a_name_the_face_cuts_rides_the_caption_by_the_one_collection_rule() {
     for (i, (name, count, cut)) in tiles.into_iter().enumerate() {
         for (title, details) in [(false, UnderPostersDetails::YearLength), (false, UnderPostersDetails::None),
             (true, UnderPostersDetails::YearLength), (true, UnderPostersDetails::None)] {
-            plx_media::route::restore_under_posters(UnderPosters { title, details, show_sort_info: false });
+            ott_media::route::restore_under_posters(UnderPosters { title, details, show_sort_info: false });
             w.frames(60);
             let want: Vec<String> = match (title, details) {
                 (_, UnderPostersDetails::None) => title.then(|| name.to_owned()).into_iter().collect(),

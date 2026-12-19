@@ -14,19 +14,19 @@ fn fixture() -> App {
         .settings
         .insert("parentPin".into(), json!(RECORD));
     app.ott = Some(Box::new(runtime));
-    crate::app::bridge::show_page(&mut app.pages, plx_screens::registry::AppArg::Ott);
+    crate::app::bridge::show_page(&mut app.pages, ott_screens::registry::AppArg::Ott);
     for n in 1..=24 {
         crate::app::bridge::frame(
             &mut app.pages,
             &mut app.bridge,
-            plx_machine::machine::Tick {
+            ott_machine::machine::Tick {
                 ms: n * 16,
                 dt_us: 16000,
             },
             Vec::new(),
         );
     }
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     super::super::tick(&mut app, sample);
     assert!(
         playback_allowed(&app),
@@ -76,7 +76,7 @@ fn classified_source(app: &mut App) -> ProviderProfile {
 }
 #[test]
 fn bootstrap_and_custom_policy_gate_only_the_source_classified_entry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let profile = classified_source(&mut app);
     let r = app.ott.as_mut().unwrap();
@@ -92,7 +92,7 @@ fn bootstrap_and_custom_policy_gate_only_the_source_classified_entry() {
 }
 #[test]
 fn ordinary_ui_play_does_not_prompt_but_protected_play_opens_the_secret_editor_before_resolve() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     classified_source(&mut app);
     act(&mut app, OttAction::Play("ordinary".into())).unwrap();
@@ -108,7 +108,7 @@ fn ordinary_ui_play_does_not_prompt_but_protected_play_opens_the_secret_editor_b
 }
 #[test]
 fn final_native_binding_rechecks_membership_even_after_ordinary_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let profile = classified_source(&mut app);
     act(&mut app, OttAction::Play("ordinary".into())).unwrap();
@@ -127,7 +127,7 @@ fn final_native_binding_rechecks_membership_even_after_ordinary_admission() {
 }
 #[test]
 fn remote_number_and_channel_step_cannot_queue_a_protected_entry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.running = true;
     classified_source(&mut app);
@@ -149,16 +149,16 @@ fn remote_number_and_channel_step_cannot_queue_a_protected_entry() {
 }
 #[test]
 fn portable_favorite_labels_cannot_override_the_current_source_membership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let profile = classified_source(&mut app);
     let r = app.ott.as_mut().unwrap();
     let ordinary = r.catalog.entries[0].clone();
     let favorite = Favorite {
         title: "An ordinary portable label".into(),
-        origin: plx_data::ott::favorites::Origin { provider: "m3u".into(),
+        origin: ott_data::ott::favorites::Origin { provider: "m3u".into(),
             profile: profile.name.clone(), source_alias: profile.alias().into(), subprofile: None },
-        locator: plx_data::ott::favorites::Locator::ChannelName {
+        locator: ott_data::ott::favorites::Locator::ChannelName {
             name: ordinary.title.clone(), group: Some(ordinary.category.clone()) },
     };
     assert!(r.require_parental_candidate(&profile, &profile, None, Some(&favorite)).is_ok());
@@ -169,7 +169,7 @@ fn portable_favorite_labels_cannot_override_the_current_source_membership() {
 }
 #[test]
 fn local_pin_submission_seals_its_navigation_and_retries_one_fresh_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     classified_source(&mut app);
     assert_eq!(act(&mut app, OttAction::Play("protected".into())), Err(LOCKED));
@@ -205,7 +205,7 @@ fn modeled_current_pin(app: &mut App) -> parental::Ticket {
 }
 #[test]
 fn local_pin_intent_never_replays_after_cancel_owner_navigation_source_roots_or_expiry_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for reason in 0..7 {
         let mut app = fixture();
         classified_source(&mut app);
@@ -229,7 +229,7 @@ fn local_pin_intent_never_replays_after_cancel_owner_navigation_source_roots_or_
 }
 #[test]
 fn protected_metadata_from_a_remote_request_cannot_open_or_retain_a_pin_continuation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let profile = classified_source(&mut app);
     let mut r = app.ott.take().unwrap();
@@ -244,16 +244,16 @@ fn protected_metadata_from_a_remote_request_cannot_open_or_retain_a_pin_continua
 }
 #[test]
 fn mixed_favorite_prepares_metadata_then_only_its_local_pin_intent_can_resume() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     classified_source(&mut app);
     let mut target = profile("target");
     target.source = "https://example.invalid/target.m3u".into();
     let favorite = Favorite {
         title: "Portable fixture".into(),
-        origin: plx_data::ott::favorites::Origin { provider: "m3u".into(), profile: target.name.clone(),
+        origin: ott_data::ott::favorites::Origin { provider: "m3u".into(), profile: target.name.clone(),
             source_alias: target.alias().into(), subprofile: None },
-        locator: plx_data::ott::favorites::Locator::ChannelName { name: "Fixture leaf".into(), group: None },
+        locator: ott_data::ott::favorites::Locator::ChannelName { name: "Fixture leaf".into(), group: None },
     };
     let id = format!("favorite:{}", favorite.identity());
     {
@@ -309,7 +309,7 @@ fn begin_without_running(app: &mut App) -> parental::Work {
 }
 #[test]
 fn current_secret_editor_verifies_real_pin_and_grant_never_crosses_profiles() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     {
         let r = app.ott.as_mut().unwrap();
@@ -409,7 +409,7 @@ fn current_secret_editor_verifies_real_pin_and_grant_never_crosses_profiles() {
 }
 #[test]
 fn actual_finished_work_drains_when_protected_state_is_unavailable() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let work = begin_without_running(&mut app);
     let ticket = work.ticket();
@@ -436,7 +436,7 @@ fn actual_finished_work_drains_when_protected_state_is_unavailable() {
 }
 #[test]
 fn canceled_old_result_never_grants_or_reopens_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let work = begin_without_running(&mut app);
     let ticket = work.ticket();
@@ -456,7 +456,7 @@ fn canceled_old_result_never_grants_or_reopens_editor() {
 }
 #[test]
 fn implicit_channel_flag_toggles_off_with_explicitly_disabled_pin() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott.as_mut().unwrap().saved.settings.insert("parentPin".into(), json!("*"));
     act(&mut app, OttAction::EditSetting("parental.channels".into())).unwrap();
@@ -474,7 +474,7 @@ fn implicit_channel_flag_toggles_off_with_explicitly_disabled_pin() {
 }
 #[test]
 fn disabled_pin_and_unknown_classification_are_distinct() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     let target = profile("a");
@@ -502,7 +502,7 @@ fn salts_are_domain_separated_by_nonreused_runtime_editor_session() {
 
 #[test]
 fn refused_worker_releases_its_busy_slot_without_needing_loaded_context() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let mut runtime = app.ott.take().unwrap();
     open(&mut runtime, &mut app, UNLOCK, "PIN").unwrap();
@@ -546,7 +546,7 @@ fn grant_current_profile_for_dispatch(app: &mut App) {
     app.ott = Some(runtime);
 }
 fn command_invocation(runtime: &mut Runtime, action: &str, params: Value) -> Invocation {
-    let id: String = plx_base::sha256::sha256(&serde_json::to_vec(&json!([action, &params])).unwrap())
+    let id: String = ott_base::sha256::sha256(&serde_json::to_vec(&json!([action, &params])).unwrap())
         .iter().take(16).map(|byte| format!("{byte:02x}")).collect();
     let body = json!({"commands":[],"server_time":1000,"requests":[{
         "id":&id[..32],"action":action,"params":params,"expires_at":1020
@@ -560,16 +560,16 @@ fn command_invocation(runtime: &mut Runtime, action: &str, params: Value) -> Inv
 fn profile_favorite(profile: &ProviderProfile, title: &str) -> Favorite {
     Favorite {
         title: title.into(),
-        origin: plx_data::ott::favorites::Origin {
+        origin: ott_data::ott::favorites::Origin {
             provider: "m3u".into(), profile: profile.name.clone(),
             subprofile: None, source_alias: profile.source_alias.clone(),
         },
-        locator: plx_data::ott::favorites::Locator::Channel { channel_id: format!("{}-channel",profile.id) },
+        locator: ott_data::ott::favorites::Locator::Channel { channel_id: format!("{}-channel",profile.id) },
     }
 }
 #[test]
 fn expired_pin_grant_does_not_block_authenticated_strict_only_kiosk_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let a = profile("a");
     let favorite = profile_favorite(&a,"Favorite A");
@@ -604,7 +604,7 @@ fn expired_pin_grant_does_not_block_authenticated_strict_only_kiosk_change() {
 }
 #[test]
 fn protected_cross_profile_favorite_is_denied_by_composed_dispatch_before_play_or_pin_save() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let a = profile("a"); let b = profile("b");
     let favorite = profile_favorite(&b, "Favorite B");
@@ -644,9 +644,9 @@ mod m3u_kiosk_admission;
 
 // Existing App/dispatcher fixture, with no verifier, storage or network worker.
 // Keep these helpers local: the regression needs the screen's real Pending state.
-fn draft_tick(app: &mut App) -> plx_machine::machine::Tick {
+fn draft_tick(app: &mut App) -> ott_machine::machine::Tick {
     app.loop_t = app.loop_t.max(24 * 16).saturating_add(16);
-    plx_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 }
+    ott_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 }
 }
 fn draft_settle(app: &mut App) {
     for _ in 0..24 {
@@ -654,7 +654,7 @@ fn draft_settle(app: &mut App) {
         bridge::frame(&mut app.pages, &mut app.bridge, tick, Vec::new());
     }
 }
-fn draft_key(app: &mut App, key: plx_machine::machine::Key) {
+fn draft_key(app: &mut App, key: ott_machine::machine::Key) {
     let tick = draft_tick(app);
     bridge::frame(&mut app.pages, &mut app.bridge, tick, bridge::script_key(key, tick));
     draft_settle(app);
@@ -666,7 +666,7 @@ fn draft_actions(app: &mut App) -> Vec<OttAction> {
     }).collect()
 }
 fn draft_submit(app: &mut App, session: &EditorSession, value: &str) -> OttAction {
-    use plx_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
+    use ott_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
     let tick = draft_tick(app);
     let edits = [TextEdit::Clear, TextEdit::Commit(value.into())].into_iter()
         .map(|edit| InputEvent { at: tick, source: Source::Script, kind: InputKind::Text(edit) })
@@ -684,7 +684,7 @@ fn draft_submit(app: &mut App, session: &EditorSession, value: &str) -> OttActio
     action
 }
 fn draft_retry(app: &mut App, session: &EditorSession, value: &str) {
-    use plx_machine::machine::Key;
+    use ott_machine::machine::Key;
     for key in [Key::Up, Key::Up, Key::Down, Key::Ok] { draft_key(app, key); }
     assert_eq!(draft_actions(app), vec![OttAction::SubmitSetting {
         session: session.id, key: session.key.clone(), value: value.into(),
@@ -693,7 +693,7 @@ fn draft_retry(app: &mut App, session: &EditorSession, value: &str) {
 
 #[test]
 fn expired_settings_grant_preserves_the_submitted_draft_instead_of_opening_pin() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott.as_mut().unwrap().saved.settings.insert("psOptions".into(), json!(1));
     grant_current_profile_for_dispatch(&mut app);
@@ -720,7 +720,7 @@ fn expired_settings_grant_preserves_the_submitted_draft_instead_of_opening_pin()
 
 #[test]
 fn refused_parental_submission_receives_its_own_pending_result() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     act(&mut app, OttAction::EditSetting(UNLOCK.into())).unwrap();
     draft_settle(&mut app);
@@ -745,7 +745,7 @@ fn refused_parental_submission_receives_its_own_pending_result() {
 
 #[test]
 fn duplicate_parental_submission_keeps_the_original_worker_pending() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let work = begin_without_running(&mut app);
     let ticket = work.ticket();
@@ -774,30 +774,30 @@ fn duplicate_parental_submission_keeps_the_original_worker_pending() {
 struct ClassicRegistryGuard;
 impl ClassicRegistryGuard {
     fn new() -> Self {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
         Self
     }
 }
 impl Drop for ClassicRegistryGuard {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
-fn classic_parental_app(durable: bool) -> (App, plx_plex::plex::ServerId) {
+fn classic_parental_app(durable: bool) -> (App, ott_plex::plex::ServerId) {
     let mut app = fixture();
     let mut init = app.bridge.snapshot_session_init();
     init.epoch = 71;
-    init.phase = plx_session::auth::Phase::Ready;
+    init.phase = ott_session::auth::Phase::Ready;
     init.apply_pending = false;
     init.pending_commit = None;
     init.persistence_warning = None;
     app.bridge = crate::app::bridge::Bridge::for_session_test(init);
-    let origin = plx_plex::plex::Origin::parse("https://classic-parental.invalid:443").unwrap();
-    let sid = plx_plex::plex::register_pinned_with_client_id(
+    let origin = ott_plex::plex::Origin::parse("https://classic-parental.invalid:443").unwrap();
+    let sid = ott_plex::plex::register_pinned_with_client_id(
         "classic-parental", &origin, "synthetic-token", None, "fixture", Default::default());
-    assert!(plx_plex::plex::set_current(sid));
+    assert!(ott_plex::plex::set_current(sid));
     let mut runtime = app.ott.take().unwrap();
     runtime.catalog_done.store(false, Ordering::Release);
     runtime.metadata_done.store(false, Ordering::Release);
@@ -838,7 +838,7 @@ fn explicit_other_source_grant(app: &mut App) -> ProviderProfile {
 
 #[test]
 fn explicit_target_grant_survives_only_that_install_and_never_refreshes_its_expiry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = ClassicRegistryGuard::new();
     let (mut app, sid) = classic_parental_app(true);
     let target = explicit_other_source_grant(&mut app);
@@ -854,7 +854,7 @@ fn explicit_target_grant_survives_only_that_install_and_never_refreshes_its_expi
 
 #[test]
 fn target_grant_cannot_return_through_other_source_or_mutated_authority_policy_roots_profiles() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for reason in 0..5 {
         let _registry = ClassicRegistryGuard::new();
         let (mut app, sid) = classic_parental_app(true);
@@ -870,7 +870,7 @@ fn target_grant_cannot_return_through_other_source_or_mutated_authority_policy_r
                 "pbkdf2-sha256$600000$d31e359a309cba65c78598d5ef539f9f$478c66d8e80d7a82bd31b12e84856820ebb83159da63d7cf6c0f388abae81603")); }
             2 => { r.saved.settings.insert("nativeLocalSources".into(), json!([])); }
             3 => { r.saved.profiles.profiles[0].name.push_str(" changed"); }
-            _ => plx_plex::plex::grant::network_changed(),
+            _ => ott_plex::plex::grant::network_changed(),
         }
         let _ = classic_source::ensure_server_catalog(&mut r, &mut app, sid);
         assert!(r.require_parental_playback(&target).is_err(), "a changed source boundary {reason} cannot inherit target access");
@@ -880,7 +880,7 @@ fn target_grant_cannot_return_through_other_source_or_mutated_authority_policy_r
 
 #[test]
 fn pending_pin_worker_is_not_carried_into_the_target_install_or_allowed_to_regrant_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = ClassicRegistryGuard::new();
     let (mut app, sid) = classic_parental_app(true);
     let target = explicit_other_source_grant(&mut app);
@@ -897,7 +897,7 @@ fn pending_pin_worker_is_not_carried_into_the_target_install_or_allowed_to_regra
 
 #[test]
 fn classic_unsaved_source_uses_the_existing_pin_editor_and_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = ClassicRegistryGuard::new();
     let (mut app, _) = classic_parental_app(false);
     let runtime = app.ott.as_mut().unwrap();
@@ -919,7 +919,7 @@ fn classic_unsaved_source_uses_the_existing_pin_editor_and_grant() {
 
 #[test]
 fn classic_parental_grant_does_not_cross_network_or_session_rebinding() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = ClassicRegistryGuard::new();
     for network in [false, true] {
         let (mut app, sid) = classic_parental_app(true);
@@ -928,7 +928,7 @@ fn classic_parental_grant_does_not_cross_network_or_session_rebinding() {
         let profile = runtime.effective_profile().unwrap().clone();
         let authority = transient::parental_source_authority(&runtime).unwrap().unwrap();
         let saved = serde_json::to_value(&runtime.saved).unwrap();
-        if network { plx_plex::plex::grant::network_changed(); }
+        if network { ott_plex::plex::grant::network_changed(); }
         else {
             let mut init = app.bridge.snapshot_session_init();
             init.epoch += 1;
@@ -948,7 +948,7 @@ fn classic_parental_grant_does_not_cross_network_or_session_rebinding() {
 
 #[test]
 fn classic_stale_pin_completion_cannot_unlock_a_new_source_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = ClassicRegistryGuard::new();
     let (mut app, sid) = classic_parental_app(true);
     let work = begin_without_running(&mut app);
@@ -956,7 +956,7 @@ fn classic_stale_pin_completion_cannot_unlock_a_new_source_receipt() {
     drop(work);
     let mut runtime = app.ott.take().unwrap();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
-    plx_plex::plex::grant::network_changed();
+    ott_plex::plex::grant::network_changed();
     classic_source::reconcile(&mut runtime, &app);
     assert!(classic_source::ensure_server_catalog(&mut runtime, &mut app, sid).unwrap());
     completed(&mut runtime, &mut app, parental::Completion::verified_fixture(ticket));
@@ -969,7 +969,7 @@ fn classic_stale_pin_completion_cannot_unlock_a_new_source_receipt() {
 
 #[test]
 fn target_grant_and_pending_pin_are_retired_by_bridge_epoch_before_source_install() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for pending in [false, true] {
         let _registry = ClassicRegistryGuard::new();
         let (mut app, _) = classic_parental_app(true);

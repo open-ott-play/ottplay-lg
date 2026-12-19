@@ -798,6 +798,31 @@
     "translate": false,
     "description": "Diagnostics panel: unknown"
   },
+  "browse.diagnostics.dev_mode_on": {
+    "value": "on",
+    "translate": false,
+    "description": "Diagnostics panel: Developer Mode is on (followed by the power-off count)."
+  },
+  "browse.diagnostics.dev_mode_off": {
+    "value": "off",
+    "translate": false,
+    "description": "Diagnostics panel: Developer Mode is off, so the next boot removes every dev-installed app."
+  },
+  "browse.diagnostics.dev_mode_unreadable": {
+    "value": "unreadable",
+    "translate": false,
+    "description": "Diagnostics panel: /var/luna/preferences could not be listed, so the count is unknown rather than zero."
+  },
+  "browse.diagnostics.dev_mode_power_offs": {
+    "value": "power-offs",
+    "translate": false,
+    "description": "Diagnostics panel: what the Developer Mode counter counts — real power-offs, not reboots or standby."
+  },
+  "browse.diagnostics.dev_mode_no_token": {
+    "value": "NO TOKEN",
+    "translate": false,
+    "description": "Diagnostics panel: the Developer Mode flag exists but holds no 64-byte session token, so the official online check will delete it."
+  },
   "browse.diagnostics.no_hevc": {
     "value": "no HEVC",
     "translate": false,
@@ -1885,6 +1910,11 @@
     "value": "Firmware",
     "translate": false,
     "description": "Row label in the playback diagnostics read-out (the television firmware name and codename). Right-aligned into a narrow gutter, so the wording must stay within 12 characters."
+  },
+  "browse.diagnostics.field.dev_mode": {
+    "value": "Dev Mode",
+    "translate": false,
+    "description": "Row label in the playback diagnostics read-out (whether the television still has Developer Mode, which keeps this dev-installed app on it, and how many real power-offs it has counted). Right-aligned into a narrow gutter, so the wording must stay within 12 characters."
   },
   "browse.diagnostics.field.decoder": {
     "value": "Decoder",

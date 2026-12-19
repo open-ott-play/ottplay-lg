@@ -135,9 +135,9 @@ impl Drop for Server {
         self.worker.take().unwrap().join().unwrap();
     }
 }
-fn curl() -> plx_base::testlock::Serial {
-    let serial = plx_base::testlock::serial();
-    assert!(plx_net::net::global_init());
+fn curl() -> ott_base::testlock::Serial {
+    let serial = ott_base::testlock::serial();
+    assert!(ott_net::net::global_init());
     assert!(crate::curlio::available(), "loopback inspection tests require host libcurl");
     serial
 }

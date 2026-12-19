@@ -1,7 +1,7 @@
 //! Optional Home app handoff through the shared OTT Settings catalogue.
 //! The UI only admits and polls; one bounded platform request runs off-thread.
 use super::*;
-use plx_platform::tv::home_integration::{
+use ott_platform::tv::home_integration::{
     self as tv_home_integration, Launch as HomeIntegrationLaunch,
 };
 
@@ -46,10 +46,10 @@ impl State {
         address: Address,
     ) -> Result<(SyncSender<HomeIntegrationLaunch>, Arc<AtomicBool>), &'static str> {
         if self.flight.is_some() {
-            return Err(plx_platform::i18n::msg::ott_home_network_busy());
+            return Err(ott_platform::i18n::msg::ott_home_network_busy());
         }
         if self.exhausted || address.epoch != self.epoch {
-            return Err(plx_platform::i18n::msg::ott_home_network_unavailable());
+            return Err(ott_platform::i18n::msg::ott_home_network_unavailable());
         }
         let (send, result) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -118,8 +118,8 @@ fn address(runtime: &Runtime, app: &App) -> Option<Address> {
 pub(super) fn entry(runtime: &Runtime) -> OttRow {
     let mut item = ui_projection::row(
         KEY.into(),
-        plx_platform::i18n::msg::ott_home_network_title().into(),
-        plx_platform::i18n::msg::ott_home_network_detail().into(),
+        ott_platform::i18n::msg::ott_home_network_title().into(),
+        ott_platform::i18n::msg::ott_home_network_detail().into(),
         OttAction::EditSetting(KEY.into()),
         false,
     );
@@ -157,10 +157,10 @@ pub(super) fn action(
     }
     Some((|| {
         let address =
-            address(runtime, app).ok_or(plx_platform::i18n::msg::ott_home_network_unavailable())?;
-        let permit = Permit::claim().ok_or(plx_platform::i18n::msg::ott_home_network_busy())?;
+            address(runtime, app).ok_or(ott_platform::i18n::msg::ott_home_network_unavailable())?;
+        let permit = Permit::claim().ok_or(ott_platform::i18n::msg::ott_home_network_busy())?;
         let (send, cancelled) = runtime.home_integration.prepare(address)?;
-        if !plx_base::task::spawn_small("OTT Home launch", move || {
+        if !ott_base::task::spawn_small("OTT Home launch", move || {
             let _permit = permit;
             let result = if cancelled.load(Ordering::Acquire) {
                 HomeIntegrationLaunch::Unavailable
@@ -172,9 +172,9 @@ pub(super) fn action(
             let _ = send.try_send(result);
         }) {
             runtime.home_integration.flight = None;
-            return Err(plx_platform::i18n::msg::ott_home_network_unavailable());
+            return Err(ott_platform::i18n::msg::ott_home_network_unavailable());
         }
-        runtime.status = plx_platform::i18n::msg::ott_home_network_opening().into();
+        runtime.status = ott_platform::i18n::msg::ott_home_network_opening().into();
         runtime.changed();
         Ok(())
     })())
@@ -190,11 +190,11 @@ pub(super) fn tick(runtime: &mut Runtime, app: &App) {
     if let Some(result) = runtime.home_integration.poll(current) {
         runtime.status = match result {
             HomeIntegrationLaunch::Requested => {
-                plx_platform::i18n::msg::ott_home_network_requested()
+                ott_platform::i18n::msg::ott_home_network_requested()
             }
-            HomeIntegrationLaunch::Rejected => plx_platform::i18n::msg::ott_home_network_rejected(),
+            HomeIntegrationLaunch::Rejected => ott_platform::i18n::msg::ott_home_network_rejected(),
             HomeIntegrationLaunch::Unavailable => {
-                plx_platform::i18n::msg::ott_home_network_unavailable()
+                ott_platform::i18n::msg::ott_home_network_unavailable()
             }
         }
         .into();
@@ -293,15 +293,15 @@ mod tests {
             "uncertain kiosk policy fails closed"
         );
         runtime.saved.settings.remove("nativeKiosk");
-        let favorite = plx_data::ott::favorites::Favorite {
+        let favorite = ott_data::ott::favorites::Favorite {
             title: "Fixture".into(),
-            origin: plx_data::ott::favorites::Origin {
+            origin: ott_data::ott::favorites::Origin {
                 provider: "local".into(),
                 profile: "Fixture".into(),
                 subprofile: None,
                 source_alias: "Fixture".into(),
             },
-            locator: plx_data::ott::favorites::Locator::Local {
+            locator: ott_data::ott::favorites::Locator::Local {
                 root_alias: "Fixture".into(),
                 relative_path: "clip.mp4".into(),
             },
@@ -318,7 +318,7 @@ mod tests {
     }
     #[test]
     fn home_entry_and_launch_feedback_stay_in_english_on_a_russian_player() {
-        use plx_platform::i18n::{self, msg, Preference};
+        use ott_platform::i18n::{self, msg, Preference};
 
         let _locale = i18n::language_on_this_thread_for_test(Preference::Ru);
         let runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
@@ -370,10 +370,10 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn actual_player_settings_early_back_cancels_before_the_next_tick() {
-        use plx_machine::machine::{MachineId, NavOp, Tick};
-        use plx_screens::registry::AppArg;
-        use plx_ui::containers::modal::Style;
-        let _serial = plx_base::testlock::serial();
+        use ott_machine::machine::{MachineId, NavOp, Tick};
+        use ott_screens::registry::AppArg;
+        use ott_ui::containers::modal::Style;
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         fn settle(app: &mut App) {
             for _ in 0..24 {
@@ -419,10 +419,10 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn actual_boot_resume_early_back_cancels_home_before_return_and_drops_late_ack() {
-        use plx_machine::machine::{MachineId, NavOp, Tick};
-        use plx_screens::registry::AppArg;
-        use plx_ui::containers::modal::Style;
-        let _serial = plx_base::testlock::serial();
+        use ott_machine::machine::{MachineId, NavOp, Tick};
+        use ott_screens::registry::AppArg;
+        use ott_ui::containers::modal::Style;
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         fn settle(app: &mut App) {
             for _ in 0..24 {
@@ -504,9 +504,9 @@ mod tests {
 
     #[cfg(feature = "hostsim")]
     fn mounted_settings() -> (App, Runtime) {
-        use plx_machine::machine::{MachineId, NavOp, Tick};
-        use plx_screens::registry::AppArg;
-        use plx_ui::containers::modal::Style;
+        use ott_machine::machine::{MachineId, NavOp, Tick};
+        use ott_screens::registry::AppArg;
+        use ott_ui::containers::modal::Style;
         fn settle(app: &mut App) {
             for _ in 0..24 {
                 app.loop_t = app.loop_t.wrapping_add(16);
@@ -542,7 +542,7 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn actual_settings_group_navigation_retires_only_after_acceptance() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for (group, accepted) in [("remote", true), ("not-a-settings-group", false)] {
             let (mut app, mut runtime) = mounted_settings();
             let original = address(&runtime, &app).unwrap();
@@ -589,11 +589,11 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn actual_cancelled_completion_republishes_enabled_home_row_without_stale_status() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for reply in [true, false] {
             let (mut app, mut runtime) = mounted_settings();
             runtime.clock_sample = Some(
-                plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap(),
+                ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap(),
             );
             let open = runtime
                 .view()

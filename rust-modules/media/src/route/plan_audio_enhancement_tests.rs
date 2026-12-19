@@ -11,15 +11,15 @@ use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
 use super::test_support::apply_plan;
-use plx_plex::plex::serverinfo::Subscription;
+use ott_plex::plex::serverinfo::Subscription;
 
-const PREF: plx_plex::plex::AudioEnhancements = plx_plex::plex::AudioEnhancements {
+const PREF: ott_plex::plex::AudioEnhancements = ott_plex::plex::AudioEnhancements {
     boost_dialog: false,
     normalize_loudness: true,
 };
 
-fn track(id: i64, codec: &str, channels: i64, capable: bool) -> plx_data::metadata::Stream {
-    plx_data::metadata::Stream {
+fn track(id: i64, codec: &str, channels: i64, capable: bool) -> ott_data::metadata::Stream {
+    ott_data::metadata::Stream {
         id,
         index: id,
         lang_code: "eng".into(),
@@ -47,21 +47,21 @@ fn resolve(
     media_bytes: usize,
     part: &str,
     acodec: &str,
-    item: impl FnOnce(ServerId) -> plx_data::metadata::PlayingItem,
-    setup: impl FnOnce(&mut ResolveEnv, &plx_plex::plex::Client),
+    item: impl FnOnce(ServerId) -> ott_data::metadata::PlayingItem,
+    setup: impl FnOnce(&mut ResolveEnv, &ott_plex::plex::Client),
 ) -> Resolve {
-    assert!(plx_net::net::global_init() && crate::curlio::available());
+    assert!(ott_net::net::global_init() && crate::curlio::available());
     let (port, done, server) = enhancement_pms(mde, mode, media_bytes);
-    let sid = plx_plex::plex::register_for_test("enh-pms", "127.0.0.1", port, "token", "enh-client");
-    let client = plx_plex::plex::client_for(sid).unwrap();
-    client.set_link(plx_plex::plex::probe::Location::Local);
-    let mut env = ResolveEnv::snapshot(ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-enh");
+    let sid = ott_plex::plex::register_for_test("enh-pms", "127.0.0.1", port, "token", "enh-client");
+    let client = ott_plex::plex::client_for(sid).unwrap();
+    client.set_link(ott_plex::plex::probe::Location::Local);
+    let mut env = ResolveEnv::snapshot(ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-enh");
     env.quality = Quality::Original;
     env.pass = Subscription::Yes;
     env.audio_enhancements = PREF;
     env.cached_item = Some(item(sid));
     setup(&mut env, client);
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "rk-enh", part, "hevc", acodec, &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "rk-enh", part, "hevc", acodec, &env);
     done.send(()).unwrap();
     let requests = server.join().unwrap();
     Resolve { plan, requests }
@@ -69,7 +69,7 @@ fn resolve(
 
 const MKV: &str = "/library/parts/960001/1/file.mkv";
 
-fn ac3_item(sid: ServerId) -> plx_data::metadata::PlayingItem {
+fn ac3_item(sid: ServerId) -> ott_data::metadata::PlayingItem {
     fourk_item(sid, vec![track(1, "ac3", 2, true)])
 }
 
@@ -92,7 +92,7 @@ fn assert_direct_no_params(r: &Resolve) {
     assert!(!r.plan.url.contains("start.mkv"), "{}", r.plan.url);
     assert!(r.plan.tsession.is_empty());
     assert!(!any_param(&r.requests), "no request may carry a param: {:?}", r.requests);
-    assert_eq!(r.plan.contract.audio, plx_plex::plex::AudioEnhancements::NONE);
+    assert_eq!(r.plan.contract.audio, ott_plex::plex::AudioEnhancements::NONE);
     assert_eq!(r.plan.enhancement, EnhancementOutcome::Off);
 }
 
@@ -116,9 +116,9 @@ fn pass_capable_ac3_local_original_is_enhanced_remux() {
     let _g = fresh_registry(&mut ps);
     let r = resolve(&mut ps, MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0, MKV, "ac3", ac3_item, |env, _| {
         // Production's capture, not the test default: the snapshot reads serverinfo for `sid`.
-        plx_plex::plex::serverinfo::store_for_test(env.sid, Subscription::Yes, "1.43.4");
+        ott_plex::plex::serverinfo::store_for_test(env.sid, Subscription::Yes, "1.43.4");
         env.pass = Subscription::Unknown;
-        env.pass = ResolveEnv::snapshot(&PlaybackSession::IDLE, plx_data::stores::metadata::MetadataStore::default().view(), env.sid, "rk-enh").pass;
+        env.pass = ResolveEnv::snapshot(&PlaybackSession::IDLE, ott_data::stores::metadata::MetadataStore::default().view(), env.sid, "rk-enh").pass;
     });
     assert_enhanced(&r);
     let mde = mde_lines(&r.requests);
@@ -135,7 +135,7 @@ fn pass_capable_ac3_local_original_is_enhanced_remux() {
     apply_plan(&mut ps, r.plan, "rk-enh");
     assert_eq!(ps.cur_enhancement, EnhancementOutcome::Applied);
     assert_eq!(ps.cur_contract.audio, PREF);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The enhanced remux COPIES the source's video stream, so the plan must carry the file's own rate
@@ -150,7 +150,7 @@ fn enhanced_remux_plan_carries_the_source_rate_and_a_burn_does_not() {
     assert_enhanced(&r);
     assert_eq!(r.plan.fps, 23.976, "a video copy keeps the source's rate");
     assert_eq!(r.plan.src_fps, 23.976);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 
     let r = resolve(&mut ps, MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0, MKV, "ac3",
         |sid| fourk_item_with_subs(sid, vec![track(1, "ac3", 2, true)], vec![selected_sub(9, "srt")]),
@@ -158,7 +158,7 @@ fn enhanced_remux_plan_carries_the_source_rate_and_a_burn_does_not() {
     assert!(!r.plan.contract.remux, "a burn is a real re-encode");
     assert_eq!(r.plan.fps, 0.0, "a re-encode owns its rate");
     assert_eq!(r.plan.src_fps, 23.976, "the file's rate is still the file's");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn no_pass_is_direct_no_params() {
         env.pass = Subscription::No;
     });
     assert_direct_no_params(&r);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -182,7 +182,7 @@ fn unknown_subscription_is_direct_no_params() {
         env.pass = Subscription::Unknown;
     });
     assert_direct_no_params(&r);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn incapable_track_is_direct_no_params() {
     let r = resolve(&mut ps, MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0, MKV, "ac3",
         |sid| fourk_item(sid, vec![track(1, "ac3", 2, false)]), |_, _| {});
     assert_direct_no_params(&r);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// No fetched track list: the plan names the server default (no id), whose facts are unknown —
@@ -208,7 +208,7 @@ fn server_default_audio_none_is_direct_no_params() {
     assert_direct_no_params(&r);
     assert_eq!(r.plan.audio, None);
     assert!(r.plan.auto_original.as_ref().is_some_and(|c| c.audio.is_none()));
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// No fetched track list, but a transcode still NAMES an id (a retry's / the session's earlier
@@ -229,7 +229,7 @@ fn named_unfetched_audio_keeps_its_id_and_fails_closed() {
     assert!(audio.codec.is_empty() && !audio.can_normalize_loudness && !audio.immersive);
     apply_plan(&mut ps, r.plan, "rk-enh");
     assert_eq!(cur_audio_sid(&ps), 42);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A declared Dolby Vision source whose base layer IS self-displayable (P7/P8) gets the
@@ -248,7 +248,7 @@ fn dv_declared_p8_usable_base_is_enhanced_remux_that_keeps_dv() {
             item.dovi = p8();
             item
         },
-        |env, _| env.dv_capability = Some(plx_platform::devcaps::dv::DvCapability::Supported));
+        |env, _| env.dv_capability = Some(ott_platform::devcaps::dv::DvCapability::Supported));
     let direct = r.plan.auto_original.as_ref().map(|c| c.dv_decision);
     assert!(
         direct.is_some_and(|d| d.presentation.declared().is_some()),
@@ -261,7 +261,7 @@ fn dv_declared_p8_usable_base_is_enhanced_remux_that_keeps_dv() {
         direct,
         "the remux declares what the direct play would have: the video is copied, not re-encoded",
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// I7's other half, at the predicate: a base whose DV base layer is not self-displayable is a
@@ -283,7 +283,7 @@ fn dv_unusable_base_is_disabled_not_offered() {
         enhancement_availability(&facts(&unusable), RouteFamily::Direct),
         EnhancementAvailability::Disabled(DisabledReason::DolbyVisionUnusable),
     );
-    assert_eq!(desired_audio(PREF, enhancements_offered(&facts(&unusable), RouteFamily::Direct)), plx_plex::plex::AudioEnhancements::NONE);
+    assert_eq!(desired_audio(PREF, enhancements_offered(&facts(&unusable), RouteFamily::Direct)), ott_plex::plex::AudioEnhancements::NONE);
 }
 
 /// M7 / owner decision: an embedded subtitle keeps playing by BURNING it in — the audio
@@ -305,7 +305,7 @@ fn embedded_default_subtitle_with_enhancement_is_burned() {
     assert_eq!(query_param(&r.plan.url, "subtitleStreamID"), Some("9"), "{}", r.plan.url);
     assert_eq!(query_param(&r.plan.url, "subtitles"), Some("burn"), "{}", r.plan.url);
     assert_eq!(r.plan.enhancement, EnhancementOutcome::Applied);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The cold-start twin of item 3's fix: the LIVE reconcile path (`install_retranscode_outcome`)
@@ -324,18 +324,18 @@ fn embedded_default_subtitle_with_enhancement_logs_applied_on_cold_start() {
     // other `make check` beside this one) appends to and the simulator truncates, so slicing "what it
     // gained" off it by offset can read another run's lines or panic on a file that shrank. The
     // resolve logs on this thread (`eventlog::with_private_log`).
-    let (r, appended) = plx_base::eventlog::with_private_log(|| {
+    let (r, appended) = ott_base::eventlog::with_private_log(|| {
         let r = resolve(&mut ps, MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0, MKV, "ac3",
             |sid| fourk_item_with_subs(sid, vec![track(1, "ac3", 2, true)], vec![selected_sub(9, "srt")]),
             |_, _| {});
-        (r, std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default())
+        (r, std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default())
     });
     assert_eq!(r.plan.enhancement, EnhancementOutcome::Applied, "precondition: cold start is a Burn");
     assert!(
         appended.contains("enhancement: applied boost=0 loudness=1"),
         "no `enhancement: applied` line from the cold-start branch :: {appended:?}"
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A subtitle the client renders itself (an external sidecar) is UNAFFECTED by the enhancement:
@@ -346,7 +346,7 @@ fn embedded_default_subtitle_with_enhancement_logs_applied_on_cold_start() {
 fn server_selected_external_srt_is_enhanced_remux_sidecar_unaffected() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let external = plx_data::metadata::Stream {
+    let external = ott_data::metadata::Stream {
         id: 77,
         codec: "srt".into(),
         key: "/library/streams/77".into(),
@@ -365,7 +365,7 @@ fn server_selected_external_srt_is_enhanced_remux_sidecar_unaffected() {
     assert_eq!(query_param(&r.plan.url, "subtitles"), Some("none"), "the wire says the app draws it: {}", r.plan.url);
     assert_eq!(query_param(&r.plan.url, "subtitleStreamID"), Some("0"), "{}", r.plan.url);
     assert_eq!(r.plan.sub_sid, 77, "the sidecar stays the session's subtitle");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The `subtitleStreamID` of every selection PUT, in order.
@@ -383,7 +383,7 @@ fn selection_subtitles(requests: &[String]) -> Vec<&str> {
 fn viewer_off_over_an_enhanced_remux_still_puts_zero() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let external = plx_data::metadata::Stream {
+    let external = ott_data::metadata::Stream {
         id: 77,
         codec: "srt".into(),
         key: "/library/streams/77".into(),
@@ -401,9 +401,9 @@ fn viewer_off_over_an_enhanced_remux_still_puts_zero() {
 /// A film with one embedded English subtitle (id 5, unselected) and the subtitle the viewer
 /// downloaded mid-playback (id 77, an external SRT the server has SELECTED). The language pick
 /// would choose the embedded track, so any selection PUT naming it is the app overriding the server.
-fn embedded_english_and_selected_download(sid: ServerId) -> plx_data::metadata::PlayingItem {
-    let embedded = plx_data::metadata::Stream { selected: false, ..selected_sub(5, "srt") };
-    let download = plx_data::metadata::Stream {
+fn embedded_english_and_selected_download(sid: ServerId) -> ott_data::metadata::PlayingItem {
+    let embedded = ott_data::metadata::Stream { selected: false, ..selected_sub(5, "srt") };
+    let download = ott_data::metadata::Stream {
         id: 77,
         index: 0,
         lang_code: "eng".into(),
@@ -430,7 +430,7 @@ fn remux_start_keeps_the_servers_selected_download_over_an_embedded_language_mat
     assert_eq!(r.plan.sub_sid, 77);
     assert_eq!(r.plan.sub_render_ordinal, None, "a sidecar has no side-reader target");
     assert_eq!(query_param(&r.plan.url, "subtitles"), Some("none"), "{}", r.plan.url);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Direct play never PUTs a subtitle selection at all, and the landing restores the sidecar.
@@ -440,11 +440,11 @@ fn direct_play_start_leaves_the_servers_selected_download_alone() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let r = resolve(&mut ps, MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0, MKV, "ac3",
-        embedded_english_and_selected_download, |env, _| env.audio_enhancements = plx_plex::plex::AudioEnhancements::NONE);
+        embedded_english_and_selected_download, |env, _| env.audio_enhancements = ott_plex::plex::AudioEnhancements::NONE);
     assert!(r.plan.url.contains("/library/parts/"), "direct play expected: {}", r.plan.url);
     assert!(selection_subtitles(&r.requests).is_empty(), "{:?}", r.requests);
     assert_eq!(r.plan.sub_render_ordinal, None, "the embedded track is not drawn");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The viewer's own pick for this play (the detail page's track row) still wins over the server.
@@ -468,17 +468,17 @@ fn capped_reencode_start_keeps_the_servers_selected_download_selected() {
     let _g = fresh_registry(&mut ps);
     let r = resolve(&mut ps, MDE_TRANSCODE, EnhMode::Honor("ac3"), 0, MKV, "ac3",
         embedded_english_and_selected_download,
-        |env, _| { env.quality = Quality::P720; env.audio_enhancements = plx_plex::plex::AudioEnhancements::NONE; });
+        |env, _| { env.quality = Quality::P720; env.audio_enhancements = ott_plex::plex::AudioEnhancements::NONE; });
     assert!(!r.plan.contract.remux, "a re-encode: {}", r.plan.url);
     assert_eq!(selection_subtitles(&r.requests), vec!["77"], "{:?}", r.requests);
     assert_eq!(query_param(&r.plan.url, "subtitleStreamID"), Some("77"), "{}", r.plan.url);
     assert_eq!(r.plan.sub_sid, 77);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A film whose own audio the TV cannot decode (TrueHD), with a second, decodable track beside
 /// it (what the stand-in rule used to reach for) and an embedded subtitle that is selected.
-fn truehd_with_ac3_sibling_and_embedded_sub(sid: ServerId, kbps: i64) -> plx_data::metadata::PlayingItem {
+fn truehd_with_ac3_sibling_and_embedded_sub(sid: ServerId, kbps: i64) -> ott_data::metadata::PlayingItem {
     let truehd = track(1, "truehd", 8, true);
     let mut sibling = track(2, "ac3", 2, true);
     sibling.default = false;
@@ -513,7 +513,7 @@ fn cold_start_keeps_intended_audio_and_draws_the_subtitle() {
         assert!(!d.contains("subtitles=burn"), "{d}");
     }
     assert_eq!(selection_subtitles(&r.requests), vec!["9"], "an admitted embedded track stays the selection: {:?}", r.requests);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The same film over the bound (or unmeasured) is today's behaviour: the stand-in direct-plays and
@@ -525,10 +525,10 @@ fn cold_start_keeps_intended_audio_and_draws_the_subtitle() {
 #[cfg(feature = "devtriggers")]
 fn cold_reresolve_of_a_drawn_embedded_track_burns_where_the_reader_is_not_admitted() {
     for (drawn, kbps, link, burns) in [
-        (Some(0), 40_000, plx_plex::plex::probe::Location::Local, true),
-        (Some(0), 0, plx_plex::plex::probe::Location::Local, true),
-        (Some(0), 7_400, plx_plex::plex::probe::Location::Remote, true),
-        (Some(-1), 40_000, plx_plex::plex::probe::Location::Local, false),
+        (Some(0), 40_000, ott_plex::plex::probe::Location::Local, true),
+        (Some(0), 0, ott_plex::plex::probe::Location::Local, true),
+        (Some(0), 7_400, ott_plex::plex::probe::Location::Remote, true),
+        (Some(-1), 40_000, ott_plex::plex::probe::Location::Local, false),
     ] {
         let mut ps = PlaybackSession::IDLE;
         let _g = fresh_registry(&mut ps);
@@ -550,7 +550,7 @@ fn cold_reresolve_of_a_drawn_embedded_track_burns_where_the_reader_is_not_admitt
         } else {
             assert_eq!(wire, Some("none"), "{drawn:?} {kbps} {link:?}: {}", r.plan.url);
         }
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -575,7 +575,7 @@ fn cold_start_draws_a_subtitle_codec_the_profile_does_not_advertise() {
     assert_eq!(r.plan.sub_sid, 9, "the selection is the plan's, not 0");
     assert_eq!(r.plan.sub_render_ordinal, Some(0), "and the app is told which track to draw");
     assert_eq!(query_param(&r.plan.url, "subtitles"), Some("none"), "{}", r.plan.url);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The cold-start plan, LANDED: the session reads it back as an app-drawn embedded track over the
@@ -608,7 +608,7 @@ fn cold_start_plan_lands_as_client_over_remux_with_a_reader_target() {
     let target = side_reader_target(&ps).expect("the landed route starts the reader");
     assert_eq!(target.ordinal, 0);
     assert_eq!(ps.cur_sub_sid, 9);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -619,10 +619,10 @@ fn cold_start_over_the_bound_keeps_the_stand_in() {
         let _g = fresh_registry(&mut ps);
         let r = resolve(&mut ps, MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0, MKV, "truehd",
             |sid| truehd_with_ac3_sibling_and_embedded_sub(sid, kbps),
-            |env, _| env.audio_enhancements = plx_plex::plex::AudioEnhancements::NONE);
+            |env, _| env.audio_enhancements = ott_plex::plex::AudioEnhancements::NONE);
         assert!(!r.plan.url.contains("start.mkv"), "{kbps}: the stand-in direct-plays: {}", r.plan.url);
         assert_eq!(r.plan.audio.as_ref().map(|a| a.sid), Some(2), "{kbps}");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -651,7 +651,7 @@ fn cold_reresolve_with_a_client_drawn_subtitle_sends_no_burn() {
             assert!(!d.contains("subtitles=burn"), "{drawn:?}: {d}");
         }
         assert_eq!(r.plan.sub_sid, 77, "{drawn:?}");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -665,8 +665,8 @@ fn fixed_720p_rung_no_params() {
     });
     assert!(r.plan.auto_original.is_none(), "a fixed rung captures no Original candidate");
     assert!(!any_param(&r.requests), "{:?}", r.requests);
-    assert_eq!(r.plan.contract.audio, plx_plex::plex::AudioEnhancements::NONE);
-    plx_plex::plex::reset_servers_for_test();
+    assert_eq!(r.plan.contract.audio, ott_plex::plex::AudioEnhancements::NONE);
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -676,13 +676,13 @@ fn remote_auto_hls_no_params() {
     let _g = fresh_registry(&mut ps);
     // No media bytes: the Remote probe of the Part fails, so Auto starts on HLS.
     let r = resolve(&mut ps, MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0, MKV, "ac3", ac3_item, |env, client| {
-        client.set_link(plx_plex::plex::probe::Location::Remote);
+        client.set_link(ott_plex::plex::probe::Location::Remote);
         env.quality = Quality::Auto;
     });
-    assert!(matches!(r.plan.contract.delivery, plx_plex::plex::TranscodeDelivery::FixedHls { .. }), "precondition: HLS");
+    assert!(matches!(r.plan.contract.delivery, ott_plex::plex::TranscodeDelivery::FixedHls { .. }), "precondition: HLS");
     assert!(!any_param(&r.requests), "{:?}", r.requests);
-    assert_eq!(r.plan.contract.audio, plx_plex::plex::AudioEnhancements::NONE);
-    plx_plex::plex::reset_servers_for_test();
+    assert_eq!(r.plan.contract.audio, ott_plex::plex::AudioEnhancements::NONE);
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -691,11 +691,11 @@ fn relay_no_params() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let r = resolve(&mut ps, MDE_DIRECTPLAY, EnhMode::Honor("ac3"), 0, MKV, "ac3", ac3_item, |_, client| {
-        client.set_link(plx_plex::plex::probe::Location::Relay);
+        client.set_link(ott_plex::plex::probe::Location::Relay);
     });
     assert!(!any_param(&r.requests), "{:?}", r.requests);
-    assert_eq!(r.plan.contract.audio, plx_plex::plex::AudioEnhancements::NONE);
-    plx_plex::plex::reset_servers_for_test();
+    assert_eq!(r.plan.contract.audio, ott_plex::plex::AudioEnhancements::NONE);
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -707,7 +707,7 @@ fn forced_direct_play_no_params() {
         env.direct_play_mode = DirectPlayMode::Forced;
     });
     assert_direct_no_params(&r);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A hero preview is direct play or nothing, so marking the env as a preview must drop the
@@ -721,7 +721,7 @@ fn preview_never_carries_params() {
         env.set_preview(true);
     });
     assert_direct_no_params(&r);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The carried track is the one the route NAMES on the wire (the direct-play pick), not the
@@ -738,7 +738,7 @@ fn carried_track_is_encode_audio_not_audio_sel() {
             |env, _| env.audio_sid = 1);
         assert_eq!(r.plan.auto_original.as_ref().and_then(|c| c.audio.as_ref()).map(|a| a.sid), Some(2));
         assert_eq!(any_param(&r.requests), want_params, "truehd={truehd_capable} ac3={ac3_capable}: {:?}", r.requests);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -754,7 +754,7 @@ fn payload_codec_from_decision_else_ac3() {
         assert!(r.plan.contract.audio.any(), "{mode:?}");
         assert_eq!(r.plan.acodec, want, "{mode:?}");
         assert_ne!(r.plan.acodec, "eac3", "the source codec is silent audio");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -763,7 +763,7 @@ fn assert_fell_back_to_direct(r: &Resolve) {
     assert!(r.plan.url.contains("/library/parts/") && !r.plan.url.contains("start.mkv"), "{}", r.plan.url);
     assert!(r.plan.tsession.is_empty());
     assert!(!r.plan.contract.remux);
-    assert_eq!(r.plan.contract.audio, plx_plex::plex::AudioEnhancements::NONE);
+    assert_eq!(r.plan.contract.audio, ott_plex::plex::AudioEnhancements::NONE);
     assert_eq!(r.plan.enhancement, EnhancementOutcome::Refused);
     assert_eq!(r.plan.acodec, "ac3", "the direct play's own source codec again");
     assert_eq!(mde_lines(&r.requests).len(), 2, "MDE re-issued before the Part: {:?}", r.requests);
@@ -779,7 +779,7 @@ fn refusal_falls_back_to_direct_refused() {
     assert_fell_back_to_direct(&r);
     apply_plan(&mut ps, r.plan, "rk-enh");
     assert_eq!(ps.cur_enhancement, EnhancementOutcome::Refused);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -789,7 +789,7 @@ fn ignored_params_audio_copy_falls_back_refused() {
     let _g = fresh_registry(&mut ps);
     let r = resolve(&mut ps, MDE_DIRECTPLAY, EnhMode::Ignore, 0, MKV, "ac3", ac3_item, |_, _| {});
     assert_fell_back_to_direct(&r);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A remux-family Original (an `.avi`, so no MDE) on a Remote link: the probe samples the remux
@@ -808,7 +808,7 @@ fn remote_probe_and_play_decision_carry_same_params() {
             item
         },
         |env, client| {
-            client.set_link(plx_plex::plex::probe::Location::Remote);
+            client.set_link(ott_plex::plex::probe::Location::Remote);
             env.quality = Quality::Auto;
         });
     let decisions = transcode_decisions(&r.requests);
@@ -821,7 +821,7 @@ fn remote_probe_and_play_decision_carry_same_params() {
         query_param(decisions[1], "X-Plex-Session-Identifier"),
     );
     assert_enhanced(&r);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The remote remux probe is the FIRST decision the enhanced ask reaches, so a server that refuses
@@ -841,14 +841,14 @@ fn remote_probe_fallback(mode: EnhMode) {
             item
         },
         |env, client| {
-            client.set_link(plx_plex::plex::probe::Location::Remote);
+            client.set_link(ott_plex::plex::probe::Location::Remote);
             env.quality = Quality::Auto;
         });
     assert!(r.plan.url.contains("start.mkv"), "the Original remux, not HLS: {} {:?}", r.plan.url, r.requests);
     assert!(!r.plan.url.contains(".m3u8"), "{}", r.plan.url);
     assert!(r.plan.contract.remux, "an Original remux");
-    assert_eq!(r.plan.contract.delivery, plx_plex::plex::TranscodeDelivery::ProgressiveMkv);
-    assert_eq!(r.plan.contract.audio, plx_plex::plex::AudioEnhancements::NONE);
+    assert_eq!(r.plan.contract.delivery, ott_plex::plex::TranscodeDelivery::ProgressiveMkv);
+    assert_eq!(r.plan.contract.audio, ott_plex::plex::AudioEnhancements::NONE);
     assert_eq!(query_param(&r.plan.url, "normalizeLoudness"), None, "{}", r.plan.url);
     assert_eq!(query_param(&r.plan.url, "boostDialog"), None, "{}", r.plan.url);
     assert_eq!(r.plan.enhancement, EnhancementOutcome::Refused);
@@ -863,7 +863,7 @@ fn remote_probe_fallback(mode: EnhMode) {
     assert!(r.plan.verdict.is_none(), "a refused ENHANCEMENT is not a refused playback");
     apply_plan(&mut ps, r.plan, "rk-enh");
     assert_eq!(ps.cur_enhancement, EnhancementOutcome::Refused);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -884,32 +884,32 @@ fn remote_probe_ignored_falls_back_to_remux() {
 /// but a device whose caps bound AAC to 2 channels does.
 #[test]
 fn aac51_source_outcome_unverified() {
-    let mc: plx_plex::plex::MediaContainer = serde_json::from_str(
+    let mc: ott_plex::plex::MediaContainer = serde_json::from_str(
         r#"{"Metadata":[{"Media":[{"Part":[{"decision":"transcode","Stream":[{"streamType":1,"decision":"copy"},{"streamType":2,"codec":"ac3","decision":"transcode"}]}]}]}]}"#,
     ).unwrap();
     let copyable = CarriedAudio::from_stream(&track(1, "ac3", 2, true), 0);
     let not_copyable = CarriedAudio::from_stream(&track(1, "truehd", 8, true), 0);
-    assert_eq!(classify_outcome(&plx_platform::devcaps::caps(), Some(&mc), Some(&copyable), PREF), EnhancementOutcome::Applied);
-    assert_eq!(classify_outcome(&plx_platform::devcaps::caps(), Some(&mc), Some(&not_copyable), PREF), EnhancementOutcome::Unverified);
-    assert_eq!(classify_outcome(&plx_platform::devcaps::caps(), None, Some(&copyable), PREF), EnhancementOutcome::Unverified);
-    assert_eq!(classify_outcome(&plx_platform::devcaps::caps(), Some(&mc), Some(&copyable), plx_plex::plex::AudioEnhancements::NONE), EnhancementOutcome::Off);
+    assert_eq!(classify_outcome(&ott_platform::devcaps::caps(), Some(&mc), Some(&copyable), PREF), EnhancementOutcome::Applied);
+    assert_eq!(classify_outcome(&ott_platform::devcaps::caps(), Some(&mc), Some(&not_copyable), PREF), EnhancementOutcome::Unverified);
+    assert_eq!(classify_outcome(&ott_platform::devcaps::caps(), None, Some(&copyable), PREF), EnhancementOutcome::Unverified);
+    assert_eq!(classify_outcome(&ott_platform::devcaps::caps(), Some(&mc), Some(&copyable), ott_plex::plex::AudioEnhancements::NONE), EnhancementOutcome::Off);
 }
 
 // ---- Q-TOP (b) beside the enhancement: a remembered subtitle on the forced burn ------------------
 
 /// What the profile remembered for show 4242: the English text track.
-fn remembers_english_subtitle() -> Vec<plx_plex::plex::session::prefs::TrackMemoryEntry> {
-    use plx_plex::plex::session::prefs::{SubtitleMemo, SubtitleTrackMemo, TrackMemoryEntry};
+fn remembers_english_subtitle() -> Vec<ott_plex::plex::session::prefs::TrackMemoryEntry> {
+    use ott_plex::plex::session::prefs::{SubtitleMemo, SubtitleTrackMemo, TrackMemoryEntry};
     let english = SubtitleTrackMemo { lang: "eng".into(), kind: "text".into(), ..Default::default() };
     vec![TrackMemoryEntry::new("enh-pms", "4242", None, Some(SubtitleMemo::Track(english)))]
 }
 
 /// An episode of show 4242 with one embedded English subtitle the server has NOT selected.
 fn episode_with_an_unselected_subtitle(
-    sid: ServerId, audio: Vec<plx_data::metadata::Stream>,
-) -> plx_data::metadata::PlayingItem {
-    let sub = plx_data::metadata::Stream { selected: false, ..selected_sub(9, "srt") };
-    plx_data::metadata::PlayingItem {
+    sid: ServerId, audio: Vec<ott_data::metadata::Stream>,
+) -> ott_data::metadata::PlayingItem {
+    let sub = ott_data::metadata::Stream { selected: false, ..selected_sub(9, "srt") };
+    ott_data::metadata::PlayingItem {
         kind: "episode".into(),
         show_rk: "4242".into(),
         ..fourk_item_with_subs(sid, audio, vec![sub])
@@ -931,7 +931,7 @@ fn q_top_b_the_forced_burn_carries_the_remembered_subtitle() {
     assert_eq!(query_param(&r.plan.url, "subtitles"), Some("burn"), "{}", r.plan.url);
     assert_eq!(selection_subtitles(&r.requests), vec!["9"], "{:?}", r.requests);
     assert_eq!((r.plan.sub_sid, r.plan.memory_note), (9, false));
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The edge: the server refuses the enhancement and the route falls back to the direct play it
@@ -957,7 +957,7 @@ fn q_top_b_a_refused_enhancement_falls_back_to_a_direct_play_with_no_burn() {
     assert!(fallback_mde.contains("hasMDE=1"), "the direct play's own MDE closes the resolve: {fallback_mde}");
     assert_eq!(query_param(fallback_mde, "subtitles"), Some("none"), "{fallback_mde}");
     assert_eq!((r.plan.sub_sid, r.plan.sub_render_ordinal, r.plan.memory_note), (9, Some(0), false));
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A refused enhancement on an enhanced remux that was a forced burn (no direct play behind it) is
@@ -977,7 +977,7 @@ fn q_top_b_a_refused_forced_burn_keeps_the_remembered_subtitle() {
     assert_eq!(r.plan.sub_sid, 9);
     assert_eq!(query_param(&r.plan.url, "subtitleStreamID"), Some("9"), "{}", r.plan.url);
     assert_eq!(query_param(&r.plan.url, "subtitles"), Some("burn"), "{}", r.plan.url);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// **Both enhancement toggles off, the route is not forced into a burn.** `enhancement_route` says
@@ -993,13 +993,13 @@ fn burn_route_offered_but_no_enhancement_wanted_is_not_forced_into_a_re_encode()
     let _g = fresh_registry(&mut ps);
     let r = resolve(&mut ps, MDE_TRANSCODE_COPY, EnhMode::Honor("ac3"), 0, MKV, "truehd",
         |sid| fourk_item_with_subs(sid, vec![track(1, "truehd", 8, true)], vec![selected_sub(9, "srt")]),
-        |env, _| env.audio_enhancements = plx_plex::plex::AudioEnhancements::NONE);
+        |env, _| env.audio_enhancements = ott_plex::plex::AudioEnhancements::NONE);
     assert!(r.plan.url.contains("start.mkv"), "setup: the TrueHD is converted by the server: {}", r.plan.url);
-    assert_eq!(r.plan.contract.audio, plx_plex::plex::AudioEnhancements::NONE, "setup: nothing is asked for");
+    assert_eq!(r.plan.contract.audio, ott_plex::plex::AudioEnhancements::NONE, "setup: nothing is asked for");
     assert!(!any_param(&r.requests), "no enhancement param rides: {:?}", r.requests);
     assert!(r.plan.contract.remux, "the video is copied: nothing was asked that needs a re-encode");
     for d in transcode_decisions(&r.requests) {
         assert!(!d.contains("subtitles=burn"), "nothing burns: {d}");
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

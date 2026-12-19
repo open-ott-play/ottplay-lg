@@ -1,6 +1,6 @@
 //! Safe, per-write diagnostics for the existing settings error surface.
-use plx_platform::storage::{private, CommitStage, StoreError};
-use plx_platform::storage::wire::{ErrorCode, KeymanagerFailureCategory, KeymanagerOperation, KeymanagerStage};
+use ott_platform::storage::{private, CommitStage, StoreError};
+use ott_platform::storage::wire::{ErrorCode, KeymanagerFailureCategory, KeymanagerOperation, KeymanagerStage};
 
 /// The input is captured by the failed write, never read from a later global snapshot.
 /// Every label comes from a closed enum; numbers are bounded signed 32-bit values.
@@ -99,7 +99,7 @@ fn store_message(error: StoreError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_platform::storage::wire::{failure::{Detail, HelperFailure, Stage}, KeymanagerFailure};
+    use ott_platform::storage::wire::{failure::{Detail, HelperFailure, Stage}, KeymanagerFailure};
 
     #[test]
     fn preference_diagnostic_keeps_the_closed_detail_without_claiming_protected_write() {

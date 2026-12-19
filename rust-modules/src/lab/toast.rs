@@ -21,9 +21,9 @@
 //! it did, which matters when the upload is triggered from the playback failure read-out — the
 //! screen a tester most wants a snapshot of, and one whose own key arm swallows everything.
 use super::upload;
-use plx_ui::consts::{MARGIN_X, SCR_W};
-use plx_ui::label::Label;
-use plx_ui::{theme, Painter, Rect};
+use ott_ui::consts::{MARGIN_X, SCR_W};
+use ott_ui::label::Label;
+use ott_ui::{theme, Painter, Rect};
 use std::ffi::CString;
 
 const W: f32 = 560.0;
@@ -53,9 +53,9 @@ pub(crate) fn draw(stats: Option<Rect>) {
         return;
     }
     let (title, ink) = match upload::phase() {
-        upload::PHASE_SENDING => (plx_platform::i18n::msg::widgets_diagnostics_uploading(), theme::TEXT_PRIMARY),
-        upload::PHASE_OK => (plx_platform::i18n::msg::widgets_diagnostics_uploaded(), theme::TEXT_PRIMARY),
-        _ => (plx_platform::i18n::msg::widgets_diagnostics_failed(), theme::DANGER),
+        upload::PHASE_SENDING => (ott_platform::i18n::msg::widgets_diagnostics_uploading(), theme::TEXT_PRIMARY),
+        upload::PHASE_OK => (ott_platform::i18n::msg::widgets_diagnostics_uploaded(), theme::TEXT_PRIMARY),
+        _ => (ott_platform::i18n::msg::widgets_diagnostics_failed(), theme::DANGER),
     };
     let r = frame_for(stats);
     let p = Painter::root();
@@ -83,7 +83,7 @@ pub(crate) fn draw(stats: Option<Rect>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_ui::consts::SAFE;
+    use ott_ui::consts::SAFE;
 
     /// The read-out must sit inside the overscan frame: a lab television is one nobody here can
     /// look at, so nothing about this may depend on the panel showing its outermost pixels.

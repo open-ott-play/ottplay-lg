@@ -1,6 +1,6 @@
 //! Shared Classic text/list composition. Coordinates are logical surface units;
 //! this module neither starts video nor chooses a hardware display window.
-use plx_machine::machine::Measure;
+use ott_machine::machine::Measure;
 use crate::{theme, Painter, Rect};
 use crate::route_screen::RouteLayout;
 
@@ -139,7 +139,7 @@ fn caption_inner(p: Painter, layout: Layout, title: &str, clock: Option<&str>, s
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_machine::machine::{FontScale, TypographyMeasure};
+    use ott_machine::machine::{FontScale, TypographyMeasure};
     #[test]
     fn catalogue_glyph_sizes_follow_saved_density_before_global_font_scale() {
         for (height, rows, glyphs, chrome) in [
@@ -153,11 +153,11 @@ mod tests {
 
     #[test]
     fn styled_caption_keeps_clock_separate_and_ellipsizes_long_title() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore(FontScale);
-        impl Drop for Restore { fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); } }
+        impl Drop for Restore { fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); } }
         let _restore = Restore(crate::typography::current());
-        plx_gfx::text::set_ui_typography(FontScale::from_percent(100).unwrap());
+        ott_gfx::text::set_ui_typography(FontScale::from_percent(100).unwrap());
         let measure = crate::fixture::FixtureMeasure;
         let layout = Layout::new(Rect::FULL, &measure, true);
         let title = "Long channel category ".repeat(30);
@@ -247,7 +247,7 @@ mod palette_tests {
     use super::*;
     #[test]
     fn actual_caption_resolves_text_and_clock_independently_after_publication() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore(crate::palette::Config);
         impl Drop for Restore { fn drop(&mut self) { crate::palette::project(self.0); } }
         let _restore = Restore(crate::palette::current());

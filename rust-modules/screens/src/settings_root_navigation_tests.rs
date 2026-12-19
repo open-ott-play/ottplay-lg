@@ -4,16 +4,16 @@
 use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
-use plx_ui::form::Activation;
-use plx_machine::machine::{Edge, InputEvent, InputKind, Source};
-use plx_machine::present::Present;
-use plx_ui::screen::By;
+use ott_ui::form::Activation;
+use ott_machine::machine::{Edge, InputEvent, InputKind, Source};
+use ott_machine::present::Present;
+use ott_ui::screen::By;
 
 /// Mounting the surface at its `Root` page runs the inner stack's own lifecycle (§3.4) and
 /// names the root — the heartbeat's `overlay=` before anything has been pressed.
 #[test]
 fn mounting_the_surface_names_its_root_page() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("surface-mount");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -29,7 +29,7 @@ fn mounting_the_surface_names_its_root_page() {
 
 #[test]
 fn signed_out_root_does_not_offer_automatically_sign_in() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("root-signed-out-auto");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -59,12 +59,12 @@ fn signed_out_root_does_not_offer_automatically_sign_in() {
         "signed out, About is a document push"
     );
     assert_eq!(name(&s), word::LEGAL);
-    assert!(!plx_plex::plex::session::peek().auto_sign_in());
+    assert!(!ott_plex::plex::session::peek().auto_sign_in());
 }
 
 #[test]
 fn a_multi_user_root_toggles_automatically_sign_in_in_place() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-auto-toggle");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -87,7 +87,7 @@ fn a_multi_user_root_toggles_automatically_sign_in_in_place() {
         Some(row),
     );
     step(&mut s, ScreenEvent::Activate(row.elem), Some(row));
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(
         name(&s),
         word::SETTINGS,
@@ -95,18 +95,18 @@ fn a_multi_user_root_toggles_automatically_sign_in_in_place() {
     );
     assert_eq!(s.inner.depth(), 1);
     assert!(
-        plx_plex::plex::session::peek().auto_sign_in(),
+        ott_plex::plex::session::peek().auto_sign_in(),
         "the queued switch is durable after the worker completes"
     );
     step(&mut s, ScreenEvent::Activate(row.elem), Some(row));
-    plx_base::storage_worker::drain_for_test();
-    assert!(!plx_plex::plex::session::peek().auto_sign_in());
+    ott_base::storage_worker::drain_for_test();
+    assert!(!ott_plex::plex::session::peek().auto_sign_in());
     assert_eq!(s.inner.depth(), 1);
 }
 
 #[test]
 fn right_on_automatically_sign_in_does_not_push() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-auto-right");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -141,7 +141,7 @@ fn right_on_automatically_sign_in_does_not_push() {
     });
     let _ = step(&mut s, right, Some(row));
     assert_eq!(s.inner.depth(), 1, "RIGHT on a switch is not rule 8");
-    assert!(!plx_plex::plex::session::peek().auto_sign_in());
+    assert!(!ott_plex::plex::session::peek().auto_sign_in());
     assert_eq!(name(&s), word::SETTINGS);
 }
 
@@ -152,7 +152,7 @@ fn right_on_automatically_sign_in_does_not_push() {
 /// built on.
 #[test]
 fn back_at_the_surface_s_own_root_is_not_handled() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("surface-back-root");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -195,7 +195,7 @@ fn back_at_the_surface_s_own_root_is_not_handled() {
 /// — which is the one thing `bridge.rs`'s word-only assertions cannot see from outside `app/`.
 #[test]
 fn a_pop_from_legal_restores_focus_to_the_row_that_opened_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("surface-pop-focus");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -282,7 +282,7 @@ fn a_pop_from_legal_restores_focus_to_the_row_that_opened_it() {
 /// this asserts the new target by name, not merely "some fresh focus target came out".
 #[test]
 fn a_push_seats_the_new_page_fresh_rather_than_from_the_remembered_list() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("surface-push-seat");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -325,7 +325,7 @@ fn a_push_seats_the_new_page_fresh_rather_than_from_the_remembered_list() {
 /// already dropped for good, because a popped page's `EntryId` is never minted again.
 #[test]
 fn remembered_does_not_grow_across_repeated_visits_to_the_same_page() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("surface-remembered");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -388,7 +388,7 @@ fn remembered_does_not_grow_across_repeated_visits_to_the_same_page() {
 /// is the predicate the branch is now keyed on, and the one that used to have no equivalent.
 #[test]
 fn a_settled_pop_leaves_the_surface_at_rest_at_depth_two() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("surface-at-rest");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -491,7 +491,7 @@ fn a_settled_pop_leaves_the_surface_at_rest_at_depth_two() {
 /// file; the `LogicalState` impl above carries the census of who currently does.
 #[test]
 fn the_logical_state_follows_the_inner_stack() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("surface-state-hash");
     let mut s = RouteSurface::new(
         EntryId(0),
@@ -537,13 +537,13 @@ fn the_logical_state_follows_the_inner_stack() {
 
 #[test]
 fn session_refresh_rebuilds_root_without_navigation() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-session-refresh");
-    let saved = plx_plex::plex::session::peek();
-    plx_plex::plex::session::install_transient_for_test(true);
+    let saved = ott_plex::plex::session::peek();
+    ott_plex::plex::session::install_transient_for_test(true);
     let mut root = RootPage::new(EntryId(0), cx(None).views.directory);
     assert!(!root.form.index_of(&RootId::AutoSignIn).is_some());
-    plx_plex::plex::session::save(&saved.with_auto_sign_in(true));
+    ott_plex::plex::session::save(&saved.with_auto_sign_in(true));
     let mut out = Vec::new();
     let mut present = Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Session, &mut present);
@@ -555,15 +555,15 @@ fn session_refresh_rebuilds_root_without_navigation() {
 
 #[test]
 fn session_refresh_keeps_optimistic_setting_through_transient_completion() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-pending-refresh");
-    let saved = plx_plex::plex::session::peek();
+    let saved = ott_plex::plex::session::peek();
     let mut root = RootPage::new(EntryId(0), cx(None).views.directory);
-    let ticket = plx_base::storage_worker::submit_retained(|| false);
-    plx_base::storage_worker::drain_for_test();
+    let ticket = ott_base::storage_worker::submit_retained(|| false);
+    ott_base::storage_worker::drain_for_test();
     root.pending_auto = Some((true, ticket));
     root.rebuild(cx(None).views.directory);
-    plx_plex::plex::session::install_transient_for_test(false);
+    ott_plex::plex::session::install_transient_for_test(false);
     let mut out = Vec::new();
     let mut present = Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Session, &mut present);
@@ -571,7 +571,7 @@ fn session_refresh_keeps_optimistic_setting_through_transient_completion() {
     assert!(root.state.auto_sign_in, "transient completion must not erase the optimistic value");
     assert!(root.form.index_of(&RootId::AutoSignIn).is_some(),
         "transient storage must not remove the pending toggle");
-    plx_plex::plex::session::save(&saved);
+    ott_plex::plex::session::save(&saved);
     root.step(&ScreenEvent::Tick(Tick::default()), &cx(None), &mut fx);
     assert!(!root.state.auto_sign_in, "settled authority resolves the refused write");
     assert!(root.pending_auto.is_none());
@@ -583,23 +583,23 @@ fn session_refresh_keeps_optimistic_setting_through_transient_completion() {
 /// revocation, so the next discovery keeps the server tokenless.
 #[test]
 fn the_unencrypted_connection_switch_shows_the_grant_and_revokes_it_at_once() {
-    use plx_plex::plex::session::PlaintextChoice;
-    let _g = plx_base::testlock::serial();
+    use ott_plex::plex::session::PlaintextChoice;
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-plaintext-switch");
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
-    let account = plx_plex::plex::grant::account_key(&plx_plex::plex::session::peek().account_token);
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
+    let account = ott_plex::plex::grant::account_key(&ott_plex::plex::session::peek().account_token);
     assert!(!account.is_empty(), "the fixture session is signed in");
-    let mut saved = plx_plex::plex::session::peek().with_plaintext_choice(&account, "lan-machine", PlaintextChoice::Allowed);
-    saved.sources.push(plx_plex::plex::session::SourceRef {
+    let mut saved = ott_plex::plex::session::peek().with_plaintext_choice(&account, "lan-machine", PlaintextChoice::Allowed);
+    saved.sources.push(ott_plex::plex::session::SourceRef {
         machine_id: "lan-machine".into(),
         name: "Basement".into(),
         ..Default::default()
     });
-    plx_plex::plex::session::save(&saved);
-    let lan = plx_plex::plex::Origin::http("192.168.0.10", 32400);
-    plx_plex::plex::grant::mint(plx_plex::plex::grant::scope(), "lan-machine", &lan,
-        &plx_plex::plex::grant::eligible_evidence_for_test()).unwrap();
+    ott_plex::plex::session::save(&saved);
+    let lan = ott_plex::plex::Origin::http("192.168.0.10", 32400);
+    ott_plex::plex::grant::mint(ott_plex::plex::grant::scope(), "lan-machine", &lan,
+        &ott_plex::plex::grant::eligible_evidence_for_test()).unwrap();
 
     let mut root = RootPage::new(EntryId(0), cx(None).views.directory);
     let row = root.form.index_of(&RootId::Plaintext(ServerMachineId("lan-machine".into())))
@@ -614,22 +614,22 @@ fn the_unencrypted_connection_switch_shows_the_grant_and_revokes_it_at_once() {
     let mut present = Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Session, &mut present);
     root.activate(root.form.key_at(row).unwrap().0, cx(None).views.directory, &mut fx);
-    assert_eq!(plx_plex::plex::grant::granted_origin("lan-machine"), None, "revoked before the write lands");
-    assert!(!plx_plex::plex::grant::allowed_under(plx_plex::plex::CredentialPolicy::HttpsOnly, &lan));
+    assert_eq!(ott_plex::plex::grant::granted_origin("lan-machine"), None, "revoked before the write lands");
+    assert!(!ott_plex::plex::grant::allowed_under(ott_plex::plex::CredentialPolicy::HttpsOnly, &lan));
     assert_eq!(root.state.plaintext, vec![false], "the switch shows the answer optimistically");
     let drawn = root.form.table.sections.iter().flat_map(|s| &s.rows).nth(row).unwrap();
     assert_eq!(drawn.toggle, Some(false));
     assert_eq!(drawn.detail, "Not allowed. Only encrypted connections.");
-    plx_base::storage_worker::drain_for_test();
-    assert_eq!(plx_plex::plex::session::peek().plaintext_choice(&account, "lan-machine"), PlaintextChoice::Revoked);
-    plx_plex::plex::grant::reset_for_test();
-    plx_plex::plex::reset_servers_for_test();
+    ott_base::storage_worker::drain_for_test();
+    assert_eq!(ott_plex::plex::session::peek().plaintext_choice(&account, "lan-machine"), PlaintextChoice::Revoked);
+    ott_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Nobody was ever asked, so there is nothing to turn off: no section at all.
 #[test]
 fn no_unencrypted_connection_section_without_an_answer() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-plaintext-none");
     let root = RootPage::new(EntryId(0), cx(None).views.directory);
     assert!(root.form.index_of_key(RowKey(PLAINTEXT_KEY_BASE)).is_none());
@@ -643,14 +643,14 @@ fn no_unencrypted_connection_section_without_an_answer() {
 /// its *Connect* sends the answer (Allowed, re-finding the server), shown on at once.
 #[test]
 fn turning_an_unencrypted_connection_on_asks_the_shared_question_first() {
-    use plx_plex::plex::session::PlaintextChoice;
-    let _g = plx_base::testlock::serial();
+    use ott_plex::plex::session::PlaintextChoice;
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-plaintext-ask");
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
-    plx_plex::plex::grant::offered(plx_plex::plex::grant::scope(), plx_plex::plex::grant::PlaintextVerdict {
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
+    ott_plex::plex::grant::offered(ott_plex::plex::grant::scope(), ott_plex::plex::grant::PlaintextVerdict {
         machine_id: "lan-machine".into(), name: "Basement".into(), shared_by: String::new(),
-        eligibility: plx_plex::plex::probe::PlaintextEligibility::Eligible, choice: PlaintextChoice::Undecided,
+        eligibility: ott_plex::plex::probe::PlaintextEligibility::Eligible, choice: PlaintextChoice::Undecided,
     });
     let mut root = RootPage::new(EntryId(0), cx(None).views.directory);
     let row = root.form.index_of(&RootId::Plaintext(ServerMachineId("lan-machine".into())))
@@ -666,7 +666,7 @@ fn turning_an_unencrypted_connection_on_asks_the_shared_question_first() {
     root.activate(root.form.key_at(row).unwrap().0, cx(None).views.directory, &mut fx);
     assert!(root.alert.is_open(), "ON asks before anything is recorded");
     assert_eq!(root.state.plaintext, vec![false]);
-    assert!(plx_plex::plex::grant::choices(&[], &plx_plex::plex::session::peek().account_token).is_empty(),
+    assert!(ott_plex::plex::grant::choices(&[], &ott_plex::plex::session::peek().account_token).is_empty(),
         "nothing is recorded yet");
     let mut groups = Vec::new();
     Focusable::<InnerHost>::groups(&root, &cx(None), &mut groups);
@@ -679,24 +679,24 @@ fn turning_an_unencrypted_connection_on_asks_the_shared_question_first() {
     let mut present = Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Session, &mut present);
     let connect = FocusKey { entry: EntryId(0), elem: super::super::registry::ALERT + 1 };
-    root.step(&ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), &cx(Some(connect)), &mut fx);
+    root.step(&ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), &cx(Some(connect)), &mut fx);
     let answers: Vec<_> = out.iter().filter_map(|st| match &st.fx {
-        Fx::App(super::super::registry::AppFx::Session(plx_session::auth::SessionCmd::AnswerPlaintext { machine_id, choice, .. }))
+        Fx::App(super::super::registry::AppFx::Session(ott_session::auth::SessionCmd::AnswerPlaintext { machine_id, choice, .. }))
             if machine_id == "lan-machine" => Some(*choice),
         _ => None,
     }).collect();
     assert_eq!(answers, [PlaintextChoice::Allowed]);
     assert!(!root.alert.is_open());
     assert_eq!(root.state.plaintext, vec![true], "the switch shows the answer optimistically");
-    plx_plex::plex::grant::reset_for_test();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 fn inputs_for(signed_in: bool) -> RootInputs {
     RootInputs {
         signed_in, multi_user: true, library_count: 3, auto_sign_in: false, trailer_autoplay: true, resolution: UiResolution::Auto, resolution_offered: true,
-        language: plx_platform::i18n::Preference::System,
-        under_posters: plx_plex::plex::session::UnderPosters::DEFAULT, plaintext: Vec::new(),
+        language: ott_platform::i18n::Preference::System,
+        under_posters: ott_plex::plex::session::UnderPosters::DEFAULT, plaintext: Vec::new(),
     }
 }
 
@@ -711,7 +711,7 @@ fn the_interface_resolution_row_is_signed_in_only_and_reads_each_option() {
         real.table.sections.iter().flat_map(|s| s.rows.iter()).nth(i).expect("the row exists").value.clone()
     };
     assert_eq!(row_value(false, UiResolution::Auto), None, "the signed-out root is the sign-in path's short list");
-    assert_eq!(row_value(true, UiResolution::Auto).as_deref(), Some(plx_platform::i18n::msg::settings_resolution_auto()));
+    assert_eq!(row_value(true, UiResolution::Auto).as_deref(), Some(ott_platform::i18n::msg::settings_resolution_auto()));
     assert_eq!(row_value(true, UiResolution::Hd900).as_deref(), Some("1600x900"));
     assert_eq!(row_value(true, UiResolution::Hd720).as_deref(), Some("1280x720"));
     assert_eq!(row_value(true, UiResolution::Sd540).as_deref(), Some("960x540"));
@@ -751,10 +751,10 @@ fn the_interface_resolution_row_is_offered_on_webos_1_to_3_only() {
     }
     // the rule the flag is fed from
     for (major, offered) in [(0, false), (1, true), (2, true), (3, true), (4, false), (5, false), (6, false), (22, false)] {
-        assert_eq!(plx_platform::tv::device::offers_ui_resolution(major), offered, "webOS major {major}");
+        assert_eq!(ott_platform::tv::device::offers_ui_resolution(major), offered, "webOS major {major}");
     }
     // a host test has no television: the real page is the webOS 4+ shape and has no such row
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-resolution-gate");
     let page = RootPage::new(EntryId(0), cx(None).views.directory);
     assert_eq!(page.form.index_of(&RootId::Resolution), None);
@@ -822,7 +822,7 @@ fn reordering_the_root_form_changes_no_id_addressed_behaviour() {
 /// of that same row key, which the surface also holds in `remembered`.
 #[test]
 fn back_from_each_root_door_reseats_focus_on_the_same_root_id() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-back-reseat");
     for (id, dest) in [
         (RootId::Favourites, SettingsPage::Favourites),
@@ -859,7 +859,7 @@ fn back_from_each_root_door_reseats_focus_on_the_same_root_id() {
 /// old order, and the page's own state follows.
 #[test]
 fn a_rebuild_keeps_the_row_by_id_and_a_vanished_row_falls_to_its_neighbour() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("root-rebuild-identity");
     let mut page = RootPage::new(EntryId(0), cx(None).views.directory);
     select_root(&mut page, RootId::Language);

@@ -113,7 +113,7 @@ fn send_large_segment(socket: &mut TcpStream, input: &[u8]) -> io::Result<()> {
 #[test]
 #[ignore = "Explicit nine-stream qualification with generated fixtures and bundled decoder"]
 fn nine_live_hls_streams_advance_under_buffer_pressure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let root = PathBuf::from(std::env::var_os("PLXNATIVE_LOCAL_VIDEO_FIXTURES").unwrap());
     boot_real_decoders();
     let shared = Arc::new(Concurrency::default());

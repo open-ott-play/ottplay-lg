@@ -1,10 +1,10 @@
 //! Related-shelf geometry and actions for [`super::DetailScreen`].
 
-use plx_data::metadata::Detail;
-use plx_data::pms::PmsMovie;
-use plx_ui::cards::{self as ui_cards, RowStyle};
-use plx_machine::machine::GroupId;
-use plx_ui::{theme, Painter};
+use ott_data::metadata::Detail;
+use ott_data::pms::PmsMovie;
+use ott_ui::cards::{self as ui_cards, RowStyle};
+use ott_machine::machine::GroupId;
+use ott_ui::{theme, Painter};
 
 pub const RELATED_ELEM_RANGE_START: u32 = 2 * super::SECTION_BLOCK;
 pub const RELATED_ELEM_RANGE_END: u32 = 3 * super::SECTION_BLOCK;
@@ -12,7 +12,7 @@ pub const RELATED_GROUP: GroupId = GroupId(3);
 /// Heading cap top to card top — the SHARED shelf pitch (`consts::TITLE_DY + CARD_DY`), the same
 /// 60 a Home or Library shelf puts between its heading and its posters. It was a local 46, so the
 /// one object this page shares with every browsing screen sat 14px tighter here than anywhere else.
-pub const LABEL_H: f32 = plx_ui::consts::TITLE_DY + plx_ui::consts::CARD_DY;
+pub const LABEL_H: f32 = ott_ui::consts::TITLE_DY + ott_ui::consts::CARD_DY;
 
 pub fn elem(index: usize) -> Option<u32> {
     (index < (RELATED_ELEM_RANGE_END - RELATED_ELEM_RANGE_START) as usize)
@@ -28,7 +28,7 @@ pub fn locate(key: u32) -> Option<usize> {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     None,
-    OpenDetail(plx_plex::plex::ServerId, String),
+    OpenDetail(ott_plex::plex::ServerId, String),
 }
 
 pub fn action(d: &Detail, key: u32) -> Action {
@@ -58,11 +58,11 @@ pub fn block_h(band: f32) -> f32 {
 /// The shelf's heading, `lift` being the row's live label lift (`Shelf::heading_lift`).
 pub fn draw_heading(p: Painter, top: f32, lift: f32) {
     p.text(
-        plx_platform::i18n::msg::browse_detail_related_c().as_ptr(),
-        plx_ui::consts::MARGIN_X,
+        ott_platform::i18n::msg::browse_detail_related_c().as_ptr(),
+        ott_ui::consts::MARGIN_X,
         top - lift,
         theme::size::HEADLINE,
-        plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING),
+        ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING),
         0,
         1,
     );

@@ -3,21 +3,21 @@
 //! page teardown is as against the FADE a BACK is).
 
 use super::*;
-use plx_ui::consts::{SCR_H, SCR_W};
-use plx_ui::table::{MENU_MAX_W, MENU_MIN_W};
-use plx_ui::popover::{under_or_above, PANEL_EDGE, PANEL_EDGE_X, PANEL_GAP};
-use plx_data::metadata::{alt_source_count, alt_stand_in};
-use plx_data::stores::metadata::MetadataCmd;
+use ott_ui::consts::{SCR_H, SCR_W};
+use ott_ui::table::{MENU_MAX_W, MENU_MIN_W};
+use ott_ui::popover::{under_or_above, PANEL_EDGE, PANEL_EDGE_X, PANEL_GAP};
+use ott_data::metadata::{alt_source_count, alt_stand_in};
+use ott_data::stores::metadata::MetadataCmd;
 
 // TEST ONLY: see `screens::detail::tests`'s `TEST_METADATA` for why the owner lives here,
 // thread-confined, rather than being threaded through every call site in this file. Reached only
 // through `MetadataStore::run`/`state_mut`/`view` (the sole owner API).
 thread_local! {
-    static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-        std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+    static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+        std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
 }
 
-fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
     TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
 }
 
@@ -44,9 +44,9 @@ const ADMIN_ID: i64 = 4_242;
 /// because `false` only meant "not owned", which is true of a household server as well. `outside`
 /// makes a claim, and the claim was wrong: the assertion below wanted the credit to go away
 /// BECAUSE this machine is the house's, and stating the opposite meant it passed for the right
-/// value and the wrong reason. See [`plx_plex::plex::GrantEvidence::household`].
-fn house_evidence() -> plx_plex::plex::GrantEvidence {
-    plx_plex::plex::GrantEvidence::household(ADMIN_ID)
+/// value and the wrong reason. See [`ott_plex::plex::GrantEvidence::household`].
+fn house_evidence() -> ott_plex::plex::GrantEvidence {
+    ott_plex::plex::GrantEvidence::household(ADMIN_ID)
 }
 /// A copy on server `s`, in `library`, owned by `owner` (`""` = this account), at class `res`.
 fn copy(s: u16, library: &str, owner: &str, rk: &str, res: &str) -> AltCopy {
@@ -81,8 +81,8 @@ fn panel(host_sid: ServerId, rk: &str) -> AltSourcesScreen {
 }
 
 /// The one section the screen draws for `list`, built through the same [`form_for`].
-fn section_for(list: &[AltRow]) -> plx_ui::table::Section {
-    let mut t = FormTable::<AltId, Action, std::convert::Infallible>::new(plx_ui::table_screen::BAND_BASE);
+fn section_for(list: &[AltRow]) -> ott_ui::table::Section {
+    let mut t = FormTable::<AltId, Action, std::convert::Infallible>::new(ott_ui::table_screen::BAND_BASE);
     t.set(form_for(list, sid(0), "0"), None);
     t.table.sections.remove(0)
 }
@@ -225,14 +225,14 @@ fn the_sort_key_agrees_with_the_badge_it_is_drawn_beside() {
     let scope = with("1080", 1918, 802);
     assert_eq!(scan_lines(&scope), 1080);
     assert_eq!(
-        plx_ui::fmt::resolution(&scope.res, scope.width, scope.height).as_deref(),
+        ott_ui::fmt::resolution(&scope.res, scope.width, scope.height).as_deref(),
         Some("1080p")
     );
     // …and with no class at all both fall back to the frame, and still agree
     let noclass = with("", 3840, 2160);
     assert!(scan_lines(&noclass) > scan_lines(&with("", 1920, 1080)));
     assert_eq!(
-        plx_ui::fmt::resolution(&noclass.res, noclass.width, noclass.height).as_deref(),
+        ott_ui::fmt::resolution(&noclass.res, noclass.width, noclass.height).as_deref(),
         Some("4K")
     );
     // a garbage height must not overflow into a top-of-list key
@@ -408,23 +408,23 @@ fn the_headless_stand_in_shows_the_case_the_ordering_rule_turns_on() {
 /// the assertion below that a REFRESH with no mount and no phase at all still rebuilds.
 #[test]
 fn a_re_described_source_restamps_the_credit_on_an_open_page() {
-    struct Fresh(#[allow(dead_code)] plx_base::testlock::Serial);
+    struct Fresh(#[allow(dead_code)] ott_base::testlock::Serial);
     impl Drop for Fresh {
         fn drop(&mut self) {
-            test_store().run(plx_data::stores::metadata::MetadataCmd::Clear);
-            plx_plex::plex::reset_servers_for_test();
+            test_store().run(ott_data::stores::metadata::MetadataCmd::Clear);
+            ott_plex::plex::reset_servers_for_test();
         }
     }
-    let _g = Fresh(plx_base::testlock::serial());
-    plx_plex::plex::reset_servers_for_test();
-    let house = plx_plex::plex::register_for_test("alt-house", "127.0.0.1", 1, "t", "cid");
-    let friend = plx_plex::plex::register_for_test("alt-friend", "127.0.0.1", 2, "t", "cid");
+    let _g = Fresh(ott_base::testlock::serial());
+    ott_plex::plex::reset_servers_for_test();
+    let house = ott_plex::plex::register_for_test("alt-house", "127.0.0.1", 1, "t", "cid");
+    let friend = ott_plex::plex::register_for_test("alt-friend", "127.0.0.1", 2, "t", "cid");
     assert_eq!((house, friend), (sid(0), sid(1)), "slots 0 and 1");
 
     // what a build without the rule published: the household's own server wearing the account
     // holder's handle, and the panel's rows stamped from it
-    plx_plex::plex::describe_server(house, "Mac mini", "admin", house_evidence());
-    plx_plex::plex::describe_server(friend, "nas-home", "friend", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(house, "Mac mini", "admin", house_evidence());
+    ott_plex::plex::describe_server(friend, "nas-home", "friend", ott_plex::plex::GrantEvidence::outside());
     alt_install(
         house,
         "4",
@@ -443,7 +443,7 @@ fn a_re_described_source_restamps_the_credit_on_an_open_page() {
     );
 
     // the roster refresh re-grades the household's own server, with NO new resolve
-    plx_plex::plex::describe_server(house, "Mac mini", "", house_evidence());
+    ott_plex::plex::describe_server(house, "Mac mini", "", house_evidence());
     assert!(alt_restamp_owners(), "the credit moved");
 
     let after = rows(copies(), house, "4");
@@ -464,13 +464,13 @@ fn a_re_described_source_restamps_the_credit_on_an_open_page() {
     // **An OPEN panel is a materialised table, not a view of the store.** Without the rebuild it
     // keeps both its old text and its old ORDER — and the order is not cosmetic, `owner` is the
     // own-before-a-friend's tiebreak — until the user closes and reopens it.
-    plx_plex::plex::describe_server(house, "Mac mini", "admin", house_evidence());
+    ott_plex::plex::describe_server(house, "Mac mini", "admin", house_evidence());
     alt_restamp_owners();
     let mut p = panel(house, "4");
     // the page's own copy is `(house, "4")`, so its row wears the tick and leads
     assert_eq!(drawn(&p), ["admin", "friend"]);
 
-    plx_plex::plex::describe_server(house, "Mac mini", "", house_evidence());
+    ott_plex::plex::describe_server(house, "Mac mini", "", house_evidence());
     alt_restamp_owners();
     assert!(p.refresh(test_store().view()), "the correction reached the drawn table");
     assert_eq!(
@@ -508,39 +508,39 @@ fn a_re_described_source_restamps_the_credit_on_an_open_page() {
 /// their evidence at the registry, so the fix has something to read when it is written.
 #[test]
 fn an_unnamed_external_share_is_drawn_like_the_household_and_that_is_the_open_bug() {
-    struct Fresh(#[allow(dead_code)] plx_base::testlock::Serial);
+    struct Fresh(#[allow(dead_code)] ott_base::testlock::Serial);
     impl Drop for Fresh {
         fn drop(&mut self) {
-            test_store().run(plx_data::stores::metadata::MetadataCmd::Clear);
-            plx_plex::plex::reset_servers_for_test();
+            test_store().run(ott_data::stores::metadata::MetadataCmd::Clear);
+            ott_plex::plex::reset_servers_for_test();
         }
     }
-    let _g = Fresh(plx_base::testlock::serial());
-    plx_plex::plex::reset_servers_for_test();
-    let house = plx_plex::plex::register_for_test("alt-house", "127.0.0.1", 1, "t", "cid");
-    let named = plx_plex::plex::register_for_test("alt-friend", "127.0.0.1", 2, "t", "cid");
-    let unnamed = plx_plex::plex::register_for_test("alt-stranger", "127.0.0.1", 3, "t", "cid");
+    let _g = Fresh(ott_base::testlock::serial());
+    ott_plex::plex::reset_servers_for_test();
+    let house = ott_plex::plex::register_for_test("alt-house", "127.0.0.1", 1, "t", "cid");
+    let named = ott_plex::plex::register_for_test("alt-friend", "127.0.0.1", 2, "t", "cid");
+    let unnamed = ott_plex::plex::register_for_test("alt-stranger", "127.0.0.1", 3, "t", "cid");
 
-    plx_plex::plex::describe_server(house, "Mac mini", "", house_evidence());
-    plx_plex::plex::describe_server(named, "nas-home", "friend", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(house, "Mac mini", "", house_evidence());
+    ott_plex::plex::describe_server(named, "nas-home", "friend", ott_plex::plex::GrantEvidence::outside());
     // plex.tv granted this account the server and sent no `sourceTitle` with it. Nothing about
     // that says the machine is the household's — the credit is absent, not empty-because-ours.
-    plx_plex::plex::describe_server(unnamed, "box", "", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(unnamed, "box", "", ott_plex::plex::GrantEvidence::outside());
 
     // the registry CAN tell them apart: same empty credit, different grant evidence
     let evidence = |id| {
-        plx_plex::plex::server_facts(id)
+        ott_plex::plex::server_facts(id)
             .map(|f| (f.handle.clone(), f.owned, f.home, f.owner_id))
             .expect("a described slot")
     };
     assert_eq!(evidence(house), (String::new(), false, true, ADMIN_ID));
     assert_eq!(evidence(unnamed), (String::new(), false, false, 0));
     assert!(
-        plx_plex::plex::is_household(house_evidence().grant(), &[]),
+        ott_plex::plex::is_household(house_evidence().grant(), &[]),
         "the house is the household's, on the evidence"
     );
     assert!(
-        !plx_plex::plex::is_household(plx_plex::plex::GrantEvidence::outside().grant(), &[]),
+        !ott_plex::plex::is_household(ott_plex::plex::GrantEvidence::outside().grant(), &[]),
         "…and the unnamed share is not, on the same evidence"
     );
 
@@ -574,19 +574,19 @@ fn an_unnamed_external_share_is_drawn_like_the_household_and_that_is_the_open_bu
 /// trusting what the worker carried.
 #[test]
 fn a_resolve_that_landed_after_the_correction_is_regraded_on_the_way_in() {
-    struct Fresh(#[allow(dead_code)] plx_base::testlock::Serial);
+    struct Fresh(#[allow(dead_code)] ott_base::testlock::Serial);
     impl Drop for Fresh {
         fn drop(&mut self) {
-            test_store().run(plx_data::stores::metadata::MetadataCmd::Clear);
-            plx_plex::plex::reset_servers_for_test();
+            test_store().run(ott_data::stores::metadata::MetadataCmd::Clear);
+            ott_plex::plex::reset_servers_for_test();
         }
     }
-    let _g = Fresh(plx_base::testlock::serial());
-    plx_plex::plex::reset_servers_for_test();
-    let house = plx_plex::plex::register_for_test("alt-late-house", "127.0.0.1", 1, "t", "cid");
-    let friend = plx_plex::plex::register_for_test("alt-late-friend", "127.0.0.1", 2, "t", "cid");
-    plx_plex::plex::describe_server(house, "Mac mini", "admin", house_evidence());
-    plx_plex::plex::describe_server(friend, "nas-home", "friend", plx_plex::plex::GrantEvidence::outside());
+    let _g = Fresh(ott_base::testlock::serial());
+    ott_plex::plex::reset_servers_for_test();
+    let house = ott_plex::plex::register_for_test("alt-late-house", "127.0.0.1", 1, "t", "cid");
+    let friend = ott_plex::plex::register_for_test("alt-late-friend", "127.0.0.1", 2, "t", "cid");
+    ott_plex::plex::describe_server(house, "Mac mini", "admin", house_evidence());
+    ott_plex::plex::describe_server(friend, "nas-home", "friend", ott_plex::plex::GrantEvidence::outside());
 
     // the worker's list, stamped while the old credit was still published
     let in_flight = vec![
@@ -595,7 +595,7 @@ fn a_resolve_that_landed_after_the_correction_is_regraded_on_the_way_in() {
     ];
 
     // …then the correction lands, and the epoch that saw it is already spent
-    plx_plex::plex::describe_server(house, "Mac mini", "", house_evidence());
+    ott_plex::plex::describe_server(house, "Mac mini", "", house_evidence());
     alt_restamp_owners();
 
     // …and only now does the resolve arrive
@@ -625,14 +625,14 @@ fn a_resolve_that_landed_after_the_correction_is_regraded_on_the_way_in() {
 /// be accepted, and the owned `DetailScreen` of phase 7 stopped stamping it — see `AltStore`'s doc.
 #[test]
 fn a_landing_for_another_servers_copy_with_the_same_key_is_refused() {
-    struct Fresh(#[allow(dead_code)] plx_base::testlock::Serial);
+    struct Fresh(#[allow(dead_code)] ott_base::testlock::Serial);
     impl Drop for Fresh {
         fn drop(&mut self) {
-            test_store().run(plx_data::stores::metadata::MetadataCmd::Clear);
+            test_store().run(ott_data::stores::metadata::MetadataCmd::Clear);
         }
     }
-    let _g = Fresh(plx_base::testlock::serial());
-    test_store().run(plx_data::stores::metadata::MetadataCmd::Clear);
+    let _g = Fresh(ott_base::testlock::serial());
+    test_store().run(ott_data::stores::metadata::MetadataCmd::Clear);
     let available = |sid: ServerId, rk: &str| test_store().view().alt_available(sid, rk);
     let two_sources = || {
         vec![
@@ -670,7 +670,7 @@ fn a_landing_for_another_servers_copy_with_the_same_key_is_refused() {
 /// The panel hangs off the control that opened it, and is never over it or off the screen.
 #[test]
 fn the_panel_hangs_off_its_button_and_stays_on_screen() {
-    let btn = Rect::new(plx_ui::consts::MARGIN_X, 300.0, 300.0, 60.0);
+    let btn = Rect::new(ott_ui::consts::MARGIN_X, 300.0, 300.0, 60.0);
     let r = under_or_above(btn, 500.0, 224.0);
     assert_eq!(r.w, MENU_MAX_W.min(500.0).max(MENU_MIN_W), "the panel hugs its content width");
     assert_eq!(
@@ -681,7 +681,7 @@ fn the_panel_hangs_off_its_button_and_stays_on_screen() {
     assert_eq!(r.x, btn.x, "and aligned to its left edge");
 
     // a button low on the page flips the panel ABOVE it rather than off the bottom
-    let low = Rect::new(plx_ui::consts::MARGIN_X, 900.0, 300.0, 60.0);
+    let low = Rect::new(ott_ui::consts::MARGIN_X, 900.0, 300.0, 60.0);
     let r = under_or_above(low, 500.0, 224.0);
     assert!(
         r.y + r.h <= low.y - PANEL_GAP + 0.01,
@@ -710,7 +710,7 @@ fn the_panel_hangs_off_its_button_and_stays_on_screen() {
         ("right-edge", under_or_above(right, 500.0, 224.0)),
     ] {
         assert!(
-            plx_ui::consts::inside_safe(p),
+            ott_ui::consts::inside_safe(p),
             "the {what} panel leaves the safe area: ({}, {}) {}x{}",
             p.x,
             p.y,
@@ -730,9 +730,9 @@ fn the_panel_hangs_off_its_button_and_stays_on_screen() {
             rk: String::new(),
             anchor: [low.x, low.y, low.w, low.h].map(f32::to_bits),
         },
-        plx_data::stores::metadata::MetadataStore::default().view(),
+        ott_data::stores::metadata::MetadataStore::default().view(),
     );
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let want = under_or_above(low, p.form.table.measured_width(&measure), p.form.table.measured_height());
     let got = p.frame(&measure);
     assert_eq!((got.x, got.y, got.w, got.h), (want.x, want.y, want.w, want.h));
@@ -750,11 +750,11 @@ fn the_panel_hangs_off_its_button_and_stays_on_screen() {
 /// not there. This grades the pair the panel depends on, at the one place it is now decided.
 #[test]
 fn a_reset_hides_the_menu_at_once_while_back_fades_it() {
-    use plx_ui::containers::modal::{ModalStack, Phase, Style};
-    use plx_ui::containers::Minter;
-    use plx_ui::fixture::{tick, FixtureArg, FixtureHost};
-    use plx_machine::machine::PresentHandle;
-    use plx_machine::present::Present;
+    use ott_ui::containers::modal::{ModalStack, Phase, Style};
+    use ott_ui::containers::Minter;
+    use ott_ui::fixture::{tick, FixtureArg, FixtureHost};
+    use ott_machine::machine::PresentHandle;
+    use ott_machine::present::Present;
 
     let opened = || {
         let mut ms: ModalStack<FixtureHost> = ModalStack::new();
@@ -812,11 +812,11 @@ fn a_reset_hides_the_menu_at_once_while_back_fades_it() {
 mod focus_and_hit {
     use super::*;
     use crate::registry::{AppFx, AppMsg, PageMemory};
-    use plx_machine::machine::{
+    use ott_machine::machine::{
         Canon, Chrome, Edge, FocusKey, FocusRead, Handled, Host, InputEvent, InputKind,
         InputOwner, Key, LogicalState, Machine, PressRead, ScreenId, Source, Tick,
     };
-    use plx_ui::screen::{
+    use ott_ui::screen::{
         At, Dir, Focusable, FocusSource, HitSource, Screen, ScreenArg, ScreenEvent, Step,
     };
 
@@ -851,15 +851,15 @@ mod focus_and_hit {
         type Memory = PageMemory;
     }
     impl crate::registry::MetadataLike for HostFixture {
-        fn metadata<'a>(_cx: &plx_machine::machine::Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+        fn metadata<'a>(_cx: &ott_machine::machine::Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
             test_store().view()
         }
     }
-    fn fixture_cx(focus: Option<FocusKey<u32>>) -> plx_machine::machine::Cx<'static, HostFixture> {
-        plx_machine::machine::Cx {
+    fn fixture_cx(focus: Option<FocusKey<u32>>) -> ott_machine::machine::Cx<'static, HostFixture> {
+        ott_machine::machine::Cx {
             views: (),
             tick: Tick::default(),
-            measure: &plx_ui::fixture::FixtureMeasure,
+            measure: &ott_ui::fixture::FixtureMeasure,
             focus: FocusRead { current: focus, ..Default::default() },
             press: PressRead::default(),
             owner: InputOwner::Entry(EntryId(5)),
@@ -916,9 +916,9 @@ mod focus_and_hit {
         assert_eq!(groups.len(), 1);
         let g = groups[0];
         assert_eq!(g.len, 2);
-        assert!(matches!(g.kind, plx_ui::screen::GroupKind::Column));
-        assert!(matches!(g.elem, plx_ui::screen::ElemKind::Bare));
-        assert!(g.edge.iter().all(|e| matches!(e, plx_ui::screen::EdgeRule::Stop)));
+        assert!(matches!(g.kind, ott_ui::screen::GroupKind::Column));
+        assert!(matches!(g.elem, ott_ui::screen::ElemKind::Bare));
+        assert!(g.edge.iter().all(|e| matches!(e, ott_ui::screen::EdgeRule::Stop)));
     }
 
     /// **`neighbour` walks the table's own rows, and stops at either end** — the same order
@@ -954,7 +954,7 @@ mod focus_and_hit {
     fn place_matches_the_tables_own_row_geometry() {
         let (p, ..) = two_row_panel();
         let cx = fixture_cx(None);
-        let want = p.form.table.row_frame(p.frame(&plx_ui::fixture::FixtureMeasure), 1).expect("row 1 is drawn");
+        let want = p.form.table.row_frame(p.frame(&ott_ui::fixture::FixtureMeasure), 1).expect("row 1 is drawn");
         let placed = Focusable::<HostFixture>::place(&p, &1, &cx, At::Drawn).expect("row 1 places");
         assert_eq!(
             (placed.rect.x, placed.rect.y, placed.rect.w, placed.rect.h),
@@ -971,12 +971,12 @@ mod focus_and_hit {
         let entry = p.entry;
         let cx = fixture_cx(None);
         let mut buf = Vec::new();
-        let mut present = plx_machine::present::Present::default();
-        let mut fx = plx_machine::machine::Effects::new(&mut buf, plx_machine::machine::MachineId::Input, &mut present);
+        let mut present = ott_machine::present::Present::default();
+        let mut fx = ott_machine::machine::Effects::new(&mut buf, ott_machine::machine::MachineId::Input, &mut present);
         let ev = ScreenEvent::FocusMoved {
             from: None,
             to: FocusKey { entry, elem: 1 },
-            by: plx_ui::screen::By::Dir,
+            by: ott_ui::screen::By::Dir,
         };
         assert_eq!(Machine::step(&mut p, &ev, &cx, &mut fx), Handled::Yes);
         assert_eq!(p.form.table.sel, 1);
@@ -992,23 +992,23 @@ mod focus_and_hit {
         let host = p.arg.host;
         let cx = fixture_cx(Some(FocusKey { entry, elem: 1 }));
         let mut buf = Vec::new();
-        let mut present = plx_machine::present::Present::default();
+        let mut present = ott_machine::present::Present::default();
         {
-            let mut fx = plx_machine::machine::Effects::new(&mut buf, plx_machine::machine::MachineId::Input, &mut present);
+            let mut fx = ott_machine::machine::Effects::new(&mut buf, ott_machine::machine::MachineId::Input, &mut present);
             let ev = ScreenEvent::Activate(1);
             assert_eq!(Machine::step(&mut p, &ev, &cx, &mut fx), Handled::Yes);
         }
         assert!(
             buf.iter().any(|s| matches!(
                 &s.fx,
-                plx_machine::machine::Fx::Nav(plx_machine::machine::NavOp::Dismiss(e)) if *e == entry
+                ott_machine::machine::Fx::Nav(ott_machine::machine::NavOp::Dismiss(e)) if *e == entry
             )),
             "the panel closes on any commit"
         );
         let opened = buf.iter().find_map(|s| match &s.fx {
-            plx_machine::machine::Fx::Deliver(
-                plx_machine::machine::MachineId::Instance(h),
-                plx_machine::machine::Delivery::Screen(ScreenEvent::App(AppMsg::AltSourceOpen(
+            ott_machine::machine::Fx::Deliver(
+                ott_machine::machine::MachineId::Instance(h),
+                ott_machine::machine::Delivery::Screen(ScreenEvent::App(AppMsg::AltSourceOpen(
                     crate::registry::ContentArg::Detail { sid, rk },
                 ))),
             ) if *h == host => Some((*sid, rk.clone())),
@@ -1026,13 +1026,13 @@ mod focus_and_hit {
         let entry = p.entry;
         let cx = fixture_cx(Some(FocusKey { entry, elem: 0 }));
         let mut buf = Vec::new();
-        let mut present = plx_machine::present::Present::default();
-        let mut fx = plx_machine::machine::Effects::new(&mut buf, plx_machine::machine::MachineId::Input, &mut present);
+        let mut present = ott_machine::present::Present::default();
+        let mut fx = ott_machine::machine::Effects::new(&mut buf, ott_machine::machine::MachineId::Input, &mut present);
         let ev = ScreenEvent::Activate(0);
         assert_eq!(Machine::step(&mut p, &ev, &cx, &mut fx), Handled::Yes);
         assert!(buf.iter().all(|s| !matches!(
             &s.fx,
-            plx_machine::machine::Fx::Deliver(.., plx_machine::machine::Delivery::Screen(ScreenEvent::App(_)))
+            ott_machine::machine::Fx::Deliver(.., ott_machine::machine::Delivery::Screen(ScreenEvent::App(_)))
         )));
     }
 
@@ -1042,13 +1042,13 @@ mod focus_and_hit {
         let entry = p.entry;
         let cx = fixture_cx(None);
         let mut buf = Vec::new();
-        let mut present = plx_machine::present::Present::default();
-        let mut fx = plx_machine::machine::Effects::new(&mut buf, plx_machine::machine::MachineId::Input, &mut present);
+        let mut present = ott_machine::present::Present::default();
+        let mut fx = ott_machine::machine::Effects::new(&mut buf, ott_machine::machine::MachineId::Input, &mut present);
         let ev = key_event(Key::Back, Edge::Down);
         assert_eq!(Machine::step(&mut p, &ev, &cx, &mut fx), Handled::Yes);
         assert!(matches!(
             buf.last().map(|s| &s.fx),
-            Some(plx_machine::machine::Fx::Nav(plx_machine::machine::NavOp::Dismiss(e))) if *e == entry
+            Some(ott_machine::machine::Fx::Nav(ott_machine::machine::NavOp::Dismiss(e))) if *e == entry
         ));
     }
 }
@@ -1059,7 +1059,7 @@ mod focus_and_hit {
 /// judged is the "This account" sub-line and the runtime read-out, at the shared [`MENU_MAX_W`] cap.
 #[test]
 fn every_app_owned_run_fits_the_panel_in_every_language() {
-    use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+    use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
     let mut list = Vec::new();
     for (i, dur_ms) in [0_i64, 60_000, 7_020_000, 360_000_000].into_iter().enumerate() {
         let mut own = copy(i as u16, "Movies", "", &format!("{i}"), "4k");
@@ -1079,15 +1079,15 @@ fn every_app_owned_run_fits_the_panel_in_every_language() {
     let mut out = Vec::new();
     for language in SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
-        let mut table = plx_ui::table::TableView::new();
+        let mut table = ott_ui::table::TableView::new();
         table.compact = false;
         table.set_sections(vec![section_for(&built)], 0, false);
-        let mut capped = plx_ui::table::TableView::new();
+        let mut capped = ott_ui::table::TableView::new();
         capped.compact = false;
         capped.set_sections(vec![section_for(&short_built)], 0, false);
-        out.extend(capped.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
+        out.extend(capped.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
         out.extend(table.app_fit_failures(MENU_MAX_W, language.tag()));
         out.extend(table.app_fit_failures_hugged(language.tag()));
     }
-    plx_ui::table::assert_no_fit_failures(&out);
+    ott_ui::table::assert_no_fit_failures(&out);
 }

@@ -3,7 +3,7 @@ use super::*;
 pub(super) const KEY: &str = "nativeEpgApiV1";
 pub(super) fn parse(
     value: &Value,
-) -> Result<Option<plx_data::ott::hosted_epg::Config>, &'static str> {
+) -> Result<Option<ott_data::ott::hosted_epg::Config>, &'static str> {
     let text = value
         .as_str()
         .filter(|text| text.len() <= 4096)
@@ -12,7 +12,7 @@ pub(super) fn parse(
         return Ok(None);
     }
     let value = serde_json::from_str(text).map_err(|_| "Invalid hosted EPG configuration")?;
-    plx_data::ott::hosted_epg::Config::parse(&value)
+    ott_data::ott::hosted_epg::Config::parse(&value)
         .map(Some)
         .map_err(|_| "Invalid hosted EPG configuration")
 }

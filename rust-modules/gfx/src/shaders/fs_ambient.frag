@@ -36,5 +36,5 @@
 precision mediump float;
 varying vec4 v_col;
 void main(){
-  gl_FragColor = vec4(plx_dither(v_col.rgb), v_col.a);
+  gl_FragColor = vec4(ott_dither(v_col.rgb), v_col.a);
 }

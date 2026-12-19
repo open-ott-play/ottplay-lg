@@ -2,7 +2,7 @@
 //! playback authority or companion leases. The existing runtime performs source
 //! policy checks and asks the user to choose before any network/media operation.
 
-use plx_plex::plex::urlenc_str;
+use ott_plex::plex::urlenc_str;
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -297,7 +297,7 @@ pub(super) fn web_url(value: &str, limit: usize) -> bool {
     if std::str::from_utf8(&decoded_bytes).is_err() {
         return false;
     }
-    plx_data::ott::http_url(value).is_some()
+    ott_data::ott::http_url(value).is_some()
 }
 fn hex(byte: u8) -> Option<u8> {
     match byte {

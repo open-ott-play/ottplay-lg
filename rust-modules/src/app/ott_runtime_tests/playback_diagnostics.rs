@@ -4,8 +4,8 @@
 //! The nullable-context regression uses base APIs; typed-cause cases use the
 //! native diagnostic API without starting a producer.
 use super::*;
-use plx_media::player::{report::IoFailureDetails, FailureKind, PlaybackState};
-use plx_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome, TransportClass};
+use ott_media::player::{report::IoFailureDetails, FailureKind, PlaybackState};
+use ott_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome, TransportClass};
 
 const PRIVATE_URL: &str = "https://diag.invalid/media?token=diag-token";
 const PRIVATE_ERROR: &str = "provider refused private-diagnostic-title at https://diag.invalid/private?token=diag-token";
@@ -13,25 +13,25 @@ const PRIVATE_ERROR: &str = "provider refused private-diagnostic-title at https:
 struct ResetMedia;
 impl Drop for ResetMedia {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
 #[derive(Default)]
 struct AcceptedResources { starts: usize }
 impl playback::PlaybackResources for AcceptedResources {
-    fn request_movie(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &plx_data::pms::PmsMovie,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-    fn request_episode(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &str,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-    fn describe_movie(&mut self, _: &mut plx_data::stores::metadata::MetadataStore,
-        _: plx_plex::plex::ServerId, _: &str) { panic!("external source only") }
-    fn prepare_start(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_media::player::adapter::PlayerAdapter, _: i64) -> bool {
+    fn request_movie(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &ott_data::pms::PmsMovie,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+    fn request_episode(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &str,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+    fn describe_movie(&mut self, _: &mut ott_data::stores::metadata::MetadataStore,
+        _: ott_plex::plex::ServerId, _: &str) { panic!("external source only") }
+    fn prepare_start(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_media::player::adapter::PlayerAdapter, _: i64) -> bool {
         self.starts += 1;
         true
     }
@@ -57,8 +57,8 @@ fn entry(id: &str) -> CatalogEntry {
 }
 
 fn fixture() -> Box<App> {
-    plx_media::player::SHARED.reset_session();
-    plx_media::player::TX.reset();
+    ott_media::player::SHARED.reset_session();
+    ott_media::player::TX.reset();
     let mut app = Box::new(ready_app_fixture());
     let runtime = app.ott.as_mut().unwrap();
     runtime.saved.profiles.profiles = vec![profile()];
@@ -110,9 +110,9 @@ fn admit(app: &mut App, id: &str) -> u64 {
     info.video_codec = "h264".into(); info.audio_codec = "aac".into();
     info.audio_channels = 2; info.audio_sample_rate = 48_000; info.audio_bit_depth = 16;
     app.ott.as_ref().unwrap().tx.send(Job::Play(generation, admitted_profile, Ok((admitted_entry,
-        ReadySource::External(plx_media::ff::ExternalSource::Http(url), info, None)))))
+        ReadySource::External(ott_media::ff::ExternalSource::Http(url), info, None)))))
         .unwrap_or_else(|_| panic!("fixture receiver disappeared"));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     let mut resources = AcceptedResources::default();
     tick_with_start(app, clock, |runtime, app, profile, entry, source|
         start_resolved_with(runtime, app, profile, entry, source, &mut resources));
@@ -138,14 +138,14 @@ fn admit(app: &mut App, id: &str) -> u64 {
 }
 
 fn signal_error(app: &App, kind: FailureKind) {
-    let shared = &plx_media::player::SHARED;
+    let shared = &ott_media::player::SHARED;
     shared.demux_failed.store(kind == FailureKind::MediaSource, Ordering::Release);
     shared.demux_io_failed.store(kind == FailureKind::PlaybackInterrupted, Ordering::Release);
     shared.load_failed.store(matches!(kind, FailureKind::TvPipeline | FailureKind::LoadTimeout), Ordering::Release);
     shared.load_timed_out.store(kind == FailureKind::LoadTimeout, Ordering::Release);
-    plx_media::player::swap_state_for_test(PlaybackState::Error);
-    assert_eq!(plx_media::player::state(&app.player.session), PlaybackState::Error);
-    assert_eq!(plx_media::player::error_now(&app.player.session).kind, kind,
+    ott_media::player::swap_state_for_test(PlaybackState::Error);
+    assert_eq!(ott_media::player::state(&app.player.session), PlaybackState::Error);
+    assert_eq!(ott_media::player::error_now(&app.player.session).kind, kind,
         "the code must come from the real native error classifier");
 }
 
@@ -153,9 +153,9 @@ fn signal_error(app: &App, kind: FailureKind) {
 // and native callback epoch. Raw SHARED flags or logical identity alone are not
 // evidence that the current attempt owns native diagnostics.
 fn install_owned_engine(app: &mut App) -> u32 {
-    use plx_media::{player, route};
+    use ott_media::{player, route};
     assert_eq!(unsafe {
-        plx_platform::tv::sink::VideoSink::ready(&player::ffi_host::HostSink, app.adapters.player.mt())
+        ott_platform::tv::sink::VideoSink::ready(&player::ffi_host::HostSink, app.adapters.player.mt())
     }, 0, "no loaded host object: cleanup must not launch an Unload worker");
     let transaction = route::pending_route_start().expect("real prepared route");
     let attempt = route::claim_route_start_attempt(transaction).expect("current native attempt");
@@ -172,8 +172,8 @@ fn install_owned_engine(app: &mut App) -> u32 {
 }
 
 fn poison_unowned_details() {
-    plx_media::player::SHARED.note_demux_exit(DemuxExitClass::NoVideoStream);
-    plx_media::player::SHARED.dg_cb_err_num.store(601, Ordering::Release);
+    ott_media::player::SHARED.note_demux_exit(DemuxExitClass::NoVideoStream);
+    ott_media::player::SHARED.dg_cb_err_num.store(601, Ordering::Release);
 }
 
 fn reconcile(app: &mut App) {
@@ -239,7 +239,7 @@ fn assert_failure_context(reply: &Value, generation: u64, kind: FailureKind,
 
 #[test]
 fn native_failure_survives_real_cleanup_with_original_admitted_generation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for kind in [FailureKind::MediaSource, FailureKind::PlaybackInterrupted,
         FailureKind::TvPipeline, FailureKind::LoadTimeout, FailureKind::Unspecified] {
@@ -256,8 +256,8 @@ fn native_failure_survives_real_cleanup_with_original_admitted_generation() {
         let runtime = app.ott.as_ref().unwrap();
         assert!(runtime.playing.is_none());
         assert!(runtime.active_lease.is_none());
-        assert!(!plx_media::route::has_url(&app.player.session));
-        assert_eq!(plx_media::player::state(&app.player.session), PlaybackState::Idle);
+        assert!(!ott_media::route::has_url(&app.player.session));
+        assert_eq!(ott_media::player::state(&app.player.session), PlaybackState::Idle);
         assert_eq!(runtime.status, "Native playback failed");
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
         assert_eq!(json!(runtime.preplay.snapshot(runtime.now_ms())), preplay);
@@ -272,7 +272,7 @@ fn native_failure_survives_real_cleanup_with_original_admitted_generation() {
 
 #[test]
 fn fresh_accepted_request_clears_failure_before_new_resolver_completes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     let first = admit(&mut app, "first");
@@ -287,7 +287,7 @@ fn fresh_accepted_request_clears_failure_before_new_resolver_completes() {
 
 #[test]
 fn pending_replacement_cannot_capture_old_native_error_as_the_new_attempt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     let first = admit(&mut app, "first");
@@ -305,7 +305,7 @@ fn pending_replacement_cannot_capture_old_native_error_as_the_new_attempt() {
 
 #[test]
 fn unowned_native_error_is_not_attributed_to_the_admitted_ott_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     admit(&mut app, "first");
@@ -320,11 +320,11 @@ fn unowned_native_error_is_not_attributed_to_the_admitted_ott_source() {
 
 #[test]
 fn retained_failure_does_not_follow_a_different_native_playback_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     let generation = admit(&mut app, "first");
-    let original = plx_media::route::playback_identity(&app.player.session).unwrap();
+    let original = ott_media::route::playback_identity(&app.player.session).unwrap();
     signal_error(&app, FailureKind::TvPipeline);
     reconcile(&mut app);
     assert_failure(&read(&mut app, "status", 1), generation, FailureKind::TvPipeline);
@@ -332,12 +332,12 @@ fn retained_failure_does_not_follow_a_different_native_playback_owner() {
     let mut info = unsupported_info();
     info.video_codec = "h264".into(); info.audio_codec = "aac".into();
     info.audio_channels = 2; info.audio_sample_rate = 48_000; info.audio_bit_depth = 16;
-    let replacement = plx_media::ff::ExternalSource::Http(
+    let replacement = ott_media::ff::ExternalSource::Http(
         "https://diag.invalid:443/replacement?token=other-token".into());
-    plx_media::route::request_external_source(&mut app.player.session, &info,
+    ott_media::route::request_external_source(&mut app.player.session, &info,
         replacement.clone(), "Another native owner", "",
-        plx_platform::devcaps::assumed_shared()).unwrap();
-    let current = plx_media::route::playback_identity(&app.player.session).unwrap();
+        ott_platform::devcaps::assumed_shared()).unwrap();
+    let current = ott_media::route::playback_identity(&app.player.session).unwrap();
     assert_ne!(original, current, "the real route API must mint a different playback owner");
     assert!(!app.adapters.player.is_live());
     poison_unowned_details();
@@ -345,24 +345,24 @@ fn retained_failure_does_not_follow_a_different_native_playback_owner() {
     runtime_tick(&mut app);
     assert!(failure(&read(&mut app, "state", 2)).is_null(),
         "old OTT failure must not be reported as the new native owner's error");
-    assert_eq!(plx_media::route::external_source(&app.player.session), Some(replacement));
-    assert_eq!(plx_media::player::state(&app.player.session), PlaybackState::Error);
+    assert_eq!(ott_media::route::external_source(&app.player.session), Some(replacement));
+    assert_eq!(ott_media::player::state(&app.player.session), PlaybackState::Error);
     assert!(app.ott.as_ref().unwrap().playing.is_none());
 }
 
 #[test]
 fn retained_failure_is_closed_and_does_not_change_legacy_status_or_presence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     let idle = read(&mut app, "status", 1);
     assert!(failure(&idle).is_null(), "ordinary idle is not a playback failure");
     let generation = admit(&mut app, "first");
     poison_unowned_details();
-    plx_media::route::refuse_for_test(&mut app.player.session,
-        plx_media::route::PlayVerdict::Server(PRIVATE_ERROR.into(), Default::default()));
-    assert_eq!(plx_media::player::state(&app.player.session), PlaybackState::Error);
-    let shape = plx_media::player::error_now(&app.player.session);
+    ott_media::route::refuse_for_test(&mut app.player.session,
+        ott_media::route::PlayVerdict::Server(PRIVATE_ERROR.into(), Default::default()));
+    assert_eq!(ott_media::player::state(&app.player.session), PlaybackState::Error);
+    let shape = ott_media::player::error_now(&app.player.session);
     assert_eq!(shape.kind, FailureKind::DecisionRefused);
     assert!(shape.detail.contains("diag-token"), "private text really reaches the native classifier");
     reconcile(&mut app);
@@ -392,7 +392,7 @@ fn retained_failure_is_closed_and_does_not_change_legacy_status_or_presence() {
 
 #[test]
 fn zero_frame_owned_failure_retains_first_details_through_cleanup_and_counter_drift() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for (kind, demux, pipeline_error) in [
         (FailureKind::MediaSource, DemuxExitClass::HttpsOpenFailed, 0),
@@ -403,11 +403,11 @@ fn zero_frame_owned_failure_retains_first_details_through_cleanup_and_counter_dr
         let generation = admit(&mut app, "first");
         let epoch = install_owned_engine(&mut app);
         if demux != DemuxExitClass::None {
-            plx_media::player::SHARED.fail_demux(demux);
-            plx_media::player::SHARED.fail_demux(DemuxExitClass::NoAccessUnits);
+            ott_media::player::SHARED.fail_demux(demux);
+            ott_media::player::SHARED.fail_demux(DemuxExitClass::NoAccessUnits);
         }
         if pipeline_error != 0 {
-            plx_media::player::sf_on_event(epoch, 18, i64::from(pipeline_error), std::ptr::null());
+            ott_media::player::sf_on_event(epoch, 18, i64::from(pipeline_error), std::ptr::null());
         }
         let runtime = app.ott.as_mut().unwrap();
         let saved = serde_json::to_value(&runtime.saved).unwrap();
@@ -415,18 +415,18 @@ fn zero_frame_owned_failure_retains_first_details_through_cleanup_and_counter_dr
         runtime.cancel_play_request();
         assert_ne!(runtime.play_generation, generation, "the later counter is not the admitted generation");
         signal_error(&app, kind);
-        assert_eq!(plx_media::player::SHARED.frames.load(Ordering::Acquire), 0);
+        assert_eq!(ott_media::player::SHARED.frames.load(Ordering::Acquire), 0);
         reconcile(&mut app);
         let runtime = app.ott.as_ref().unwrap();
         assert!(runtime.playing.is_none());
         assert!(!app.adapters.player.is_live());
-        assert!(!plx_media::route::has_url(&app.player.session));
-        assert_eq!(plx_media::player::state(&app.player.session), PlaybackState::Idle);
+        assert!(!ott_media::route::has_url(&app.player.session));
+        assert_eq!(ott_media::player::state(&app.player.session), PlaybackState::Idle);
         assert_eq!(runtime.status, "Native playback failed");
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
         assert_eq!(json!(runtime.preplay.snapshot(runtime.now_ms())), preplay);
-        assert_eq!(plx_media::player::SHARED.dg_demux_exit.load(Ordering::Acquire), 0);
-        assert_eq!(plx_media::player::SHARED.dg_cb_err_num.load(Ordering::Acquire), 0);
+        assert_eq!(ott_media::player::SHARED.dg_demux_exit.load(Ordering::Acquire), 0);
+        assert_eq!(ott_media::player::SHARED.dg_cb_err_num.load(Ordering::Acquire), 0);
         assert_failure_context(&read(&mut app, "status", 1), generation, kind,
             Some((demux.code(), pipeline_error)));
         poison_unowned_details();
@@ -441,7 +441,7 @@ fn zero_frame_owned_failure_retains_first_details_through_cleanup_and_counter_dr
 
 #[test]
 fn engine_less_error_does_not_borrow_nonzero_native_details() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     let generation = admit(&mut app, "first");
@@ -454,12 +454,12 @@ fn engine_less_error_does_not_borrow_nonzero_native_details() {
 
 #[test]
 fn stale_play_result_cannot_restore_context_cleared_by_new_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     let first = admit(&mut app, "first");
     install_owned_engine(&mut app);
-    plx_media::player::SHARED.fail_demux(DemuxExitClass::HttpsOpenFailed);
+    ott_media::player::SHARED.fail_demux(DemuxExitClass::HttpsOpenFailed);
     signal_error(&app, FailureKind::MediaSource);
     reconcile(&mut app);
     assert_failure_context(&read(&mut app, "status", 1), first, FailureKind::MediaSource,
@@ -483,17 +483,17 @@ fn stale_play_result_cannot_restore_context_cleared_by_new_request() {
 
 #[test]
 fn native_failure_v3_includes_nullable_io_context_after_cleanup() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     let generation = admit(&mut app, "first");
     let epoch = install_owned_engine(&mut app);
-    plx_media::player::sf_on_event(epoch, 18, 601, std::ptr::null());
+    ott_media::player::sf_on_event(epoch, 18, 601, std::ptr::null());
     signal_error(&app, FailureKind::TvPipeline);
     reconcile(&mut app);
     assert!(app.ott.as_ref().unwrap().playing.is_none());
     assert!(!app.adapters.player.is_live());
-    assert_eq!(plx_media::player::state(&app.player.session), PlaybackState::Idle);
+    assert_eq!(ott_media::player::state(&app.player.session), PlaybackState::Idle);
     let expected = json!({
         "version": 3,
         "play_generation": generation,
@@ -507,7 +507,7 @@ fn native_failure_v3_includes_nullable_io_context_after_cleanup() {
 
 #[test]
 fn owned_io_failure_v3_keeps_closed_cause_after_cleanup() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for (detail, expected_io) in [
         (IoFailureDetails::SourceIo { transport: TransportClass::None },
@@ -540,14 +540,14 @@ fn owned_io_failure_v3_keeps_closed_cause_after_cleanup() {
         let mut app = fixture();
         let generation = admit(&mut app, "first");
         let epoch = install_owned_engine(&mut app);
-        let shared = &plx_media::player::SHARED;
+        let shared = &ott_media::player::SHARED;
         assert!(shared.note_io_failure_for(epoch, detail));
         assert!(!shared.note_io_failure_for(epoch, IoFailureDetails::AutoFallback),
             "the first complete cause must survive a later observation");
         signal_error(&app, FailureKind::PlaybackInterrupted);
         reconcile(&mut app);
         assert!(!app.adapters.player.is_live());
-        assert_eq!(plx_media::player::state(&app.player.session), PlaybackState::Idle);
+        assert_eq!(ott_media::player::state(&app.player.session), PlaybackState::Idle);
         assert!(!shared.demux_io_failed.load(Ordering::Acquire), "cleanup clears the live producer-error signal");
         let expected = json!({
             "version":3, "play_generation":generation, "code":"playback_interrupted",
@@ -571,7 +571,7 @@ fn owned_io_failure_v3_keeps_closed_cause_after_cleanup() {
 
 #[test]
 fn playback_failure_version_is_explicit_and_validated() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     let capability = read_params(&mut app, "capabilities", 1, json!({}));
@@ -650,7 +650,7 @@ fn live_failure_with(cause: IoFailureDetails) -> Box<App> {
     make_live(&mut app);
     admit(&mut app, "first");
     let epoch = install_owned_engine(&mut app);
-    assert!(plx_media::player::SHARED.note_io_failure_for(epoch, cause));
+    assert!(ott_media::player::SHARED.note_io_failure_for(epoch, cause));
     signal_error(&app, FailureKind::PlaybackInterrupted);
     reconcile(&mut app);
     // Real admission consumed its Job and freed the slot. Hold the next worker
@@ -661,7 +661,7 @@ fn live_failure_with(cause: IoFailureDetails) -> Box<App> {
 
 #[test]
 fn live_transport_recovery_requires_precise_closed_transient_cause() {
-    use plx_media::player::report::FailureDetails;
+    use ott_media::player::report::FailureDetails;
     for exit in [DemuxExitClass::HlsTransportOpenFailed, DemuxExitClass::HlsTransportFailed,
         DemuxExitClass::HlsPlaylistFetchFailed,
         DemuxExitClass::HlsPlaylistWindow, DemuxExitClass::HlsPlaylistInvalid,
@@ -690,7 +690,7 @@ fn live_transport_recovery_requires_precise_closed_transient_cause() {
 
 #[test]
 fn established_live_presentation_stall_queues_a_fresh_same_channel_attempt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     app.running = true;
@@ -700,8 +700,8 @@ fn established_live_presentation_stall_queues_a_fresh_same_channel_attempt() {
     install_owned_engine(&mut app);
     let mut runtime = app.ott.take().unwrap();
     let start = runtime.clock_sample.unwrap();
-    let shared = &plx_media::player::SHARED;
-    plx_media::player::swap_state_for_test(PlaybackState::Playing);
+    let shared = &ott_media::player::SHARED;
+    ott_media::player::swap_state_for_test(PlaybackState::Playing);
     shared.seen_frame.store(true, Ordering::Release);
     for second in 0..=11 {
         runtime.clock_sample = Some(start.advance_for_test(std::time::Duration::from_secs(second)));
@@ -724,7 +724,7 @@ fn established_live_presentation_stall_queues_a_fresh_same_channel_attempt() {
 
 #[test]
 fn direct_live_transfer_failure_recovers_the_selected_channel_only_for_a_known_network_cause() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for (transport, should_retry) in [
         (TransportClass::Partial, true), (TransportClass::RecvError, true),
@@ -750,7 +750,7 @@ fn direct_live_transfer_failure_recovers_the_selected_channel_only_for_a_known_n
 
 #[test]
 fn owned_live_playlist_refresh_failure_retains_bounded_same_channel_recovery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for outcome in [TraceOutcome::Transport, TraceOutcome::Deadline, TraceOutcome::ServerState] {
         let mut app = fixture();
@@ -758,7 +758,7 @@ fn owned_live_playlist_refresh_failure_retains_bounded_same_channel_recovery() {
         make_live(&mut app);
         admit(&mut app, "first");
         let epoch = install_owned_engine(&mut app);
-        assert!(plx_media::player::SHARED.note_io_failure_for(epoch, IoFailureDetails::Hls {
+        assert!(ott_media::player::SHARED.note_io_failure_for(epoch, IoFailureDetails::Hls {
             exit: DemuxExitClass::HlsPlaylistFetchFailed, outcome: Some(outcome),
         }));
         signal_error(&app, FailureKind::PlaybackInterrupted);
@@ -784,7 +784,7 @@ fn owned_live_playlist_refresh_failure_retains_bounded_same_channel_recovery() {
 
 #[test]
 fn owned_live_transient_failure_retries_only_exact_channel_without_new_viewer_intent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = live_failure();
     let runtime = app.ott.as_mut().unwrap();
@@ -814,7 +814,7 @@ fn owned_live_transient_failure_retries_only_exact_channel_without_new_viewer_in
 
 #[test]
 fn live_window_slip_reopens_original_catalog_source_and_pause_cancels_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = live_failure_with(IoFailureDetails::Hls {
         exit: DemuxExitClass::HlsPlaylistWindow, outcome: Some(TraceOutcome::ServerState),
@@ -838,7 +838,7 @@ fn live_window_slip_reopens_original_catalog_source_and_pause_cancels_it() {
     runtime.resolver_next.take();
     late_live_result(&app, generation);
     accepted_pause(&mut app);
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(&mut app, clock, |_, _, _, _, _| panic!("Pause must fence window recovery"));
     let runtime = app.ott.as_ref().unwrap();
     assert!(cancel.load(std::sync::atomic::Ordering::Acquire));
@@ -849,7 +849,7 @@ fn live_window_slip_reopens_original_catalog_source_and_pause_cancels_it() {
 
 #[test]
 fn live_retry_admission_refusal_never_falls_through_to_next_channel() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = live_failure();
     let runtime = app.ott.as_mut().unwrap();
@@ -864,7 +864,7 @@ fn live_retry_admission_refusal_never_falls_through_to_next_channel() {
 
 #[test]
 fn live_failure_cannot_borrow_unowned_cause_or_recover_finite_video() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for live in [false, true] {
         let mut app = fixture();
@@ -873,11 +873,11 @@ fn live_failure_cannot_borrow_unowned_cause_or_recover_finite_video() {
         admit(&mut app, "first");
         if !live {
             let epoch = install_owned_engine(&mut app);
-            assert!(plx_media::player::SHARED.note_io_failure_for(epoch, transient_hls()));
+            assert!(ott_media::player::SHARED.note_io_failure_for(epoch, transient_hls()));
         } else {
             // Global evidence without this attempt's native Engine is unowned.
-            let epoch = plx_media::player::SHARED.begin_native_session().unwrap();
-            assert!(plx_media::player::SHARED.note_io_failure_for(epoch, transient_hls()));
+            let epoch = ott_media::player::SHARED.begin_native_session().unwrap();
+            assert!(ott_media::player::SHARED.note_io_failure_for(epoch, transient_hls()));
         }
         signal_error(&app, FailureKind::PlaybackInterrupted);
         reconcile(&mut app);
@@ -889,15 +889,15 @@ fn live_failure_cannot_borrow_unowned_cause_or_recover_finite_video() {
 
 #[test]
 fn pause_after_live_failure_retires_cooldown_even_without_installed_playing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = live_failure();
     assert!(app.ott.as_ref().unwrap().continuity.pending_retry().is_some());
     assert!(app.ott.as_ref().unwrap().playing.is_none());
-    app.adapters.player.install(plx_media::player::engine::engine_after_reload_for_test());
-    assert!(plx_media::player::pause(&mut app.adapters.player));
+    app.adapters.player.install(ott_media::player::engine::engine_after_reload_for_test());
+    assert!(ott_media::player::pause(&mut app.adapters.player));
     assert!(lifecycle::viewer_paused());
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(&mut app, clock, |_, _, _, _, _| panic!("viewer Pause cannot launch a recovery"));
     let runtime = app.ott.as_mut().unwrap();
     assert!(runtime.continuity.pending_retry().is_none());
@@ -921,23 +921,23 @@ fn late_live_result(app: &App, generation: u64) {
     let profile = runtime.saved.profiles.profiles[0].clone();
     let entry = runtime.catalog.entries[0].clone();
     runtime.tx.send(Job::Play(generation, profile, Ok((entry,
-        ReadySource::External(plx_media::ff::ExternalSource::Http(PRIVATE_URL.into()), unsupported_info(), None)))))
+        ReadySource::External(ott_media::ff::ExternalSource::Http(PRIVATE_URL.into()), unsupported_info(), None)))))
         .unwrap_or_else(|_| panic!("fixture receiver disappeared"));
 }
 fn accepted_pause(app: &mut App) {
-    app.adapters.player.install(plx_media::player::engine::engine_after_reload_for_test());
-    assert!(plx_media::player::pause(&mut app.adapters.player));
+    app.adapters.player.install(ott_media::player::engine::engine_after_reload_for_test());
+    assert!(ott_media::player::pause(&mut app.adapters.player));
     assert!(lifecycle::viewer_paused());
 }
 #[test]
 fn pause_after_live_retry_was_queued_rejects_late_resolver_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = live_failure();
     let generation = issue_live_retry(&mut app);
     late_live_result(&app, generation);
     accepted_pause(&mut app);
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(&mut app, clock, |_, _, _, _, _| panic!("Pause must fence the late automatic resolver"));
     let runtime = app.ott.as_ref().unwrap();
     assert_ne!(runtime.play_generation, generation);
@@ -947,7 +947,7 @@ fn pause_after_live_retry_was_queued_rejects_late_resolver_completion() {
 }
 #[test]
 fn newer_explicit_selection_is_not_cancelled_by_old_live_retry_pause_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = live_failure();
     let generation = issue_live_retry(&mut app);
@@ -963,7 +963,7 @@ fn newer_explicit_selection_is_not_cancelled_by_old_live_retry_pause_receipt() {
     runtime.resolver_next.take().expect("new selected resolver is held by the fixture");
     app.ott = Some(runtime);
     accepted_pause(&mut app);
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(&mut app, clock, |_, _, _, _, _| panic!("old resolver cannot start either selection"));
     let runtime = app.ott.as_ref().unwrap();
     assert_eq!(runtime.play_generation, selected_generation);
@@ -976,7 +976,7 @@ mod startup_feedback;
 
 #[test]
 fn live_retry_after_actual_catalog_rpc_and_back_keeps_the_rpc_selected_channel() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     app.running = true;
@@ -1018,10 +1018,10 @@ fn live_retry_after_actual_catalog_rpc_and_back_keeps_the_rpc_selected_channel()
     info.video_codec = "h264".into(); info.audio_codec = "aac".into();
     info.audio_channels = 2; info.audio_sample_rate = 48_000; info.audio_bit_depth = 16;
     runtime.tx.send(Job::Play(request.generation, request.profile,
-        Ok((channel, ReadySource::External(plx_media::ff::ExternalSource::Http(PRIVATE_URL.into()), info, None)))))
+        Ok((channel, ReadySource::External(ott_media::ff::ExternalSource::Http(PRIVATE_URL.into()), info, None)))))
         .unwrap_or_else(|_| panic!("fixture receiver disappeared"));
     app.ott = Some(runtime);
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     let mut resources = AcceptedResources::default();
     tick_with_start(&mut app, clock, |runtime, app, profile, entry, source|
         start_resolved_with(runtime, app, profile, entry, source, &mut resources));
@@ -1029,7 +1029,7 @@ fn live_retry_after_actual_catalog_rpc_and_back_keeps_the_rpc_selected_channel()
     assert_eq!(app.ott.as_ref().unwrap().playing.as_ref().unwrap().selection_id, "second");
     let epoch = install_owned_engine(&mut app);
     app.ott.as_mut().unwrap().saving = true;
-    assert!(plx_media::player::SHARED.note_io_failure_for(epoch, transient_hls()));
+    assert!(ott_media::player::SHARED.note_io_failure_for(epoch, transient_hls()));
     signal_error(&app, FailureKind::PlaybackInterrupted);
     reconcile(&mut app);
     let runtime = app.ott.as_mut().unwrap();
@@ -1042,7 +1042,7 @@ fn live_retry_after_actual_catalog_rpc_and_back_keeps_the_rpc_selected_channel()
 
 #[test]
 fn only_checked_live_short_body_transport_evidence_reopens_the_same_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for outcome in [Some(TraceOutcome::Transport), None, Some(TraceOutcome::Refused),
         Some(TraceOutcome::Inconclusive)] {

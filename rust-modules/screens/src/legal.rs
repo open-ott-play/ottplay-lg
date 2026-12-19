@@ -6,15 +6,15 @@
 
 use std::borrow::Cow;
 
-use plx_ui::document_reader::DocumentReader;
-use plx_ui::frame::Budget;
-use plx_ui::form::{Form, FormId, FormSection, FormTable, RowKey, RowKind};
-use plx_machine::machine::{Canon, Cx, Effects, EntryId, GroupId, Handled, Key, LogicalState, Machine};
-use plx_ui::route_screen::RouteLayout;
-use plx_ui::screen::{DrawFrame, FocusSource, HitSource, Part, RenderStrategy, Screen, ScreenEvent};
-use plx_ui::table::Row;
-use plx_ui::table_screen::{DocumentFocus, DocumentScreen, Header, TableScreen};
-use plx_ui::{theme, Rect};
+use ott_ui::document_reader::DocumentReader;
+use ott_ui::frame::Budget;
+use ott_ui::form::{Form, FormId, FormSection, FormTable, RowKey, RowKind};
+use ott_machine::machine::{Canon, Cx, Effects, EntryId, GroupId, Handled, Key, LogicalState, Machine};
+use ott_ui::route_screen::RouteLayout;
+use ott_ui::screen::{DrawFrame, FocusSource, HitSource, Part, RenderStrategy, Screen, ScreenEvent};
+use ott_ui::table::Row;
+use ott_ui::table_screen::{DocumentFocus, DocumentScreen, Header, TableScreen};
+use ott_ui::{theme, Rect};
 
 use super::family::{form_activate, form_focus, form_right_target, InnerHost, SettingsPage};
 use super::registry::word;
@@ -47,32 +47,32 @@ impl Page {
     ];
     fn title(self) -> &'static str {
         match self {
-            Self::Privacy => plx_platform::i18n::msg::settings_legal_privacy_title(),
-            Self::OpenSource => plx_platform::i18n::msg::settings_legal_opensource_title(),
-            Self::Ffmpeg => plx_platform::i18n::msg::settings_legal_ffmpeg_title(),
-            Self::Source => plx_platform::i18n::msg::settings_legal_source_title(),
-            Self::Trademarks => plx_platform::i18n::msg::settings_legal_trademarks_title(),
-            Self::Contact => plx_platform::i18n::msg::settings_legal_contact_title(),
+            Self::Privacy => ott_platform::i18n::msg::settings_legal_privacy_title(),
+            Self::OpenSource => ott_platform::i18n::msg::settings_legal_opensource_title(),
+            Self::Ffmpeg => ott_platform::i18n::msg::settings_legal_ffmpeg_title(),
+            Self::Source => ott_platform::i18n::msg::settings_legal_source_title(),
+            Self::Trademarks => ott_platform::i18n::msg::settings_legal_trademarks_title(),
+            Self::Contact => ott_platform::i18n::msg::settings_legal_contact_title(),
         }
     }
     fn subtitle(self) -> &'static str {
         match self {
-            Self::Privacy => plx_platform::i18n::msg::settings_legal_privacy_subtitle(),
-            Self::OpenSource => plx_platform::i18n::msg::settings_legal_opensource_subtitle(),
-            Self::Ffmpeg => plx_platform::i18n::msg::settings_legal_ffmpeg_subtitle(),
-            Self::Source => plx_platform::i18n::msg::settings_legal_source_subtitle(),
-            Self::Trademarks => plx_platform::i18n::msg::settings_legal_trademarks_subtitle(),
-            Self::Contact => plx_platform::i18n::msg::settings_legal_contact_subtitle(),
+            Self::Privacy => ott_platform::i18n::msg::settings_legal_privacy_subtitle(),
+            Self::OpenSource => ott_platform::i18n::msg::settings_legal_opensource_subtitle(),
+            Self::Ffmpeg => ott_platform::i18n::msg::settings_legal_ffmpeg_subtitle(),
+            Self::Source => ott_platform::i18n::msg::settings_legal_source_subtitle(),
+            Self::Trademarks => ott_platform::i18n::msg::settings_legal_trademarks_subtitle(),
+            Self::Contact => ott_platform::i18n::msg::settings_legal_contact_subtitle(),
         }
     }
     pub fn body(self) -> String {
         match self {
             Self::Privacy => privacy_policy(),
             Self::OpenSource => open_source(),
-            Self::Ffmpeg => plx_platform::i18n::msg::settings_legal_ffmpeg_body().to_owned(),
+            Self::Ffmpeg => ott_platform::i18n::msg::settings_legal_ffmpeg_body().to_owned(),
             Self::Source => source(),
-            Self::Trademarks => plx_platform::i18n::msg::settings_legal_trademarks_body().to_owned(),
-            Self::Contact => plx_platform::i18n::msg::settings_legal_contact_body().to_owned(),
+            Self::Trademarks => ott_platform::i18n::msg::settings_legal_trademarks_body().to_owned(),
+            Self::Contact => ott_platform::i18n::msg::settings_legal_contact_body().to_owned(),
         }
     }
 }
@@ -81,47 +81,47 @@ impl Page {
 /// opens, so the two doors cannot disagree.
 pub fn privacy_policy() -> String {
     [
-    plx_platform::i18n::msg::settings_legal_privacy_responsible(),
-    plx_platform::i18n::msg::settings_legal_privacy_responsible_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_plex(),
-    plx_platform::i18n::msg::settings_legal_privacy_plex_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_plex_link(),
-    plx_platform::i18n::msg::settings_legal_privacy_servers(),
-    plx_platform::i18n::msg::settings_legal_privacy_servers_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_local(),
-    plx_platform::i18n::msg::settings_legal_privacy_local_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_plaintext_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_crashes(),
-    plx_platform::i18n::msg::settings_legal_privacy_crashes_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_signin_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_analytics(),
-    plx_platform::i18n::msg::settings_legal_privacy_analytics_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_excluded(),
-    plx_platform::i18n::msg::settings_legal_privacy_excluded_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_retention(),
-    plx_platform::i18n::msg::settings_legal_privacy_retention_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_choices(),
-    plx_platform::i18n::msg::settings_legal_privacy_choices_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_processing(),
-    plx_platform::i18n::msg::settings_legal_privacy_processing_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_uninstall(),
-    plx_platform::i18n::msg::settings_legal_privacy_uninstall_body(),
-    plx_platform::i18n::msg::settings_legal_privacy_contact(),
-    plx_platform::i18n::msg::settings_legal_privacy_contact_body()
+    ott_platform::i18n::msg::settings_legal_privacy_responsible(),
+    ott_platform::i18n::msg::settings_legal_privacy_responsible_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_plex(),
+    ott_platform::i18n::msg::settings_legal_privacy_plex_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_plex_link(),
+    ott_platform::i18n::msg::settings_legal_privacy_servers(),
+    ott_platform::i18n::msg::settings_legal_privacy_servers_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_local(),
+    ott_platform::i18n::msg::settings_legal_privacy_local_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_plaintext_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_crashes(),
+    ott_platform::i18n::msg::settings_legal_privacy_crashes_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_signin_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_analytics(),
+    ott_platform::i18n::msg::settings_legal_privacy_analytics_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_excluded(),
+    ott_platform::i18n::msg::settings_legal_privacy_excluded_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_retention(),
+    ott_platform::i18n::msg::settings_legal_privacy_retention_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_choices(),
+    ott_platform::i18n::msg::settings_legal_privacy_choices_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_processing(),
+    ott_platform::i18n::msg::settings_legal_privacy_processing_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_uninstall(),
+    ott_platform::i18n::msg::settings_legal_privacy_uninstall_body(),
+    ott_platform::i18n::msg::settings_legal_privacy_contact(),
+    ott_platform::i18n::msg::settings_legal_privacy_contact_body()
 ].join("\n\n")
 }
 fn open_source() -> String {
-    format!("{}\n\n{}", plx_platform::i18n::msg::settings_legal_opensource_body(), include_str!("../../../LICENSE"))
+    format!("{}\n\n{}", ott_platform::i18n::msg::settings_legal_opensource_body(), include_str!("../../../LICENSE"))
 }
-fn source() -> String { plx_platform::i18n::msg::settings_legal_source_body(build_sha()) }
-fn about() -> String { plx_platform::i18n::msg::settings_about_body(build_sha(), plx_plex::plex::identity::version()) }
+fn source() -> String { ott_platform::i18n::msg::settings_legal_source_body(build_sha()) }
+fn about() -> String { ott_platform::i18n::msg::settings_about_body(build_sha(), ott_plex::plex::identity::version()) }
 
 
 /// The short commit this binary was built from, handed in by the application: `PLX_BUILD_SHA` is a
 /// `cargo:rustc-env` of the application crate's build script and reaches that one crate only, and
 /// the rule that derives it is written once (`rust-modules/build.rs`). The application passes
 /// `env!("PLX_BUILD_SHA")` to [`set_build_sha`] in `enter_application`, before any screen can be
-/// drawn, the way it hands `plx_plex::plex::identity::set_version` the version (which About reads
+/// drawn, the way it hands `ott_plex::plex::identity::set_version` the version (which About reads
 /// through `identity::version()`). Idempotent for the same string; a different one is a wiring bug
 /// and is refused in a debug build.
 static BUILD_SHA: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
@@ -182,7 +182,7 @@ impl Page {
 
 /// The Legal index as a [`Form`]: every document is a `Nav` row pushing its `Document` page.
 fn legal_form() -> Form<Page, (), SettingsPage> {
-    let mut docs = FormSection::new(plx_platform::i18n::msg::settings_legal_section());
+    let mut docs = FormSection::new(ott_platform::i18n::msg::settings_legal_section());
     for page in Page::ALL {
         docs = docs.item(
             page,
@@ -233,9 +233,9 @@ impl LegalIndex {
         TableScreen::new(
             Header::new(
                 RouteLayout::screen(),
-                Some(plx_platform::i18n::msg::settings_title()),
-                plx_platform::i18n::msg::settings_legal_title(),
-                plx_platform::i18n::msg::settings_legal_copy(),
+                Some(ott_platform::i18n::msg::settings_title()),
+                ott_platform::i18n::msg::settings_legal_title(),
+                ott_platform::i18n::msg::settings_legal_copy(),
             ),
             &self.form.table,
             GroupId(0),
@@ -250,7 +250,7 @@ impl Machine<InnerHost> for LegalIndex {
     fn step(&mut self, ev: &Self::Ev, cx: &Cx<'_, InnerHost>, fx: &mut Effects<'_, InnerHost>) -> Handled {
         match ev {
             ScreenEvent::Tick(t) => {
-                plx_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
+                ott_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
                 Handled::Yes
             }
             ScreenEvent::FocusMoved { to, .. } => {
@@ -264,8 +264,8 @@ impl Machine<InnerHost> for LegalIndex {
                 form_activate(&self.form, *key, fx);
                 Handled::Yes
             }
-            ScreenEvent::Input(plx_machine::machine::InputEvent {
-                kind: plx_machine::machine::InputKind::Key { key: Key::Right, at_edge: true, .. },
+            ScreenEvent::Input(ott_machine::machine::InputEvent {
+                kind: ott_machine::machine::InputKind::Key { key: Key::Right, at_edge: true, .. },
                 ..
             }) => {
                 if let Some(key) = cx.focus.current.and_then(|k| form_right_target(&self.form, k.elem)) {
@@ -278,7 +278,7 @@ impl Machine<InnerHost> for LegalIndex {
     }
 }
 
-plx_ui::focusable_via_view!(LegalIndex, InnerHost, view);
+ott_ui::focusable_via_view!(LegalIndex, InnerHost, view);
 
 impl Screen<InnerHost> for LegalIndex {
     fn locale_changed(&mut self, _epoch: u64) {
@@ -292,7 +292,7 @@ impl Screen<InnerHost> for LegalIndex {
         &self.state
     }
     fn crumb(&self, _cx: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> {
-        Some(Cow::Borrowed(plx_platform::i18n::msg::settings_title()))
+        Some(Cow::Borrowed(ott_platform::i18n::msg::settings_title()))
     }
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, InnerHost>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, InnerHost>) {
@@ -322,7 +322,7 @@ pub struct DocumentPage {
     title: &'static str,
     subtitle: &'static str,
     body: Cow<'static, str>,
-    qr: Option<plx_ui::qr::QrCode>,
+    qr: Option<ott_ui::qr::QrCode>,
     guide_caption: Option<&'static str>,
     word: &'static str,
     state: DocState,
@@ -374,7 +374,7 @@ impl DocumentPage {
         Self {
             entry,
             reader: DocumentReader::new(),
-            crumb: plx_platform::i18n::msg::settings_legal_title(),
+            crumb: ott_platform::i18n::msg::settings_legal_title(),
             title: page.title(),
             subtitle: page.subtitle(),
             body: Cow::Owned(page.body()),
@@ -389,9 +389,9 @@ impl DocumentPage {
         Self {
             entry,
             reader: DocumentReader::new(),
-            crumb: plx_platform::i18n::msg::settings_title(),
-            title: plx_platform::i18n::msg::settings_about_title(),
-            subtitle: plx_platform::i18n::msg::settings_about_subtitle(),
+            crumb: ott_platform::i18n::msg::settings_title(),
+            title: ott_platform::i18n::msg::settings_about_title(),
+            subtitle: ott_platform::i18n::msg::settings_about_subtitle(),
             body: Cow::Owned(about()),
             qr: None,
             guide_caption: None,
@@ -404,12 +404,12 @@ impl DocumentPage {
         Self {
             entry,
             reader: DocumentReader::new(),
-            crumb: plx_platform::i18n::msg::settings_language_title(),
-            title: plx_platform::i18n::msg::settings_language_contribute(),
-            subtitle: plx_platform::i18n::msg::settings_language_contribute_copy(),
+            crumb: ott_platform::i18n::msg::settings_language_title(),
+            title: ott_platform::i18n::msg::settings_language_contribute(),
+            subtitle: ott_platform::i18n::msg::settings_language_contribute_copy(),
             body: Cow::Owned(contribution_address()),
-            qr: plx_ui::qr::QrCode::new(plx_platform::i18n::CONTRIBUTE_URL).ok(),
-            guide_caption: Some(plx_platform::i18n::msg::settings_language_contribute_body()),
+            qr: ott_ui::qr::QrCode::new(ott_platform::i18n::CONTRIBUTE_URL).ok(),
+            guide_caption: Some(ott_platform::i18n::msg::settings_language_contribute_body()),
             word: "contribute",
             state: DocState { which: 0xfe, pos: 0 },
         }
@@ -419,8 +419,8 @@ impl DocumentPage {
         RouteLayout::screen().document(true)
     }
 
-    fn guide(&self) -> Option<plx_ui::qr::QrLink<'_>> {
-        self.guide_caption.map(|caption| plx_ui::qr::QrLink::new(caption, self.body.as_ref()))
+    fn guide(&self) -> Option<ott_ui::qr::QrLink<'_>> {
+        self.guide_caption.map(|caption| ott_ui::qr::QrLink::new(caption, self.body.as_ref()))
     }
 
     fn view(&self) -> DocumentFocus<'_> {
@@ -441,10 +441,10 @@ impl Machine<InnerHost> for DocumentPage {
                 self.reader.update(t.dt());
                 Handled::Yes
             }
-            ScreenEvent::Input(plx_machine::machine::InputEvent {
-                kind: plx_machine::machine::InputKind::Key { key: key @ (Key::Up | Key::Down), edge, .. },
+            ScreenEvent::Input(ott_machine::machine::InputEvent {
+                kind: ott_machine::machine::InputKind::Key { key: key @ (Key::Up | Key::Down), edge, .. },
                 ..
-            }) if *edge != plx_machine::machine::Edge::Up => {
+            }) if *edge != ott_machine::machine::Edge::Up => {
                 // a document scrolls INSIDE on UP/DOWN and leaves at its ends (spec §7.3 step 2):
                 // the one element cannot MOVE, so the scroll is the page's own arm, and at an end
                 // the key goes back to the engine, whose `neighbour` answers `Edge` there
@@ -476,11 +476,11 @@ impl Machine<InnerHost> for DocumentPage {
     }
 }
 
-plx_ui::focusable_via_view!(DocumentPage, InnerHost, view);
+ott_ui::focusable_via_view!(DocumentPage, InnerHost, view);
 
 impl Screen<InnerHost> for DocumentPage {
     fn locale_changed(&mut self, _epoch: u64) {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         match self.state.which {
             0xff => {
                 self.crumb = msg::settings_title(); self.title = msg::settings_about_title();
@@ -548,7 +548,7 @@ impl Screen<InnerHost> for DocumentPage {
 /// A visual line break, not a different address. The path keeps its leading slash and all
 /// GitHub route segments so typing the two lines reaches the QR's exact destination.
 fn contribution_address() -> String {
-    plx_platform::i18n::CONTRIBUTE_URL.trim_start_matches("https://").replace("/blob/", "\n/blob/")
+    ott_platform::i18n::CONTRIBUTE_URL.trim_start_matches("https://").replace("/blob/", "\n/blob/")
 }
 
 /// The `(focus key, destination)` of every `Nav` row the index lists — the structural navigation
@@ -569,33 +569,33 @@ pub fn nav_items_for_test() -> Vec<(u32, SettingsPage)> {
 mod tests {
     use super::*;
 
-    use plx_ui::fixture::FixtureMeasure;
-    use plx_ui::hit::{HitMap, PointerKind};
-    use plx_machine::machine::{
+    use ott_ui::fixture::FixtureMeasure;
+    use ott_ui::hit::{HitMap, PointerKind};
+    use ott_machine::machine::{
         Edge, FocusKey, FocusRead, Fx, InputEvent, InputKind, InputOwner, MachineId, NavOp, NavOpKind,
         PressRead, Source, Stamped, Tick,
     };
-    use plx_machine::present::Present;
-    use plx_ui::screen::{Activate, By, EdgeRule, Focusable, Hover, Stop};
+    use ott_machine::present::Present;
+    use ott_ui::screen::{Activate, By, EdgeRule, Focusable, Hover, Stop};
 
     #[test]
     fn contribution_manual_address_is_the_complete_qr_destination() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let page = DocumentPage::contribute(EntryId(0));
-        assert_eq!(format!("https://{}", page.body.replace('\n', "")), plx_platform::i18n::CONTRIBUTE_URL,
+        assert_eq!(format!("https://{}", page.body.replace('\n', "")), ott_platform::i18n::CONTRIBUTE_URL,
             "a viewer who cannot scan the QR needs the same complete address in text");
         assert!(page.body.lines().nth(1).unwrap().starts_with('/'));
     }
 
     #[test]
     fn every_contribution_locale_preserves_the_canonical_address() {
-        use plx_platform::i18n::{LocaleContext, SHIPPED};
+        use ott_platform::i18n::{LocaleContext, SHIPPED};
         for preference in SHIPPED {
             let locale = LocaleContext::resolve(preference, None, None, None, None);
-            let caption = plx_platform::i18n::msg::settings_language_contribute_body_in(&locale);
+            let caption = ott_platform::i18n::msg::settings_language_contribute_body_in(&locale);
             assert!(!caption.contains("github.com"), "only the caption is translated");
             assert_eq!(format!("https://{}", contribution_address().replace('\n', "")),
-                plx_platform::i18n::CONTRIBUTE_URL);
+                ott_platform::i18n::CONTRIBUTE_URL);
         }
     }
 
@@ -610,7 +610,7 @@ mod tests {
                 page.title()
             );
         }
-        use plx_platform::i18n::{language_on_this_thread_for_test, msg, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, msg, SHIPPED};
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
             for body in [
@@ -631,7 +631,7 @@ mod tests {
     /// OTT state. The generic consent mechanism may remain available without an upload endpoint.
     #[test]
     fn the_policy_describes_what_this_build_actually_does() {
-        assert!(!plx_telemetry::telemetry::sender::configured());
+        assert!(!ott_telemetry::telemetry::sender::configured());
         let p = Page::Privacy.body();
         for claim in [
             "no telemetry upload endpoints",
@@ -681,7 +681,7 @@ mod tests {
     /// application hands in, so that re-typing a literal here fails: on any developer build the two differ.
     #[test]
     fn about_names_the_running_version() {
-        let v = plx_plex::plex::identity::version();
+        let v = ott_plex::plex::identity::version();
         assert!(
             about().contains(&format!("Version {v}")),
             "About should name {v}, says: {:?}", about()
@@ -704,7 +704,7 @@ mod tests {
 
     #[test]
     fn about_and_source_use_real_line_breaks_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, msg, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, msg, SHIPPED};
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
             for body in [
@@ -745,7 +745,7 @@ mod tests {
             assert_eq!(row.detail, page.subtitle());
             assert_eq!(
                 row.ticon,
-                Some(plx_ui::icons::Icon::Chevron),
+                Some(ott_ui::icons::Icon::Chevron),
                 "{page:?} must open on a press of its own row"
             );
         }
@@ -804,7 +804,7 @@ mod tests {
     /// or stepping a `Machine` outside the real dispatcher.
     fn fixture_cx(m: &FixtureMeasure, focus: Option<FocusKey<u32>>) -> Cx<'_, InnerHost> {
         Cx {
-            views: plx_data::stores::browse::DirectoryView::empty_for_test().into(),
+            views: ott_data::stores::browse::DirectoryView::empty_for_test().into(),
             tick: Tick::default(),
             measure: m,
             press: PressRead::default(),
@@ -922,10 +922,10 @@ mod tests {
     /// is what decides it, and this is the contract `DocumentPage::step` has to honour against it).
     #[test]
     fn a_document_scrolls_on_up_down_and_leaves_only_at_its_ends() {
-        // `DocumentReader::move_by` reports to `plx_machine::idle`'s process-global gate, so — like that
+        // `DocumentReader::move_by` reports to `ott_machine::idle`'s process-global gate, so — like that
         // module's own scroll tests — this one takes the crate-wide lock rather than racing
         // another test's read of the same `DIRTY`/`DAMAGE_GEN` statics.
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut doc = DocumentPage::legal(EntryId(8), 0);
         doc.reader.set_extent_for_test(500.0);
         let m = FixtureMeasure;
@@ -987,7 +987,7 @@ mod tests {
     /// test that was RED against the broken behaviour, not just green against the fixed one.
     #[test]
     fn a_down_inside_a_document_changes_the_hashed_state() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut doc = DocumentPage::legal(EntryId(9), 1);
         // Long enough that five DOWNs (5 * `document_reader::STEP` = 960px) never reach the end,
         // so every one of them is a genuine mid-document scroll rather than a clamp at `at_end()`.
@@ -1208,8 +1208,8 @@ mod tests {
     /// device's whole-pixel advances (see `settings_text_fit_tests.rs` for the Settings root).
     #[test]
     fn every_legal_row_fits_its_column_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        let frame_w = plx_ui::route_screen::RouteLayout::screen().sectioned_table().w;
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        let frame_w = ott_ui::route_screen::RouteLayout::screen().sectioned_table().w;
         let mut out = Vec::new();
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
@@ -1217,7 +1217,7 @@ mod tests {
             let table = &LegalIndex::new(EntryId(0)).form.table;
             out.extend(table.app_fit_failures(frame_w, tag));
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 }
 
@@ -1225,7 +1225,7 @@ mod tests {
 #[cfg(test)]
 mod locale_refresh_tests {
     use super::*;
-    use plx_platform::i18n::{language_on_this_thread_for_test, Preference, msg};
+    use ott_platform::i18n::{language_on_this_thread_for_test, Preference, msg};
     #[test]
     fn translated_documents_refresh_without_resetting_the_reader() {
         for which in [0, 1, 2, 3, 4, 5, 0xff, 0xfe] {

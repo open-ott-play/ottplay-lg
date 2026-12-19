@@ -7,11 +7,11 @@
 //! y (540 and 622); this module places them by the shipped bands (the reason `space::SM` under the
 //! verdict's line box, in `StatusOverlay`'s reserved two-line slot), which is the position and the
 //! box `StatusOverlay` gives a page-placed read-out.
-use plx_machine::machine::Measure;
-use plx_ui::label::{HAlign, Label};
-use plx_ui::text_view::TextView;
-use plx_ui::widgets::{LegacyMeasure, StatusKind, StatusOverlay};
-use plx_ui::{Painter, Rect};
+use ott_machine::machine::Measure;
+use ott_ui::label::{HAlign, Label};
+use ott_ui::text_view::TextView;
+use ott_ui::widgets::{LegacyMeasure, StatusKind, StatusOverlay};
+use ott_ui::{Painter, Rect};
 use std::ffi::CString;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,18 +31,18 @@ impl Readout {
     /// The verdict sentence.
     pub fn verdict(self) -> &'static str {
         match self {
-            Readout::Empty => plx_platform::i18n::msg::watchlist_empty_list(),
-            Readout::Filtered => plx_platform::i18n::msg::watchlist_empty_filtered(),
-            Readout::NoToken => plx_platform::i18n::msg::watchlist_empty_no_token(),
-            Readout::Unreachable => plx_platform::i18n::msg::watchlist_empty_unreachable(),
+            Readout::Empty => ott_platform::i18n::msg::watchlist_empty_list(),
+            Readout::Filtered => ott_platform::i18n::msg::watchlist_empty_filtered(),
+            Readout::NoToken => ott_platform::i18n::msg::watchlist_empty_no_token(),
+            Readout::Unreachable => ott_platform::i18n::msg::watchlist_empty_unreachable(),
         }
     }
 
     /// The line under the verdict (the boards' body copy), or none.
     pub fn body(self) -> Option<&'static str> {
         match self {
-            Readout::Empty => Some(plx_platform::i18n::msg::watchlist_empty_list_body()),
-            Readout::Filtered => Some(plx_platform::i18n::msg::watchlist_empty_filtered_body()),
+            Readout::Empty => Some(ott_platform::i18n::msg::watchlist_empty_list_body()),
+            Readout::Filtered => Some(ott_platform::i18n::msg::watchlist_empty_filtered_body()),
             Readout::NoToken | Readout::Unreachable => None,
         }
     }
@@ -56,9 +56,9 @@ impl Readout {
 /// The page-placed `Failed` read-out of [`Readout::Unreachable`]: the shared verdict at the 540
 /// anchor with its Try again action, built the way Home's and the Collection's are.
 pub fn unreachable_overlay<'a>() -> StatusOverlay<'a> {
-    StatusOverlay::new(Rect::FULL, plx_platform::i18n::msg::watchlist_empty_unreachable_c(), StatusKind::Failed)
-        .page(plx_ui::icons::Icon::ServerBadgeMinus)
-        .action(plx_platform::i18n::msg::browse_action_retry_c())
+    StatusOverlay::new(Rect::FULL, ott_platform::i18n::msg::watchlist_empty_unreachable_c(), StatusKind::Failed)
+        .page(ott_ui::icons::Icon::ServerBadgeMinus)
+        .action(ott_platform::i18n::msg::browse_action_retry_c())
 }
 
 /// The verdict's and the reason's bands for a read-out drawn into `frame` (the page rect). The

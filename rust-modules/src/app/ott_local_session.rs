@@ -230,7 +230,7 @@ impl BoundSource {
             return None;
         }
         let name = relative.rsplit('/').next()?;
-        plx_data::ott::valid_local_relative_path(name).then_some(name)
+        ott_data::ott::valid_local_relative_path(name).then_some(name)
     }
 
     fn validate(&self) -> Result<(), LocalError> {
@@ -240,7 +240,7 @@ impl BoundSource {
                 .id
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"_.:-".contains(&b))
-            || !plx_data::ott::valid_local_source_label(&self.name)
+            || !ott_data::ott::valid_local_source_label(&self.name)
             || self
                 .canonical_path
                 .as_ref()
@@ -253,7 +253,7 @@ impl BoundSource {
     fn playable(&self) -> Result<(), LocalError> {
         self.validate()?;
         if self.kind == SourceKind::File
-            && !self.single_file_name().is_some_and(plx_data::ott::is_local_video_path) {
+            && !self.single_file_name().is_some_and(ott_data::ott::is_local_video_path) {
             return Err(LocalError::Unsupported);
         }
         if !self.available {

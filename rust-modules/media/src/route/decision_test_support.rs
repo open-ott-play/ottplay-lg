@@ -8,13 +8,13 @@ use super::*;
 // Dev-only: used only by the `#[cfg(feature = "devtriggers")]` tests in this module (see the
 // comment on the first one).
 #[cfg(feature = "devtriggers")]
-pub(super) fn p8() -> plx_data::metadata::Dovi {
-    plx_data::metadata::Dovi {
+pub(super) fn p8() -> ott_data::metadata::Dovi {
+    ott_data::metadata::Dovi {
         present: true,
         profile: 8,
         bl_compat: 1,
         el_present: false,
-        ..plx_data::metadata::Dovi::NONE
+        ..ott_data::metadata::Dovi::NONE
     }
 }
 
@@ -22,13 +22,13 @@ pub(super) fn p8() -> plx_data::metadata::Dovi {
 // Dev-only: used only by the `#[cfg(feature = "devtriggers")]` tests in this module (see the
 // comment on the first one).
 #[cfg(feature = "devtriggers")]
-pub(super) fn p5() -> plx_data::metadata::Dovi {
-    plx_data::metadata::Dovi {
+pub(super) fn p5() -> ott_data::metadata::Dovi {
+    ott_data::metadata::Dovi {
         present: true,
         profile: 5,
         bl_compat: 0,
         el_present: false,
-        ..plx_data::metadata::Dovi::NONE
+        ..ott_data::metadata::Dovi::NONE
     }
 }
 
@@ -36,7 +36,7 @@ pub(super) fn p5() -> plx_data::metadata::Dovi {
 /// synthetic boundary explicit in the fixture layer so production `apply_plan` and tests of
 /// the start reducer both retain the real `Prepared -> Starting -> result` semantics.
 pub(super) fn apply_plan(ps: &mut PlaybackSession, plan: Plan, rk: &str) {
-    let start = super::apply_plan(ps, &mut plx_data::stores::metadata::MetadataStore::default(), plan, rk);
+    let start = super::apply_plan(ps, &mut ott_data::stores::metadata::MetadataStore::default(), plan, rk);
     settle_plan_start_in_unit_test(ps, start);
 }
 
@@ -79,8 +79,8 @@ pub(super) fn rollback_seconds(ps: &mut PlaybackSession) -> Option<i64> {
 /// names a slot the next test is about to re-fill with a different server, and `machine_id` is
 /// a cache keyed on exactly that id — which `the_machine_id_cache_is_scoped_to_the_server_that_taught_it`
 /// then reads. `reset_session` is the whole-session write, and this is what it is for.
-pub(super) fn fresh_registry(ps: &mut PlaybackSession) -> plx_base::testlock::Serial {
-    let g = plx_base::testlock::serial();
+pub(super) fn fresh_registry(ps: &mut PlaybackSession) -> ott_base::testlock::Serial {
+    let g = ott_base::testlock::serial();
     // These are process-global route transactions, not Session fields. A host test has no
     // Engine pump to spend them, so leaving either behind makes a later loopback server see a
     // stop for an encoder from a completely different case.
@@ -99,9 +99,9 @@ pub(super) fn fresh_registry(ps: &mut PlaybackSession) -> plx_base::testlock::Se
     restore_direct_play_mode(DirectPlayMode::Auto);
     // Issue #266: `ResolveEnv::snapshot` reads the enhancement preference from a global, so a
     // test that set it must not leak an enhanced resolve into the next one.
-    crate::player::restore_audio_enhancements(plx_plex::plex::AudioEnhancements::NONE);
+    crate::player::restore_audio_enhancements(ott_plex::plex::AudioEnhancements::NONE);
     crate::player::reset_route_requests_for_test(ps);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     crate::player::clear_original_failure();
     g
 }
@@ -116,7 +116,7 @@ pub(super) fn desired_audio_idx() -> i32 {
 pub(super) fn unregistered_sid() -> ServerId {
     let id = ServerId::from_raw(40);
     assert!(
-        plx_plex::plex::client_for(id).is_none(),
+        ott_plex::plex::client_for(id).is_none(),
         "the test needs an EMPTY slot"
     );
     id
@@ -323,7 +323,7 @@ fn serve_plan_pms(
         let mut requests = Vec::new();
         while plan_mock_waiting(requests.len(), n, deadline, std::time::Instant::now()) {
             if stopped.try_recv().is_ok() { break; }
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((mut socket, _)) => {
                     socket.set_read_timeout(Some(PLAN_PMS_IO_TIMEOUT)).expect("mock read timeout");
                     socket.set_write_timeout(Some(PLAN_PMS_IO_TIMEOUT)).expect("mock write timeout");
@@ -393,7 +393,7 @@ pub(super) fn selection_probe_pms(
         let mut selection = (1, 9);
         let mut requests = Vec::new();
         loop {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((mut socket, _)) => {
                     let line = drain_http(&mut socket);
                     if line.starts_with("PUT /library/parts/") {
@@ -440,17 +440,17 @@ pub(super) fn selection_probe_pms(
 
 pub(super) fn fourk_item(
     sid: ServerId,
-    audio: Vec<plx_data::metadata::Stream>,
-) -> plx_data::metadata::PlayingItem {
+    audio: Vec<ott_data::metadata::Stream>,
+) -> ott_data::metadata::PlayingItem {
     fourk_item_with_subs(sid, audio, Vec::new())
 }
 
 pub(super) fn fourk_item_with_subs(
     sid: ServerId,
-    audio: Vec<plx_data::metadata::Stream>,
-    subs: Vec<plx_data::metadata::Stream>,
-) -> plx_data::metadata::PlayingItem {
-    plx_data::metadata::PlayingItem {
+    audio: Vec<ott_data::metadata::Stream>,
+    subs: Vec<ott_data::metadata::Stream>,
+) -> ott_data::metadata::PlayingItem {
+    ott_data::metadata::PlayingItem {
         part_id: 0,
         sid,
         rk: "rk-4k".into(),
@@ -462,15 +462,15 @@ pub(super) fn fourk_item_with_subs(
         width: 3840,
         height: 2160,
         bitrate: 48_000,
-        dovi: plx_data::metadata::Dovi::NONE,
+        dovi: ott_data::metadata::Dovi::NONE,
         markers: Vec::new(),
         chapters: Vec::new(),
         hdr: false,
     }
 }
 
-pub(super) fn eac3_track() -> plx_data::metadata::Stream {
-    plx_data::metadata::Stream {
+pub(super) fn eac3_track() -> ott_data::metadata::Stream {
+    ott_data::metadata::Stream {
         id: 36014,
         index: 1,
         lang_code: "eng".into(),
@@ -483,8 +483,8 @@ pub(super) fn eac3_track() -> plx_data::metadata::Stream {
     }
 }
 
-pub(super) fn selected_sub(id: i64, codec: &str) -> plx_data::metadata::Stream {
-    plx_data::metadata::Stream {
+pub(super) fn selected_sub(id: i64, codec: &str) -> ott_data::metadata::Stream {
+    ott_data::metadata::Stream {
         id,
         index: 0,
         lang_code: "eng".into(),
@@ -607,7 +607,7 @@ pub(super) fn enhancement_pms_parts(
     let handle = std::thread::spawn(move || {
         let mut requests = Vec::new();
         loop {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((mut socket, _)) => {
                     let line = drain_http(&mut socket);
                     let enhanced = query_param(&line, "boostDialog") == Some("1")
@@ -792,7 +792,7 @@ pub(super) fn selection_pms(parts: Vec<PartModel>) -> SelectionPms {
     }));
     let served = state.clone();
     std::thread::spawn(move || loop {
-        match plx_base::testnet::accept(&listener) {
+        match ott_base::testnet::accept(&listener) {
             Ok((mut socket, _)) => {
                 let line = drain_http(&mut socket);
                 let lock =|| served.lock().unwrap_or_else(|e| e.into_inner());

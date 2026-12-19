@@ -5,10 +5,10 @@
 //! any strip geometry or pointer inverse.
 
 use super::*;
-use plx_ui::focus::{FocusEngine, Outcome};
-use plx_ui::hit::{HitMap, PointerKind};
-use plx_machine::machine::{Chrome, Host, InputOwner, PressRead, ScreenId};
-use plx_ui::screen::{Activate, At, By, Focusable, Hover, ScreenArg, Stop};
+use ott_ui::focus::{FocusEngine, Outcome};
+use ott_ui::hit::{HitMap, PointerKind};
+use ott_machine::machine::{Chrome, Host, InputOwner, PressRead, ScreenId};
+use ott_ui::screen::{Activate, At, By, Focusable, Hover, ScreenArg, Stop};
 
 #[derive(Clone, PartialEq, Eq)]
 struct TestArg;
@@ -44,30 +44,30 @@ impl Host for TestHost {
 thread_local! {
     // TEST ONLY: see `screens::detail::tests`'s `TEST_METADATA` for why this lives here rather
     // than being threaded as a parameter — same free-helper-fn shape, same reasoning.
-    static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-        std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+    static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+        std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
 }
 
-fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
     TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
 }
 
 impl crate::registry::MetadataLike for TestHost {
-    fn metadata<'a>(_cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+    fn metadata<'a>(_cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
         test_store().view()
     }
 }
 
-fn cx<'a>(measure: &'a dyn plx_machine::machine::Measure, elem: Option<u32>) -> Cx<'a, TestHost> {
+fn cx<'a>(measure: &'a dyn ott_machine::machine::Measure, elem: Option<u32>) -> Cx<'a, TestHost> {
     Cx {
         views: (),
         tick: Default::default(),
         measure,
         press: PressRead::default(),
-        focus: plx_machine::machine::FocusRead {
+        focus: ott_machine::machine::FocusRead {
             current: elem.map(|elem| FocusKey { entry: EntryId(8), elem }),
         ..Default::default() },
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(8)),
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(8)),
     }
 }
 
@@ -111,43 +111,43 @@ fn bare(sid: ServerId, rk: &str) -> DetailScreen {
         episode_cells: episodes::Cells::new(),
             ep_want: Default::default(),
             strip_seat: Default::default(),
-        about_card_lift: plx_ui::text_lift::TextLift::new(),
-        about_lang_lift: plx_ui::text_lift::TextLift::new(),
-        related: plx_ui::cards::Shelf::new(EntryId(8), &plx_ui::cards::RowStyle::HOME),
-        collection: plx_ui::cards::Shelf::new(EntryId(8), &plx_ui::cards::RowStyle::HOME),
-        extras: plx_ui::cards::Shelf::new(EntryId(8), &plx_ui::cards::RowStyle::EPISODE),
-        cast: plx_ui::cards::Shelf::new(EntryId(8), &plx_ui::cards::RowStyle::CAST),
+        about_card_lift: ott_ui::text_lift::TextLift::new(),
+        about_lang_lift: ott_ui::text_lift::TextLift::new(),
+        related: ott_ui::cards::Shelf::new(EntryId(8), &ott_ui::cards::RowStyle::HOME),
+        collection: ott_ui::cards::Shelf::new(EntryId(8), &ott_ui::cards::RowStyle::HOME),
+        extras: ott_ui::cards::Shelf::new(EntryId(8), &ott_ui::cards::RowStyle::EPISODE),
+        cast: ott_ui::cards::Shelf::new(EntryId(8), &ott_ui::cards::RowStyle::CAST),
         tabs: TabStrip::new(),
         season_pop: CtlPop::new(),
         ctl_pop: CtlPop::new(),
         disc_unfurl: [Spring::at(0.0); hero::DISCS],
-        watchlist: plx_appkit::watchlist_disc::Disc::new(plx_data::catalog::Membership::Unknown), watchlist_hex: None,
+        watchlist: ott_appkit::watchlist_disc::Disc::new(ott_data::catalog::Membership::Unknown), watchlist_hex: None,
         season_metrics: season::Metrics::new(),
         about_rows: about::Rows::new(),
         ground: AmbientWash::flat(theme::SURFACE_APP),
         selected: {
             // No production `HubsStore`/`PmsState` is ever seeded in this file (fixtures come from
-            // `plx_data::metadata::set_current_for_test`, not the hub catalog), so an empty owned
+            // `ott_data::metadata::set_current_for_test`, not the hub catalog), so an empty owned
             // state stands in — `index_of_rk` finds nothing in it, exactly as the deleted
             // process-wide catalog found nothing here before Hubs ownership moved onto `PmsState`.
-            let pms_state = plx_data::pms::PmsState::default();
-            plx_data::pms::movie(&pms_state, plx_data::pms::index_of_rk(&pms_state, sid, rk).max(0) as usize)
-                .filter(|_| plx_data::pms::index_of_rk(&pms_state, sid, rk) >= 0)
+            let pms_state = ott_data::pms::PmsState::default();
+            ott_data::pms::movie(&pms_state, ott_data::pms::index_of_rk(&pms_state, sid, rk).max(0) as usize)
+                .filter(|_| ott_data::pms::index_of_rk(&pms_state, sid, rk) >= 0)
                 .cloned()
         },
         spin_ms: 0.0,
-        spin_phase: plx_machine::motion::Phase::default(),
+        spin_phase: ott_machine::motion::Phase::default(),
         layout: std::cell::Cell::new(None),
         layout_pinned: std::cell::Cell::new(false),
         spot_facts: SpotFacts::default(),
-        hold_hint: plx_ui::hold_hint::HoldHint::new(),
+        hold_hint: ott_ui::hold_hint::HoldHint::new(),
     };
     screen.sync_keys(test_store().view());
     screen
 }
 
 fn fixture(sid: ServerId) -> Detail {
-    let episodes = (0..12).map(|i| plx_data::metadata::Episode {
+    let episodes = (0..12).map(|i| ott_data::metadata::Episode {
         rk: format!("e{i}"),
         index: i,
         season: 1,
@@ -155,13 +155,13 @@ fn fixture(sid: ServerId) -> Detail {
         dur_ms: 60_000,
         ..Default::default()
     }).collect();
-    let related = (0..12).map(|i| plx_data::pms::PmsMovie {
+    let related = (0..12).map(|i| ott_data::pms::PmsMovie {
         sid,
         rk: format!("r{i}"),
         title: format!("Related {i}"),
         ..Default::default()
     }).collect();
-    let cast = (0..12).map(|i| plx_data::metadata::Cast {
+    let cast = (0..12).map(|i| ott_data::metadata::Cast {
         tag: format!("Person {i}"),
         role: "Role".into(),
         thumb: String::new(),
@@ -173,7 +173,7 @@ fn fixture(sid: ServerId) -> Detail {
         rk: "show".into(),
         is_show: true,
         kind: "show".into(),
-        seasons: vec![plx_data::metadata::Season {
+        seasons: vec![ott_data::metadata::Season {
             rk: "season-1".into(),
             index: 1,
             title: "Season 1".into(),
@@ -187,14 +187,14 @@ fn fixture(sid: ServerId) -> Detail {
     }
 }
 
-fn install(d: Detail) -> plx_base::testlock::Serial {
-    let guard = plx_base::testlock::serial();
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
+fn install(d: Detail) -> ott_base::testlock::Serial {
+    let guard = ott_base::testlock::serial();
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
     guard
 }
 
 fn clear() {
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
 }
 
 #[test]
@@ -203,19 +203,19 @@ fn populated_detail_geometry_uses_recorded_metrics() {
     let mut d = fixture(sid);
     d.title = "Measured show".into();
     d.part = "/synthetic-part".into();
-    d.audio = vec![plx_data::metadata::Stream {
+    d.audio = vec![ott_data::metadata::Stream {
         lang: "A long measured original audio language name".into(),
         codec: "aac".into(),
         ..Default::default()
     }];
     d.summary = "A synopsis with enough separate words to wrap into several measured lines. ".repeat(30);
-    d.episodes = d.episodes.iter_loaded().map(|(_, ep)| plx_data::metadata::Episode {
+    d.episodes = d.episodes.iter_loaded().map(|(_, ep)| ott_data::metadata::Episode {
         title: "A measured episode with a longer title".into(),
         summary: "Episode prose must also use the supplied metrics. ".repeat(8),
         ..ep.clone()
     }).collect();
     let _serial = install(d);
-    plx_ui::rec::assert_measured_geometry(|measure| {
+    ott_ui::rec::assert_measured_geometry(|measure| {
         let mut s = bare(sid, "show");
         let meta = test_store().view();
         s.about_rows.update(s.detail(meta).unwrap());
@@ -275,13 +275,13 @@ fn expect_move(outcome: Outcome<u32>, expectation: &str) -> FocusKey<u32> {
 fn scroll_to(screen: &mut DetailScreen, section: i32) {
     let top = {
         let detail = screen.detail(test_store().view()).expect("fixture detail must be mounted");
-        screen.section_top(section, detail, &plx_ui::fixture::FixtureMeasure)
+        screen.section_top(section, detail, &ott_ui::fixture::FixtureMeasure)
     };
     screen.scroll.jump(top);
     screen.scroll_target = top;
 }
 
-fn assert_strip_hit_geometry(screen: &DetailScreen, elems: &[u32], measure: &plx_ui::fixture::FixtureMeasure) {
+fn assert_strip_hit_geometry(screen: &DetailScreen, elems: &[u32], measure: &ott_ui::fixture::FixtureMeasure) {
     let context = cx(measure, None);
     let placed: Vec<_> = elems.iter().filter_map(|elem| {
         let elem = screen.engine_key(*elem).expect("fixture item has an engine identity");
@@ -345,7 +345,7 @@ fn detail_focus_navigation_walks_the_filmstrip_through_tabs_and_both_rows() {
     let sid = ServerId::UNSET;
     let _guard = install(fixture(sid));
     let mut screen = bare(sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let detail = test_store().view().current().expect("fixture detail must be mounted");
     screen.season_metrics.update(detail, &measure);
     let context = cx(&measure, None);
@@ -426,7 +426,7 @@ fn detail_focus_places_and_hit_map_agree_for_all_three_scrolled_strips() {
     let sid = ServerId::UNSET;
     let _guard = install(fixture(sid));
     let mut screen = bare(sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let episode_elems: Vec<_> = (0..12).map(|i| episodes::elem(i, episodes::Row::Still).unwrap()).collect();
     let related_elems: Vec<_> = (0..12).map(|i| related::elem(i).unwrap()).collect();
     let cast_elems: Vec<_> = (0..12).map(|i| cast::elem(i).unwrap()).collect();
@@ -457,7 +457,7 @@ fn detail_focus_places_and_hit_map_agree_for_all_three_scrolled_strips() {
 fn fixture_with_seasons(sid: ServerId, season_count: usize, cur_season: usize) -> Detail {
     let mut d = fixture(sid);
     d.seasons = (0..season_count)
-        .map(|i| plx_data::metadata::Season {
+        .map(|i| ott_data::metadata::Season {
             rk: format!("season-{i}"),
             index: i as i64,
             title: format!("Season {i}"),
@@ -478,7 +478,7 @@ fn detail_focus_up_from_filmstrip_lands_on_the_selected_season_not_the_nearest_t
     {
         let _guard = install(fixture_with_seasons(sid, 5, 0));
         let mut screen = bare(sid, "show");
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let detail = test_store().view().current().expect("fixture detail must be mounted");
         screen.season_metrics.update(detail, &measure);
         let context = cx(&measure, None);
@@ -512,7 +512,7 @@ fn detail_focus_up_from_filmstrip_lands_on_the_selected_season_not_the_nearest_t
     {
         let _guard = install(fixture_with_seasons(sid, 5, 4));
         let mut screen = bare(sid, "show");
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let detail = test_store().view().current().expect("fixture detail must be mounted");
         screen.season_metrics.update(detail, &measure);
         let context = cx(&measure, None);

@@ -21,7 +21,7 @@
 
 use super::*;
 use super::test_support::{World, FILM_CLUB};
-use plx_data::browse::LibraryType;
+use ott_data::browse::LibraryType;
 
 /// What the store's one query is listing now: its type, and the section key it belongs to.
 fn listed(w: &World) -> (LibraryType, Option<i64>) {
@@ -69,7 +69,7 @@ fn the_collections_page_repays_its_loan_on_back_and_asks_again_for_the_library_s
 fn select(w: &mut World, index: usize) {
     let view = w.bridge.directory.view();
     let section = &view.sections()[index];
-    let target = plx_data::stores::browse::SectionAddress {
+    let target = ott_data::stores::browse::SectionAddress {
         epoch: view.epoch().unwrap(), sid: section.sid.unwrap(), section: section.key,
     };
     let instance = w.d.nav.top_page().unwrap().inst.as_ref().unwrap().id;
@@ -90,7 +90,7 @@ fn answer(w: &mut World, index: usize) {
 fn a_library_switched_back_to_lands_down_on_the_tile_it_was_left_at_and_scrolls_to_it() {
     let mut w = World::movies_library("r15-switch-memory", true);
     w.frames(30);
-    Bridge::library_command(&mut w.d, plx_screens::registry::LibraryCmd::FocusGrid { row: 8, col: 4 });
+    Bridge::library_command(&mut w.d, ott_screens::registry::LibraryCmd::FocusGrid { row: 8, col: 4 });
     w.frames(80);
     assert_eq!(w.grid_cell(), Some((8, 4)), "premise: focus is on a deep tile");
     let deep = w.scroll_target();

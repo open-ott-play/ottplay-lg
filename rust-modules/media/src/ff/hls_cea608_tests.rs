@@ -55,7 +55,7 @@ fn unattributed_text_and_bad_parity_never_change_the_selected_service() {
 // requires the rebuilt pinned FFmpeg bundle; decoder absence is a failure.
 #[test]
 fn bundled_cc_dec_decodes_primary_secondary_and_second_field_then_clears_screen() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ffmpeg = crate::ff::image_subtitle_tests::bind_host_ffmpeg();
     assert!(Decoder::available(), "rebuild the bundled host FFmpeg with ccaption enabled");
     for (service, field, channel_control) in [

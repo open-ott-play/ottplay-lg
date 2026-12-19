@@ -28,7 +28,7 @@
 //! cross-fade has been built on it. The swap is a cut, but nothing around it MOVES, which is the
 //! part that used to read as a glitch.
 use crate::label::{HAlign, Label, VAlign};
-use plx_machine::machine::Measure;
+use ott_machine::machine::Measure;
 use crate::{theme, Painter, Rect};
 use std::os::raw::c_int;
 
@@ -186,7 +186,7 @@ impl<'a> HeroLogo<'a> {
         let (_, _, _, sz) = self.rung.bounds();
         // `Start` is the title's own start edge, for the logo art and the text fallback alike.
         let align = self.align.resolve(self.title);
-        let line = plx_gfx::text::elide_by(self.title, band.w, false, |t| {
+        let line = ott_gfx::text::elide_by(self.title, band.w, false, |t| {
             measure.width_str(t, sz, true)
         });
         // The hero draws the item the shelf under it has focused, and that shelf is the server
@@ -493,13 +493,13 @@ mod tests {
         peeks: &'static std::cell::Cell<u32>,
     }
     impl crate::tex::Source for LogoStore {
-        fn probe(&self, _: u16, _: &str, _: i32, _: i32, _: bool) -> Option<plx_machine::machine::PosterKey> {
+        fn probe(&self, _: u16, _: &str, _: i32, _: i32, _: bool) -> Option<ott_machine::machine::PosterKey> {
             None
         }
         fn warm(&self, _: u16, _: &str, _: i32, _: i32, _: bool) -> crate::tex::Warm {
             crate::tex::Warm::Known
         }
-        fn logo(&self, _: u16, _: &str) -> Option<plx_machine::machine::PosterKey> {
+        fn logo(&self, _: u16, _: &str) -> Option<ott_machine::machine::PosterKey> {
             None
         }
         fn logo_warm(&self, _: u16, _: &str) -> crate::tex::Warm {
@@ -509,7 +509,7 @@ mod tests {
             self.peeks.set(self.peeks.get() + 1);
             self.failed
         }
-        fn unresident(&self, _: plx_machine::machine::PosterKey, _: bool) {}
+        fn unresident(&self, _: ott_machine::machine::PosterKey, _: bool) {}
         fn idle(&self) -> bool {
             true
         }

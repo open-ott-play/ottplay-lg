@@ -8,7 +8,7 @@ pub(crate) fn format(codec: &str, channels: i64, rate: i64) -> bool {
 
 pub(crate) fn supported(
     track: &inspect::InspectedTrack,
-    caps: &plx_platform::devcaps::Caps,
+    caps: &ott_platform::devcaps::Caps,
 ) -> bool {
     format(&track.codec, track.channels, track.sample_rate)
         && track.decoder_available

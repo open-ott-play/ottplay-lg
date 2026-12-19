@@ -123,7 +123,7 @@ fn install_local_context(
 
 #[test]
 fn show_catalog_preserves_query_category_and_row_without_play_reload_or_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     { let runtime = app.ott.as_mut().unwrap(); runtime.saved.category = "Drama".into();
       runtime.selected = Some("one".into()); runtime.changed(); }
@@ -139,13 +139,13 @@ fn show_catalog_preserves_query_category_and_row_without_play_reload_or_write() 
     assert_eq!(ids(&app), ["one"]);
     assert_eq!(runtime.generation, generation);
     assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none() && runtime.catalog_next.is_none());
-    assert!(!runtime.saving && !plx_media::route::has_url(&app.player.session));
+    assert!(!runtime.saving && !ott_media::route::has_url(&app.player.session));
     assert_eq!(saved(&app), before);
 }
 
 #[test]
 fn search_is_unicode_caseless_keeps_original_ids_and_accepts_new_scan_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     for (value, expected) in [("STRASSE", "one"), ("ΣΊΣΥΦΟΣ", "two"), ("Cafe\u{301}", "three")] {
         query(&mut app, value); assert_eq!(ids(&app), [expected]);
@@ -163,7 +163,7 @@ fn search_is_unicode_caseless_keeps_original_ids_and_accepts_new_scan_rows() {
 
 #[test]
 fn cancel_keeps_committed_query_empty_clears_and_failed_submit_can_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     query(&mut app, "Straße");
     let first = begin(&mut app);
@@ -181,7 +181,7 @@ fn cancel_keeps_committed_query_empty_clears_and_failed_submit_can_retry() {
 
 #[test]
 fn search_keeps_catalog_error_for_partial_results() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for value in ["Straße", ""] {
         let mut app = mounted();
         let runtime = app.ott.as_ref().unwrap();
@@ -202,7 +202,7 @@ fn search_keeps_catalog_error_for_partial_results() {
 
 #[test]
 fn search_stale_cancel_does_not_consume_navigation_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let old = begin(&mut app);
     ui(&mut app, OttAction::CancelSearch { session: old });
@@ -220,7 +220,7 @@ fn search_stale_cancel_does_not_consume_navigation_authority() {
 
 #[test]
 fn effective_local_owner_and_category_revoke_old_search_drafts() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _root_dir = super::local_integration::TempDir::new();
     let mut app = mounted();
     let permanent_page = app.ott.as_ref().unwrap().view().page_id;
@@ -242,7 +242,7 @@ fn effective_local_owner_and_category_revoke_old_search_drafts() {
 
 #[test]
 fn profile_source_change_rejects_stale_query_and_settings_share_the_editor_namespace() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let stale = begin(&mut app);
     { let runtime = app.ott.as_mut().unwrap(); runtime.saved.profiles.profiles[0].source = "https://media.invalid/new.m3u".into(); runtime.changed(); }
@@ -263,14 +263,14 @@ fn profile_source_change_rejects_stale_query_and_settings_share_the_editor_names
 
 #[test]
 fn favorites_searches_mixed_projected_titles_and_show_catalog_retains_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     { let runtime = app.ott.as_mut().unwrap();
       for (provider, title, locator) in [
-        ("m3u", "News Straße", plx_data::ott::favorites::Locator::Channel { channel_id:"live".into() }),
-        ("local", "Movie Straße", plx_data::ott::favorites::Locator::Local { root_alias:"Movies".into(), relative_path:"A/film.mp4".into() }),
-        ("plex", "Other film", plx_data::ott::favorites::Locator::Plex { server_id:"fixture".into(), rating_key:"3".into() })] {
-          runtime.saved.favorites.toggle(Favorite { title:title.into(), origin:plx_data::ott::favorites::Origin {
+        ("m3u", "News Straße", ott_data::ott::favorites::Locator::Channel { channel_id:"live".into() }),
+        ("local", "Movie Straße", ott_data::ott::favorites::Locator::Local { root_alias:"Movies".into(), relative_path:"A/film.mp4".into() }),
+        ("plex", "Other film", ott_data::ott::favorites::Locator::Plex { server_id:"fixture".into(), rating_key:"3".into() })] {
+          runtime.saved.favorites.toggle(Favorite { title:title.into(), origin:ott_data::ott::favorites::Origin {
               provider:provider.into(), profile:"Fixture".into(), subprofile:None,
               source_alias:if provider == "local" { "Movies".into() } else { "Fixture".into() } }, locator }).unwrap();
       }
@@ -301,7 +301,7 @@ fn favorites_searches_mixed_projected_titles_and_show_catalog_retains_favorites(
 
 #[test]
 fn search_capability_is_absent_outside_the_supported_projected_list() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     for page in ["providers", "profiles", "profile-setup", "settings", "categories", "torrent-results"] {
         let runtime = app.ott.as_mut().unwrap();
@@ -362,19 +362,19 @@ fn invalid_search_then_retry_preserves_status(partial_catalog: bool) {
 
 #[test]
 fn search_validation_error_does_not_leak_after_corrected_query() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     invalid_search_then_retry_preserves_status(false);
 }
 
 #[test]
 fn search_validation_failure_and_retry_preserve_catalog_error() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     invalid_search_then_retry_preserves_status(true);
 }
 
 #[test]
 fn clear_search_restores_current_category_without_reloading_or_saving() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     { let runtime = app.ott.as_mut().unwrap();
       runtime.saved.category = "Drama".into();
@@ -404,7 +404,7 @@ fn clear_search_restores_current_category_without_reloading_or_saving() {
 
 #[test]
 fn clear_search_retires_its_open_editor_and_rejects_late_submit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     query(&mut app, "Straße");
     let stale = begin(&mut app);
@@ -418,14 +418,14 @@ fn clear_search_retires_its_open_editor_and_rejects_late_submit() {
 
 #[test]
 fn clear_search_keeps_mixed_favorites_and_their_origin_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     { let runtime = app.ott.as_mut().unwrap();
       for (provider, title, locator) in [
-        ("m3u", "News", plx_data::ott::favorites::Locator::Channel { channel_id: "live".into() }),
-        ("local", "Movie", plx_data::ott::favorites::Locator::Local { root_alias: "Movies".into(), relative_path: "A/film.mp4".into() })] {
+        ("m3u", "News", ott_data::ott::favorites::Locator::Channel { channel_id: "live".into() }),
+        ("local", "Movie", ott_data::ott::favorites::Locator::Local { root_alias: "Movies".into(), relative_path: "A/film.mp4".into() })] {
         runtime.saved.favorites.toggle(Favorite { title: title.into(),
-            origin: plx_data::ott::favorites::Origin { provider: provider.into(), profile: "Fixture".into(),
+            origin: ott_data::ott::favorites::Origin { provider: provider.into(), profile: "Fixture".into(),
                 subprofile: None, source_alias: if provider == "local" { "Movies".into() } else { "Fixture".into() } }, locator }).unwrap();
       }
       runtime.saved.favorites_selected = true;
@@ -448,10 +448,10 @@ fn clear_search_keeps_mixed_favorites_and_their_origin_identity() {
 
 #[test]
 fn search_scope_localizes_favorites_and_preserves_profile_category_names() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         let runtime = app.ott.as_mut().unwrap();
         runtime.saved.favorites_selected = false;
         runtime.saved.category = "Drama".into();
@@ -459,26 +459,26 @@ fn search_scope_localizes_favorites_and_preserves_profile_category_names() {
         let before = serde_json::to_value(&runtime.saved).unwrap();
         let search = runtime.search_view().unwrap();
         assert_eq!(search.scope, "Permanent · Drama");
-        assert_eq!(search.title(false), plx_platform::i18n::msg::ott_search_scope_title("Permanent · Drama"));
+        assert_eq!(search.title(false), ott_platform::i18n::msg::ott_search_scope_title("Permanent · Drama"));
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);
         runtime.saved.favorites_selected = true;
         runtime.page = "favorites";
         let before = serde_json::to_value(&runtime.saved).unwrap();
         let search = runtime.search_view().unwrap();
-        assert_eq!(search.scope, plx_platform::i18n::msg::ott_favorites());
-        assert_eq!(search.title(true), plx_platform::i18n::msg::ott_search_favorites());
+        assert_eq!(search.scope, ott_platform::i18n::msg::ott_favorites());
+        assert_eq!(search.title(true), ott_platform::i18n::msg::ott_search_favorites());
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);
     }
 }
 
 #[test]
 fn search_scope_resolves_organization_identity_and_renames_without_mutating_ownership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let runtime = app.ott.as_mut().unwrap();
     runtime.provider = ProviderKind::M3u;
     let profile = runtime.effective_profile().unwrap().clone();
-    runtime.catalog = plx_data::ott::parse_m3u(
+    runtime.catalog = ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1 tvg-id=\"one\" group-title=\"Drama\",One\nhttps://media.invalid/one.mp4\n",
         &profile,
     ).unwrap();
@@ -501,7 +501,7 @@ fn search_scope_resolves_organization_identity_and_renames_without_mutating_owne
         let search = runtime.view().search.unwrap();
         let friendly = format!("Permanent · {label}");
         assert_eq!(search.scope, friendly);
-        assert_eq!(search.title(false), plx_platform::i18n::msg::ott_search_scope_title(&friendly));
+        assert_eq!(search.title(false), ott_platform::i18n::msg::ott_search_scope_title(&friendly));
         assert!(!search.scope.contains(&category));
         assert!(!search.title(false).contains("organization:"));
         assert_eq!(runtime.saved.category, category);
@@ -513,7 +513,7 @@ fn search_scope_resolves_organization_identity_and_renames_without_mutating_owne
 
 #[test]
 fn search_scope_omits_unresolved_category_identity_without_erasing_saved_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let runtime = app.ott.as_mut().unwrap();
     runtime.saved.category = "organization:custom:missing".into();
@@ -521,7 +521,7 @@ fn search_scope_omits_unresolved_category_identity_without_erasing_saved_selecti
     let page_id = runtime.search_page_id();
     let search = runtime.view().search.unwrap();
     assert_eq!(search.scope, "Permanent");
-    assert_eq!(search.title(false), plx_platform::i18n::msg::ott_search_scope_title("Permanent"));
+    assert_eq!(search.title(false), ott_platform::i18n::msg::ott_search_scope_title("Permanent"));
     assert!(!search.scope.contains("organization:"));
     assert_eq!(runtime.search_page_id(), page_id);
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);
@@ -530,7 +530,7 @@ fn search_scope_omits_unresolved_category_identity_without_erasing_saved_selecti
 
 #[test]
 fn classic_actions_search_publishes_catalogue_before_capturing_editor_return() {
-    use plx_machine::machine::{Edge, InputEvent, InputKind, Key, Source, TextEdit, UiMode};
+    use ott_machine::machine::{Edge, InputEvent, InputKind, Key, Source, TextEdit, UiMode};
 
     fn press(app: &mut App, key: Key) {
         let tick = next_tick(app);
@@ -539,13 +539,13 @@ fn classic_actions_search_publishes_catalogue_before_capturing_editor_return() {
         settle_pages(app);
     }
 
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let mut runtime = app.ott.take().unwrap();
     let profile = runtime.effective_profile().unwrap().clone();
     // Actions admits real provider identities, not the short IDs in the general
     // search fixture. Use the existing parser and retire its previous projection.
-    runtime.catalog = plx_data::ott::parse_m3u(
+    runtime.catalog = ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1,First\nhttps://media.invalid/first.ts\n\
          #EXTINF:-1,Origin\nhttps://media.invalid/origin.ts\n\
          #EXTINF:-1,Match\nhttps://media.invalid/match.ts\n", &profile,
@@ -580,10 +580,10 @@ fn classic_actions_search_publishes_catalogue_before_capturing_editor_return() {
     assert!(runtime.view().order_context.is_some(), "parsed complete catalogue offers Actions");
     {
         let parts = app.pages.parts(Tick { ms: app.loop_t, dt_us: 16_000 });
-        let split = plx_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
+        let split = ott_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
         let cx = parts.cx::<bridge::AppHost>(split.views, split.measure);
         let screen = &app.pages.nav.entry(origin_focus.entry).unwrap().inst.as_ref().unwrap().screen;
-        assert_eq!(screen.press_kind(&origin_focus.elem, &cx), Some(plx_ui::screen::ElemKind::Card),
+        assert_eq!(screen.press_kind(&origin_focus.elem, &cx), Some(ott_ui::screen::ElemKind::Card),
             "the saved FocusKey must be a catalogue row, not a footer control");
     }
     // Read the actual Yellow effect before replaying it unchanged through the
@@ -593,7 +593,7 @@ fn classic_actions_search_publishes_catalogue_before_capturing_editor_return() {
     let input = [Edge::Down, Edge::Up].into_iter().map(|edge| InputEvent {
         at: tick, source: Source::RemoteFifo,
         kind: InputKind::Key { key: Key::Other, sym: 0,
-            wcode: plx_ui::consts::WCODE_YELLOW, edge, at_edge: false },
+            wcode: ott_ui::consts::WCODE_YELLOW, edge, at_edge: false },
     }).collect();
     bridge::frame(&mut app.pages, &mut app.bridge, tick, input);
     let requests = app.bridge.take_ott_reqs();
@@ -612,7 +612,7 @@ fn classic_actions_search_publishes_catalogue_before_capturing_editor_return() {
     let runtime = app.ott.as_ref().unwrap();
     assert_eq!(runtime.page, "actions");
     let screen = app.pages.nav.instance(owner).unwrap().screen.as_any().unwrap()
-        .downcast_ref::<plx_screens::ott::OttScreen>().unwrap();
+        .downcast_ref::<ott_screens::ott::OttScreen>().unwrap();
     assert!(screen.channel_number_context("actions", runtime.revision),
         "the real Actions snapshot must be installed before opening Search");
     let search = runtime.view().rows.into_iter()
@@ -650,7 +650,7 @@ fn classic_actions_search_publishes_catalogue_before_capturing_editor_return() {
     assert!(Arc::ptr_eq(&runtime.cancel, &cancel));
     assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none() && runtime.catalog_next.is_none());
     assert_eq!(saved(&app), before);
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
 }
 
 
@@ -683,7 +683,7 @@ fn settle_reselected_list(app: &mut App, result: Result<Saved, &'static str>) {
 
 #[test]
 fn explicit_all_and_favorites_reselection_clear_search_only_after_success() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for favorites in [false, true] {
         let mut app = mounted();
         {
@@ -693,16 +693,16 @@ fn explicit_all_and_favorites_reselection_clear_search_only_after_success() {
             if favorites {
                 runtime.saved.favorites.toggle(Favorite {
                     title: "News".into(),
-                    origin: plx_data::ott::favorites::Origin { provider: "m3u".into(),
+                    origin: ott_data::ott::favorites::Origin { provider: "m3u".into(),
                         profile: "Permanent".into(), subprofile: None, source_alias: "Fixture".into() },
-                    locator: plx_data::ott::favorites::Locator::Channel { channel_id: "one".into() },
+                    locator: ott_data::ott::favorites::Locator::Channel { channel_id: "one".into() },
                 }).unwrap();
                 runtime.saved.favorites_selected = true;
                 runtime.page = "favorites";
             }
             runtime.changed();
         }
-        app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Classic);
+        app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
         let all = ids(&app);
         assert!(!all.is_empty());
         query(&mut app, "no matching title");
@@ -725,13 +725,13 @@ fn explicit_all_and_favorites_reselection_clear_search_only_after_success() {
         assert!(Arc::ptr_eq(&runtime.cancel, &cancel));
         assert!(runtime.catalog_next.is_none() && runtime.resolver_next.is_none()
             && runtime.play_target.is_none() && !runtime.saving);
-        assert!(!plx_media::route::has_url(&app.player.session));
+        assert!(!ott_media::route::has_url(&app.player.session));
     }
 }
 
 #[test]
 fn failed_or_stale_explicit_all_reselection_keeps_search() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for stale in [false, true] {
         let mut app = mounted();
         query(&mut app, "no matching title");

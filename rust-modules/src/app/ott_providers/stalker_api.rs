@@ -2,7 +2,7 @@
 use super::{ProviderHttp, Request};
 use ott::stalker::{Config, Dialect};
 use ott::stalker_api::{self as codec, Operation};
-use plx_data::ott::{self, CatalogEntry, MediaLocator, ProviderProfile};
+use ott_data::ott::{self, CatalogEntry, MediaLocator, ProviderProfile};
 use serde_json::Value;
 
 struct Session<'a> {

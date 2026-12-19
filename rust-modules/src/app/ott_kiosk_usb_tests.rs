@@ -2,7 +2,7 @@
 //! Only the production wrapper accepts a worker-created VerifiedRelocation.
 use super::*;
 use crate::app::ott_local_session::AuthorityRef;
-use plx_data::ott::favorites::{Favorite, Origin};
+use ott_data::ott::favorites::{Favorite, Origin};
 use serde_json::{json, Value};
 
 fn origin() -> Origin {

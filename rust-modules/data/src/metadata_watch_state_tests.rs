@@ -23,13 +23,13 @@ use super::test_support::*;
 /// mounted page" half, and it fails against a stored field on the first assertion.
 #[test]
 fn a_mounted_detail_page_follows_a_corrected_credit() {
-    let _serial = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let house = plx_plex::plex::register_for_test("md-house", "127.0.0.1", 1, "t", "cid");
+    let _serial = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let house = ott_plex::plex::register_for_test("md-house", "127.0.0.1", 1, "t", "cid");
 
     // what a build without the rule published: the household's own server wearing the account
     // holder's handle
-    plx_plex::plex::describe_server(house, "Mac mini", "admin", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(house, "Mac mini", "admin", ott_plex::plex::GrantEvidence::outside());
     set_current_for_test(test_state(), Some(Detail {
         sid: house,
         rk: "42".into(),
@@ -38,7 +38,7 @@ fn a_mounted_detail_page_follows_a_corrected_credit() {
     assert_eq!(current(test_state()).unwrap().source(), "admin");
 
     // the roster refresh re-grades it, with nothing touching the mounted page
-    plx_plex::plex::describe_server(house, "Mac mini", "", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(house, "Mac mini", "", ott_plex::plex::GrantEvidence::outside());
     assert_eq!(
         current(test_state()).unwrap().source(),
         "",
@@ -46,8 +46,8 @@ fn a_mounted_detail_page_follows_a_corrected_credit() {
     );
 
     // and a share is still credited, so this is not a blanket clear
-    let friend = plx_plex::plex::register_for_test("md-friend", "127.0.0.1", 2, "t", "cid");
-    plx_plex::plex::describe_server(friend, "nas-home", "friend", plx_plex::plex::GrantEvidence::outside());
+    let friend = ott_plex::plex::register_for_test("md-friend", "127.0.0.1", 2, "t", "cid");
+    ott_plex::plex::describe_server(friend, "nas-home", "friend", ott_plex::plex::GrantEvidence::outside());
     set_current_for_test(test_state(), Some(Detail {
         sid: friend,
         rk: "318".into(),
@@ -56,12 +56,12 @@ fn a_mounted_detail_page_follows_a_corrected_credit() {
     assert_eq!(current(test_state()).unwrap().source(), "friend");
 
     set_current_for_test(test_state(), None);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn an_optimistic_watch_flip_reaches_the_item_its_episodes_and_the_season_tabs_count() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
 
     // the loaded item itself — the hero's own toggle
     set_current_for_test(test_state(), Some(Detail {
@@ -194,7 +194,7 @@ fn an_optimistic_watch_flip_reaches_the_item_its_episodes_and_the_season_tabs_co
 ///   about that item" having just edited a tile.
 #[test]
 fn an_optimistic_watch_flip_reaches_the_related_shelf_the_menu_was_opened_on() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let rel = |sid, rk: &str| Related {
         sid,
         rk: rk.into(),
@@ -260,7 +260,7 @@ fn an_optimistic_watch_flip_reaches_the_related_shelf_the_menu_was_opened_on() {
 /// one of them — a flip reaches the member tile, and the loaded item moves with it.
 #[test]
 fn an_optimistic_watch_flip_reaches_the_collection_shelf() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let member = |rk: &str| Related { sid: SRV_A, rk: rk.into(), unwatched: true, ..Default::default() };
     set_current_for_test(test_state(), Some(Detail {
         sid: SRV_A,
@@ -292,7 +292,7 @@ fn an_optimistic_watch_flip_reaches_the_collection_shelf() {
 /// the loaded page's item rather than the one about to play, with nothing on screen to say so.
 #[test]
 fn the_playing_item_cache_hits_only_for_the_same_item_on_the_same_server() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let audio = vec![Stream {
         id: 7,
         ..Default::default()
@@ -320,7 +320,7 @@ fn the_playing_item_cache_hits_only_for_the_same_item_on_the_same_server() {
     );
     assert!(cached_playing(test_state(), SRV_A, "43").is_none());
     assert!(
-        cached_playing(test_state(), plx_plex::plex::ServerId::UNSET, "42").is_none(),
+        cached_playing(test_state(), ott_plex::plex::ServerId::UNSET, "42").is_none(),
         "unscoped names neither"
     );
 
@@ -344,7 +344,7 @@ fn the_playing_item_cache_hits_only_for_the_same_item_on_the_same_server() {
 #[test]
 fn the_playing_item_carries_its_plex_type() {
     for wire in ["episode", "movie", "track"] {
-        let it: plx_plex::plex::Metadata =
+        let it: ott_plex::plex::Metadata =
             serde_json::from_value(serde_json::json!({ "type": wire })).unwrap();
         let item = playing_item_from(SRV_A, "42", Some(&it));
         assert_eq!(item.kind, wire, "the played item's own type");
@@ -356,7 +356,7 @@ fn the_playing_item_carries_its_plex_type() {
     );
 }
 
-fn two_versions() -> plx_plex::plex::Metadata {
+fn two_versions() -> ott_plex::plex::Metadata {
     serde_json::from_value(serde_json::json!({ "type": "episode", "Media": [
         { "id": 3086, "bitrate": 2372, "width": 1920, "height": 1080, "videoResolution": "1080",
           "videoCodec": "h264", "audioCodec": "aac", "audioChannels": 2, "container": "mp4",
@@ -375,11 +375,11 @@ fn two_versions() -> plx_plex::plex::Metadata {
 #[test]
 fn a_picked_version_is_the_whole_playing_item() {
     let it = two_versions();
-    let (item, played) = playing_version_from(SRV_A, "42", Some(&it), Some(plx_plex::plex::MediaId(3082)));
+    let (item, played) = playing_version_from(SRV_A, "42", Some(&it), Some(ott_plex::plex::MediaId(3082)));
     let played = played.expect("the version is listed");
     assert_eq!((played.index, played.part.as_str(), played.vcodec.as_str()), (1, "/p/3130", "hevc"));
     assert_eq!((item.width, item.audio[0].id, item.hdr), (3840, 3, true));
-    let (item, played) = playing_version_from(SRV_A, "42", Some(&it), Some(plx_plex::plex::MediaId(9)));
+    let (item, played) = playing_version_from(SRV_A, "42", Some(&it), Some(ott_plex::plex::MediaId(9)));
     assert!(played.is_none());
     assert_eq!((item.width, item.audio[0].id), (1920, 1));
     let (item, played) = playing_version_from(SRV_A, "42", Some(&it), None);
@@ -397,7 +397,7 @@ fn versions_are_listed_only_when_there_is_a_choice() {
     assert_eq!(v.iter().map(|v| v.id.0).collect::<Vec<_>>(), [3086, 3082]);
     assert_eq!((v[1].kbps, v[1].resolution.as_str(), v[1].channels, v[1].size, v[1].hdr), (14663, "4k", 6, 6000, true));
     assert_eq!((v[0].container.as_str(), v[1].container.as_str()), ("mp4", "mkv"), "the part's container wins");
-    let one: plx_plex::plex::Metadata =
+    let one: ott_plex::plex::Metadata =
         serde_json::from_value(serde_json::json!({ "Media": [{ "id": 1, "Part": [{ "key": "/p/1" }] }] })).unwrap();
     assert!(crate::pms::versions_of(&one).is_empty());
 }
@@ -406,7 +406,7 @@ fn versions_are_listed_only_when_there_is_a_choice() {
 /// player's HDR overlay dim reads; an SDR leaf and an absent item are not HDR.
 #[test]
 fn the_playing_item_carries_the_video_hdr_flag() {
-    let leaf = |trc: &str| -> plx_plex::plex::Metadata {
+    let leaf = |trc: &str| -> ott_plex::plex::Metadata {
         serde_json::from_value(serde_json::json!({ "Media": [{ "Part": [{ "Stream": [
             { "streamType": 1, "colorTrc": trc }
         ] }] }] })).unwrap()
@@ -421,7 +421,7 @@ fn the_playing_item_carries_the_video_hdr_flag() {
 /// that skips the PMS fetch still knows what it is playing.
 #[test]
 fn the_playing_item_cache_round_trips_the_kind() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     set_current_for_test(test_state(), Some(Detail {
         sid: SRV_A,
         rk: "42".into(),
@@ -442,7 +442,7 @@ fn the_playing_item_cache_round_trips_the_kind() {
 /// playback is a fresh read and is a cache again.
 #[test]
 fn the_playing_item_cache_is_not_trusted_once_the_item_has_played() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let page = |subs: Vec<Stream>| Detail {
         sid: SRV_A,
         rk: "42".into(),
@@ -500,7 +500,7 @@ fn a_season_is_watched_only_when_the_server_counted_episodes_and_all_of_them_are
 #[test]
 fn a_show_or_season_scoped_change_marks_the_loaded_shows_episodes_and_season_counts() {
     use crate::viewstate::{Scope, ViewAt};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     set_current_for_test(test_state(), Some(Detail {
         sid: SRV_A,
         rk: "show".into(),
@@ -540,7 +540,7 @@ fn a_show_or_season_scoped_change_marks_the_loaded_shows_episodes_and_season_cou
 #[test]
 fn unmarking_one_season_of_a_watched_show_clears_the_shows_own_watched_flag() {
     use crate::viewstate::{Scope, ViewAt};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     set_current_for_test(test_state(), Some(Detail {
         sid: SRV_A,
         rk: "show".into(),
@@ -575,10 +575,10 @@ fn unmarking_one_season_of_a_watched_show_clears_the_shows_own_watched_flag() {
 #[test]
 fn a_detail_read_in_flight_across_a_watched_edit_installs_with_it_made_again() {
     use crate::stores::metadata::MetadataCmd;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut state = MetadataState::default();
     let adapter = test_adapter();
-    let sid = plx_plex::plex::ServerId::UNSET;
+    let sid = ott_plex::plex::ServerId::UNSET;
     let tile = || related_tile(sid, "rel");
     let fresh = || Detail { sid, rk: "42".into(), related: vec![tile()], ..Default::default() };
     let tile_state = |state: &MetadataState| state.current.as_ref().map(|d| (d.related[0].watched, d.related[0].resume_ms));
@@ -606,7 +606,7 @@ fn a_detail_read_in_flight_across_a_watched_edit_installs_with_it_made_again() {
 #[test]
 fn a_single_episode_flip_steps_the_season_count_and_the_re_read_overwrites_it_with_the_servers() {
     use crate::viewstate::ViewAt;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let show = |viewed| Detail {
         sid: SRV_A,
         rk: "show".into(),
@@ -636,7 +636,7 @@ fn a_single_episode_flip_steps_the_season_count_and_the_re_read_overwrites_it_wi
     clear(test_state(), test_adapter());
 }
 
-fn related_tile(sid: plx_plex::plex::ServerId, rk: &str) -> crate::pms::PmsMovie {
+fn related_tile(sid: ott_plex::plex::ServerId, rk: &str) -> crate::pms::PmsMovie {
     crate::pms::PmsMovie { sid, rk: rk.into(), unwatched: true, resume_ms: 4, ..Default::default() }
 }
 
@@ -648,7 +648,7 @@ fn related_tile(sid: plx_plex::plex::ServerId, rk: &str) -> crate::pms::PmsMovie
 fn the_servers_facts_and_offset_patch_related_and_collection_tiles_only_where_they_differ() {
     use crate::stores::metadata::MetadataCmd;
     use crate::viewstate::{ViewAt, ViewEdit};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let tile = |rk: &str| Related { sid: SRV_A, rk: rk.into(), resume_ms: 3_510_000, unwatched: true, ..Default::default() };
     set_current_for_test(test_state(), Some(Detail {
         sid: SRV_A,
@@ -682,7 +682,7 @@ fn the_servers_facts_and_offset_patch_related_and_collection_tiles_only_where_th
 fn an_offset_moves_the_loaded_item_and_the_episode_it_names_and_only_when_it_differs() {
     use crate::stores::metadata::MetadataCmd;
     use crate::viewstate::{ViewAt, ViewEdit};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     set_current_for_test(test_state(), Some(Detail {
         sid: SRV_A,
         rk: "show".into(),

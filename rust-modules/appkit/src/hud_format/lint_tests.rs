@@ -12,10 +12,10 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use plx_base::fontcov::advances::ShippedMeasure;
-use plx_platform::i18n::{language_on_this_thread_for_test, msg, LocaleContext, Preference};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::Rect;
+use ott_base::fontcov::advances::ShippedMeasure;
+use ott_platform::i18n::{language_on_this_thread_for_test, msg, LocaleContext, Preference};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::Rect;
 
 use super::compile::{compile, CompileCtx, CompiledState, DrawOp, StateKey, OPEN_CHAPTERS, OPEN_INFO};
 use super::lint::testing::{apply, assert_case, Base, InvalidCase};

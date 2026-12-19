@@ -14,7 +14,7 @@
 //! * `E0107` (a key from a later minor) has no row: format 1.0 is the first and only minor, so no key
 //!   can be newer than a package that parses. `parse::tests` builds a hand-made node to reach it.
 
-use plx_ui::rec::strict_json::{decode_ordered, Ordered};
+use ott_ui::rec::strict_json::{decode_ordered, Ordered};
 
 use super::parse::{self, Ctx, Object, Parsed, Val};
 use super::schema::{self, Cmd, Node, NodeKind, Pattern, Rule, Ty};
@@ -1077,7 +1077,7 @@ mod invalid {
 
     #[test]
     fn a_duplicate_key_reaches_the_duplicate_preserving_reader() {
-        // `plx_ui::rec::strict_json` is the one reader that keeps duplicate keys; serde_json's own map
+        // `ott_ui::rec::strict_json` is the one reader that keeps duplicate keys; serde_json's own map
         // would silently keep the last. A finding at the second key's pointer proves it was reached.
         let found = findings_of(&reference(r##""name": "Reference","##, r##""name": "Reference", "name": "Again","##));
         let f = assert_finding(&found, &codes::E0101, "/name");

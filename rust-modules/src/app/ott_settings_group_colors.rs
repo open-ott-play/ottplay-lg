@@ -1,7 +1,7 @@
 //! Color selection stages one canonical value in the existing owned Settings draft.
 //! Picking a swatch or scheme never publishes, saves, or changes the playing source.
 use super::*;
-use plx_ui::palette::{Config, Role, KEY, SWATCHES};
+use ott_ui::palette::{Config, Role, KEY, SWATCHES};
 
 fn config(runtime: &Runtime) -> Result<Config, &'static str> {
     // Keep malformed Saved bytes in the draft CAS baseline, but let the user
@@ -83,8 +83,8 @@ fn owns_action(runtime: &Runtime, action: &OttAction) -> bool {
     }
 }
 
-fn editor_spec(runtime: &Runtime, role: Role) -> Result<plx_screens::ott::OttEditor, &'static str> {
-    use plx_screens::ott::{OttEditor, OttEditorKind, OttTextPolicy};
+fn editor_spec(runtime: &Runtime, role: Role) -> Result<ott_screens::ott::OttEditor, &'static str> {
+    use ott_screens::ott::{OttEditor, OttEditorKind, OttTextPolicy};
     Ok(OttEditor { session: 0, kind: OttEditorKind::Setting, text_policy: OttTextPolicy::Literal,
         key: format!("{EDITOR_PREFIX}{}", role.id()), title: format!("{} — HEX #RRGGBB", role.title()),
         value: config(runtime)?.hex(role).unwrap_or_default(), secret: false, limit: 7 })

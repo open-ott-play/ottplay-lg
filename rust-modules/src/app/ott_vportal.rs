@@ -1,7 +1,7 @@
 //! VPortal IO adapter. The parser retains folder metadata and page parameters;
 //! this runner owns bounded traversal and publishes playable rows incrementally.
-use plx_base::task::{time::Deadline, OffFrame};
-use plx_data::ott::{
+use ott_base::task::{time::Deadline, OffFrame};
+use ott_data::ott::{
     self, Catalog, CatalogEntry, MediaLocator, PortalRequest, ProviderKind, ProviderProfile,
 };
 use serde_json::Value;
@@ -39,12 +39,12 @@ fn fetch(endpoint: &str, body: &Value, cancel: &AtomicBool) -> Result<String> {
     if bytes.len() > ott::MAX_REQUEST_BYTES + 2048 {
         return Err("VPortal request is too large");
     }
-    let response = plx_net::net::request(
+    let response = ott_net::net::request(
         endpoint,
         &["Content-Type: application/json".into()],
         "POST",
         Some(&bytes),
-        plx_net::net::Timeouts {
+        ott_net::net::Timeouts {
             connect_s: 8,
             total_s: 25,
             total_ms: 0,
@@ -497,7 +497,7 @@ fn session_url(endpoint: &str, value: &str) -> Option<String> {
         return None;
     }
     let endpoint = ott::http_url(endpoint)?;
-    let origin = plx_net::net::origin::Origin::parse(&endpoint)?.base();
+    let origin = ott_net::net::origin::Origin::parse(&endpoint)?.base();
     if !endpoint
         .strip_prefix(&origin)?
         .eq_ignore_ascii_case("/nas/api")
@@ -505,7 +505,7 @@ fn session_url(endpoint: &str, value: &str) -> Option<String> {
         return None;
     }
     let url = ott::http_url(value)?; // No relative or scheme-relative control URLs.
-    let control_origin = plx_net::net::origin::Origin::parse(&url)?.base();
+    let control_origin = ott_net::net::origin::Origin::parse(&url)?.base();
     if !control_origin.eq_ignore_ascii_case(&origin) {
         return None;
     }

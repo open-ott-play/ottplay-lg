@@ -42,7 +42,7 @@ pub struct ExitReceipt {
     /// Logical owner at the exit edge; later admissions cannot relabel this receipt.
     pub playback_identity: Option<crate::route::PlaybackIdentity>,
     pub position_ns: i64,
-    pub sid: plx_plex::plex::ServerId,
+    pub sid: ott_plex::plex::ServerId,
     pub rating_key: String,
     pub source: Option<crate::ff::ExternalSource>,
 }
@@ -78,7 +78,7 @@ pub struct Player {
     /// before the plane binds and a second after it unbinds, when the compositor has an ordinary
     /// UI surface and the gate should be treating it like one.
     ///
-    /// Its EDGES are the only source of [`plx_machine::present::PresentEvent::VideoPlane`]; see
+    /// Its EDGES are the only source of [`ott_machine::present::PresentEvent::VideoPlane`]; see
     /// [`Player::set_video_plane_bound`].
     pub video_plane_bound: bool,
     /// Last frame's the application's `screens::player::PlayerScreen::clock_fingerprint` — the machine's
@@ -118,7 +118,7 @@ impl Player {
     /// come to disagree about which frame the plane went away on and the false edge lands on a
     /// frame that was never presented.
     /// `Some(bound)` when this was an EDGE — the loop forwards that, and only that, to the two
-    /// `plx_machine::present::Present` machines it owns beside the live gate.
+    /// `ott_machine::present::Present` machines it owns beside the live gate.
     pub fn set_video_plane_bound(&mut self, bound: bool) -> Option<bool> {
         if self.video_plane_bound == bound {
             return None;
@@ -127,18 +127,18 @@ impl Player {
         // ONE line per edge, in the event log. The bit decides the present gate, the opaque
         // region, the capture skip and whether a frame may sample the framebuffer at all — and
         // every one of those is invisible from a log that does not say when the plane arrived.
-        plx_base::eventlog::log(if bound {
+        ott_base::eventlog::log(if bound {
             "videoplane: BOUND — the gate presents unconditionally and no frame may snapshot"
         } else {
             "videoplane: unbound — ordinary idle rules from here"
         });
-        plx_machine::idle::note(plx_machine::present::PresentEvent::VideoPlane(bound));
+        ott_machine::idle::note(ott_machine::present::PresentEvent::VideoPlane(bound));
         // The FALSE edge has to reach the panel, and the frame it lands on is very often one the
         // gate would otherwise skip — the picture is gone and nothing is animating (spec §3.3
         // step 9). `invalidate` is what makes that frame present, so the opaque region is really
         // cleared and the UI surface really goes back to being blended.
         if !bound {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
         Some(bound)
     }
@@ -161,21 +161,21 @@ impl Default for Player {
 
 /// Logical repair authority; resource handles live in PlayerAdapter. No reset-on-playback API.
 pub struct RepairAttempt {
-    state: plx_platform::tv::sandbox::State,
+    state: ott_platform::tv::sandbox::State,
 }
 impl RepairAttempt {
-    pub const fn new() -> Self { Self { state: plx_platform::tv::sandbox::State::Idle } }
-    pub fn state(&self) -> plx_platform::tv::sandbox::State { self.state }
+    pub const fn new() -> Self { Self { state: ott_platform::tv::sandbox::State::Idle } }
+    pub fn state(&self) -> ott_platform::tv::sandbox::State { self.state }
     pub fn begin(&mut self, supported: bool) -> Option<u64> {
-        use plx_platform::tv::sandbox::{State, Failure};
+        use ott_platform::tv::sandbox::{State, Failure};
         if self.state != State::Idle { return None; }
         if !supported { self.state = State::Failed(Failure::Unsupported); return None; }
         self.state = State::Running;
         Some(1)
     }
     /// The single issued token can land only once. Wrong/duplicate completions cannot rewrite it.
-    pub fn complete(&mut self, token: u64, result: Result<(), plx_platform::tv::sandbox::Failure>) -> bool {
-        use plx_platform::tv::sandbox::State;
+    pub fn complete(&mut self, token: u64, result: Result<(), ott_platform::tv::sandbox::Failure>) -> bool {
+        use ott_platform::tv::sandbox::State;
         if token != 1 || self.state != State::Running { return false; }
         self.state = match result { Ok(()) => State::Repaired, Err(e) => State::Failed(e) };
         true
@@ -185,7 +185,7 @@ impl RepairAttempt {
 #[cfg(test)]
 mod repair_tests {
     use super::*;
-    use plx_platform::tv::sandbox::Failure;
+    use ott_platform::tv::sandbox::Failure;
     // `repair_survives_screen_and_session_recreation_and_rejects_stale_completions` builds a
     // `PlayerScreen`, which `player` may not name: it lives in `screens::player`'s
     // `repair_confirmation_tests`, beside the screen it recreates.

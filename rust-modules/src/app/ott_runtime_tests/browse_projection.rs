@@ -1,7 +1,7 @@
 //! Provider-neutral Modern metadata is borrowed from the current admitted
 //! catalogue. Merely looking at a container never selects or plays it.
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 fn fixture() -> Box<App> {
     let mut app = Box::new(ready_app_fixture());
@@ -13,7 +13,7 @@ fn fixture() -> Box<App> {
     runtime.saved.profiles.profiles = vec![profile.clone()];
     runtime.saved.profiles.active_profile = Some(profile.id.clone());
     runtime.saved.settings.insert("interfaceMode".into(), json!(1));
-    runtime.catalog = plx_data::ott::parse_m3u(
+    runtime.catalog = ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1 group-title=\"News\" tvg-logo=\"https://fixture.invalid/logo.png\",Station\nhttps://fixture.invalid/live\n#EXTINF:60 group-title=\"Films\" tvg-logo=\"https://fixture.invalid/film.jpg\",Film\nhttps://fixture.invalid/film.mp4\n", &profile).unwrap();
     runtime.page = "categories";
     runtime.catalog_loading = false;
@@ -25,7 +25,7 @@ fn fixture() -> Box<App> {
 
 #[test]
 fn modern_category_cards_keep_canonical_actions_and_use_real_member_art() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let app = fixture();
     let runtime = app.ott.as_ref().unwrap();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
@@ -49,7 +49,7 @@ fn modern_category_cards_keep_canonical_actions_and_use_real_member_art() {
 
 #[test]
 fn provider_and_profile_cards_never_borrow_other_profiles_catalogue_art() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     runtime.page = "providers";
@@ -66,7 +66,7 @@ fn provider_and_profile_cards_never_borrow_other_profiles_catalogue_art() {
 
 #[test]
 fn modern_container_context_is_stable_for_appends_and_retires_on_source_change() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     let context = browse_projection::context(runtime).unwrap();
@@ -84,7 +84,7 @@ fn modern_container_context_is_stable_for_appends_and_retires_on_source_change()
 
 #[test]
 fn classic_category_projection_and_actions_stay_unchanged() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     runtime.saved.settings.insert("interfaceMode".into(), json!(0));
@@ -97,20 +97,20 @@ fn classic_category_projection_and_actions_stay_unchanged() {
 
 #[test]
 fn representative_artwork_visits_and_admitted_payload_are_bounded_without_hiding_categories() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     let mut playlist = String::from("#EXTM3U\n");
     for index in 0..300 {
         playlist.push_str(&format!("#EXTINF:-1 group-title=\"Group {index}\" tvg-logo=\"https://fixture.invalid/{}.png\",Station {index}\nhttps://fixture.invalid/live/{index}\n", "a".repeat(2000)));
     }
-    runtime.catalog = plx_data::ott::parse_m3u(&playlist, runtime.active().unwrap()).unwrap();
+    runtime.catalog = ott_data::ott::parse_m3u(&playlist, runtime.active().unwrap()).unwrap();
     runtime.catalog_revision += 1;
     let view = runtime.view();
     assert_eq!(view.rows.iter().filter(|row| matches!(row.action,
         OttAction::SelectCategoryAt { .. })).count(), 301);
     let urls: Vec<_> = view.rows.iter().filter_map(|row| match &row.poster {
-        Some(plx_screens::ott::OttPoster::Http { url }) => Some(url), _ => None,
+        Some(ott_screens::ott::OttPoster::Http { url }) => Some(url), _ => None,
     }).collect();
     assert!(!urls.is_empty() && urls.len() <= 256);
     assert!(urls.iter().map(|url| url.len()).sum::<usize>() <= 256 * 1024);

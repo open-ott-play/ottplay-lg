@@ -227,7 +227,7 @@ IDLE_SECS = 15 * 60              # a tree written in the last 15 minutes is some
 TMP_GARBAGE_SECS = 24 * 3600     # a PlxNative /tmp tree this old is nobody's current work
 LEFTOVER_SECS = 24 * 3600        # cargo-seed's own LEFTOVER_MAX_AGE
 
-PLX_MARKERS = ("plx_", "libplx_", "plxnative")   # entry names that make a cargo tree ours
+PLX_MARKERS = ("ott_", "libott_", "plxnative")   # entry names that make a cargo tree ours
 PROFILE_SUBDIRS = (".fingerprint", "deps", "build", "incremental")
 BUILDER_COMMANDS = ("cargo", "rustc", "make", "cc1", "arm-webos-linux-gnueabi-gcc")  # build-gc.sh's list
 TMP_DEPTH = 3                    # `find -maxdepth 4 -name CACHEDIR.TAG`: the tree is at most 3 below a root
@@ -621,7 +621,7 @@ def free_bytes(root: str, env) -> Tuple[int, int]:
 def load_tool(filename: str):
     """A sibling tool with a hyphen in its name, imported by path so its primitives are reused, not copied."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), filename)
-    spec = importlib.util.spec_from_file_location("plx_" + re.sub(r"\W", "_", filename), path)
+    spec = importlib.util.spec_from_file_location("ott_" + re.sub(r"\W", "_", filename), path)
     module = importlib.util.module_from_spec(spec)
     keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True     # a report leaves no __pycache__ behind
     try:
@@ -748,7 +748,7 @@ def profile_dirs(tree: str) -> List[str]:
     return out
 
 
-def has_plx_marker(tree: str) -> bool:
+def has_ott_marker(tree: str) -> bool:
     for profile in profile_dirs(tree):
         for sub in PROFILE_SUBDIRS:
             try:
@@ -1110,7 +1110,7 @@ def collect(root: str, env, probes: Probes, now: float, size_foreign: bool = Fal
                               private_bytes=private, alloc_bytes=alloc, last_built=built,
                               tombstone=tombstone, live=live_for(path, None, None, snap, locked, False)))
             continue
-        plx = kind != "tmp" or has_plx_marker(path)
+        plx = kind != "tmp" or has_ott_marker(path)
         if not plx and not size_foreign:
             trees.append(Tree(path=path, kind="tmp", plx=False, dev=os.stat(path).st_dev,
                               last_built=newest_mtime(path)))
@@ -1417,7 +1417,7 @@ def cmd_tmp_trees(args, env) -> int:
     dev = os.stat(root).st_dev
     for path in sorted({real(p) for p in tmp_candidates(env, checkouts)}):
         try:
-            if os.stat(path).st_dev == dev and has_plx_marker(path):
+            if os.stat(path).st_dev == dev and has_ott_marker(path):
                 print(path)
         except OSError:
             continue

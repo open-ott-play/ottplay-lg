@@ -12,7 +12,7 @@ fn catalogue_app() -> App {
     runtime.provider = ProviderKind::M3u;
     runtime.page = "profiles";
     runtime.profile_focus = Some("a".into());
-    runtime.catalog = plx_data::ott::parse_m3u(
+    runtime.catalog = ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1 tvg-id=\"first\",First\nhttps://old.invalid/first.m3u8\n#EXTINF:-1 tvg-id=\"second\",Second\nhttps://old.invalid/second.m3u8\n",
         runtime.active().unwrap()).unwrap();
     runtime.catalog_complete = true;
@@ -65,7 +65,7 @@ fn submit_source(app: &mut App, target: &str) -> (Saved, EditorSession) {
 
 #[test]
 fn save_only_ack_retires_active_catalogue_but_preserves_inactive_catalogue_without_fetch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for target in ["a", "b"] {
         let mut app = catalogue_app();
         let (candidate, _) = submit_source(&mut app, target);
@@ -107,7 +107,7 @@ fn save_only_ack_retires_active_catalogue_but_preserves_inactive_catalogue_witho
 
 #[test]
 fn same_source_refresh_and_cancelled_editor_do_not_turn_save_ack_into_load() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = catalogue_app();
     let (candidate, editor) = submit_source(&mut app, "a");
     action(&mut app, OttAction::CancelSetting { session: editor.id });
@@ -126,7 +126,7 @@ fn same_source_refresh_and_cancelled_editor_do_not_turn_save_ack_into_load() {
 
 #[test]
 fn explicit_same_id_load_after_field_save_queues_the_saved_new_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = catalogue_app();
     let (candidate, _) = submit_source(&mut app, "a");
     deliver(&mut app, Job::Saved(Ok(candidate), None, false, json!({})));
@@ -144,7 +144,7 @@ fn explicit_same_id_load_after_field_save_queues_the_saved_new_source() {
 
 #[test]
 fn field_save_noop_or_failure_preserves_current_catalogue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for success in [true, false] {
         let mut app = catalogue_app();
         let old = source_profile(ProviderKind::M3u, "a");
@@ -166,7 +166,7 @@ fn field_save_noop_or_failure_preserves_current_catalogue() {
 
 #[test]
 fn generic_source_editor_keeps_its_existing_save_and_load_contract() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = catalogue_app();
     action(&mut app, OttAction::EditSetting("profile.source".into()));
     let runtime = app.ott.as_mut().unwrap();
@@ -188,7 +188,7 @@ fn generic_source_editor_keeps_its_existing_save_and_load_contract() {
 
 #[test]
 fn late_field_save_does_not_evict_a_new_accepted_temporary_catalogue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = catalogue_app();
     let (candidate, _) = submit_source(&mut app, "a");
     let (_directory, mut local_app, _) = local_integration::setup();
@@ -218,7 +218,7 @@ fn late_field_save_does_not_evict_a_new_accepted_temporary_catalogue() {
 #[test]
 fn field_save_during_local_candidate_does_not_cancel_it_or_restart_old_scan_on_failure() {
     use crate::app::ott_local_session as local;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (op, cancel) in [("sources", false), ("play", false), ("play", true)] {
         let mut app = catalogue_app();
         let (candidate, _) = submit_source(&mut app, "a");

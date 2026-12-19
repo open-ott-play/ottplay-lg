@@ -1,10 +1,10 @@
 use super::super::{readout, LibraryScreen, Readout, LIBRARY_GROUP, RETRY, SORTFILTER, STATUS_GROUP};
-use plx_data::stores::browse::{SecFetch, SecKind, SrcGroup, SourceState, SrcRow};
+use ott_data::stores::browse::{SecFetch, SecKind, SrcGroup, SourceState, SrcRow};
 use crate::registry::{LibraryLike, PageMemory};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::consts::SCR_W;
-use plx_machine::machine::{Canon, Cx, EntryId, FocusKey, FocusRead, Host, InputOwner, InstanceId, LogicalState, PressRead, ScreenId, Tick};
-use plx_ui::screen::{At, Focusable, GroupSpec, ScreenArg};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::consts::SCR_W;
+use ott_machine::machine::{Canon, Cx, EntryId, FocusKey, FocusRead, Host, InputOwner, InstanceId, LogicalState, PressRead, ScreenId, Tick};
+use ott_ui::screen::{At, Focusable, GroupSpec, ScreenArg};
 
 #[derive(Clone)]
 struct Arg;
@@ -15,7 +15,7 @@ impl LogicalState for Arg {
 }
 
 impl ScreenArg for Arg {
-    fn chrome(&self) -> plx_machine::machine::Chrome { plx_machine::machine::Chrome::None }
+    fn chrome(&self) -> ott_machine::machine::Chrome { ott_machine::machine::Chrome::None }
     fn id(&self) -> ScreenId { ScreenId(1) }
     fn title(&self) -> Option<&str> { None }
     fn same_instance(&self, _: &Self) -> bool { true }
@@ -25,9 +25,9 @@ struct StatusHost;
 
 #[derive(Clone, Copy)]
 struct Views<'a> {
-    listing: plx_data::stores::browse::ListingView<'a>,
-    directory: plx_data::stores::browse::DirectoryView<'a>,
-    hubs: plx_data::stores::browse::HubsView<'a>,
+    listing: ott_data::stores::browse::ListingView<'a>,
+    directory: ott_data::stores::browse::DirectoryView<'a>,
+    hubs: ott_data::stores::browse::HubsView<'a>,
 }
 
 impl Host for StatusHost {
@@ -41,27 +41,27 @@ impl Host for StatusHost {
 }
 
 impl LibraryLike for StatusHost {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> { cx.views.listing }
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> { cx.views.directory }
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> { cx.views.hubs }
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> { cx.views.listing }
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> { cx.views.directory }
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> { cx.views.hubs }
 }
 
 const ENTRY: EntryId = EntryId(91);
 const OWNER: InputOwner = InputOwner::Entry(ENTRY);
 
 struct Fixture {
-    listing: plx_data::stores::browse::ListingSnapshot,
-    directory: plx_data::stores::browse::DirectorySnapshot,
-    hubs: plx_data::stores::browse::HubsSnapshot,
+    listing: ott_data::stores::browse::ListingSnapshot,
+    directory: ott_data::stores::browse::DirectorySnapshot,
+    hubs: ott_data::stores::browse::HubsSnapshot,
     measure: FixtureMeasure,
 }
 
 impl Fixture {
     fn normal() -> Self {
-        let sid = plx_plex::plex::ServerId::from_raw(0);
-        let listing = plx_data::stores::browse::ListingSnapshot::fixture(
+        let sid = ott_plex::plex::ServerId::from_raw(0);
+        let listing = ott_data::stores::browse::ListingSnapshot::fixture(
             sid,
-            (0..36).map(|i| Some(plx_data::pms::PmsMovie {
+            (0..36).map(|i| Some(ott_data::pms::PmsMovie {
                 sid,
                 rk: format!("status-{i}"),
                 title: format!("Status {i}"),
@@ -69,27 +69,27 @@ impl Fixture {
             })).collect(),
             vec![("A".into(), 18), ("Z".into(), 18)],
         );
-        let directory = plx_data::stores::browse::DirectorySnapshot::fixture(1, 0, vec![
+        let directory = ott_data::stores::browse::DirectorySnapshot::fixture(1, 0, vec![
             Self::section(0, 1, "Cinema", true),
             Self::section(1, 2, "Television", false),
         ]);
-        Self { listing, directory, hubs: plx_data::stores::browse::HubsSnapshot::empty(), measure: FixtureMeasure }
+        Self { listing, directory, hubs: ott_data::stores::browse::HubsSnapshot::empty(), measure: FixtureMeasure }
     }
 
-    fn section(section: usize, key: i64, title: &str, current: bool) -> plx_data::stores::browse::SectionView {
-        plx_data::stores::browse::SectionView {
-            sid: Some(plx_plex::plex::ServerId::from_raw(0)),
+    fn section(section: usize, key: i64, title: &str, current: bool) -> ott_data::stores::browse::SectionView {
+        ott_data::stores::browse::SectionView {
+            sid: Some(ott_plex::plex::ServerId::from_raw(0)),
             key,
             kind: SecKind::Movie,
             row: SrcRow { section, title: title.into(), pinned: true, current, ..Default::default() },
         }
     }
 
-    fn listing(fetch: SecFetch, total: i64) -> plx_data::stores::browse::ListingSnapshot {
-        let sid = plx_plex::plex::ServerId::from_raw(0);
-        plx_data::stores::browse::ListingSnapshot::fixture(
+    fn listing(fetch: SecFetch, total: i64) -> ott_data::stores::browse::ListingSnapshot {
+        let sid = ott_plex::plex::ServerId::from_raw(0);
+        ott_data::stores::browse::ListingSnapshot::fixture(
             sid,
-            (0..total.max(0) as usize).map(|i| Some(plx_data::pms::PmsMovie {
+            (0..total.max(0) as usize).map(|i| Some(ott_data::pms::PmsMovie {
                 sid,
                 rk: format!("status-{i}"),
                 title: format!("Status {i}"),
@@ -140,7 +140,7 @@ fn owned_readout_helper_preserves_the_legacy_precedence_matrix() {
 
 #[test]
 fn failed_status_occupies_content_and_keeps_only_navigation_and_retry() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::normal();
     fixture.listing = Fixture::listing(SecFetch::Failed, -1);
     let page = fixture.screen();
@@ -158,28 +158,28 @@ fn failed_status_occupies_content_and_keeps_only_navigation_and_retry() {
     let frame = page.status_frame();
     let retry = page.place(&RETRY, &cx, At::SpringTarget).expect("failed status publishes Retry placement").rect;
     assert!(frame.y >= crate::library::layout::CONTENT_TOP);
-    assert!(plx_ui::consts::inside_safe(frame));
-    assert!(plx_ui::consts::inside_safe(retry));
+    assert!(ott_ui::consts::inside_safe(frame));
+    assert!(ott_ui::consts::inside_safe(retry));
     let status = groups.iter().find(|group| group.id == STATUS_GROUP).unwrap();
     assert_eq!([status.extent.x, status.extent.y, status.extent.w, status.extent.h],
         [retry.x, retry.y, retry.w, retry.h]);
-    assert_eq!(frame.x, plx_ui::consts::MARGIN_X);
-    assert_eq!(frame.w, SCR_W - 2.0 * plx_ui::consts::MARGIN_X);
+    assert_eq!(frame.x, ott_ui::consts::MARGIN_X);
+    assert_eq!(frame.w, SCR_W - 2.0 * ott_ui::consts::MARGIN_X);
 }
 
 #[test]
 fn empty_loading_and_failed_discovery_publish_no_false_grid_controls() {
-    let _guard = plx_base::testlock::serial();
-    let sid = plx_plex::plex::ServerId::from_raw(7);
+    let _guard = ott_base::testlock::serial();
+    let sid = ott_plex::plex::ServerId::from_raw(7);
     let scenarios = [
-        ("reachable empty table", plx_data::stores::browse::DirectorySnapshot::fixture_source(
+        ("reachable empty table", ott_data::stores::browse::DirectorySnapshot::fixture_source(
             1, sid, SrcGroup { name: "Cinema server".into(), handle: String::new(), state: SourceState::Reachable, tier: None }, SecFetch::Ready),
             Fixture::listing(SecFetch::Loading, -1), Readout::Empty, false),
-        ("still discovering table", plx_data::stores::browse::DirectorySnapshot::default(),
-            plx_data::stores::browse::ListingSnapshot::absent(), Readout::Loading, false),
-        ("failed sections", plx_data::stores::browse::DirectorySnapshot::fixture_source(
+        ("still discovering table", ott_data::stores::browse::DirectorySnapshot::default(),
+            ott_data::stores::browse::ListingSnapshot::absent(), Readout::Loading, false),
+        ("failed sections", ott_data::stores::browse::DirectorySnapshot::fixture_source(
             2, sid, SrcGroup { name: "Cinema server".into(), handle: "friend".into(), state: SourceState::Unreachable, tier: None }, SecFetch::Failed),
-            plx_data::stores::browse::ListingSnapshot::absent(), Readout::Failed, true),
+            ott_data::stores::browse::ListingSnapshot::absent(), Readout::Failed, true),
     ];
 
     for (name, directory, listing, expected, retry) in scenarios {
@@ -202,7 +202,7 @@ fn empty_loading_and_failed_discovery_publish_no_false_grid_controls() {
 
 #[test]
 fn failed_page_or_source_with_resident_items_stays_a_grid_without_status_controls() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     assert_eq!(readout(SecFetch::Failed, 3, SecFetch::Failed, 185), Readout::Grid,
         "a failed source with resident items keeps the grid verdict");
     let mut fixture = Fixture::normal();

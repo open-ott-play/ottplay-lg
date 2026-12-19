@@ -8,6 +8,9 @@ use std::collections::{BTreeMap, HashMap};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CurrentProgramme {
     pub title: String,
+    /// Bounded programme synopsis; empty when the source carried none. Its bytes
+    /// are already counted against `MAX_METADATA_BYTES` by the compact reader.
+    pub description: String,
     pub start_s: i64,
     pub end_s: i64,
 }
@@ -25,6 +28,9 @@ pub struct Selector {
 pub struct Selection {
     pub matched: bool,
     pub current: Option<CurrentProgramme>,
+    /// The programme that starts after the current one, for the Classic details
+    /// panel. It is the same compact row shape: title, synopsis and interval.
+    pub next: Option<CurrentProgramme>,
     /// A next-only selection still claims this XMLTV source, just like guide::select.
     pub has_next: bool,
     /// Includes an overlapping programme's start before the current programme ends.
@@ -36,6 +42,9 @@ pub struct Snapshot {
     pub now_s: i64,
     pub next_transition_s: Option<i64>,
     pub programmes: HashMap<String, CurrentProgramme>,
+    /// The upcoming programme per channel, so the Classic details panel can name
+    /// it without the full guide. Same compact row shape and same budget.
+    pub upcoming: HashMap<String, CurrentProgramme>,
 }
 
 /// Closed, bounded diagnostics. Never carries source addresses or programme text.
@@ -147,7 +156,7 @@ impl Schedule {
 
     fn select(&self, now_s: i64, shift: i64) -> Result<Selection, CatalogError> {
         if let Some(error) = self.invalid { return Err(error); }
-        let mut result = Selection { matched: true, current: None, has_next: false, next_transition_s: None };
+        let mut result = Selection { matched: true, current: None, next: None, has_next: false, next_transition_s: None };
         let Some(first) = self.rows.first() else { return Ok(result); };
         // guide::select validates EVERY shifted interval, including inactive
         // programmes. The extrema prove the same condition in constant time.
@@ -163,8 +172,13 @@ impl Schedule {
         result.has_next = self.rows.partition_point(|p| i128::from(p.start_s) < boundary) < self.rows.len();
         result.current = current.map(|i| {
             let p = &self.rows[i];
-            CurrentProgramme { title: p.title.clone(), start_s: p.start_s + shift, end_s: p.end_s + shift }
+            CurrentProgramme { title: p.title.clone(), description: p.description.clone(),
+                start_s: p.start_s + shift, end_s: p.end_s + shift }
         });
+        let upcoming = self.rows.partition_point(|p| i128::from(p.start_s) < boundary);
+        result.next = self.rows.get(upcoming).map(|p| CurrentProgramme {
+            title: p.title.clone(), description: p.description.clone(),
+            start_s: p.start_s + shift, end_s: p.end_s + shift });
         let upcoming_start = self.rows.get(upper).map(|p| p.start_s + shift);
         result.next_transition_s = match (result.current.as_ref().map(|p| p.end_s), upcoming_start) {
             (Some(a), Some(b)) => Some(a.min(b)),
@@ -223,8 +237,10 @@ impl Index {
             if let Some(slot) = index.ids.get(&row.channel) {
                 let schedule = &mut index.schedules[*slot];
                 if schedule.invalid.is_none() {
-                    retained.add(row.title.capacity() + 2 * std::mem::size_of::<CurrentProgramme>())?;
-                    schedule.rows.push(CurrentProgramme { title: row.title, start_s: row.start, end_s: row.end });
+                    retained.add(row.title.capacity() + row.description.capacity()
+                        + 2 * std::mem::size_of::<CurrentProgramme>())?;
+                    schedule.rows.push(CurrentProgramme { title: row.title, description: row.description,
+                        start_s: row.start, end_s: row.end });
                 }
             }
         }
@@ -258,7 +274,7 @@ impl Index {
         };
         match slot {
             Some(slot) => self.schedules[slot].select(now_s, selector.shift_seconds),
-            None => Ok(Selection { matched: false, current: None, has_next: false, next_transition_s: None }),
+            None => Ok(Selection { matched: false, current: None, next: None, has_next: false, next_transition_s: None }),
         }
     }
 }

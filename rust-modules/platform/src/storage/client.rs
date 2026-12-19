@@ -77,15 +77,15 @@ impl std::fmt::Debug for Load {
 }
 
 pub fn flavor() -> Result<Flavor, ClientError> {
-    Flavor::from_app_id(plx_base::paths::app_id()).ok_or(ClientError::Invalid)
+    Flavor::from_app_id(ott_base::paths::app_id()).ok_or(ClientError::Invalid)
 }
 
 fn service_name() -> String {
-    format!("{}.storage", plx_base::paths::app_id())
+    format!("{}.storage", ott_base::paths::app_id())
 }
 
 fn runtime_path() -> PathBuf {
-    PathBuf::from(format!("/tmp/{}.storage-runtime", plx_base::paths::app_id()))
+    PathBuf::from(format!("/tmp/{}.storage-runtime", ott_base::paths::app_id()))
 }
 
 pub(super) fn generation_text(generation: Generation) -> String {
@@ -146,7 +146,7 @@ pub fn load() -> Result<Load, ClientError> {
 /// Explicit diagnostic only: one connection to an already running helper, no activation/retry.
 /// This first-frame operation bypasses ordinary Hello's DB8 setup and capability probing.
 pub fn probe_keymanager() -> Result<wire::CanaryResult, ClientError> {
-    let _block = plx_base::task::assert_may_block(const { &plx_base::task::BlockingLabel::new("storage keymanager probe") });
+    let _block = ott_base::task::assert_may_block(const { &ott_base::task::BlockingLabel::new("storage keymanager probe") });
     #[cfg(target_os = "linux")]
     {
         let deadline = Instant::now() + IO_DEADLINE;
@@ -336,7 +336,7 @@ fn activate(service: &str) -> failure::Detail {
 
 #[cfg(not(target_os = "linux"))]
 fn transact(_command: Request) -> Result<Response, ClientError> {
-    let _block = plx_base::task::assert_may_block(const { &plx_base::task::BlockingLabel::new("storage helper transact") });
+    let _block = ott_base::task::assert_may_block(const { &ott_base::task::BlockingLabel::new("storage helper transact") });
     failure::clear();
     let _report = TransactionReport::new();
     Err(failed(Stage::Unsupported, None, ClientError::Unavailable))
@@ -350,7 +350,7 @@ fn transact_existing(command: Request) -> Result<Response, ClientError> {
 
 #[cfg(target_os = "linux")]
 fn transact_existing(command: Request) -> Result<Response, ClientError> {
-    let _block = plx_base::task::assert_may_block(const { &plx_base::task::BlockingLabel::new("storage helper inspect") });
+    let _block = ott_base::task::assert_may_block(const { &ott_base::task::BlockingLabel::new("storage helper inspect") });
     inspect_at(&runtime_path(), command)
 }
 
@@ -432,7 +432,7 @@ static START_GATE: std::sync::Mutex<StartGate> = std::sync::Mutex::new(StartGate
 
 #[cfg(target_os = "linux")]
 fn transact(command: Request) -> Result<Response, ClientError> {
-    let _block = plx_base::task::assert_may_block(const { &plx_base::task::BlockingLabel::new("storage helper transact") });
+    let _block = ott_base::task::assert_may_block(const { &ott_base::task::BlockingLabel::new("storage helper transact") });
     failure::clear();
     let mut report = TransactionReport::new();
     let until = Instant::now() + START_DEADLINE;
@@ -486,7 +486,7 @@ fn transact(command: Request) -> Result<Response, ClientError> {
             } else {
                 // The native fallback hint itself waits for LS2. A memoized failure must
                 // return immediately even when that hint needs another platform round trip.
-                let _ = plx_base::storage_worker::submit(activate_helper);
+                let _ = ott_base::storage_worker::submit(activate_helper);
             }
             hinted = true;
         }
@@ -934,7 +934,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "main-thread block: storage helper transact")]
     fn a_helper_call_inside_a_frame_is_rejected() {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         let _ = load();
     }
 

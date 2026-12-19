@@ -57,7 +57,7 @@ BASE = {
         '        self.get_raw(url)\n'
         '    }\n'
         '    fn get_raw(&self, url: &str) -> Option<Vec<u8>> {\n'
-        '        plx_net::net::request_evidence(url, "GET")\n'
+        '        ott_net::net::request_evidence(url, "GET")\n'
         '    }\n'
         '    pub fn users(&self) -> Option<Vec<u8>> {\n'
         '        self.get("https://plex.tv/users")\n'
@@ -217,10 +217,10 @@ class CheckPlexRequests(unittest.TestCase):
         self.assertProblem(problems, '[account.rs::users]', "unknown key(s) ['owner']")
 
     def test_a_free_transport_call_is_a_site(self):
-        # Direct plx_net calls in a non-door function bypass the doors; they must be classed too.
+        # Direct ott_net calls in a non-door function bypass the doors; they must be classed too.
         files = {f'{PLEX}/account.rs': BASE[f'{PLEX}/account.rs'] + (
             'fn fetch_direct(url: &str) -> Option<Vec<u8>> {\n'
-            '    plx_net::net::request_evidence(url, "GET")\n'
+            '    ott_net::net::request_evidence(url, "GET")\n'
             '}\n')}
         sites, problems = self.tree(files).check()
         self.assertIn('account.rs::fetch_direct', sites)

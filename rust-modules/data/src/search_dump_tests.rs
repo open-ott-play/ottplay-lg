@@ -1,5 +1,5 @@
 //! Dump mode at the Search site: the real pump, a dump-armed local gate and a worker that posts
-//! late. See `plx_machine::landgate`'s module doc for which sites dump mode covers.
+//! late. See `ott_machine::landgate`'s module doc for which sites dump mode covers.
 
 use super::*;
 #[allow(unused_imports)]
@@ -7,8 +7,8 @@ use super::test_support::*;
 
 const WORKER_DELAY: std::time::Duration = std::time::Duration::from_millis(25);
 
-fn dump_gate() -> plx_machine::landgate::Gate {
-    let gate = plx_machine::landgate::Gate::default();
+fn dump_gate() -> ott_machine::landgate::Gate {
+    let gate = ott_machine::landgate::Gate::default();
     gate.arm_dump(std::time::Duration::from_secs(20));
     gate
 }

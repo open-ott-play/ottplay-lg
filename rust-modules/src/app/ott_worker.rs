@@ -7,17 +7,17 @@ use std::sync::{
 pub(super) fn spawn(
     name: &'static str,
     done: Arc<AtomicBool>,
-    work: impl FnOnce(&plx_base::task::OffFrame) + Send + 'static,
+    work: impl FnOnce(&ott_base::task::OffFrame) + Send + 'static,
 ) -> bool {
     done.store(false, Ordering::Release);
     let not_started = done.clone();
-    let started = plx_base::task::spawn_off_frame(name, move |off_frame| {
+    let started = ott_base::task::spawn_off_frame(name, move |off_frame| {
         let _completion = Completion(done);
         work(off_frame);
     });
     if !started {
         not_started.store(true, Ordering::Release);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     started
 }
@@ -28,7 +28,7 @@ impl Drop for Completion {
         self.0.store(true, Ordering::Release);
         // Wake after publishing completion: a cancelled worker has no result
         // event, but the frame must still launch its queued replacement.
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 }
 

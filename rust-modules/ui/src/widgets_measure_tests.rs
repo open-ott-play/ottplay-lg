@@ -1,7 +1,7 @@
 //! Pure text-measurement paths that bypass SDL2_ttf: diagnostic field wrapping and `StatusOverlay`/`Button` measured layout.
 
 use super::*;
-use plx_machine::machine::Measure;
+use ott_machine::machine::Measure;
 #[allow(unused_imports)]
 use super::test_support::*;
 
@@ -301,7 +301,7 @@ fn a_busy_note_centres_its_spinner_and_text_as_one_group() {
 #[test]
 fn measured_status_without_action_does_not_consult_metrics() {
     struct Unused;
-    impl plx_machine::machine::Measure for Unused {
+    impl ott_machine::machine::Measure for Unused {
         fn width(&self, _: &core::ffi::CStr, _: i32, _: bool) -> f32 { panic!("no action") }
         fn cap_h(&self, _: i32) -> f32 { panic!("no action") }
         fn line_h(&self, _: i32) -> f32 { panic!("no action") }
@@ -350,7 +350,7 @@ fn localized_key_hint_omits_spacing_for_an_empty_sentence_run() {
 #[test]
 fn translated_tab_width_uses_glyph_advance_instead_of_character_count() {
     struct GlyphMetrics;
-    impl plx_machine::machine::Measure for GlyphMetrics {
+    impl ott_machine::machine::Measure for GlyphMetrics {
         fn width(&self, text: &core::ffi::CStr, _: i32, _: bool) -> f32 {
             text.to_str().unwrap().chars().map(|c| if c.is_ascii() { 7.0 } else { 23.0 }).sum()
         }
@@ -466,7 +466,7 @@ fn the_hint_cap_is_the_alert_cap_with_more_room_and_nothing_else() {
 /// 1) leaves one gap, not two. The row stays centred on the frame whatever it holds.
 #[test]
 fn the_drawn_pills_of_a_status_row_stand_one_control_gap_apart() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let frame = Rect::new(100.0, 200.0, 1200.0, 500.0);
     let pills = |overlay: StatusOverlay| -> Vec<Rect> {
         let mut rects: Vec<Rect> = crate::draw_census::capture(|| {
@@ -500,7 +500,7 @@ fn the_drawn_pills_of_a_status_row_stand_one_control_gap_apart() {
 /// `width` is the extent it paints (a centred row cannot drift from its pixels).
 #[test]
 fn the_drawn_dots_of_a_pager_stand_one_gap_apart() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for active in [0usize, 2, 4] {
         let dots = PageDots::new(5).active(active).centered_at(960.0, 900.0);
         let mut rects: Vec<Rect> = crate::draw_census::capture(|| dots.draw(&Env::inert(), Painter::recording()))
@@ -540,7 +540,7 @@ fn a_dotted_run_measures_parts_dots_and_pads_for_any_number_of_parts() {
 /// `BTN_ICON_GAP`, for every accessory the bearing table knows; the label keeps its place.
 #[test]
 fn a_painted_trailing_accessory_stands_one_icon_gap_from_the_label_by_ink() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for icon in [crate::icons::Icon::ChevronDown, crate::icons::Icon::ChevronUp, crate::icons::Icon::Chevron] {
         let pill_w = Button::pill_w_full(c"Alt".as_ptr(), theme::size::BODY, false, Some(icon));
         let button = Button::new(c"Alt".as_ptr(), theme::size::BODY, Rect::new(100.0, 200.0, pill_w, 60.0)).trailing_icon(icon);
@@ -602,8 +602,8 @@ fn still_line_label_baseline_is_where_it_always_stood() {
             still_line(Painter::recording(), card, PosterMark::None, label, "S1 · E2", false, false, &LegacyMeasure)
         })
     };
-    let (_, lcb) = plx_gfx::text::text_cap_band(theme::size::LABEL, 1);
-    let (sct, _) = plx_gfx::text::text_cap_band(theme::size::CAPTION, 0);
+    let (_, lcb) = ott_gfx::text::text_cap_band(theme::size::LABEL, 1);
+    let (sct, _) = ott_gfx::text::text_cap_band(theme::size::CAPTION, 0);
     let both = draw("Show");
     let (label, sub) = (&both[0], &both[1]);
     assert!(((label.at.y + lcb) - (sub.at.y - sct - STILL_PAIR_GAP)).abs() < 0.01);

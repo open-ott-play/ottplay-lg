@@ -1,5 +1,5 @@
 use super::*;
-use plx_machine::machine::{UiMode, Tick};
+use ott_machine::machine::{UiMode, Tick};
 
 struct ClockHost;
 impl Host for ClockHost {
@@ -19,10 +19,10 @@ fn clock(screen: &mut OttScreen, mode: UiMode, value: Option<&str>) -> bool {
 
 fn clock_sample(screen: &mut OttScreen, mode: UiMode, sample: crate::registry::OttClockSample) -> bool {
     let cx = Cx::<ClockHost> { views: mode, tick: Tick { ms: 99_000, dt_us: 0 },
-        measure: &plx_ui::fixture::FixtureMeasure, press: Default::default(),
-        focus: Default::default(), owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        measure: &ott_ui::fixture::FixtureMeasure, press: Default::default(),
+        focus: Default::default(), owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     present.take(0); // Consume the initial frame debt before observing this delta.
     let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present);
     assert_eq!(screen.step(&ScreenEvent::App(AppMsg::OttClock(sample)), &cx, &mut fx), Handled::Yes);
@@ -38,12 +38,12 @@ fn canon(screen: &OttScreen) -> u64 {
 fn clock_delta_preserves_catalogue_focus_guide_and_viewport_canon() {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(7, &["one", "two"]));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     screen.classic_visible = true;
     let key = screen.keys["item:two"];
     deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: key }, by: plx_ui::screen::By::Dir });
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+        to: FocusKey { entry: EntryId(1), elem: key }, by: ott_ui::screen::By::Dir });
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     let before = canon(&screen);
     let snapshot = screen.snapshot.clone();
     let layout = screen.classic_layout.get();
@@ -63,7 +63,7 @@ fn clock_delta_preserves_catalogue_focus_guide_and_viewport_canon() {
 fn hidden_and_modern_clock_observations_do_not_request_present() {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["one"]));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     let before = canon(&screen);
     assert!(!clock(&mut screen, UiMode::Classic, Some("16:12:20")));
     assert_eq!(canon(&screen), before);
@@ -79,7 +79,7 @@ fn addressed_utc_updates_table_without_rebuilding_and_survives_a_form_refresh() 
     use crate::registry::OttClockSample;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(7, &["one", "two"]));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     screen.classic_visible = true;
     let initial = screen.snapshot.clone();
     let selected = screen.form.selected_id().cloned();

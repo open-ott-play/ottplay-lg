@@ -9,14 +9,14 @@
 //! worker and a store job.
 //!
 //! Between the pump that starts the fetches and the pump that lands them, a test calls BOTH
-//! [`plx_base::task::drain_workers_for_test`] and [`Bridge::run_held_store_jobs_for_test`] and
+//! [`ott_base::task::drain_workers_for_test`] and [`Bridge::run_held_store_jobs_for_test`] and
 //! asserts neither's count: whichever of the two the fetch rides on has work, the other none.
 
 use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
 use super::test_support::{tick, Pms};
-use plx_plex::plex::ServerId;
+use ott_plex::plex::ServerId;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
 /// Requests each loopback server answered for `/hubs/search`: server A and server B.
@@ -47,22 +47,22 @@ struct Servers {
     a: ServerId,
     b: ServerId,
     _pms: (Pms, Pms),
-    _guard: plx_base::testlock::Serial,
+    _guard: ott_base::testlock::Serial,
 }
 
 impl Servers {
     fn new() -> Servers {
-        let guard = plx_base::testlock::serial();
-        assert!(plx_net::net::global_init() && plx_net::net::available()
-            && plx_net::net::threaded_tls_ready());
+        let guard = ott_base::testlock::serial();
+        assert!(ott_net::net::global_init() && ott_net::net::available()
+            && ott_net::net::threaded_tls_ready());
         HITS_A.store(0, SeqCst);
         HITS_B.store(0, SeqCst);
         let (pms_a, pms_b) = (Pms::serve(answer_a), Pms::serve(answer_b));
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let register = |name: &str, id: &str, port: i32| {
-            let sid = plx_plex::plex::register_for_test(name, "127.0.0.1", port, "t", id);
-            plx_plex::plex::client_for(sid).unwrap()
-                .set_link(plx_plex::plex::probe::Location::Local);
+            let sid = ott_plex::plex::register_for_test(name, "127.0.0.1", port, "t", id);
+            ott_plex::plex::client_for(sid).unwrap()
+                .set_link(ott_plex::plex::probe::Location::Local);
             sid
         };
         let a = register("search-pin-a", "c-search-pin-a", pms_a.port);
@@ -74,7 +74,7 @@ impl Servers {
 
 impl Drop for Servers {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -86,13 +86,13 @@ fn pump(rig: &mut Bridge, dt_us: u32) {
     let mut effects = Vec::new();
     let mut fx = Effects::new(&mut effects, MachineId::Store(StoreId::Search.ord()), &mut present);
     assert_eq!(rig.deliver(MachineId::Store(StoreId::Search.ord()),
-        &AppMsg::StoreWork(plx_data::stores::StoreWork::Search { dt_us }), &parts, &mut fx),
+        &AppMsg::StoreWork(ott_data::stores::StoreWork::Search { dt_us }), &parts, &mut fx),
         Handled::Yes);
 }
 
 /// Let every fetch the last pump started finish, wherever it runs, without asserting where.
 fn finish_fetches(rig: &mut Bridge) {
-    plx_base::task::drain_workers_for_test();
+    ott_base::task::drain_workers_for_test();
     let _ = rig.run_held_store_jobs_for_test();
 }
 
@@ -106,7 +106,7 @@ fn a_query_over_two_slots_makes_one_fetch_per_slot_and_lands_both() {
     // armed; take that pump before the query so the query is not wiped by it.
     pump(&mut rig, 0);
 
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("film".into()));
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("film".into()));
     assert_eq!((HITS_A.load(SeqCst), HITS_B.load(SeqCst)), (0, 0), "typing alone asks nothing");
 
     // 0.3 s clears the 0.25 s settle, so this one pump ends the debounce and starts both fetches.
@@ -142,26 +142,26 @@ fn a_superseded_querys_late_landing_is_dropped() {
     let mut rig = Bridge::for_test(|| 0);
     pump(&mut rig, 0);
 
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("fi".into()));
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("fi".into()));
     let old_gen = rig.stores.search.query_gen();
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("film".into()));
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("film".into()));
     let new_gen = rig.stores.search.query_gen();
     assert_ne!(old_gen, new_gen, "a new query is a new generation");
 
-    let movie = |rk: &str| plx_data::search::Item::Media(plx_data::pms::PmsMovie {
+    let movie = |rk: &str| ott_data::search::Item::Media(ott_data::pms::PmsMovie {
         sid: servers.a, rk: rk.into(), title: rk.into(), ..Default::default()
     });
     let idx = servers.a.raw() as usize;
     let adapter = rig.stores.search.adapter_for_test();
 
     // The first query's worker finishes after the second query was typed.
-    plx_data::search::land_for_test(&adapter, idx, old_gen, movie("stale-row"));
+    ott_data::search::land_for_test(&adapter, idx, old_gen, movie("stale-row"));
     pump(&mut rig, 0);
     assert!(rig.stores.search.held_keys().is_empty(),
         "a landing for a superseded query reaches no shelf: {:?}", rig.stores.search.held_keys());
 
     // The harness does land: the answer to the query on screen shows.
-    plx_data::search::land_for_test(&adapter, idx, new_gen, movie("fresh-row"));
+    ott_data::search::land_for_test(&adapter, idx, new_gen, movie("fresh-row"));
     pump(&mut rig, 0);
     let held = rig.stores.search.held_keys();
     assert!(held.iter().any(|(_, rk)| rk == "fresh-row"), "the current query's landing shows: {held:?}");

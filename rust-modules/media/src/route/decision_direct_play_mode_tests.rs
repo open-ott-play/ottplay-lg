@@ -25,18 +25,18 @@ fn direct_play_modes_compose_with_each_quality_ceiling() {
 fn force_registers_original_despite_saved_quality_relay_and_device_raster() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     let (port, rx, server) = plan_pms(2, MDE_DIRECTPLAY);
-    let sid = plx_plex::plex::register_for_test("forced-original", "127.0.0.1", port, "token", "forced-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Relay);
+    let sid = ott_plex::plex::register_for_test("forced-original", "127.0.0.1", port, "token", "forced-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Relay);
     restore_quality(Quality::P480);
     restore_direct_play_mode(DirectPlayMode::Forced);
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     let mut item = fourk_item(sid, vec![eac3_track()]);
     item.width = 7680;
     item.height = 4320;
     env.cached_item = Some(item);
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "eac3", &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "eac3", &env);
     let requests = rx.recv_timeout(Duration::from_secs(15)).unwrap();
     server.join().unwrap();
     assert!(plan.url.contains("/library/parts/36013/"));
@@ -50,7 +50,7 @@ fn force_registers_original_despite_saved_quality_relay_and_device_raster() {
     assert_eq!(quality(), Quality::P480, "Force must retain the saved ceiling");
     restore_quality(Quality::Original);
     restore_direct_play_mode(DirectPlayMode::Auto);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -58,21 +58,21 @@ fn force_registers_original_despite_saved_quality_relay_and_device_raster() {
 fn force_server_refusal_or_missing_mde_never_attempts_conversion() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     for body in [MDE_TRANSCODE, EMPTY_MC] {
         let (port, rx, server) = plan_pms(2, body);
-        let sid = plx_plex::plex::register_for_test("forced-refusal", "127.0.0.1", port, "token", "forced-client");
-        let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+        let sid = ott_plex::plex::register_for_test("forced-refusal", "127.0.0.1", port, "token", "forced-client");
+        let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
         env.direct_play_mode = DirectPlayMode::Forced;
         env.cached_item = Some(fourk_item(sid, vec![eac3_track()]));
-        let plan = build_stream(&plx_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "eac3", &env);
+        let plan = build_stream(&ott_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "eac3", &env);
         let requests = rx.recv_timeout(Duration::from_secs(15)).unwrap();
         server.join().unwrap();
         assert!(plan.url.is_empty() && plan.tsession.is_empty());
         assert!(plan.verdict.as_ref().unwrap().text().contains("Force Direct Play is on"));
         assert_eq!(requests.iter().filter(|r| r.contains("/decision?")).count(), 1);
         assert!(!requests.iter().any(|r| r.starts_with("PUT ") || r.contains("start.")));
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -81,18 +81,18 @@ fn force_server_refusal_or_missing_mde_never_attempts_conversion() {
 fn disabling_direct_play_keeps_codec_preserving_remux() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     let (port, rx, server) = plan_pms(3, MDE_TRANSCODE_COPY);
-    let sid = plx_plex::plex::register_for_test("disabled-original", "127.0.0.1", port, "token", "disabled-client");
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let sid = ott_plex::plex::register_for_test("disabled-original", "127.0.0.1", port, "token", "disabled-client");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.direct_play_mode = DirectPlayMode::Disabled;
     env.cached_item = Some(fourk_item(sid, vec![eac3_track()]));
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "eac3", &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "eac3", &env);
     let requests = rx.recv_timeout(Duration::from_secs(15)).unwrap();
     server.join().unwrap();
     assert!(plan.contract.remux && plan.url.contains("start.mkv") && !plan.tsession.is_empty());
     assert!(!requests.iter().any(|r| query_param(r, "directPlay") == Some("1")));
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -108,11 +108,11 @@ fn force_retains_feed_limits_and_session_snapshot_across_retry_and_track_edits()
     assert!(!audio_track_direct_plays(&ps, "dca", 6, 0), "Force admits DTS only with a table DTS row (assumed caps have none)");
     assert!(!audio_track_direct_plays(&ps, "truehd", 8, 0));
     assert!(!audio_track_direct_plays(&ps, "", 0, 0));
-    assert!(!video_feed_supported("vp9", plx_data::metadata::DvPresentation::NotDv, &plx_platform::devcaps::Caps::assumed()));
-    let blocked_dv = plx_data::metadata::Dovi { present: true, profile: 5, bl_compat: 0, ..plx_data::metadata::Dovi::NONE }
-        .presentation(false, plx_platform::devcaps::dv::DvCapability::Unsupported, true);
-    assert!(!video_feed_supported("hevc", blocked_dv, &plx_platform::devcaps::Caps::assumed()));
-    assert!(!video_feed_supported("av1", plx_data::metadata::DvPresentation::NotDv, &plx_platform::devcaps::Caps::assumed()), "Force never feeds AV1 to a set whose table lists no AV1 decoder");
+    assert!(!video_feed_supported("vp9", ott_data::metadata::DvPresentation::NotDv, &ott_platform::devcaps::Caps::assumed()));
+    let blocked_dv = ott_data::metadata::Dovi { present: true, profile: 5, bl_compat: 0, ..ott_data::metadata::Dovi::NONE }
+        .presentation(false, ott_platform::devcaps::dv::DvCapability::Unsupported, true);
+    assert!(!video_feed_supported("hevc", blocked_dv, &ott_platform::devcaps::Caps::assumed()));
+    assert!(!video_feed_supported("av1", ott_data::metadata::DvPresentation::NotDv, &ott_platform::devcaps::Caps::assumed()), "Force never feeds AV1 to a set whose table lists no AV1 decoder");
     assert!(hls_abr_control(&ps).is_none());
     assert!(auto_original_watch(&ps).is_none());
     assert!(fallback_auto_to_hls(&mut ps, 1000, 0).is_none());
@@ -128,9 +128,9 @@ fn force_retains_feed_limits_and_session_snapshot_across_retry_and_track_edits()
 fn disabled_mode_refuses_an_original_only_url_without_a_pms_item() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), unregistered_sid(), "");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), unregistered_sid(), "");
     env.direct_play_mode = DirectPlayMode::Disabled;
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "", "/movie.mkv", "h264", "aac", &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "", "/movie.mkv", "h264", "aac", &env);
     assert!(plan.url.is_empty());
     assert_eq!(plan.verdict, Some(PlayVerdict::DirectPlayDisabled));
 }
@@ -212,9 +212,9 @@ fn a_forced_pick_of_an_app_decodable_track_is_accepted() {
     assert!(play_verdict(&ps).is_some());
     ps.play_verdict = None;
 
-    ps.begin_attempt(std::sync::Arc::new(plx_platform::devcaps::Caps {
-        app_lossy: plx_platform::devcaps::AppLossy::Measured,
-        ..plx_platform::devcaps::Caps::assumed()
+    ps.begin_attempt(std::sync::Arc::new(ott_platform::devcaps::Caps {
+        app_lossy: ott_platform::devcaps::AppLossy::Measured,
+        ..ott_platform::devcaps::Caps::assumed()
     }));
     assert!(audio_track_direct_plays(&ps, "dca", 2, 48_000));
     assert!(!audio_decoded_in_app(&ps, "dca", 6, 48_000), "a surround track is not mixed down under Force");

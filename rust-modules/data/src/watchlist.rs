@@ -16,10 +16,10 @@ pub mod order;
 
 use ledger::{Intent, PendingWrite, WriteOutcome};
 use model::{Asked, Kind, Reach, ServerMatch, WatchRow};
-use plx_plex::plex::account::AccountClient;
-use plx_plex::plex::session::{CurrentProfile, UserRef};
-use plx_plex::plex::watchlist::{WatchItem, WatchKind, WatchPage, WatchlistError, MAX_PAGE};
-use plx_plex::plex::{GuidKind, GuidLookupError, GuidMatch, ServerId, GUIDS_PER_REQUEST};
+use ott_plex::plex::account::AccountClient;
+use ott_plex::plex::session::{CurrentProfile, UserRef};
+use ott_plex::plex::watchlist::{WatchItem, WatchKind, WatchPage, WatchlistError, MAX_PAGE};
+use ott_plex::plex::{GuidKind, GuidLookupError, GuidMatch, ServerId, GUIDS_PER_REQUEST};
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -139,15 +139,15 @@ pub struct LiveIo;
 
 impl Reach for LiveIo {
     fn reachable(&self, server: ServerId) -> bool {
-        matches!(plx_plex::plex::server_probe_result(server), Some(plx_plex::plex::probe::Outcome::Reachable))
+        matches!(ott_plex::plex::server_probe_result(server), Some(ott_plex::plex::probe::Outcome::Reachable))
     }
     fn roster(&self) -> Vec<ServerId> {
-        plx_plex::plex::server_ids().collect()
+        ott_plex::plex::server_ids().collect()
     }
     fn copy_rank(&self, server: ServerId) -> u8 {
-        if plx_plex::plex::current_server() == server {
+        if ott_plex::plex::current_server() == server {
             0
-        } else if plx_plex::plex::server_facts(server).is_some_and(|f| f.owned) {
+        } else if ott_plex::plex::server_facts(server).is_some_and(|f| f.owned) {
             1
         } else {
             2
@@ -180,16 +180,16 @@ impl WatchlistIo for LiveIo {
         answer
     }
     fn find(&self, server: ServerId, kind: GuidKind, guids: &[String]) -> Result<Vec<GuidMatch>, GuidLookupError> {
-        plx_plex::plex::client_for(server).ok_or(GuidLookupError::Unanswered)?.find_by_guids(kind, guids)
+        ott_plex::plex::client_for(server).ok_or(GuidLookupError::Unanswered)?.find_by_guids(kind, guids)
     }
     fn roster_gen(&self) -> u32 {
-        plx_plex::plex::server_roster_gen()
+        ott_plex::plex::server_roster_gen()
     }
     fn facts_gen(&self) -> u32 {
-        plx_plex::plex::server_facts_gen()
+        ott_plex::plex::server_facts_gen()
     }
     fn guid_of(&self, server: ServerId, rk: &str) -> Option<String> {
-        plx_plex::plex::client_for(server)?.metadata(rk).map(|m| m.guid)
+        ott_plex::plex::client_for(server)?.metadata(rk).map(|m| m.guid)
     }
     fn today(&self) -> Option<String> {
         let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();

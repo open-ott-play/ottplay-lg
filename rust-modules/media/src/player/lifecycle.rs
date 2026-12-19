@@ -22,7 +22,7 @@
 //! `RESUME_REWIND_NS` constant came with it from `app/mod.rs`). The drivers and the transport
 //! helpers left for `foreground.rs` and `transport.rs` in the Sans-IO lifecycle PR B.
 
-use plx_machine::machine::Handled;
+use ott_machine::machine::Handled;
 
 /// How far an OS-suspended, still-playing session rewinds when it is resumed (a paused one resumes
 /// at exactly the saved offset).

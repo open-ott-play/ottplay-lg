@@ -95,9 +95,9 @@ impl Drop for Server { fn drop(&mut self) { self.stop.store(true,Ordering::Relea
 #[test]
 #[ignore = "requires bundled host FFmpeg, ffmpeg/libx264 and ffprobe CLI; synthetic localhost only"]
 fn separate_live_audio_refreshes_independent_windows_and_starts_near_edge_at_zero() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = crate::ff::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init()); crate::curlio::boot();
+    assert!(ott_net::net::global_init()); crate::curlio::boot();
     let dir = Scratch::new();
     run("ffmpeg", &["-v","error","-nostdin","-y","-f","lavfi","-i","testsrc2=size=160x90:rate=25",
         "-t","5","-an","-c:v","libx264","-preset","fast","-bf","2","-g","25","-sc_threshold","0",
@@ -113,7 +113,7 @@ fn separate_live_audio_refreshes_independent_windows_and_starts_near_edge_at_zer
     SHARED.reset_session(); SHARED.seek_to_ns.store(-1,Ordering::Release);
     let previous_feed = FEED_AUDIO.swap(true,Ordering::Relaxed);
     let mut video_q = crate::aq::aq_new(4*1024*1024); let mut audio_q = crate::aq::aq_new(4*1024*1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let result = demux(&playback,&mut *video_q,&mut *audio_q,&mut *hs);
     let mut stamps = Vec::new();
     for queue in [&mut *video_q,&mut *audio_q] {
@@ -121,7 +121,7 @@ fn separate_live_audio_refreshes_independent_windows_and_starts_near_edge_at_zer
             unsafe { let (es,_,pts,_,_) = crate::aq::au_fields(node); stamps.push((es,pts)); libc::free(node.cast()); }
         }
     }
-    plx_net::stream::http_close(&mut *hs); crate::aq::aq_destroy(&mut *video_q); crate::aq::aq_destroy(&mut *audio_q);
+    ott_net::stream::http_close(&mut *hs); crate::aq::aq_destroy(&mut *video_q); crate::aq::aq_destroy(&mut *audio_q);
     FEED_AUDIO.store(previous_feed,Ordering::Relaxed);
     assert!(result.is_ok(),"{result:?}");
     assert_eq!(stamps.iter().map(|(_,pts)| *pts).min(),Some(0));

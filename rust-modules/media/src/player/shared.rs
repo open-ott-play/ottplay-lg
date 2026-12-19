@@ -5,8 +5,8 @@
 //! cycle and is *reset*, never freed. Native callbacks additionally carry the exact `Load` epoch:
 //! retirement drains an event already inside that epoch and rejects every later event, so stable
 //! storage is not mistaken for permission to mutate the next playback.
-use plx_data::metadata::track_names::TrackNames;
-use plx_net::stream::HttpStream;
+use ott_data::metadata::track_names::TrackNames;
+use ott_net::stream::HttpStream;
 use std::ffi::CString;
 use std::sync::atomic::{
     AtomicBool, AtomicI32, AtomicI64, AtomicPtr, AtomicU32, AtomicU64, AtomicU8, Ordering,
@@ -581,11 +581,11 @@ impl PlaybackState {
     /// load window, and indefinitely in `Error`.
     pub fn caption(self) -> &'static std::ffi::CStr {
         match self {
-            PlaybackState::Resolving => plx_platform::i18n::msg::widgets_status_preparing_c(),
-            PlaybackState::Connecting => plx_platform::i18n::msg::widgets_status_connecting_c(),
-            PlaybackState::Buffering => plx_platform::i18n::msg::widgets_status_buffering_c(),
-            PlaybackState::Seeking => plx_platform::i18n::msg::widgets_status_seeking_c(),
-            PlaybackState::Error => plx_platform::i18n::msg::widgets_status_failed_c(),
+            PlaybackState::Resolving => ott_platform::i18n::msg::widgets_status_preparing_c(),
+            PlaybackState::Connecting => ott_platform::i18n::msg::widgets_status_connecting_c(),
+            PlaybackState::Buffering => ott_platform::i18n::msg::widgets_status_buffering_c(),
+            PlaybackState::Seeking => ott_platform::i18n::msg::widgets_status_seeking_c(),
+            PlaybackState::Error => ott_platform::i18n::msg::widgets_status_failed_c(),
             _ => c"",
         }
     }
@@ -1084,7 +1084,7 @@ impl Shared {
     /// Record WHICH demuxer exit failed the session, without raising `demux_failed` (an exit that
     /// reaches the shared "produced no access units" tail through a plain `break`). FIRST WINS: a
     /// compare-exchange from 0, so the real cause is kept and any later cascade is ignored.
-    pub fn note_demux_exit(&self, exit: plx_telemetry::telemetry::classes::DemuxExitClass) {
+    pub fn note_demux_exit(&self, exit: ott_telemetry::telemetry::classes::DemuxExitClass) {
         let _ = self
             .dg_demux_exit
             .compare_exchange(0, exit.latch(), Ordering::AcqRel, Ordering::Relaxed);
@@ -1125,8 +1125,8 @@ impl Shared {
     /// native-owner fence. A previous detail still wins, but cannot suppress
     /// this owner's failure flag. Never nest `note_io_failure_for` here.
     pub(crate) fn fail_hls_open_for(&self, epoch: u32,
-        exit: plx_telemetry::telemetry::classes::DemuxExitClass,
-        outcome: plx_telemetry::telemetry::classes::TraceOutcome, pushed: bool) -> bool
+        exit: ott_telemetry::telemetry::classes::DemuxExitClass,
+        outcome: ott_telemetry::telemetry::classes::TraceOutcome, pushed: bool) -> bool
     {
         self.fail_hls_terminal_for(epoch, exit, Some(outcome), pushed)
     }
@@ -1135,8 +1135,8 @@ impl Shared {
     /// transaction. `io_failed` preserves the existing pre/post-feed signal.
     /// No callback may validate A, release the epoch lock, then fail B.
     pub(crate) fn fail_hls_terminal_for(&self, epoch: u32,
-        exit: plx_telemetry::telemetry::classes::DemuxExitClass,
-        outcome: Option<plx_telemetry::telemetry::classes::TraceOutcome>,
+        exit: ott_telemetry::telemetry::classes::DemuxExitClass,
+        outcome: Option<ott_telemetry::telemetry::classes::TraceOutcome>,
         io_failed: bool) -> bool
     {
         self.with_native_session(epoch, NativeEventClass::Other, 0, || {
@@ -1158,7 +1158,7 @@ impl Shared {
 
     /// Raise `demux_failed` AND name the exit that raised it (first wins, see `note_demux_exit`).
     /// The one way the demuxer or the Load builder fails the session through that flag.
-    pub fn fail_demux(&self, exit: plx_telemetry::telemetry::classes::DemuxExitClass) {
+    pub fn fail_demux(&self, exit: ott_telemetry::telemetry::classes::DemuxExitClass) {
         self.note_demux_exit(exit);
         self.demux_failed.store(true, Ordering::Release);
     }
@@ -4409,7 +4409,7 @@ mod terminal_producer_epoch_tests {
 
     #[test]
     fn terminal_publication_holds_epoch_lock_through_details_and_flag() {
-        use plx_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome};
+        use ott_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome};
         for source_io in [false, true] {
             let shared = std::sync::Arc::new(Shared::new());
             let epoch = shared.begin_native_session().unwrap();

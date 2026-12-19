@@ -15,7 +15,7 @@ fn the_machine_id_cache_is_scoped_to_the_server_that_taught_it() {
     let _g = fresh_registry(&mut ps);
     let a = ServerId::from_raw(40);
     let b = ServerId::from_raw(41);
-    assert!(plx_plex::plex::client_for(a).is_none() && plx_plex::plex::client_for(b).is_none());
+    assert!(ott_plex::plex::client_for(a).is_none() && ott_plex::plex::client_for(b).is_none());
 
     apply_plan(&mut ps, 
         Plan {
@@ -26,12 +26,12 @@ fn the_machine_id_cache_is_scoped_to_the_server_that_taught_it() {
         "rk-a",
     );
     assert_eq!(
-        ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), a, "rk-a").machine_id,
+        ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), a, "rk-a").machine_id,
         "MACHINE-A",
         "its own server reuses it"
     );
     assert_eq!(
-        ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), b, "rk-b").machine_id,
+        ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), b, "rk-b").machine_id,
         "",
         "another server must re-ask rather than inherit A's fingerprint"
     );
@@ -44,8 +44,8 @@ fn the_machine_id_cache_is_scoped_to_the_server_that_taught_it() {
         },
         "rk-b",
     );
-    assert_eq!(ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), a, "rk-a").machine_id, "MACHINE-A");
-    assert_eq!(ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), b, "rk-b").machine_id, "");
+    assert_eq!(ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), a, "rk-a").machine_id, "MACHINE-A");
+    assert_eq!(ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), b, "rk-b").machine_id, "");
 }
 
 /// **The one that had to ship in the same commit as `cur_sid`.** The `/:/timeline` report runs
@@ -67,14 +67,14 @@ fn the_timeline_reaches_the_server_the_item_came_from_not_the_current_one() {
     let (pb, rx_b, hb) = stub_pms();
     // `register_for_test`, not the public `register`: the latter resolves the device id through
     // `session::load`, which mints and PERSISTS a uuid on a host that has no session file.
-    let a = plx_plex::plex::register_for_test(
+    let a = ott_plex::plex::register_for_test(
         "route-test-A",
         "127.0.0.1",
         pa,
         "tok-a",
         "cid-route-test",
     );
-    let b = plx_plex::plex::register_for_test(
+    let b = ott_plex::plex::register_for_test(
         "route-test-B",
         "127.0.0.1",
         pb,
@@ -93,7 +93,7 @@ fn the_timeline_reaches_the_server_the_item_came_from_not_the_current_one() {
         },
         "rk-b",
     );
-    assert!(plx_plex::plex::set_current(a));
+    assert!(ott_plex::plex::set_current(a));
     assert_eq!(
         cur_sid(&ps),
         b,
@@ -103,7 +103,7 @@ fn the_timeline_reaches_the_server_the_item_came_from_not_the_current_one() {
     let lease_b = begin_timeline_reporting(&ps).expect("B timeline lease");
     assert!(report_timeline(
         &lease_b,
-        plx_plex::plex::TimelineState::Playing,
+        ott_plex::plex::TimelineState::Playing,
         1_000,
         2_000,
     ));
@@ -132,7 +132,7 @@ fn the_timeline_reaches_the_server_the_item_came_from_not_the_current_one() {
     let lease_a = begin_timeline_reporting(&ps).expect("A timeline lease");
     assert!(report_timeline(
         &lease_a,
-        plx_plex::plex::TimelineState::Stopped,
+        ott_plex::plex::TimelineState::Stopped,
         0,
         2_000,
     ));
@@ -150,7 +150,7 @@ fn the_timeline_reaches_the_server_the_item_came_from_not_the_current_one() {
     // registered is a client that answers nothing — and `CURRENT` still points at one of them.
     // The session is idled with it for the same reason, one level up: it is still holding `b`
     // as the playing server, i.e. a `ServerId` into the table being emptied.
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
 }
 
@@ -167,14 +167,14 @@ fn replacement_timeline_waits_for_the_announced_old_stop_boundary() {
     let (order_tx, order_rx) = std::sync::mpsc::channel();
     let (old_port, old_server) = ordered_stub_pms("old", order_tx.clone());
     let (new_port, new_server) = ordered_stub_pms("new", order_tx);
-    let old_sid = plx_plex::plex::register_for_test(
+    let old_sid = ott_plex::plex::register_for_test(
         "timeline-stop-old",
         "127.0.0.1",
         old_port,
         "old-token",
         "timeline-client",
     );
-    let new_sid = plx_plex::plex::register_for_test(
+    let new_sid = ott_plex::plex::register_for_test(
         "timeline-stop-new",
         "127.0.0.1",
         new_port,
@@ -223,7 +223,7 @@ fn replacement_timeline_waits_for_the_announced_old_stop_boundary() {
     let lease = begin_timeline_reporting(&ps).expect("replacement reporter lease");
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let replacement = std::thread::spawn(move || {
-        let sent = report_timeline(&lease, plx_plex::plex::TimelineState::Playing, 1_000, 20_000);
+        let sent = report_timeline(&lease, ott_plex::plex::TimelineState::Playing, 1_000, 20_000);
         let _ = done_tx.send(sent);
     });
 
@@ -265,7 +265,7 @@ fn replacement_timeline_waits_for_the_announced_old_stop_boundary() {
     drain_scrobble();
     old_server.join().unwrap();
     new_server.join().unwrap();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
     install_active_encoder("");
     reset_player_control_for_test(&ps);
@@ -306,7 +306,7 @@ fn timeline_stop_landed_reads_true_once_stopped_was_posted_while_the_encoder_sto
             );
         }
     });
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "timeline-stop-landed",
         "127.0.0.1",
         port,
@@ -352,7 +352,7 @@ fn timeline_stop_landed_reads_true_once_stopped_was_posted_while_the_encoder_sto
     drain_scrobble();
     assert!(scrobble_settled() && timeline_stop_landed());
     server.join().unwrap();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
     install_active_encoder("");
     reset_player_control_for_test(&ps);
@@ -401,7 +401,7 @@ fn every_concurrent_scrobble_drain_waits_for_the_same_taken_handle() {
 #[test]
 fn timeline_lease_cannot_cross_engine_teardown() {
     let mut ps = crate::route::PlaybackSession::IDLE;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     reset_player_control_for_test(&ps);
     reset_session(&mut ps);
     apply_plan(&mut ps, 
@@ -419,7 +419,7 @@ fn timeline_lease_cannot_cross_engine_teardown() {
     );
     install_active_encoder("wire-old");
     let old = begin_timeline_reporting(&ps).expect("old reporter");
-    let before = timeline_snapshot(&old, plx_plex::plex::TimelineState::Playing, 1_000, 2_000)
+    let before = timeline_snapshot(&old, ott_plex::plex::TimelineState::Playing, 1_000, 2_000)
         .expect("old projection");
     assert_eq!(before.rating_key, "rk-old");
     assert_eq!(before.session, "wire-old");
@@ -427,7 +427,7 @@ fn timeline_lease_cannot_cross_engine_teardown() {
 
     begin_engine_teardown(true);
     assert!(
-        timeline_snapshot(&old, plx_plex::plex::TimelineState::Playing, 1_500, 2_000).is_none(),
+        timeline_snapshot(&old, ott_plex::plex::TimelineState::Playing, 1_500, 2_000).is_none(),
         "an old reporter must not sample any field after its Engine is retired"
     );
     reset_player_control_for_test(&ps);
@@ -443,7 +443,7 @@ fn timeline_lease_cannot_cross_engine_teardown() {
 #[test]
 fn a_session_resolved_for_a_preview_never_reports_a_timeline() {
     let mut ps = crate::route::PlaybackSession::IDLE;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     reset_player_control_for_test(&ps);
     reset_session(&mut ps);
     ps.request = Some(PlaybackRequest {
@@ -453,7 +453,7 @@ fn a_session_resolved_for_a_preview_never_reports_a_timeline() {
         vcodec: "h264".into(),
         acodec: "aac".into(),
         title: "Trailer".into(),
-        ctx: plx_data::metadata::TRAILER_CONTEXT.into(),
+        ctx: ott_data::metadata::TRAILER_CONTEXT.into(),
         preview: true,
         version: None,
     });
@@ -489,12 +489,12 @@ fn a_session_resolved_for_a_preview_never_reports_a_timeline() {
 fn a_film_request_retires_the_previous_trailers_preview_mark() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
     resolve_as_preview_for_test(&mut ps);
     assert!(preview_request(&ps), "the trailer's session is marked");
 
     assert!(request_play(
-        &mut ps, &mut meta, plx_platform::devcaps::caps(), ServerId::from_raw(0), "film", "/library/parts/2/file.mkv", "h264", "aac", "Film", "", None,
+        &mut ps, &mut meta, ott_platform::devcaps::caps(), ServerId::from_raw(0), "film", "/library/parts/2/file.mkv", "h264", "aac", "Film", "", None,
     ));
     assert!(!preview_request(&ps), "a film request is not a preview, whatever the last landing was");
 
@@ -516,7 +516,7 @@ fn a_stop_leaves_a_record_with_the_queue_rows_parentage_and_prior_watched_state(
     reset_session(&mut ps);
     reset_player_control_for_test(&ps);
     let _ = take_landed_stops();
-    ps.queue = vec![plx_plex::plex::QueueRow {
+    ps.queue = vec![ott_plex::plex::QueueRow {
         item_id: 11, rk: "7".into(), show_rk: "S".into(), season: 2, watched: false, ..Default::default()
     }];
     ps.pq_item_id = "11".into();
@@ -608,7 +608,7 @@ fn a_stop_that_finished_the_item_scrobbles_it_after_the_stopped_report() {
 
     // Every request line a stop's worker sends, in order. The server answers each with an empty 200.
     let server = RecordingServer::start();
-    let sid = plx_plex::plex::register_for_test("finished-stop", "127.0.0.1", server.port, "tok", "finished-client");
+    let sid = ott_plex::plex::register_for_test("finished-stop", "127.0.0.1", server.port, "tok", "finished-client");
     apply_plan(
         &mut ps,
         Plan {
@@ -650,7 +650,7 @@ fn a_stop_that_finished_the_item_scrobbles_it_after_the_stopped_report() {
     assert_eq!((stops[0].pos_ms, stops[0].dur_ms), (30_000, 60_000));
 
     server.stop();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
     reset_player_control_for_test(&ps);
 }
@@ -671,7 +671,7 @@ fn a_finishing_stop_past_the_servers_threshold_posts_stopped_alone() {
     let _ = take_landed_stops();
 
     let server = RecordingServer::start();
-    let sid = plx_plex::plex::register_for_test("finished-late", "127.0.0.1", server.port, "tok", "finished-late-client");
+    let sid = ott_plex::plex::register_for_test("finished-late", "127.0.0.1", server.port, "tok", "finished-late-client");
     apply_plan(
         &mut ps,
         Plan {
@@ -701,7 +701,7 @@ fn a_finishing_stop_past_the_servers_threshold_posts_stopped_alone() {
     );
 
     server.stop();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
     reset_player_control_for_test(&ps);
 }
@@ -712,11 +712,11 @@ fn a_finishing_stop_past_the_servers_threshold_posts_stopped_alone() {
 fn a_playback_request_clears_a_finished_flag_no_stop_took() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
     ps.finished = true;
 
     assert!(request_play(
-        &mut ps, &mut meta, plx_platform::devcaps::caps(), ServerId::from_raw(0), "film", "/library/parts/2/file.mkv", "h264", "aac", "Film", "", None,
+        &mut ps, &mut meta, ott_platform::devcaps::caps(), ServerId::from_raw(0), "film", "/library/parts/2/file.mkv", "h264", "aac", "Film", "", None,
     ));
     assert!(!ps.finished, "the request retired the flag");
 
@@ -737,7 +737,7 @@ fn a_stop_posted_after_the_identity_changed_is_dropped() {
     drain_scrobble();
     reset_session(&mut ps);
     let _ = take_landed_stops();
-    let rec = |rk: &str| plx_data::viewstate::StopRecord {
+    let rec = |rk: &str| ott_data::viewstate::StopRecord {
         sid: ServerId::from_raw(0), rk: rk.into(),
         pos_ms: 30_000, dur_ms: 60_000, ok: false, was_watched: false,
     };

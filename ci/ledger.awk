@@ -199,7 +199,7 @@ function itemname(code,    s) {
     sub(/[[:space:]]*[;{].*$/, "", s); return s
   }
   # a macro invocation outside every fn is an item named for its macro, qualified or not
-  # (`plx_base::devtrig::latched_flag!(..);` is `latched_flag!`); inside a fn it is a statement
+  # (`ott_base::devtrig::latched_flag!(..);` is `latched_flag!`); inside a fn it is a statement
   if (top == 0 && match(code, /^[[:space:]]*(::)?([A-Za-z_][A-Za-z0-9_]*::)*[A-Za-z_][A-Za-z0-9_]*![[:space:]]*[({]/)) {
     s = substr(code, RSTART, RLENGTH); sub(/^[[:space:]]*/, "", s); sub(/[[:space:]]*[({]$/, "", s)
     sub(/^.*::/, "", s); return s

@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn dv_caps_getters_are_frame_safe() {
         let cache = DvCache::new();
-        let frame = plx_base::task::FrameScope::enter();
+        let frame = ott_base::task::FrameScope::enter();
         assert_eq!(cache.get().capability, DvCapability::Unknown);
         let _ = super::capability();
         drop(frame);

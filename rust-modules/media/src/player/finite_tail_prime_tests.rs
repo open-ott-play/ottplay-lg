@@ -66,7 +66,7 @@ impl Drop for Rig {
 
 #[test]
 fn finite_short_av_tail_waits_for_audio_to_reach_the_native_sink_then_plays() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new(600_000_000, true);
     rig.segment(15, 14, true); // 560 ms video, 260 ms audio: below both prime thresholds.
     feed_stream(&rig.mt, &mut rig.engine, &mut rig.volume);
@@ -81,7 +81,7 @@ fn finite_short_av_tail_waits_for_audio_to_reach_the_native_sink_then_plays() {
 
 #[test]
 fn finite_audioless_clip_below_video_only_prime_window_plays_at_true_eof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new(1_000_000_000, false);
     rig.segment(25, 0, true);
     rig.tick();
@@ -92,7 +92,7 @@ fn finite_audioless_clip_below_video_only_prime_window_plays_at_true_eof() {
 
 #[test]
 fn ordinary_av_prime_still_starts_before_eof_when_both_lanes_have_runway() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new(0, true);
     rig.segment(30, 30, false);
     for _ in 0..4 { rig.tick(); }
@@ -104,7 +104,7 @@ fn ordinary_av_prime_still_starts_before_eof_when_both_lanes_have_runway() {
 
 #[test]
 fn live_short_or_empty_buffers_do_not_borrow_finite_eof_escape() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for audio in [false, true] {
         let mut rig = Rig::new(0, audio);
         rig.segment(15, if audio { 14 } else { 0 }, false);
@@ -124,7 +124,7 @@ fn live_short_or_empty_buffers_do_not_borrow_finite_eof_escape() {
 
 #[test]
 fn failed_or_superseded_native_source_cannot_release_a_short_finite_tail() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for stale in [false, true] {
         let mut rig = Rig::new(600_000_000, true);
         rig.segment(15, 14, false);
@@ -152,7 +152,7 @@ fn failed_or_superseded_native_source_cannot_release_a_short_finite_tail() {
 
 #[test]
 fn short_finite_tail_respects_user_pause_candidate_and_new_seek_fences() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for guard in ["pause", "candidate", "seek"] {
         let mut rig = Rig::new(600_000_000, true);
         rig.segment(15, 14, false);
@@ -172,7 +172,7 @@ fn short_finite_tail_respects_user_pause_candidate_and_new_seek_fences() {
 
 #[test]
 fn acb_short_finite_prime_plays_before_frame_gated_binding_then_pushes_native_eos() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Acb;
     impl Drop for Acb {
         fn drop(&mut self) {

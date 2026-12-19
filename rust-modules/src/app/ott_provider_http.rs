@@ -1,10 +1,10 @@
 //! Bounded provider IO, called only by the catalogue/resolve worker.
 //! Credentials stay inside a profile and never enter diagnostic strings.
-use plx_base::task::{
+use ott_base::task::{
     time::{Budget, Deadline},
     OffFrame,
 };
-use plx_data::ott::{self, CatalogEntry, MediaLocator, ProviderKind, ProviderProfile};
+use ott_data::ott::{self, CatalogEntry, MediaLocator, ProviderKind, ProviderProfile};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -84,9 +84,9 @@ impl<'a> BoundedHttp<'a> {
         &mut self,
         request: &Request,
         fetch: impl FnOnce(
-            plx_net::net::Timeouts,
+            ott_net::net::Timeouts,
             &mut dyn FnMut(&[u8]) -> bool,
-        ) -> plx_net::net::StreamEnd,
+        ) -> ott_net::net::StreamEnd,
     ) -> Result<Response, &'static str> {
         if self.cancelled() {
             return Err("Provider request cancelled");
@@ -112,9 +112,9 @@ impl<'a> BoundedHttp<'a> {
         if total_ms == 0 {
             return Err("Provider request timed out");
         }
-        let timeouts = plx_net::net::Timeouts {
+        let timeouts = ott_net::net::Timeouts {
             total_ms,
-            ..plx_net::net::STREAM
+            ..ott_net::net::STREAM
         };
         let mut body = Vec::new();
         let mut exceeded = false;
@@ -141,9 +141,9 @@ impl<'a> BoundedHttp<'a> {
             return Err("Provider response exceeds limit");
         }
         let status = match end {
-            plx_net::net::StreamEnd::Closed => 200,
-            plx_net::net::StreamEnd::Status(status) => status,
-            plx_net::net::StreamEnd::Cancelled | plx_net::net::StreamEnd::Consumer => {
+            ott_net::net::StreamEnd::Closed => 200,
+            ott_net::net::StreamEnd::Status(status) => status,
+            ott_net::net::StreamEnd::Cancelled | ott_net::net::StreamEnd::Consumer => {
                 return Err("Provider request cancelled");
             }
             _ => return Err("Provider request failed or timed out"),
@@ -160,12 +160,12 @@ impl ProviderHttp for BoundedHttp<'_> {
     fn request(&mut self, request: &Request) -> Result<Response, &'static str> {
         let cancel = self.cancel;
         self.request_with(request, |timeouts, consume| {
-            plx_net::net::stream_request_tls_with_timeouts(
+            ott_net::net::stream_request_tls_with_timeouts(
                 &request.url,
                 &request.headers,
                 if request.body.is_some() { "POST" } else { "GET" },
                 request.body.as_deref(),
-                plx_net::net::Tls::Ca,
+                ott_net::net::Tls::Ca,
                 None,
                 timeouts,
                 Duration::from_secs(10),
@@ -210,12 +210,12 @@ impl ProviderHttp for NativeHttp<'_> {
                 body,
             });
         }
-        let response = plx_net::net::request(
+        let response = ott_net::net::request(
             &request.url,
             &request.headers,
             "POST",
             request.body.as_deref(),
-            plx_net::net::Timeouts {
+            ott_net::net::Timeouts {
                 connect_s: 5,
                 total_s: 15,
                 total_ms: 0,
@@ -262,10 +262,10 @@ impl NativeHttp<'_> {
         let budget = Budget::start(self.worker, Duration::from_secs(60));
         let mut total = 0usize;
         let mut limited = false;
-        let end = plx_net::net::stream_tls(
+        let end = ott_net::net::stream_tls(
             &request.url,
             &request.headers,
-            plx_net::net::Tls::Ca,
+            ott_net::net::Tls::Ca,
             None,
             Duration::from_secs(10),
             self.cancel,
@@ -282,9 +282,9 @@ impl NativeHttp<'_> {
             return Err("Provider response exceeds limit");
         }
         match end {
-            plx_net::net::StreamEnd::Closed => Ok(200),
-            plx_net::net::StreamEnd::Status(status) => Ok(status),
-            plx_net::net::StreamEnd::Cancelled | plx_net::net::StreamEnd::Consumer => {
+            ott_net::net::StreamEnd::Closed => Ok(200),
+            ott_net::net::StreamEnd::Status(status) => Ok(status),
+            ott_net::net::StreamEnd::Cancelled | ott_net::net::StreamEnd::Consumer => {
                 Err("Provider request cancelled")
             }
             _ => Err("Provider request failed or timed out"),
@@ -673,7 +673,7 @@ fn m3u_line(parser:&mut ott::M3uParser, line:&str, edem:bool)->Result<Option<Cat
 #[cfg(all(test, feature = "hostsim"))]
 mod bounded_http_tests {
     use super::*;
-    use plx_net::net::StreamEnd;
+    use ott_net::net::StreamEnd;
 
     fn request() -> Request {
         Request {

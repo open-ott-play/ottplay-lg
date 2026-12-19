@@ -171,7 +171,7 @@ pub fn set(spec: &str) -> bool {
     let p = match spec {
         "off" | "" => {
             CURRENT.set(None);
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
             return true;
         }
         "ramp" => Pattern::Ramp,
@@ -211,20 +211,20 @@ pub fn set(spec: &str) -> bool {
     CURRENT.set(Some(p));
     // A pattern change is discrete damage: nothing is moving, so without this the present gate
     // would hold the old ground on screen until something else asked for a frame.
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     true
 }
 
 /// Armed at boot from `/tmp/plxnative-testpat`. Called once, from the same place every other
 /// boot trigger is read.
 pub fn boot() {
-    if let Some(v) = plx_base::devtrig::read("testpat") {
+    if let Some(v) = ott_base::devtrig::read("testpat") {
         if !set(&v) {
-            plx_base::eventlog::log(&format!("testpat: unrecognised spec {v:?} — ignored"));
+            ott_base::eventlog::log(&format!("testpat: unrecognised spec {v:?} — ignored"));
         }
     }
     if let Some(p) = CURRENT.get() {
-        plx_base::eventlog::log(&format!("testpat: armed — {}", describe(p)));
+        ott_base::eventlog::log(&format!("testpat: armed — {}", describe(p)));
     }
 }
 

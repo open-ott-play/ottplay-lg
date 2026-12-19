@@ -1,34 +1,34 @@
 //! Existing catalogue and navigation owners; only synthetic, already-admitted state.
 //! No source load, credential IO, renderer or decoder is started by these fixtures.
 use super::*;
-use plx_machine::machine::UiMode;
-use plx_screens::registry::ContentArg;
+use ott_machine::machine::UiMode;
+use ott_screens::registry::ContentArg;
 
 struct Registry;
 impl Registry {
     fn new() -> Self {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
         Self
     }
 }
 impl Drop for Registry {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
 
 fn ready() -> App {
-    let origin = plx_plex::plex::Origin::parse("https://classic-fixture.invalid:443").unwrap();
-    let sid = plx_plex::plex::register_pinned_with_client_id(
+    let origin = ott_plex::plex::Origin::parse("https://classic-fixture.invalid:443").unwrap();
+    let sid = ott_plex::plex::register_pinned_with_client_id(
         "classic-fixture-machine", &origin, "synthetic-token", None,
         "synthetic-client", Default::default());
-    assert!(plx_plex::plex::set_current(sid));
+    assert!(ott_plex::plex::set_current(sid));
     let mut app = app_fixture();
-    let mut init = plx_session::auth::SessionInit::captured(Default::default());
+    let mut init = ott_session::auth::SessionInit::captured(Default::default());
     init.epoch = 10;
-    init.phase = plx_session::auth::Phase::Ready;
+    init.phase = ott_session::auth::Phase::Ready;
     app.bridge = bridge::Bridge::for_session_test(init);
     assert!(app.bridge.session_ready_current());
     app.bridge.apply_ui_mode(UiMode::Classic);
@@ -65,7 +65,7 @@ fn mount(app: &mut App, route: AppArg) {
 
 #[test]
 fn classic_catalogue_projection_retains_native_stack_and_saved_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = ready();
     mount(&mut app, AppArg::Home);
@@ -74,7 +74,7 @@ fn classic_catalogue_projection_retains_native_stack_and_saved_source() {
     settle_pages(&mut app);
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let generation = app.ott.as_ref().unwrap().generation;
-    let playback = plx_media::route::playback_identity(&app.player.session);
+    let playback = ott_media::route::playback_identity(&app.player.session);
     assert!(reconcile_classic_navigation(&mut app));
     assert!(!reconcile_classic_navigation(&mut app), "one pending replacement only");
     settle_pages(&mut app);
@@ -87,35 +87,35 @@ fn classic_catalogue_projection_retains_native_stack_and_saved_source() {
     assert_eq!(runtime.selected.as_deref(), Some("late-fixture"));
     assert_eq!(runtime.page, "channels");
     assert!(runtime.catalog_next.is_some() && !runtime.saving);
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), playback);
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), playback);
 }
 
 #[test]
 fn classic_mode_change_replaces_native_detail_and_collection_without_restarting_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for collection in [false, true] {
         let mut app = ready();
-        let sid = plx_plex::plex::current_server();
+        let sid = ott_plex::plex::current_server();
         let route = if collection {
-            AppArg::Content(ContentArg::Collection(plx_plex::plex::collections::CollectionRef::by_rk(sid, "43", 1, "Fixture")))
+            AppArg::Content(ContentArg::Collection(ott_plex::plex::collections::CollectionRef::by_rk(sid, "43", 1, "Fixture")))
         } else { AppArg::Content(ContentArg::Detail { sid, rk: "42".into() }) };
         app.bridge.apply_ui_mode(UiMode::Modern);
         mount(&mut app, route.clone());
         assert!(!reconcile_classic_navigation(&mut app));
         app.bridge.apply_ui_mode(UiMode::Classic);
-        let before = plx_media::route::playback_identity(&app.player.session);
+        let before = ott_media::route::playback_identity(&app.player.session);
         assert!(reconcile_classic_navigation(&mut app));
         settle_pages(&mut app);
         assert!(app.route() == AppArg::Ott);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), before);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), before);
         assert!(app.ott.as_ref().unwrap().play_target.is_none());
     }
 }
 
 #[test]
 fn classic_catalogue_waits_for_state_session_and_navigation_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for gate in ["public-load", "protected-load", "uncertain", "saving", "session", "standby", "suspended"] {
         let mut app = ready();
@@ -126,8 +126,8 @@ fn classic_catalogue_waits_for_state_session_and_navigation_authority() {
             "uncertain" => app.ott.as_mut().unwrap().persistence_uncertain = true,
             "saving" => app.ott.as_mut().unwrap().saving = true,
             "session" => {
-                let mut init = plx_session::auth::SessionInit::captured(Default::default());
-                init.phase = plx_session::auth::Phase::Profiles;
+                let mut init = ott_session::auth::SessionInit::captured(Default::default());
+                init.phase = ott_session::auth::Phase::Profiles;
                 app.bridge = bridge::Bridge::for_session_test(init);
                 app.bridge.apply_ui_mode(UiMode::Classic);
             }
@@ -144,7 +144,7 @@ fn classic_catalogue_waits_for_state_session_and_navigation_authority() {
 
 #[test]
 fn classic_catalogue_leaves_modal_pending_auth_and_player_routes_owned() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for route in [AppArg::Login, AppArg::Profiles, AppArg::Onboard, AppArg::Player] {
         let mut app = ready();
@@ -164,7 +164,7 @@ fn classic_catalogue_leaves_modal_pending_auth_and_player_routes_owned() {
 
 #[test]
 fn delayed_public_classic_preference_projects_an_already_mounted_home() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = ready();
     app.bridge.apply_ui_mode(UiMode::Modern);
@@ -182,7 +182,7 @@ fn delayed_public_classic_preference_projects_an_already_mounted_home() {
     mount(&mut app, AppArg::Home);
     assert!(!reconcile_classic_navigation(&mut app));
     let snapshot = public_preferences::Snapshot {
-        value: plx_platform::storage::public_preferences::Preferences {
+        value: ott_platform::storage::public_preferences::Preferences {
             interface_mode: Some(0), ..Default::default()
         }, revision: 1, epoch: 1,
     };
@@ -200,7 +200,7 @@ fn delayed_public_classic_preference_projects_an_already_mounted_home() {
 
 #[test]
 fn classic_unavailable_or_refused_source_preserves_the_catalogue_without_replacing_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for case in ["missing-empty", "missing-retained", "refused"] {
         let mut app = ready();
@@ -221,7 +221,7 @@ fn classic_unavailable_or_refused_source_preserves_the_catalogue_without_replaci
             assert!(crate::app::ott_runtime::input_policy::navigation(runtime).is_ok());
             assert!(crate::app::ott_runtime::input_policy::replace_source(runtime).is_err());
         } else {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
             if case == "missing-empty" {
                 runtime.saved.profiles.active_profile = None;
                 runtime.saved.profiles.profiles.clear();
@@ -232,7 +232,7 @@ fn classic_unavailable_or_refused_source_preserves_the_catalogue_without_replaci
         let catalog = runtime.catalog.clone();
         let generation = runtime.generation;
         let selected = runtime.selected.clone();
-        let playback = plx_media::route::playback_identity(&app.player.session);
+        let playback = ott_media::route::playback_identity(&app.player.session);
         assert_eq!(reconcile_classic_navigation(&mut app), case == "missing-empty");
         settle_pages(&mut app);
         assert!(app.route() == if case == "missing-empty" { AppArg::Ott } else { AppArg::Library });
@@ -244,13 +244,13 @@ fn classic_unavailable_or_refused_source_preserves_the_catalogue_without_replaci
         assert_eq!(runtime.generation, generation);
         assert_eq!(runtime.selected, selected);
         assert!(runtime.catalog_next.is_none() && runtime.play_target.is_none() && !runtime.saving);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), playback);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), playback);
     }
 }
 
 #[test]
 fn saved_startup_displays_normal_kiosk_source_without_replacement_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = ready();
     mount(&mut app, AppArg::Home);
@@ -269,7 +269,7 @@ fn saved_startup_displays_normal_kiosk_source_without_replacement_authority() {
     let catalog = runtime.catalog.clone();
     let generation = runtime.generation;
     let selected = runtime.selected.clone();
-    let playback = plx_media::route::playback_identity(&app.player.session);
+    let playback = ott_media::route::playback_identity(&app.player.session);
     assert!(reconcile_classic_navigation(&mut app));
     settle_pages(&mut app);
     assert!(app.route() == AppArg::Ott);
@@ -283,12 +283,12 @@ fn saved_startup_displays_normal_kiosk_source_without_replacement_authority() {
     assert_eq!(runtime.generation, generation);
     assert_eq!(runtime.selected, selected);
     assert!(runtime.catalog_next.is_none() && runtime.play_target.is_none() && !runtime.saving);
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), playback);
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), playback);
 }
 
 #[test]
 fn classic_source_entry_uses_catalogue_page_and_preserves_category() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for (page, favorites, expected) in [
         ("settings", false, "channels"),
@@ -322,14 +322,14 @@ fn modern(app: &mut App) {
 
 #[test]
 fn modern_mode_restores_the_exact_retained_native_entry_and_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = ready();
     // Restore an established selection, not a Loading page whose later source
     // result may introduce its first focus target during the round trip.
-    let sid = plx_plex::plex::current_server();
+    let sid = ott_plex::plex::current_server();
     app.bridge.seed_registered_browse_for_test([sid, sid]);
-    app.bridge.seed_hubs_for_directory_test(sid, 1, plx_data::pms::HubState::Ready);
+    app.bridge.seed_hubs_for_directory_test(sid, 1, ott_data::pms::HubState::Ready);
     mount(&mut app, AppArg::Home);
     let origin = app.pages.top_page();
     let focus = app.pages.focus();
@@ -358,7 +358,7 @@ fn modern_mode_restores_the_exact_retained_native_entry_and_focus() {
 
 #[test]
 fn projected_channel_list_back_uses_root_exit_without_popping_native_origin() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = ready();
     mount(&mut app, AppArg::Home);
@@ -379,12 +379,12 @@ fn projected_channel_list_back_uses_root_exit_without_popping_native_origin() {
     assert_eq!(app.pages.top_page(), owner);
     assert_eq!(app.pages.nav.tabs.stack.depth(), depth);
     assert!(app.bridge.take_reqs().iter().any(|request|
-        matches!(request, plx_screens::registry::LoopReq::BackAtRoot)));
+        matches!(request, ott_screens::registry::LoopReq::BackAtRoot)));
 }
 
 #[test]
 fn modern_restoration_never_pops_foreign_session_surface_or_unready_state() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for gate in ["foreign", "session", "surface", "public-state"] {
         let mut app = ready();
@@ -415,7 +415,7 @@ fn modern_restoration_never_pops_foreign_session_surface_or_unready_state() {
 
 #[test]
 fn classic_provider_pin_denial_never_projects_or_substitutes_a_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for missing_client in [false, true] {
         let mut app = ready();
@@ -423,7 +423,7 @@ fn classic_provider_pin_denial_never_projects_or_substitutes_a_source() {
         let runtime = app.ott.as_mut().unwrap();
         runtime.saved.settings.insert("parentPin".into(), json!("pbkdf2-sha256$600000$000102030405060708090a0b0c0d0e0f$ac310cc8527c6c3a4e20d2a2246ebd77d59766dae1c5fe843d65ecf6a7e20c65"));
         runtime.saved.settings.insert("requirePinForProviderSelection".into(), json!(1));
-        if missing_client { plx_plex::plex::reset_servers_for_test(); }
+        if missing_client { ott_plex::plex::reset_servers_for_test(); }
         assert!(runtime.require_parental(parental::Target::Providers).is_err());
         let saved = serde_json::to_value(&runtime.saved).unwrap();
         let catalog = runtime.catalog.clone();
@@ -443,7 +443,7 @@ fn classic_provider_pin_denial_never_projects_or_substitutes_a_source() {
 
 #[test]
 fn queued_surface_work_prevents_classic_projection_and_modern_restoration() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for restore in [false, true] {
         for queued in [false, true] {
@@ -459,8 +459,8 @@ fn queued_surface_work_prevents_classic_projection_and_modern_restoration() {
                 let owner = app.pages.top_page();
                 if queued {
                     let arg = if consent { AppArg::FirstRunConsent(0) }
-                        else { AppArg::Settings(plx_screens::family::SettingsPage::Root) };
-                    app.pages.emit(MachineId::Nav, Fx::Nav(plx_machine::machine::NavOp::Present(arg)));
+                        else { AppArg::Settings(ott_screens::family::SettingsPage::Root) };
+                    app.pages.emit(MachineId::Nav, Fx::Nav(ott_machine::machine::NavOp::Present(arg)));
                 } else if consent { bridge::open_first_run_consent(&mut app.pages); }
                 else { bridge::open_settings(&mut app.pages); }
                 assert!(!app.pages.surface_up(), "the surface has not committed");
@@ -480,7 +480,7 @@ fn queued_surface_work_prevents_classic_projection_and_modern_restoration() {
 
 #[test]
 fn projected_channel_list_back_defers_to_queued_settings_or_consent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for queued in [false, true] {
         for consent in [false, true] {
@@ -491,7 +491,7 @@ fn projected_channel_list_back_defers_to_queued_settings_or_consent() {
             assert!(!reconcile_classic_navigation(&mut app));
             let owner = app.pages.top_page();
             let depth = app.pages.nav.tabs.stack.depth();
-            let playback = plx_media::route::playback_identity(&app.player.session);
+            let playback = ott_media::route::playback_identity(&app.player.session);
             let mut runtime = app.ott.take().unwrap();
             runtime.page = "channels";
             runtime.reply = owner;
@@ -506,10 +506,10 @@ fn projected_channel_list_back_defers_to_queued_settings_or_consent() {
             let playback_epoch = runtime.playback_epoch;
             let saved = serde_json::to_value(&runtime.saved).unwrap();
             let arg = if consent { AppArg::FirstRunConsent(0) }
-                else { AppArg::Settings(plx_screens::family::SettingsPage::Root) };
+                else { AppArg::Settings(ott_screens::family::SettingsPage::Root) };
             if queued {
                 app.pages.emit(MachineId::Nav,
-                    Fx::Nav(plx_machine::machine::NavOp::Present(arg.clone())));
+                    Fx::Nav(ott_machine::machine::NavOp::Present(arg.clone())));
             } else if consent { bridge::open_first_run_consent(&mut app.pages); }
             else { bridge::open_settings(&mut app.pages); }
             assert!(!app.pages.surface_up());
@@ -531,10 +531,10 @@ fn projected_channel_list_back_defers_to_queued_settings_or_consent() {
             assert!(app.pages.surface_up());
             assert_eq!(app.pages.top_page(), owner);
             assert_eq!(app.pages.nav.tabs.stack.depth(), depth);
-            assert_eq!(plx_media::route::playback_identity(&app.player.session), playback);
+            assert_eq!(ott_media::route::playback_identity(&app.player.session), playback);
             assert!(app.pages.nav.modals.surfaces.iter().any(|surface| surface.entry.arg == arg));
             assert!(!app.bridge.take_reqs().iter().any(|request|
-                matches!(request, plx_screens::registry::LoopReq::BackAtRoot)));
+                matches!(request, ott_screens::registry::LoopReq::BackAtRoot)));
         }
     }
 }
@@ -567,12 +567,12 @@ fn cold_home_with_provider_choice(choice: Option<&str>) -> App {
 
 #[test]
 fn classic_cold_home_preserves_explicit_m3u_without_a_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = cold_home_with_provider_choice(Some("m3u"));
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let last_input = app.last_input;
-    let playback = plx_media::route::playback_identity(&app.player.session);
+    let playback = ott_media::route::playback_identity(&app.player.session);
 
     // The real per-frame coordinator must not turn an incidental native Home
     // into a temporary Plex source that hides the explicit persisted provider.
@@ -584,7 +584,7 @@ fn classic_cold_home_preserves_explicit_m3u_without_a_profile() {
     assert!(classic_source::profile(runtime).is_none());
     assert!(runtime.catalog_next.is_none() && runtime.play_target.is_none() && !runtime.saving);
     assert_eq!(app.last_input, last_input, "no input was supplied");
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), playback);
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), playback);
     assert!(projected, "the saved provider still needs its Classic UI");
     settle_pages(&mut app);
     assert!(app.route() == AppArg::Ott);
@@ -596,7 +596,7 @@ fn classic_cold_home_preserves_explicit_m3u_without_a_profile() {
 
 #[test]
 fn classic_cold_home_retains_plex_bootstrap_without_a_non_plex_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for choice in [None, Some("plex")] {
         let mut app = cold_home_with_provider_choice(choice);
@@ -612,7 +612,7 @@ fn classic_cold_home_retains_plex_bootstrap_without_a_non_plex_choice() {
 
 #[test]
 fn classic_explicit_native_library_remains_available_after_saved_m3u_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = cold_home_with_provider_choice(Some("m3u"));
     bridge::nav_push(&mut app.pages, AppArg::Library);
@@ -629,7 +629,7 @@ fn classic_explicit_native_library_remains_available_after_saved_m3u_choice() {
 
 #[test]
 fn modern_cold_home_opens_saved_m3u_and_does_not_pop_it_on_the_next_frame() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = cold_home_with_provider_choice(Some("m3u"));
     modern(&mut app);
@@ -656,7 +656,7 @@ fn modern_cold_home_opens_saved_m3u_and_does_not_pop_it_on_the_next_frame() {
 
 #[test]
 fn startup_projection_preserves_configured_m3u_catalogue_with_nonzero_generation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for (use_modern, legacy) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut app = cold_home_with_provider_choice(if legacy { None } else { Some("m3u") });
@@ -676,7 +676,7 @@ fn startup_projection_preserves_configured_m3u_catalogue_with_nonzero_generation
         runtime.page = "channels";
         let saved = serde_json::to_value(&runtime.saved).unwrap();
         let catalog = runtime.catalog.clone();
-        let playback = plx_media::route::playback_identity(&app.player.session);
+        let playback = ott_media::route::playback_identity(&app.player.session);
         assert!(reconcile_classic_navigation(&mut app));
         let runtime = app.ott.as_ref().unwrap();
         assert_eq!(runtime.generation, 17);
@@ -686,13 +686,13 @@ fn startup_projection_preserves_configured_m3u_catalogue_with_nonzero_generation
         assert_eq!(runtime.effective_provider(), ProviderKind::M3u);
         assert!(classic_source::profile(runtime).is_none());
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), playback);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), playback);
     }
 }
 
 #[test]
 fn later_provider_choice_does_not_reclaim_home_after_an_owned_modern_return() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = cold_home_with_provider_choice(None);
     let home = app.pages.top_page();
@@ -711,7 +711,7 @@ fn later_provider_choice_does_not_reclaim_home_after_an_owned_modern_return() {
 
 #[test]
 fn input_before_private_load_settles_retires_saved_startup_projection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = cold_home_with_provider_choice(Some("m3u"));
     modern(&mut app);
@@ -727,7 +727,7 @@ fn input_before_private_load_settles_retires_saved_startup_projection() {
 
 #[test]
 fn saved_startup_waits_for_private_public_and_session_readiness() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for gate in ["private", "public", "session"] {
         let mut app = cold_home_with_provider_choice(Some("m3u"));
@@ -737,7 +737,7 @@ fn saved_startup_waits_for_private_public_and_session_readiness() {
             "public" => app.ott.as_mut().unwrap().public_preferences = Default::default(),
             "session" => {
                 let mut init = ready_session.clone();
-                init.phase = plx_session::auth::Phase::Profiles;
+                init.phase = ott_session::auth::Phase::Profiles;
                 app.bridge = bridge::Bridge::for_session_test(init);
                 app.bridge.apply_ui_mode(UiMode::Classic);
             },
@@ -764,7 +764,7 @@ fn saved_startup_waits_for_private_public_and_session_readiness() {
 
 #[test]
 fn saved_startup_root_back_never_reveals_native_plex_home() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for use_modern in [false, true] {
         let mut app = cold_home_with_provider_choice(Some("m3u"));
@@ -784,14 +784,14 @@ fn saved_startup_root_back_never_reveals_native_plex_home() {
         assert_eq!(app.pages.top_page(), owner);
         assert_eq!(app.pages.nav.tabs.stack.depth(), 1);
         assert!(app.bridge.take_reqs().iter().any(|request|
-            matches!(request, plx_screens::registry::LoopReq::BackAtRoot)));
+            matches!(request, ott_screens::registry::LoopReq::BackAtRoot)));
     }
 }
 
 
 #[test]
 fn projected_root_back_confirmation_open_is_not_accepted_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let mut app = ready();
     mount(&mut app, AppArg::Home);
@@ -817,5 +817,5 @@ fn projected_root_back_confirmation_open_is_not_accepted_navigation() {
     assert_eq!(app.pages.top_page(), owner);
     assert_eq!(app.pages.nav.tabs.stack.depth(), depth);
     assert!(!app.bridge.take_reqs().iter().any(|request|
-        matches!(request, plx_screens::registry::LoopReq::BackAtRoot)));
+        matches!(request, ott_screens::registry::LoopReq::BackAtRoot)));
 }

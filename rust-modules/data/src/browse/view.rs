@@ -148,7 +148,7 @@ impl ListingSnapshot {
                 sorts: Arc::new(vec![SortEntry {
                     desc_key: String::new(),
                     key: "titleSort".into(),
-                    title: plx_platform::i18n::msg::browse_library_title().into(),
+                    title: ott_platform::i18n::msg::browse_library_title().into(),
                     default_desc: false,
                 }]),
                 genres: Arc::new(Vec::new()),
@@ -591,6 +591,12 @@ impl<'a> DirectoryView<'a> {
         let section = self.sections().get(self.preferred(kind)?)?;
         Some(crate::stores::browse::SectionAddress { epoch: self.epoch()?, sid: section.sid?, section: section.key })
     }
+    /// Address a retained section by its stable server/key identity.  Unlike `kind_address`, this
+    /// does not collapse two favourite libraries of the same media type into the preferred one.
+    pub fn section_address(self, sid: ServerId, section_key: i64) -> Option<crate::stores::browse::SectionAddress> {
+        let section = self.sections().iter().find(|s| s.sid == Some(sid) && s.key == section_key)?;
+        Some(crate::stores::browse::SectionAddress { epoch: self.epoch()?, sid, section: section.key })
+    }
     pub fn kind_fetch(self, kind: super::SecKind) -> SecFetch {
         self.0.kind_fetch[match kind {
             super::SecKind::Movie => 0,
@@ -682,7 +688,7 @@ mod tests {
 
     #[test]
     fn directory_retains_identity_and_refreshes_prose_only_on_change() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut state = super::super::BrowseState::default();
         super::super::seed_two_source_table_for_owner_test(&mut state);
         state.source_mut(0).unwrap().sid = ServerId::from_raw(0);
@@ -730,7 +736,7 @@ mod tests {
 
     #[test]
     fn query_and_menus_are_one_retained_publication() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut owner = super::super::BrowseState::default();
         super::super::seed_two_source_table_for_owner_test(&mut owner);
         owner.set_cur(0);
@@ -739,7 +745,7 @@ mod tests {
             section.sorts = Arc::new(vec![SortEntry {
                 desc_key: String::new(),
                 key: "titleSort".into(),
-                title: plx_platform::i18n::msg::browse_library_title().into(),
+                title: ott_platform::i18n::msg::browse_library_title().into(),
                 default_desc: false,
             }]);
             section.genres = Arc::new(vec![GenreEntry {
@@ -804,7 +810,7 @@ mod tests {
 
     #[test]
     fn retained_listing_survives_edit_requery_and_reset() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut state = super::super::BrowseState::default();
         super::super::seed_two_source_table_for_owner_test(&mut state);
         super::super::seed_items_for_owner_test(&mut state, 2);

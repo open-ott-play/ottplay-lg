@@ -1,5 +1,5 @@
 use super::*;
-use plx_data::ott::{catalog_from_local_files, LocalFile};
+use ott_data::ott::{catalog_from_local_files, LocalFile};
 use serde_json::json;
 
 fn profile() -> ProviderProfile {

@@ -1,10 +1,10 @@
 //! Actual native key ingress and the shared Info overlay. Workers stay held.
 //! Source-authored regression input: no compiler, renderer or device execution.
 use super::*;
-use plx_appkit::player_hud;
-use plx_machine::machine::{Edge, InputKind, UiMode};
-use plx_screens::player::overlay::OverlayKind;
-use plx_ui::consts;
+use ott_appkit::player_hud;
+use ott_machine::machine::{Edge, InputKind, UiMode};
+use ott_screens::player::overlay::OverlayKind;
+use ott_ui::consts;
 
 fn app_with_description(description: &str, mode: UiMode) -> App {
     app_with_description_path(description, mode, false)
@@ -95,7 +95,7 @@ fn close_animation(app: &mut App) {
 
 #[test]
 fn classic_live_right_cycles_footer_description_and_hidden_without_playback_change() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = app_with_description("Complete current programme synopsis.", UiMode::Classic);
     let identity = route::playback_identity(&app.player.session);
@@ -122,7 +122,7 @@ fn classic_live_right_cycles_footer_description_and_hidden_without_playback_chan
 
 #[test]
 fn classic_live_current_programme_expands_even_without_synopsis_and_repeat_does_not_close() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for text in ["", "  \n\t", "Available description"] {
         let mut app = app_with_description(text, UiMode::Classic);
@@ -156,7 +156,7 @@ fn press_up(app: &mut App) {
 
 #[test]
 fn live_up_opens_current_programme_information_without_changing_playback_in_both_themes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for (mode, retained_only, description) in [UiMode::Classic, UiMode::Modern].into_iter()
         .flat_map(|mode| [false, true].into_iter().flat_map(move |retained|
@@ -171,12 +171,12 @@ fn live_up_opens_current_programme_information_without_changing_playback_in_both
         press_up(&mut app);
         assert!(info(&app), "second Up expands the current programme information: {mode:?}");
         assert_eq!(app.bridge.metadata_view().now_playing().unwrap().summary, description);
-        assert!(plx_appkit::info_panel::live_information_available(app.bridge.metadata_view(),
+        assert!(ott_appkit::info_panel::live_information_available(app.bridge.metadata_view(),
             (app.ott.as_ref().unwrap().wall_clock_ms / 1000) as i64));
         let guide = live(&app).unwrap().guide.unwrap();
         let expired_at = guide.current.iter().chain(guide.next.iter())
             .map(|programme| programme.end_s).max().unwrap() + 1;
-        assert!(!plx_appkit::info_panel::live_information_available(
+        assert!(!ott_appkit::info_panel::live_information_available(
             app.bridge.metadata_view(), expired_at), "expired guide cannot borrow its old summary");
         assert_eq!(route::playback_identity(&app.player.session), identity);
         assert!(app.ott.as_ref().unwrap().play_target.is_none());
@@ -186,7 +186,7 @@ fn live_up_opens_current_programme_information_without_changing_playback_in_both
 
 #[test]
 fn live_without_guide_or_synopsis_keeps_timed_footer_in_both_themes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = app_with_description("", mode);
@@ -194,7 +194,7 @@ fn live_without_guide_or_synopsis_keeps_timed_footer_in_both_themes() {
         runtime.metadata_guide = None;
         runtime.live_hud = Default::default();
         publish_without_runtime_change(&mut app);
-        assert!(!plx_appkit::info_panel::live_information_available(app.bridge.metadata_view(),
+        assert!(!ott_appkit::info_panel::live_information_available(app.bridge.metadata_view(),
             (app.ott.as_ref().unwrap().wall_clock_ms / 1000) as i64));
         press_up(&mut app);
         press_up(&mut app);

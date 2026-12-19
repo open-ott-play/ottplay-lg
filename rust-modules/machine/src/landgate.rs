@@ -79,7 +79,7 @@
 //!
 //! **Two forms of dump, because a frame must never sleep on the network.** The wait above is a
 //! BLOCKING wait ([`Gate::arm_dump`]), and a frame-thread wait on the network is exactly what
-//! `plx_base::task::assert_may_block` refuses: the wait passes that gate, so a host test or a
+//! `ott_base::task::assert_may_block` refuses: the wait passes that gate, so a host test or a
 //! dev build that waits inside a frame is refused instead of stalling it unlabelled (a Collections
 //! page over a 2 s listing held the simulator's main thread 3950 ms in `unlabeled` and the 2 s hang
 //! watchdog aborted the dump; and the loading frames of any page whose read took longer than a
@@ -161,7 +161,7 @@ use std::panic::Location;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
-use plx_base::task::{assert_may_block, BlockingLabel};
+use ott_base::task::{assert_may_block, BlockingLabel};
 
 use super::machine::StoreOrd;
 
@@ -329,7 +329,7 @@ pub fn arm_sparse_replay(&self, sched: BTreeMap<u32,Vec<(u64,u32)>>) {
 /// every other site still takes as before, and is counted in [`Gate::unconverted_takes`].
 /// [`Gate::disarm`] ends it.
 ///
-/// **The wait passes the blocking gate** (`plx_base::task::assert_may_block`), so it is refused
+/// **The wait passes the blocking gate** (`ott_base::task::assert_may_block`), so it is refused
 /// on the frame thread (a panic in a host test, an abort or a log line in a `threadcheck` build):
 /// this form is for a caller that is not inside a frame. A frame loop arms
 /// [`Gate::arm_dump_paced`].
@@ -904,7 +904,7 @@ mod tests {
     /// recorded frame is NOT observed until that frame comes round.
     #[test]
     fn a_landing_is_delivered_on_its_recorded_frame_during_replay() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_replay(vec![vec![], vec![(3, 1)]]);
         // ONE result, in the mailbox since frame 0 — the worker finished long before its frame
@@ -943,7 +943,7 @@ mod tests {
 
     #[test]
     fn a_late_landing_is_delivered_and_counted_as_a_divergence() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_replay(vec![vec![], vec![(3, 1)]]);
         for f in 0..=5u64 {
@@ -962,7 +962,7 @@ mod tests {
     /// every frame after that diverged.
     #[test]
     fn a_landing_that_arrives_during_its_due_frame_is_still_taken_on_that_frame() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_replay(vec![vec![], vec![(2, 1)]]);
         let mailbox = std::sync::Arc::new(Mutex::new(None::<&'static str>));
@@ -986,7 +986,7 @@ mod tests {
     /// site that will never produce it cannot spend the budget twice on one frame.
     #[test]
     fn the_due_frame_wait_is_spent_once_per_store_per_frame() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_replay(vec![vec![], vec![(1, 1)]]);
         begin_frame(1);
@@ -997,7 +997,7 @@ mod tests {
 
     #[test]
     fn an_unrecorded_landing_is_extra_and_a_never_arriving_one_is_missing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_replay(vec![vec![], vec![(2, 1)], vec![], vec![(4, 1)]]);
         begin_frame(0);
@@ -1017,7 +1017,7 @@ mod tests {
     /// the rest of the run.
     #[test]
     fn a_frames_recorded_arrival_count_is_what_a_store_may_take_on_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_replay(vec![vec![], vec![(1, 2), (2, 1)]]);
         begin_frame(1);
@@ -1032,7 +1032,7 @@ mod tests {
 
     #[test]
     fn recording_stamps_each_frames_landings_and_drains_them_once() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_recording();
         begin_frame(7);
@@ -1078,7 +1078,7 @@ mod tests {
     /// land on frame 2 for every one of 100 seeds, and the spring it starts must trace identically.
     #[test]
     fn a_request_lands_on_the_next_execution_of_its_site_whatever_the_worker_timing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         let mut traces = Vec::new();
         for seed in 0..100u64 {
@@ -1117,7 +1117,7 @@ mod tests {
     /// worker is released by a channel after frame 0's take, so no clock decides the order.
     #[test]
     fn without_dump_mode_the_landing_frame_follows_the_worker() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_recording();
         let store = std::sync::Arc::new(FakeStore::default());
@@ -1140,7 +1140,7 @@ mod tests {
     /// it, so the site's take returns at once instead of waiting for an answer nobody will post.
     #[test]
     fn an_abandoned_claim_causes_no_wait() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         // a short timeout: any wait for the abandoned request would fail closed (panic) here
         arm_dump(std::time::Duration::from_millis(100));
@@ -1155,7 +1155,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "the fake store still owes an answer")]
     fn an_unanswered_claim_fails_closed_naming_the_store() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_dump(std::time::Duration::from_millis(40));
         let store = FakeStore::default();
@@ -1169,19 +1169,19 @@ mod tests {
     /// pump's page take sleeps here until the worker's PMS round trip lands: a Collections page
     /// over a 2 s `type=18` listing held the sim's main thread 3950 ms ("main-thread hang ended:
     /// 3950ms in unlabeled"; SIGABRT at 2 s under the default guard). Every other frame-thread wait
-    /// passes the blocking gate (`plx_base::task::assert_may_block`), which refuses it inside a
+    /// passes the blocking gate (`ott_base::task::assert_may_block`), which refuses it inside a
     /// frame unless a labelled exception is open; this one bypasses the gate, so the wait is
     /// nobody's and reads as `unlabeled`.
     #[test]
     fn a_dump_wait_inside_a_frame_passes_the_blocking_gate() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_dump(std::time::Duration::from_secs(5));
         let store = std::sync::Arc::new(FakeStore::default());
         store.spawn(7, std::time::Duration::from_millis(50)); // the request is out; its answer is not
         begin_frame(0);
         let waited = {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 take_owed(A, "fake", || store.owed(), || store.take())
             }))
@@ -1200,13 +1200,13 @@ mod tests {
     /// sleeps, and says which store it is waiting on, so the driver can hold the iteration instead.
     #[test]
     fn a_paced_take_inside_a_frame_never_sleeps_and_names_the_store_it_waits_on() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_dump_paced(0);
         let store = FakeStore::default();
         store.owed.store(true, Ordering::SeqCst); // the request is out; its answer is not
         dump_frame(0);
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         assert!(take_owed(A, "fake", || store.owed(), || store.take()).is_none(), "no answer: no wait");
         assert_eq!(take_starved(), ["fake"], "the driver is told which store the picture is waiting on");
         assert!(take_starved().is_empty(), "and told once");
@@ -1224,7 +1224,7 @@ mod tests {
     /// frames in between are not starved (nothing is owed to them).
     #[test]
     fn a_paced_landing_frame_follows_the_lag_and_not_the_worker() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         // (name, the frame after whose FIRST take the answer is posted; None: already there)
         for (when, posted_after) in [("at once", None), ("mid-way", Some(11u64)), ("after it is due", Some(13))] {
@@ -1264,7 +1264,7 @@ mod tests {
     /// Two mailboxes of one store are two claims: each lands `lag` frames after ITS first sighting.
     #[test]
     fn a_paced_lag_counts_from_each_sites_own_first_sighting() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_dump_paced(2);
         let (x, y) = (FakeStore::default(), FakeStore::default());
@@ -1291,7 +1291,7 @@ mod tests {
     /// arrived before the whole did is kept in the gate, not handed out piecemeal.
     #[test]
     fn a_paced_queue_take_hands_out_the_whole_batch_or_nothing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_dump_paced(0);
         let queue = Mutex::new(Vec::<u32>::new());
@@ -1341,7 +1341,7 @@ mod tests {
     /// A queue site collects every batch its claims owe, not just the first to arrive.
     #[test]
     fn a_queue_site_waits_for_every_request_it_owes() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_dump(std::time::Duration::from_secs(20));
         let owed = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(2));
@@ -1423,7 +1423,7 @@ mod tests {
     /// A site whose done-marker is written AFTER the take decides from the batch collected so far.
     #[test]
     fn a_queue_site_can_decide_owed_from_the_batch_taken_so_far() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _armed = Armed;
         arm_dump(std::time::Duration::from_secs(20));
         let mail = std::sync::Arc::new(Mutex::new(Vec::<u32>::new()));
@@ -1442,7 +1442,7 @@ mod tests {
 
     #[test]
     fn a_disarmed_gate_is_a_pass_through() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         disarm();
         assert!(!held(A));
         assert!(take(A, || Some(9)).is_some());

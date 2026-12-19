@@ -17,11 +17,11 @@ use super::super::{
 use super::track_memory::*;
 use super::track_memory_tests::{put, show, typical, worst, STAMP};
 use super::ProfileList;
-use plx_platform::storage::state::{self, logical_size, MAX_LOGICAL_BYTES};
-use plx_platform::storage::wire::{
+use ott_platform::storage::state::{self, logical_size, MAX_LOGICAL_BYTES};
+use ott_platform::storage::wire::{
     AuthLoad, ErrorCode, MigrationMutation, ProtectionRequest, Request, SecretString, WireMutation,
 };
-use plx_platform::storage::client;
+use ott_platform::storage::client;
 use serde_json::{json, Value};
 
 // ---- the household, at its bounds --------------------------------------------------------------
@@ -39,7 +39,7 @@ fn machine(n: usize) -> String {
     format!("{n:040x}")
 }
 fn pin() -> String {
-    plx_base::spki::pin_from_spki_der(b"synthetic spki")
+    ott_base::spki::pin_from_spki_der(b"synthetic spki")
 }
 fn address() -> String {
     format!("192-168-100-200.{}.plex.direct", "a".repeat(32))
@@ -201,7 +201,7 @@ fn count(preferences: &Value, key: &str) -> usize {
 struct Db8 {
     record: Option<Value>,
 }
-impl plx_platform::storage::keymanager::Rpc for Db8 {
+impl ott_platform::storage::keymanager::Rpc for Db8 {
     fn call(&mut self, uri: &str, payload: &Value) -> Result<Value, ErrorCode> {
         match uri {
             "luna://com.palm.db/get" => Ok(json!({"returnValue":true,"results":self.record.iter().cloned().collect::<Vec<_>>()})),
@@ -219,10 +219,10 @@ impl plx_platform::storage::keymanager::Rpc for Db8 {
         }
     }
 }
-type Store = plx_platform::storage::backend::Backend<Db8>;
+type Store = ott_platform::storage::backend::Backend<Db8>;
 
 fn store() -> Store {
-    plx_platform::storage::backend::Backend::new(Db8::default(), state::Flavor::Stable, "com.openottplay.player.native.storage".into())
+    ott_platform::storage::backend::Backend::new(Db8::default(), state::Flavor::Stable, "com.openottplay.player.native.storage".into())
 }
 fn try_commit(store: &mut Store, session: &Session, authority: SaveAuthority) -> persistence::CanonicalCommit {
     let mut transport = |request: Request| Ok(store.dispatch(request));
@@ -250,7 +250,7 @@ fn opened(store: &mut Store) -> Session {
     session
 }
 fn logged() -> String {
-    std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+    std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
 }
 /// Put an unrelated future preference of `len` bytes into the stored record, the way a newer
 /// build's record would carry one.
@@ -468,7 +468,7 @@ fn projection_is_the_platform_document_at(revision: u64) {
 /// A keymanager that seals nothing and answers with what AES-GCM would: the plaintext plus a 16-byte
 /// tag, base64. That is all `keymanager::seal` needs to build an envelope of the real size.
 struct LengthKeymanager;
-impl plx_platform::storage::keymanager::Rpc for LengthKeymanager {
+impl ott_platform::storage::keymanager::Rpc for LengthKeymanager {
     fn call(&mut self, uri: &str, payload: &Value) -> Result<Value, ErrorCode> {
         // base64 of `n` zero bytes
         let zeros = |n: usize| format!("{}{}", "AAAA".repeat(n / 3), ["", "AA==", "AAA="][n % 3]);
@@ -497,7 +497,7 @@ fn the_keymanager_estimate_covers_the_envelope_the_helper_seals() {
     context.auth_generation = worst;
     for (users, sources) in [(1, 0), (2, 1), (USERS, USERS)] {
         let (_, protected) = split_canonical(&household(users, sources)).unwrap();
-        let sealed = plx_platform::storage::keymanager::seal(
+        let sealed = ott_platform::storage::keymanager::seal(
             &mut LengthKeymanager,
             &worst.key_name(),
             &protected,
@@ -542,7 +542,7 @@ fn a_first_write_is_sized_under_the_widest_flavor() {
 /// digits the random identifiers did not use.
 #[test]
 fn the_acl_projection_is_the_document_the_helper_stores() {
-    plx_base::eventlog::with_private_log(|| {
+    ott_base::eventlog::with_private_log(|| {
         for (users, sources) in [(3, 1), (USERS, USERS)] {
             let mut store = store();
             let session = household(users, sources);
@@ -856,7 +856,7 @@ fn the_guard_sizes_the_mutation_that_is_actually_sent() {
 /// logged.
 #[test]
 fn preference_write_over_the_cap_evicts_memory_and_lands() {
-    plx_base::eventlog::with_private_log(|| {
+    ott_base::eventlog::with_private_log(|| {
         let mut store = store();
         let session = household(2, 1);
         commit(&mut store, &session, SaveAuthority::FreshReauthentication);
@@ -894,7 +894,7 @@ fn preference_write_over_the_cap_evicts_memory_and_lands() {
 /// A write that fits is not touched: nothing is evicted and nothing is logged.
 #[test]
 fn a_write_that_fits_evicts_nothing() {
-    plx_base::eventlog::with_private_log(|| {
+    ott_base::eventlog::with_private_log(|| {
         let mut store = store();
         let mut session = household(2, 1);
         fill_memory(&mut session, 2, Fill { track: 6, offsets: 4, views: 4 });
@@ -919,7 +919,7 @@ fn a_write_that_fits_evicts_nothing() {
 fn an_acl_credential_write_that_fits_evicts_nothing() {
     use persistence::DocumentWrite::Replace;
     use persistence::Seal;
-    plx_base::eventlog::with_private_log(|| {
+    ott_base::eventlog::with_private_log(|| {
         let mut store = store();
         let session = with_server_lists(household(USERS, USERS), USERS);
         commit(&mut store, &session, SaveAuthority::FreshReauthentication);
@@ -973,7 +973,7 @@ fn an_acl_credential_write_that_fits_evicts_nothing() {
 #[test]
 fn worst_case_household_document_fits() {
     use persistence::Seal;
-    plx_base::eventlog::with_private_log(|| {
+    ott_base::eventlog::with_private_log(|| {
         let mut worst_case = with_server_lists(household(USERS, SOURCES), USERS);
         fill_memory(&mut worst_case, USERS, FULL);
 
@@ -1121,7 +1121,7 @@ fn a_staged_write_is_guarded_where_two_envelopes_fit() {
     promoted.encode().expect("and the one it is promoted to");
 }
 
-/// Recents hold four terms a profile (`plx_data::search::recents::CAP`, which this crate cannot name).
+/// Recents hold four terms a profile (`ott_data::search::recents::CAP`, which this crate cannot name).
 fn data_recents_cap() -> usize {
     4
 }
@@ -1160,7 +1160,7 @@ fn the_guard_assumes_the_shape_of_a_first_write() {
 /// kind of first write; without the guard the platform refuses it.
 #[test]
 fn a_first_write_onto_no_record_is_guarded_too() {
-    plx_base::eventlog::with_private_log(|| {
+    ott_base::eventlog::with_private_log(|| {
         let mut worst_case = with_server_lists(household(USERS, SOURCES), USERS);
         fill_memory(&mut worst_case, USERS, FULL);
         let (public, protected) = split_canonical(&worst_case).unwrap();

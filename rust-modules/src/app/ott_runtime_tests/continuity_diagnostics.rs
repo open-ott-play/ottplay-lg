@@ -27,15 +27,15 @@ fn arm(runtime: &mut Runtime, play_generation: Option<u64>) -> continuity_diagno
 // The existing thread-scoped read-back seam deliberately delivers synchronously.
 // Production continues using the existing bounded asynchronous sink.
 fn records() -> Vec<String> {
-    let path = plx_base::eventlog::events_log();
+    let path = ott_base::eventlog::events_log();
     let text = std::fs::read_to_string(&path).expect("private event-log record");
     text.lines().filter_map(|line| line.find("ott-continuity ").map(|at| line[at..].to_owned())).collect()
 }
 
 #[test]
 fn pending_marker_precedes_deadline_and_duplicates_do_not_rebind_failed_attempt() {
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut app = ready_app_fixture();
         let runtime = app.ott.as_mut().unwrap();
         let pending = arm(runtime, Some(41));
@@ -58,8 +58,8 @@ fn pending_marker_precedes_deadline_and_duplicates_do_not_rebind_failed_attempt(
 
 #[test]
 fn due_start_marker_keeps_original_generation_and_is_emitted_once() {
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut app = ready_app_fixture();
         let runtime = app.ott.as_mut().unwrap();
         let pending = arm(runtime, Some(41));
@@ -77,8 +77,8 @@ fn due_start_marker_keeps_original_generation_and_is_emitted_once() {
 
 #[test]
 fn automatic_catalog_retirement_cancels_pending_without_claiming_viewer_stop() {
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut app = ready_app_fixture();
         let mut runtime = app.ott.take().unwrap();
         let pending = arm(&mut runtime, Some(41));
@@ -95,8 +95,8 @@ fn automatic_catalog_retirement_cancels_pending_without_claiming_viewer_stop() {
 
 #[test]
 fn applied_standby_reports_old_and_new_generations_and_wake_does_not_restore_retry() {
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut app = ready_app_fixture();
         let mut runtime = app.ott.take().unwrap();
         let pending = arm(&mut runtime, None);
@@ -116,8 +116,8 @@ fn applied_standby_reports_old_and_new_generations_and_wake_does_not_restore_ret
 
 #[test]
 fn automatic_refresh_invalidates_old_deadline_without_claiming_viewer_refresh() {
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut app = ready_app_fixture();
         let runtime = app.ott.as_mut().unwrap();
         let pending = arm(runtime, Some(41));
@@ -138,8 +138,8 @@ fn automatic_refresh_invalidates_old_deadline_without_claiming_viewer_refresh() 
 
 #[test]
 fn consumed_cooldown_waits_for_discovery_without_claiming_cancellation() {
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut app = ready_app_fixture();
         let runtime = app.ott.as_mut().unwrap();
         let partial = &IDS[..2];
@@ -173,8 +173,8 @@ fn consumed_cooldown_waits_for_discovery_without_claiming_cancellation() {
 
 #[test]
 fn actual_viewer_refresh_action_attributes_only_its_cancelled_cooldown() {
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut app = ready_app_fixture();
         let mut runtime = app.ott.take().unwrap();
         let profile = ProviderProfile {
@@ -207,12 +207,12 @@ fn actual_viewer_refresh_action_attributes_only_its_cancelled_cooldown() {
 
 struct PlaybackStateRestore(u8);
 impl Drop for PlaybackStateRestore {
-    fn drop(&mut self) { plx_media::player::restore_state_for_test(self.0); }
+    fn drop(&mut self) { ott_media::player::restore_state_for_test(self.0); }
 }
 
 fn content_frame(app: &mut App, tick: Tick) {
     let frame = run::Frame {
-        ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+        ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: tick.ms, dt: 0.016, underlay_moving: false, player: true,
         present: false, deferred: false, rn: "player",
     };
@@ -227,7 +227,7 @@ fn player_request(app: &mut App, request: PlayerReq) {
 }
 
 fn player_key(app: &mut App, code: u32) {
-    use plx_machine::machine::{Edge, InputKind, Key};
+    use ott_machine::machine::{Edge, InputKind, Key};
     let tick = next_tick(app);
     crate::app::input::note_global_press(&app.player.session, 0, code, tick.ms,
         bridge::player_mut(&mut app.pages).map(|screen| &mut screen.hud),
@@ -260,17 +260,17 @@ fn assert_retired(app: &mut App, pending: continuity_diagnostics::Pending, reaso
 
 #[test]
 fn actual_stop_back_and_failure_back_are_requested_exit_not_stop_ack() {
-    let _serial = plx_base::testlock::serial();
-    use plx_media::player::PlaybackState;
+    let _serial = ott_base::testlock::serial();
+    use ott_media::player::PlaybackState;
     for (code, state) in [
-        (plx_ui::consts::WCODE_STOP, PlaybackState::Playing),
-        (plx_ui::consts::WCODE_BACK, PlaybackState::Playing),
-        (plx_ui::consts::WCODE_BACK, PlaybackState::Error),
+        (ott_ui::consts::WCODE_STOP, PlaybackState::Playing),
+        (ott_ui::consts::WCODE_BACK, PlaybackState::Playing),
+        (ott_ui::consts::WCODE_BACK, PlaybackState::Error),
     ] {
-        plx_base::eventlog::with_private_log(|| {
+        ott_base::eventlog::with_private_log(|| {
             let mut app = ready_app_fixture();
             mount_player(&mut app);
-            let _state = PlaybackStateRestore(plx_media::player::swap_state_for_test(state));
+            let _state = PlaybackStateRestore(ott_media::player::swap_state_for_test(state));
             bridge::player_mut(&mut app.pages).unwrap().hud.hide(false);
             let pending = arm(app.ott.as_mut().unwrap(), Some(41));
             player_key(&mut app, code);
@@ -281,8 +281,8 @@ fn actual_stop_back_and_failure_back_are_requested_exit_not_stop_ack() {
 
 #[test]
 fn automatic_eos_exit_cannot_claim_a_requested_exit() {
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut app = ready_app_fixture();
         mount_player(&mut app);
         let pending = arm(app.ott.as_mut().unwrap(), Some(41));
@@ -294,14 +294,14 @@ fn automatic_eos_exit_cannot_claim_a_requested_exit() {
 
 #[test]
 fn go_to_show_exit_cannot_claim_a_requested_exit() {
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut app = ready_app_fixture();
         mount_player(&mut app);
         let pending = arm(app.ott.as_mut().unwrap(), Some(41));
         // This is the Info card's actual command and real content performer.
         // Do not commit the subsequently queued Detail page (which would fetch it).
-        player_request(&mut app, PlayerReq::Info(plx_appkit::info_panel::InfoAction::GoToDetail(
+        player_request(&mut app, PlayerReq::Info(ott_appkit::info_panel::InfoAction::GoToDetail(
             "private-show-not-a-stop".into())));
         assert_retired(&mut app, pending, "changed");
     });
@@ -309,9 +309,9 @@ fn go_to_show_exit_cannot_claim_a_requested_exit() {
 
 #[test]
 fn first_exit_receipt_keeps_its_provenance_across_a_later_exit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for requested_first in [false, true] {
-        plx_base::eventlog::with_private_log(|| {
+        ott_base::eventlog::with_private_log(|| {
             let mut app = ready_app_fixture();
             mount_player(&mut app);
             let pending = arm(app.ott.as_mut().unwrap(), Some(41));

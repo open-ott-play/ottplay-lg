@@ -17,20 +17,20 @@
 //!
 //! What lives here is the vocabulary and machines plus all seven stores' production aggregate; no
 //! data stays in a legacy compatibility global any more (§14 complete). This module names data
-//! crates, `plx_machine::machine` and — since
-//! phase 11's landing schedule — `plx_machine::landgate`, and nothing else (spec §2.1's layer rule;
+//! crates, `ott_machine::machine` and — since
+//! phase 11's landing schedule — `ott_machine::landgate`, and nothing else (spec §2.1's layer rule;
 //! `ci/check-deps.sh`'s `mutators` gate refuses the old spelling outside `stores/` and the data
 //! modules).
 
-use plx_machine::machine::StoreOrd;
+use ott_machine::machine::StoreOrd;
 
 // The advisory endpoint-refresh request, its first-observation-ordered set, and the host trait that
 // turns one into an effect live in `plex::retry`: the plaintext grant's upgrade retry (`plex`) answers
 // with the same set the data layer's outcomes carry, and `plex` cannot name this module. Re-exported
 // so every store, adapter and screen keeps its spelling; `StoreEffectHost` is the name the stores'
 // machines are written against.
-pub use plx_plex::plex::retry::{EndpointRefresh, EndpointRefreshSet};
-pub use plx_plex::plex::retry::EndpointRefreshHost as StoreEffectHost;
+pub use ott_plex::plex::retry::{EndpointRefresh, EndpointRefreshSet};
+pub use ott_plex::plex::retry::EndpointRefreshHost as StoreEffectHost;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[must_use]
@@ -46,14 +46,14 @@ impl StoreOutcome {
 /// The items a page shows, as the stores that hold them name them: each store's `held_keys`
 /// returns the `(server, ratingKey)` of the rows inside its own hold window (Home's `hold`, a
 /// Library's shelf hold and grid `want`, a result set's published rows). Layer 2's re-reads
-/// (`app::reread`) hand them to `ViewReconcileStore::enqueue`; nothing on `plx_ui::Screen` knows
+/// (`app::reread`) hand them to `ViewReconcileStore::enqueue`; nothing on `ott_ui::Screen` knows
 /// them. Placeholders (no rating key) are never listed, and an item appears once however many rows
 /// hold it.
-pub type HeldKeys = Vec<(plx_plex::plex::ServerId, String)>;
+pub type HeldKeys = Vec<(ott_plex::plex::ServerId, String)>;
 
 /// Add `(sid, rk)` to `keys` unless it is a placeholder or is already listed.
-pub(crate) fn push_held(keys: &mut HeldKeys, sid: plx_plex::plex::ServerId, rk: &str) {
-    if rk.is_empty() || keys.iter().any(|(s, k)| plx_plex::plex::same_item((*s, k), (sid, rk))) {
+pub(crate) fn push_held(keys: &mut HeldKeys, sid: ott_plex::plex::ServerId, rk: &str) {
+    if rk.is_empty() || keys.iter().any(|(s, k)| ott_plex::plex::same_item((*s, k), (sid, rk))) {
         return;
     }
     keys.push((sid, rk.to_owned()));
@@ -86,7 +86,7 @@ pub mod watchlist;
 pub struct Stores {
     /// The landing schedule belongs to the same application owner as these stores. Two Bridges
     /// may contain the same `StoreId`; they must not share its replay cursor or wait budget.
-    pub landgate: plx_machine::landgate::Gate,
+    pub landgate: ott_machine::landgate::Gate,
     pub browse: std::rc::Rc<std::cell::RefCell<browse::BrowseStore>>,
     pub hubs: hubs::HubsStore,
     pub metadata: metadata::MetadataStore,
@@ -168,8 +168,8 @@ impl Stores {
     pub fn browse_run(
         &self,
         cmd: browse::BrowseCmd,
-        keys: &plx_plex::plex::ClientKeys,
-        session: &plx_plex::plex::session::Session,
+        keys: &ott_plex::plex::ClientKeys,
+        session: &ott_plex::plex::session::Session,
     ) -> bool {
         self.browse.borrow_mut().run_with_session(cmd, keys, session)
     }
@@ -180,8 +180,8 @@ impl Stores {
     #[cfg(any(test, feature = "test-support"))]
     pub fn browse_run_for_test(&self, cmd: browse::BrowseCmd) -> bool {
         self.browse.borrow().observe_pin_write();
-        let session = plx_plex::plex::session::peek();
-        self.browse_run(cmd, &plx_plex::plex::ClientKeys::default(), &session)
+        let session = ott_plex::plex::session::peek();
+        self.browse_run(cmd, &ott_plex::plex::ClientKeys::default(), &session)
     }
 
     /// Is any shelf of the addressed section committed? (The Library pages' publication gate asks.)
@@ -193,8 +193,8 @@ impl Stores {
     /// step asks for is left on Browse's outbox for the caller to start (`Bridge::browse_discover_pump`).
     pub fn browse_discover_pump(
         &self,
-        keys: &plx_plex::plex::ClientKeys,
-        session: &plx_plex::plex::session::Session,
+        keys: &ott_plex::plex::ClientKeys,
+        session: &ott_plex::plex::session::Session,
     ) -> StoreOutcome {
         self.browse.borrow_mut().discover_pump_with_gate(&self.landgate, keys, session)
     }
@@ -204,8 +204,8 @@ impl Stores {
     #[cfg(any(test, feature = "test-support"))]
     pub fn browse_discover_pump_for_test(&self) -> StoreOutcome {
         self.browse.borrow().observe_pin_write();
-        let session = plx_plex::plex::session::peek();
-        self.browse_discover_pump(&plx_plex::plex::ClientKeys::default(), &session)
+        let session = ott_plex::plex::session::peek();
+        self.browse_discover_pump(&ott_plex::plex::ClientKeys::default(), &session)
     }
 
     pub fn person_run(&mut self, cmd: person::PersonCmd) -> bool {
@@ -214,7 +214,7 @@ impl Stores {
 
     /// Run one Collection command; `keys` is the registry's answer as of this call. A command
     /// emits no job.
-    pub fn collection_run(&mut self, cmd: collection::CollectionCmd, keys: &plx_plex::plex::ClientKeys) -> bool {
+    pub fn collection_run(&mut self, cmd: collection::CollectionCmd, keys: &ott_plex::plex::ClientKeys) -> bool {
         self.collection.run(cmd, keys)
     }
 
@@ -222,7 +222,7 @@ impl Stores {
     /// the request it emitted: a caller that returns without [`Stores::take_jobs_of`] and handing
     /// the job to a runner has stranded the page's fetch. The one production caller is
     /// `Bridge::collection_pump`, which drains in the same call.
-    pub fn collection_pump(&mut self, keys: &plx_plex::plex::ClientKeys) -> bool {
+    pub fn collection_pump(&mut self, keys: &ott_plex::plex::ClientKeys) -> bool {
         self.collection.pump(&self.landgate, keys)
     }
 
@@ -238,7 +238,7 @@ impl Stores {
     /// start the request it emitted: a caller that returns without [`Stores::take_jobs_of`] and
     /// handing the job to a runner has stranded the search. The one production caller is
     /// `Bridge::subsearch_pump`, which drains in the same call.
-    pub fn subtitle_search_pump(&mut self, keys: &plx_plex::plex::ClientKeys) -> bool {
+    pub fn subtitle_search_pump(&mut self, keys: &ott_plex::plex::ClientKeys) -> bool {
         self.subtitle_search.pump(&self.landgate, keys)
     }
 
@@ -250,7 +250,7 @@ impl Stores {
     /// requests it emitted: a caller that returns without [`Stores::take_jobs_of`] and handing the
     /// jobs to a runner has stranded the page's fetches. The one production caller is
     /// `Bridge::person_pump`, which drains in the same call.
-    pub fn person_pump(&mut self, keys: &plx_plex::plex::ClientKeys,
+    pub fn person_pump(&mut self, keys: &ott_plex::plex::ClientKeys,
         input: &crate::person::PersonInput) -> bool {
         self.person.pump(&self.landgate, keys, input)
     }
@@ -347,7 +347,7 @@ impl Stores {
         &mut self,
         dt: f32,
         directory: browse::DirectoryView<'_>,
-        keys: &plx_plex::plex::ClientKeys,
+        keys: &ott_plex::plex::ClientKeys,
     ) -> bool {
         self.search.pump_with_directory_and_gate(dt, directory, &self.landgate, keys)
     }
@@ -362,7 +362,7 @@ impl Stores {
 
     /// Controlled discovery against this aggregate's Browse owner: the read it asks for is left on
     /// Browse's outbox, for the controlled Home arm to admit through the run's ledger.
-    pub fn browse_controlled_discover(&self, keys: &plx_plex::plex::ClientKeys) {
+    pub fn browse_controlled_discover(&self, keys: &ott_plex::plex::ClientKeys) {
         self.browse.borrow_mut().controlled_discover(keys);
     }
 
@@ -383,7 +383,7 @@ impl Stores {
         &mut self,
         cmd: viewstate::ViewStateCmd,
         directory: browse::DirectoryView<'_>,
-        clients: &plx_plex::plex::ClientKeys,
+        clients: &ott_plex::plex::ClientKeys,
         profile: u32,
     ) -> StoreOutcome {
         if matches!(cmd, viewstate::ViewStateCmd::Reset) {
@@ -417,7 +417,7 @@ impl Stores {
     pub fn viewstate_pump(
         &mut self,
         directory: browse::DirectoryView<'_>,
-        clients: &plx_plex::plex::ClientKeys,
+        clients: &ott_plex::plex::ClientKeys,
         profile: u32,
     ) -> EndpointRefreshSet {
         let browse = std::rc::Rc::clone(&self.browse);
@@ -466,7 +466,7 @@ impl Stores {
     /// May a re-read of the pages the viewer is not looking at be spent now? Not under the player
     /// ([`Self::network_held`]), and not while a recording or replay is armed on this owner's
     /// landing gate: a re-read is a request no recorded run can contain, so it would desynchronise
-    /// the capture from the replay (`plx_machine::landgate`).
+    /// the capture from the replay (`ott_machine::landgate`).
     pub fn reread_allowed(&self) -> bool {
         !self.network_held && !self.landgate.is_armed()
     }
@@ -499,7 +499,7 @@ impl Stores {
     /// is owed. The patches' Hubs steps settle refused launches, so the endpoint refreshes they owe
     /// are returned for the caller to carry. MAIN THREAD, route-unconditional.
     pub fn stops_landed(&mut self, stops: Vec<crate::viewstate::StopRecord>, directory: browse::DirectoryView<'_>,
-        clients: &plx_plex::plex::ClientKeys) -> EndpointRefreshSet {
+        clients: &ott_plex::plex::ClientKeys) -> EndpointRefreshSet {
         let mut endpoints = EndpointRefreshSet::default();
         for stop in stops {
             endpoints.merge(self.publish(crate::viewstate::ViewChange {
@@ -520,7 +520,7 @@ impl Stores {
     }
 
     fn publish(&mut self, change: crate::viewstate::ViewChange, directory: browse::DirectoryView<'_>,
-        clients: &plx_plex::plex::ClientKeys) -> EndpointRefreshSet {
+        clients: &ott_plex::plex::ClientKeys) -> EndpointRefreshSet {
         self.watchlist.apply_view(&change);
         let browse = std::rc::Rc::clone(&self.browse);
         let hubs = &mut self.hubs;
@@ -553,7 +553,7 @@ impl Stores {
     /// stranded the flights. The one production caller is `Bridge::reconcile_pump`. The outcome's
     /// `endpoints` are the refreshes the published facts' Hubs steps settled. `profile` is the one
     /// the end-of-stream fan-outs it queues are made under ([`Stores::viewstate_run`]).
-    pub fn reconcile_pump(&mut self, directory: browse::DirectoryView<'_>, clients: &plx_plex::plex::ClientKeys,
+    pub fn reconcile_pump(&mut self, directory: browse::DirectoryView<'_>, clients: &ott_plex::plex::ClientKeys,
         profile: u32) -> StoreOutcome {
         let owed = self.viewstate.borrow_mut().take_reread();
         self.reconcile.enqueue(owed);
@@ -586,7 +586,7 @@ impl Stores {
     /// The `(server, ratingKey)` of every row a read-back has landed since the last call: what the
     /// server just said about those items. The application re-reads each Detail page that shows one
     /// (`app::content::reconcile_details`). MAIN THREAD.
-    pub fn take_landed_views(&mut self) -> Vec<(plx_plex::plex::ServerId, String)> {
+    pub fn take_landed_views(&mut self) -> Vec<(ott_plex::plex::ServerId, String)> {
         self.reconcile.take_landed()
     }
 
@@ -710,86 +710,86 @@ impl StoreWork {
 /// IO a store's step asked the application to start, as a value: the store emits it
 /// (`Stores::take_jobs`, over each store's own outbox), the application's runner
 /// (`app::adapters::stores`) starts it, and
-/// its [`Port`](plx_machine::job::Port) takes the one answer. Unlike [`StoreWork`], which is a timing
+/// its [`Port`](ott_machine::job::Port) takes the one answer. Unlike [`StoreWork`], which is a timing
 /// lane a store is pumped on, a job carries the request itself and the port its answer goes to.
 #[derive(Debug, PartialEq)]
 pub enum StoreJob {
     /// One detail fetch (`MetadataCmd::RequestDetail`), addressed by its request generation.
-    Detail(plx_machine::job::Job<crate::metadata::DetailReq>, crate::metadata::DetailPort),
+    Detail(ott_machine::job::Job<crate::metadata::DetailReq>, crate::metadata::DetailPort),
     /// One collection page request (resolve, header or children), emitted by the Collection pump
     /// and addressed by the listing's generation. One is out at a time.
-    Collection(plx_machine::job::Job<crate::collection::CollectionReq>, crate::collection::CollectionPort),
+    Collection(ott_machine::job::Job<crate::collection::CollectionReq>, crate::collection::CollectionPort),
     /// One person fetch (a plex.tv read, or a read of one registered server), emitted by the Person
     /// pump in ascending slot order. Several are out at once (the fan-out), each answering into its
     /// own mailbox slot.
-    Person(plx_machine::job::Job<crate::person::PersonReq>, crate::person::PersonPort),
+    Person(ott_machine::job::Job<crate::person::PersonReq>, crate::person::PersonPort),
     /// One catalog read: the plex.tv discover record of the title the catalog page is about,
     /// emitted by `open` (and by the pump's retry and its profile-switch re-open) and addressed by
     /// the request id. It names no server and no client: a plex.tv read as the captured identity.
     /// One is out at a time.
-    Catalog(plx_machine::job::Job<catalog::CatalogReq>, catalog::CatalogPort),
+    Catalog(ott_machine::job::Job<catalog::CatalogReq>, catalog::CatalogPort),
     /// One subtitle search, download or install poll, emitted by the subtitle-search pump and
     /// addressed by the search generation. One is out at a time. Not on the tape.
-    SubtitleSearch(plx_machine::job::Job<crate::subsearch::SubSearchReq>, crate::subsearch::SubSearchPort),
+    SubtitleSearch(ott_machine::job::Job<crate::subsearch::SubSearchReq>, crate::subsearch::SubSearchPort),
     /// One read-back batch (`/library/metadata/{k1,k2,…}` of one server), emitted by the reconcile
     /// pump and addressed by its flight id. One is out per server. Not on the tape.
-    ViewReconcile(plx_machine::job::Job<viewreconcile::ReconcileReq>, viewreconcile::ReconcilePort),
+    ViewReconcile(ott_machine::job::Job<viewreconcile::ReconcileReq>, viewreconcile::ReconcilePort),
     /// One Home fetch (a source's whole `/hubs`, a row's page, or the Continue Watching deck),
     /// emitted by any Hubs step that kicks a source and addressed by the request id its adapter
     /// minted. Several are out at once, one per source. On the tape only through a controlled run
     /// ([`Admission::Home`]).
-    Hubs(plx_machine::job::Job<crate::pms::HubRequest>, crate::pms::HubsPort),
+    Hubs(ott_machine::job::Job<crate::pms::HubRequest>, crate::pms::HubsPort),
     /// One Library section-hubs read: a section's whole hub list, or one row's window. Emitted by
     /// any Browse step that kicks a section's shelves (a page's `Hubs`, `HubPage`, `HubHold`, an
     /// invalidation, the landing pass) and addressed by the request id the step minted. One is out
     /// across all sections (the section hubs' one claim, `BrowseAdapter::hubs.fetch`). Not on the tape.
-    BrowseHubs(plx_machine::job::Job<crate::browse::section_hubs::BrowseHubsReq>,
+    BrowseHubs(ott_machine::job::Job<crate::browse::section_hubs::BrowseHubsReq>,
         crate::browse::section_hubs::BrowseHubsPort),
     /// One of a Library section's value lists: its genres (the Filter menu) or its first letters
     /// (the A-Z rail), emitted by the Browse step that kicks the list and addressed by the request
     /// id the step minted for that list. At most one per list is out (each has its own claim). Not
     /// on the tape.
-    BrowseDirectory(plx_machine::job::Job<crate::browse::listing_jobs::BrowseDirectoryReq>,
+    BrowseDirectory(ott_machine::job::Job<crate::browse::listing_jobs::BrowseDirectoryReq>,
         crate::browse::listing_jobs::BrowseDirectoryPort),
     /// One page of a Library section's listing, emitted by the Browse pump for the first page the
     /// wanted window is missing and addressed by the request id the step minted. One is out (the
     /// page claim). Not on the tape.
-    BrowsePage(plx_machine::job::Job<crate::browse::listing_jobs::BrowsePageReq>,
+    BrowsePage(ott_machine::job::Job<crate::browse::listing_jobs::BrowsePageReq>,
         crate::browse::listing_jobs::BrowsePagePort),
     /// One source's discovery: its section list, or the item count of each of its sections, emitted
     /// by the Browse discovery step and addressed by the request id the step minted. One is out at a
     /// time (the discovery claim, `BrowseAdapter::src_fetching`). On the tape only through a
     /// controlled run ([`Admission::Home`]).
-    BrowseDiscovery(plx_machine::job::Job<crate::browse::discovery_job::BrowseDiscoveryReq>,
+    BrowseDiscovery(ott_machine::job::Job<crate::browse::discovery_job::BrowseDiscoveryReq>,
         crate::browse::discovery_job::BrowseDiscoveryPort),
     /// One search fetch of one source: its first `/hubs/search` answer, or a read of depths of one
     /// result lane, emitted by the Search pump and addressed by the query's generation. Several are
     /// out at once, one per source, each answering into its own mailbox slot (the port names it).
     /// Not on the tape.
-    Search(plx_machine::job::Job<crate::search::SearchReq>, crate::search::SearchPort),
+    Search(ott_machine::job::Job<crate::search::SearchReq>, crate::search::SearchPort),
     /// One write of the recent Search terms, emitted by the Search step that edited them
     /// (`SearchCmd::RememberRecent` / `ClearRecents`) and addressed by a sequence of its own. It
     /// carries nothing and answers with nothing: a refusal is remembered, and the next edit asks
     /// again. Not on the tape.
-    SaveRecents(plx_machine::job::Job<crate::search::recents::SaveRecentsReq>, crate::search::recents::SaveRecentsPort),
+    SaveRecents(ott_machine::job::Job<crate::search::recents::SaveRecentsReq>, crate::search::recents::SaveRecentsPort),
     /// One view-state write (a scrobble, an unscrobble or a Remove from Continue Watching) and the
     /// fan-out of a watched toggle to the title's other copies, emitted by the ViewState step
     /// (`request`, the landing pass, or an end-of-stream fan-out) and addressed by the write's id.
     /// One is out at a time: the queue is drained in the order pressed. Not on the tape.
-    ViewWrite(plx_machine::job::Job<crate::viewstate::ViewWriteReq>, crate::viewstate::ViewWritePort),
+    ViewWrite(ott_machine::job::Job<crate::viewstate::ViewWriteReq>, crate::viewstate::ViewWritePort),
     /// One season switch (`MetadataCmd::LoadSeason`), addressed by the season generation it minted.
     /// The runner resolves the show's server to its client at the launch; a server with none
     /// answers the failure without a GET. Not on the tape.
-    MetaSeason(plx_machine::job::Job<crate::metadata::MetaSeasonReq>, crate::metadata::MetaSeasonPort),
+    MetaSeason(ott_machine::job::Job<crate::metadata::MetaSeasonReq>, crate::metadata::MetaSeasonPort),
     /// One window of a long season's episode pages (`MetadataCmd::WantEpisodes`): at most
     /// `EP_JOB_PAGES` pages, read in order and posted to the port page by page as they are read.
     /// Not on the tape.
-    MetaEpisodes(plx_machine::job::Job<crate::metadata::MetaEpisodesReq>, crate::metadata::MetaEpisodesPort),
+    MetaEpisodes(ott_machine::job::Job<crate::metadata::MetaEpisodesReq>, crate::metadata::MetaEpisodesPort),
     /// One window of the Related row's tail (`MetadataCmd::WantRelated` or `SeekRelated`), addressed
     /// by a sequence of its own. One is out at a time (the single-flight claim in `rel_pages`). The
     /// runner resolves the loaded item's server to its client at the launch; a server with none
     /// answers the failure without a GET. Not on the tape.
-    MetaRelated(plx_machine::job::Job<crate::metadata::MetaRelatedReq>, crate::metadata::MetaRelatedPort),
+    MetaRelated(ott_machine::job::Job<crate::metadata::MetaRelatedReq>, crate::metadata::MetaRelatedPort),
 }
 
 /// How the runner admits a job before it starts it: the policy a job kind belongs to, stated on
@@ -953,7 +953,7 @@ pub enum StoreEv<C> {
 //
 // Every store here lands OUTSIDE the dispatcher's drain — the legacy pumps poll their own
 // mailboxes once a frame — so which frame a worker's answer is observed on was, until phase 11,
-// whatever the network and the thread scheduler produced. `plx_machine::landgate` is the schedule; these
+// whatever the network and the thread scheduler produced. `ott_machine::landgate` is the schedule; these
 // four are the store vocabulary's spelling of it, so a data module wraps its take rather than
 // naming the library module and an ordinal by hand. They wrap the TAKE alone and never the pump:
 // the retry countdowns, `maybe_spawn` and the debounce must keep running, or the gate would
@@ -962,7 +962,7 @@ pub enum StoreEv<C> {
 // Off a recording, a replay and a dump each is one relaxed atomic load and the closure's own answer.
 
 /// A one-slot mailbox: `None` while the replay is still waiting for this owner's store's frame.
-pub fn take_landing<T>(gate: &plx_machine::landgate::Gate, id: StoreId,
+pub fn take_landing<T>(gate: &ott_machine::landgate::Gate, id: StoreId,
     f: impl FnMut() -> Option<T>) -> Option<T> {
     gate.take(id.ord(), f)
 }
@@ -970,9 +970,9 @@ pub fn take_landing<T>(gate: &plx_machine::landgate::Gate, id: StoreId,
 /// [`take_landing`] for a site whose request is tracked by `owed` (a [`Fetch::busy`], or the site's own in-flight flag): in the
 /// landing gate's DUMP MODE the take delivers the mail the claim owes, so a request that has not
 /// been superseded lands on the site's next execution whatever the worker's timing. The blocking
-/// dump ([`Gate::arm_dump`](plx_machine::landgate::Gate::arm_dump), for a caller that is not on the
+/// dump ([`Gate::arm_dump`](ott_machine::landgate::Gate::arm_dump), for a caller that is not on the
 /// frame thread) waits for it, bounded and fail-closed; the PACED dump the frame dump arms
-/// ([`Gate::arm_dump_paced`](plx_machine::landgate::Gate::arm_dump_paced)) never waits: a take whose
+/// ([`Gate::arm_dump_paced`](ott_machine::landgate::Gate::arm_dump_paced)) never waits: a take whose
 /// answer is out returns `None` and names the store in `Gate::take_starved`, and the driver holds
 /// the frame until it is in. Everywhere else it is exactly [`take_landing`]. `owed` must be
 /// the claim of the ONE mailbox `f` takes from, never a store-wide one: a store with several
@@ -983,14 +983,14 @@ pub fn take_landing<T>(gate: &plx_machine::landgate::Gate, id: StoreId,
 /// generation, so a superseded request's stale answer neither ends the wait nor releases the new
 /// request's claim.
 #[track_caller]
-pub fn take_landing_owed<T>(gate: &plx_machine::landgate::Gate, id: StoreId,
+pub fn take_landing_owed<T>(gate: &ott_machine::landgate::Gate, id: StoreId,
     owed: impl Fn() -> bool, f: impl FnMut() -> Option<T>) -> Option<T> {
     gate.take_owed(id.ord(), id.name(), owed, f)
 }
 
 /// [`take_landings`] for a queue site; see [`take_landing_owed`].
 #[track_caller]
-pub fn take_landings_owed<T: Send + 'static>(gate: &plx_machine::landgate::Gate, id: StoreId,
+pub fn take_landings_owed<T: Send + 'static>(gate: &ott_machine::landgate::Gate, id: StoreId,
     owed: impl Fn(&[T]) -> bool, f: impl FnMut() -> Vec<T>) -> Vec<T> {
     gate.take_all_owed(id.ord(), id.name(), owed, f)
 }
@@ -1174,7 +1174,7 @@ impl<M> Fetch<M> {
 }
 
 /// A mailbox drained as a QUEUE: an empty answer is not a landing.
-pub fn take_landings<T>(gate: &plx_machine::landgate::Gate, id: StoreId,
+pub fn take_landings<T>(gate: &ott_machine::landgate::Gate, id: StoreId,
     f: impl FnMut() -> Vec<T>) -> Vec<T> {
     gate.take_all(id.ord(), f)
 }
@@ -1201,8 +1201,8 @@ mod tests {
     // production code. Every store — Metadata included, as of this layer — now dispatches
     // through its own per-owner `run`/`step`, so there is no shared router left to grade.
 
-    fn dump_gate(timeout_ms: u64) -> plx_machine::landgate::Gate {
-        let gate = plx_machine::landgate::Gate::default();
+    fn dump_gate(timeout_ms: u64) -> ott_machine::landgate::Gate {
+        let gate = ott_machine::landgate::Gate::default();
         gate.arm_dump(std::time::Duration::from_millis(timeout_ms));
         gate
     }
@@ -1446,5 +1446,5 @@ fn watchlist_tee(
 fn view_edit_collection(collection: &mut collection::CollectionStore, cmd: collection::CollectionCmd) -> bool {
     debug_assert!(matches!(cmd, collection::CollectionCmd::ApplyView { .. }),
         "ViewState sends the Collection store only ApplyView; anything else needs the host's client keys");
-    collection.run(cmd, &plx_plex::plex::ClientKeys::default())
+    collection.run(cmd, &ott_plex::plex::ClientKeys::default())
 }

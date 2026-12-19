@@ -86,7 +86,7 @@ def main(argv=None):
                 env[key] = value
         target = config["RUST_TARGET"]
         suffix = target.replace("-", "_")
-        command = [cargo, "+" + config["RUST_TOOLCHAIN"], "build", "--locked", "-p", "plx_shared_core",
+        command = [cargo, "+" + config["RUST_TOOLCHAIN"], "build", "--locked", "-p", "ott_shared_core",
                    "--target", target, "--target-dir", args.target_dir, "--jobs", "2",
                    "--message-format=json-render-diagnostics"]
         if args.offline:

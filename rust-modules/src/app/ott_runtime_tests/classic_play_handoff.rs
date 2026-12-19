@@ -1,6 +1,6 @@
 //! Held resolver tests: no provider, storage worker or decoder is started.
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 fn fixture() -> (App, Box<Runtime>) {
     let mut app = ready_app_fixture();
@@ -39,7 +39,7 @@ fn begin(runtime: &mut Runtime, app: &App) {
 
 #[test]
 fn classic_play_handoff_is_bound_to_exact_owner_request_source_and_generation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut r) = fixture();
     begin(&mut r, &app);
     r.catalog_revision += 1;
@@ -59,7 +59,7 @@ fn classic_play_handoff_is_bound_to_exact_owner_request_source_and_generation() 
 
 #[test]
 fn classic_play_handoff_back_keeps_exact_list_focus_and_retires_late_work() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut r) = fixture();
     begin(&mut r, &app);
     let catalog = r.generation;
@@ -82,7 +82,7 @@ fn classic_play_handoff_back_keeps_exact_list_focus_and_retires_late_work() {
 
 #[test]
 fn classic_play_handoff_failure_preserves_selection_and_does_not_navigate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut r) = fixture();
     begin(&mut r, &app);
     let focus = r.view().selected_row;
@@ -98,7 +98,7 @@ fn classic_play_handoff_failure_preserves_selection_and_does_not_navigate() {
 
 #[test]
 fn classic_play_handoff_modern_has_no_loading_cover_and_failed_classic_stays_in_catalog() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut r) = fixture();
     r.saved.settings.insert("interfaceMode".into(), json!(1));
     r.play_target = Some(PlaybackRequest::ordinary("late-fixture", 0));
@@ -114,7 +114,7 @@ fn classic_play_handoff_modern_has_no_loading_cover_and_failed_classic_stays_in_
 
 #[test]
 fn classic_play_handoff_selected_vod_admission_cannot_auto_advance_on_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut r) = fixture();
     apply_ui_action(&mut r, &mut app, OttAction::Play("late-fixture".into()), true, true, false);
     let request = r.play_target.as_ref().expect("accepted selected video");
@@ -126,9 +126,9 @@ fn classic_play_handoff_selected_vod_admission_cannot_auto_advance_on_failure() 
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 fn install(app: &mut App, runtime: Box<Runtime>) -> Box<Runtime> {
@@ -146,7 +146,7 @@ fn install(app: &mut App, runtime: Box<Runtime>) -> Box<Runtime> {
 
 #[test]
 fn classic_play_handoff_admitted_cover_survives_target_retirement_until_player_owns_screen() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, mut r) = fixture();
     begin(&mut r, &app);
@@ -161,7 +161,7 @@ fn classic_play_handoff_admitted_cover_survives_target_retirement_until_player_o
 
 #[test]
 fn classic_selected_vod_successful_eof_advances_with_failure_skip_disabled() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, r) = fixture();
     let mut r = install(&mut app, r);

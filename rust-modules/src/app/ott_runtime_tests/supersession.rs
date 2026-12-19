@@ -8,24 +8,24 @@ mod plex_refresh;
 
 #[test]
 fn native_plex_request_prevents_late_local_resume_from_replacing_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     struct ResetServers;
     impl Drop for ResetServers {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _servers = ResetServers;
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test(
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test(
         "superseding-plex-fixture",
         "127.0.0.1",
         1,
         "fixture-token",
         "fixture-client",
     );
-    plx_plex::plex::client_for(sid).unwrap().disable_data_io();
+    ott_plex::plex::client_for(sid).unwrap().disable_data_io();
     let mut app = ready_app_fixture();
     local_playing(
         &mut app,
@@ -35,18 +35,18 @@ fn native_plex_request_prevents_late_local_resume_from_replacing_it() {
         }),
         8_000,
     );
-    let outgoing_source = plx_media::route::external_source(&app.player.session);
+    let outgoing_source = ott_media::route::external_source(&app.player.session);
 
     // Native request_play retains the outgoing route during resolution. Inject
     // only its new request identity, without starting the Plex/network worker.
-    plx_media::route::install_plex_request_for_test(&mut app.player.session, sid, "42");
+    ott_media::route::install_plex_request_for_test(&mut app.player.session, sid, "42");
     assert_eq!(
-        plx_media::route::playback_request_identity(&app.player.session),
+        ott_media::route::playback_request_identity(&app.player.session),
         Some((sid, "42")),
         "premise: a different native Plex item was requested"
     );
     assert_eq!(
-        plx_media::route::external_source(&app.player.session),
+        ott_media::route::external_source(&app.player.session),
         outgoing_source,
         "premise: Local's outgoing route is still installed during native resolve"
     );
@@ -70,7 +70,7 @@ fn native_plex_request_prevents_late_local_resume_from_replacing_it() {
         "late Local discovery must not queue a restore over the newer native Plex request"
     );
     assert_eq!(
-        plx_media::route::playback_request_identity(&app.player.session),
+        ott_media::route::playback_request_identity(&app.player.session),
         Some((sid, "42")),
         "retiring Local ownership must preserve the replacement Plex request"
     );
@@ -78,7 +78,7 @@ fn native_plex_request_prevents_late_local_resume_from_replacing_it() {
 
 #[test]
 fn late_saved_reload_after_exit_cannot_restart_the_first_local_batch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     local_playing(&mut app, None, 8_000);
@@ -139,7 +139,7 @@ fn late_saved_reload_after_exit_cannot_restart_the_first_local_batch() {
 }
 
 fn late_saved_preserves_new_local_play(source_changed: bool) {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     local_playing(&mut app, None, 8_000);
@@ -155,7 +155,7 @@ fn late_saved_preserves_new_local_play(source_changed: bool) {
         assert_eq!(runtime.checkpoints.get(profile_id).unwrap().position_ms, 8_000);
         app.ott = Some(runtime);
     }
-    let native_source = plx_media::route::external_source(&app.player.session);
+    let native_source = ott_media::route::external_source(&app.player.session);
     let (saved, generation, cancel, profile_id) = {
         let runtime = app.ott.as_mut().unwrap();
         runtime.catalog_done.store(false, Ordering::Release);
@@ -199,7 +199,7 @@ fn late_saved_preserves_new_local_play(source_changed: bool) {
     assert_eq!(runtime.saved.category, "Fixture folder");
     assert_eq!(runtime.saved.profiles.active_profile, saved_profile);
     assert_eq!(
-        plx_media::route::external_source(&app.player.session),
+        ott_media::route::external_source(&app.player.session),
         native_source,
         "a stale save must not tear down the native route while a newer video opens"
     );

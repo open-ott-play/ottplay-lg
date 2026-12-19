@@ -5,10 +5,10 @@
 
 use super::tests::{cx, item, set, step, CollectionHost};
 use super::*;
-use plx_data::stores::collection::CollectionStore;
-use plx_machine::machine::{FocusKey, Fx};
-use plx_ui::cards::GRID_COLS;
-use plx_ui::screen::Step;
+use ott_data::stores::collection::CollectionStore;
+use ott_machine::machine::{FocusKey, Fx};
+use ott_ui::cards::GRID_COLS;
+use ott_ui::screen::Step;
 use std::ops::Range;
 
 /// The most cells the page may project at once: the painted rows with a row either side, the
@@ -36,7 +36,7 @@ impl Sim {
     fn new(total: usize) -> Self {
         let all: Vec<PmsMovie> = (0..total).map(|i| item(&format!("m{i}"))).collect();
         let mut store = CollectionStore::default();
-        store.run(CollectionCmd::Open { target: CollectionTarget { id: set(), want: PAGE_SIZE } }, &plx_plex::plex::ClientKeys::default());
+        store.run(CollectionCmd::Open { target: CollectionTarget { id: set(), want: PAGE_SIZE } }, &ott_plex::plex::ClientKeys::default());
         store.install_for_test(all.clone(), CollectionStatus::Ready);
         store.edit_for_test(|c| c.evict_for_test(0..3 * PAGE_SIZE, None, None));
         let mut sim = Self { store, screen: CollectionScreen::new(EntryId(9), set()), all, focus: None, ms: 0, sent: Vec::new(), reads: true };
@@ -59,9 +59,9 @@ impl Sim {
     }
 
     /// Apply every `Window` among `out` to the store.
-    fn land(&mut self, out: Vec<plx_machine::machine::Stamped<CollectionHost>>) {
+    fn land(&mut self, out: Vec<ott_machine::machine::Stamped<CollectionHost>>) {
         for e in out {
-            if let Fx::App(AppFx::Store(_, plx_data::stores::StoreCmd::Collection(
+            if let Fx::App(AppFx::Store(_, ott_data::stores::StoreCmd::Collection(
                 CollectionCmd::Window { wanted, focus, restore }))) = e.fx
             {
                 self.sent.push((wanted.clone(), focus, restore));
@@ -69,7 +69,7 @@ impl Sim {
                 let all = &self.all;
                 self.store.edit_for_test(|c| { c.evict_for_test(wanted, focus, restore); c.fill_wanted_for_test(all); });
                 // the landing reaches the page as the store's change notice, before any reconcile
-                let landed = ScreenEvent::StoreChanged(plx_data::stores::StoreId::Collection.ord(), 0);
+                let landed = ScreenEvent::StoreChanged(ott_data::stores::StoreId::Collection.ord(), 0);
                 let _ = step(&mut self.screen, landed, &cx(self.store.view(), self.focus));
             }
         }
@@ -269,7 +269,7 @@ fn a_far_restore_seats_its_target_once_the_target_is_projected() {
     back.screen = CollectionScreen::new(EntryId(9), set());
     back.focus = Some(key);
     back.events(ScreenEvent::RestoreMemory(PageMemory::Collection(memory)));
-    back.events(ScreenEvent::Enter(plx_ui::screen::Enter::Restored));
+    back.events(ScreenEvent::Enter(ott_ui::screen::Enter::Restored));
     let seated = Focusable::<CollectionHost>::reconcile(&back.screen, key, &cx(back.store.view(), back.focus));
     assert_eq!(seated, key, "focus waits on the remembered member");
     for _ in 0..40 { back.frame(); }

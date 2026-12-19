@@ -1,6 +1,6 @@
 //! Durable adapter for the shared portable Favorites protocol.
 use super::*;
-use plx_data::ott::favorites_wire::{self as wire, Context, DurableStatus, Fx, Outcome, Resolution};
+use ott_data::ott::favorites_wire::{self as wire, Context, DurableStatus, Fx, Outcome, Resolution};
 
 pub(super) struct CommitResult {
     invocation: Invocation,
@@ -153,7 +153,7 @@ pub(super) fn nonce(runtime:&mut Runtime)->Result<String,NonceError> {
     let mut input=runtime.entropy.ok_or(NonceError::NotReady)?.to_vec();
     runtime.uuid_counter=runtime.uuid_counter.checked_add(1).ok_or(NonceError::Exhausted)?;
     input.extend_from_slice(&runtime.uuid_counter.to_be_bytes());
-    let digest=plx_base::sha256::sha256(&input);
+    let digest=ott_base::sha256::sha256(&input);
     let mut bytes:[u8;16]=digest[..16].try_into().map_err(|_|NonceError::Exhausted)?;
     bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
     let hex:String=bytes.iter().map(|b|format!("{b:02x}")).collect();
@@ -190,7 +190,7 @@ pub(super) fn command(runtime:&mut Runtime, invocation:&Invocation, now:u64)->Op
             } else {Resolution::Missing},
             Err(selection::BindingError::AmbiguousSource)=>Resolution::Ambiguous,
             Err(selection::BindingError::UnsupportedSource) if favorite.origin.provider == "m3u"
-                && matches!(favorite.locator,plx_data::ott::favorites::Locator::VPortal {..}) => {
+                && matches!(favorite.locator,ott_data::ott::favorites::Locator::VPortal {..}) => {
                 match runtime.attachment_for(favorite) {
                     Ok(Some(receipt)) if runtime.m3u_attachments.is_current(&receipt) => {
                         let preview=runtime.favorite_preview.as_ref().is_some_and(|(id,entry)|
@@ -230,7 +230,7 @@ pub(super) fn command(runtime:&mut Runtime, invocation:&Invocation, now:u64)->Op
             let admission_operation=operation.clone();
             let deadline=runtime.clock_sample.map(|sample|sample.deadline_at_unix_ms(intent.deadline_ms));
             // Keep the protocol in applying state until the durable result arrives.
-            let started=plx_base::task::spawn_off_frame("ott-favorites",move |worker| {
+            let started=ott_base::task::spawn_off_frame("ott-favorites",move |worker| {
                 let mut pending=current;
                 pending.receipts.retain(|r|r.operation_id!=intent.receipt.operation_id);
                 while pending.receipts.len()>=32 {pending.receipts.remove(0);}
@@ -252,7 +252,7 @@ pub(super) fn command(runtime:&mut Runtime, invocation:&Invocation, now:u64)->Op
                         |value|write_verified(value,&write_permit))
                 })).unwrap_or((Some(fallback),Outcome::Unknown));
                 let _=tx.send(Job::FavoriteCommit(CommitResult {invocation,operation,state,outcome,deadline:intent.deadline_ms}));
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             });
             if started {runtime.saving=true;None}
             else {Some(json!({"status":"rejected","data":runtime.favorites.finish_commit(&admission_operation,Outcome::NotApplied)}))}
@@ -282,7 +282,7 @@ pub(super) fn finish(runtime:&mut Runtime,result:CommitResult) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::ott::favorites::{Locator, Origin as FavoriteOrigin};
+    use ott_data::ott::favorites::{Locator, Origin as FavoriteOrigin};
     fn pending(expected:&str,new:&str)->DurableStatus {
         let receipt=wire::Receipt {changed:true,context_revision:"0".repeat(64),counts:wire::Counts::default(),
             expected_revision:expected.into(),input_document_sha256:new.into(),new_revision:new.into(),
@@ -421,8 +421,8 @@ mod tests {
 
 
     fn diagnostic_storage_error() -> private::Error {
-        private::Error::Store(plx_platform::storage::StoreError::Io {
-            stage: plx_platform::storage::CommitStage::CreateTemp,
+        private::Error::Store(ott_platform::storage::StoreError::Io {
+            stage: ott_platform::storage::CommitStage::CreateTemp,
             errno: 13,
         })
     }
@@ -456,7 +456,7 @@ mod tests {
             write_verified_with(
                 &state,
                 |_| Ok(CommitReceipt::Uncertain {
-                    stage: plx_platform::storage::CommitStage::ParentSync,
+                    stage: ott_platform::storage::CommitStage::ParentSync,
                     errno: 5,
                 }),
                 || panic!("readback cannot attest an uncertain commit"),

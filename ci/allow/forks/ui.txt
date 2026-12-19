@@ -9,7 +9,7 @@ rust-modules/ui/src/containers/transition.rs::PageImage
 rust-modules/ui/src/containers/transition.rs::plan
 rust-modules/ui/src/containers/transition.rs::plan
 rust-modules/ui/src/icons.rs::upload
-rust-modules/ui/src/popover.rs::use plx_gfx::gfx::FrameCache
+rust-modules/ui/src/popover.rs::use ott_gfx::gfx::FrameCache
 rust-modules/ui/src/screen.rs::gl_scissor
 rust-modules/ui/src/screen.rs::stops_in_recording_walk
 rust-modules/ui/src/tex.rs::bytes_used_since

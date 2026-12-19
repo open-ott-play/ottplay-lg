@@ -8,10 +8,10 @@ use crate::stores::watchlist::{WatchlistCmd, WatchlistStore};
 use crate::watchlist::ledger::Intent;
 use crate::watchlist::model::Reach;
 use crate::watchlist::{decode_hex, WatchlistIo};
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::watchlist::{WatchItem, WatchPage};
-use plx_plex::plex::{GuidKind, GuidLookupError, GuidMatch, ServerId};
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::watchlist::{WatchItem, WatchPage};
+use ott_plex::plex::{GuidKind, GuidLookupError, GuidMatch, ServerId};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -130,7 +130,7 @@ fn open_handed(s: &mut CatalogStore, hex: [u8; 12], input: &crate::watchlist::Wa
 }
 
 /// One frame pass handed the profile the app read.
-fn pump_handed(s: &mut CatalogStore, profile: &plx_plex::plex::session::CurrentProfile) -> bool {
+fn pump_handed(s: &mut CatalogStore, profile: &ott_plex::plex::session::CurrentProfile) -> bool {
     s.pump(profile)
 }
 
@@ -139,7 +139,7 @@ fn input() -> crate::watchlist::WatchlistInput {
     crate::watchlist::WatchlistInput::for_test(1)
 }
 
-fn profile() -> Arc<plx_plex::plex::session::CurrentProfile> {
+fn profile() -> Arc<ott_plex::plex::session::CurrentProfile> {
     crate::watchlist::WatchlistInput::profile_for_test(1)
 }
 
@@ -272,17 +272,17 @@ fn an_open_emits_one_job_naming_the_title_and_the_identity() {
     assert!(!s.has_jobs());
     s.open(hex(), &input());
     assert!(s.has_jobs());
-    plx_machine::assert_fx!(s.take_jobs(), [StoreJob::Catalog(
+    ott_machine::assert_fx!(s.take_jobs(), [StoreJob::Catalog(
         Job { addr: addr(1), req: CatalogReq::for_test(auth(1), hex()) },
         s.catalog_port(),
     )]);
     assert!(!s.has_jobs(), "taking the jobs empties the outbox");
     assert!(fake.fetched.lock().unwrap().is_empty(), "the step reads nothing: the runner does");
     s.pump(&profile());
-    plx_machine::assert_fx!(s.take_jobs(), []);
+    ott_machine::assert_fx!(s.take_jobs(), []);
     // Another open is another request, and one job again.
     s.open(other_hex(), &input());
-    plx_machine::assert_fx!(s.take_jobs(), [StoreJob::Catalog(
+    ott_machine::assert_fx!(s.take_jobs(), [StoreJob::Catalog(
         Job { addr: addr(2), req: CatalogReq::for_test(auth(1), other_hex()) },
         s.catalog_port(),
     )]);

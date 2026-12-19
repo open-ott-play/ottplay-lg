@@ -7,7 +7,7 @@ use super::{
     video_geometry::{Transform, Viewport},
 };
 use crate::route::{PlaybackIdentity, PlaybackSession, RouteStartAttempt, RouteStartStatus};
-use plx_base::task::MainThread;
+use ott_base::task::MainThread;
 use std::sync::atomic::Ordering::Relaxed;
 
 pub type LogicalRect = Viewport;
@@ -228,7 +228,7 @@ fn exported_destination(target: Target) -> Result<Viewport, Failure> {
             // A TV exported region
             // is surface-relative (LG webos-foreign protocol), not panel pixels. Until a scaled
             // TV surface mapping is qualified, accept only the established identity transform.
-            if plx_base::surface::viewport() != (0, 0, 1920, 1080) {
+            if ott_base::surface::viewport() != (0, 0, 1920, 1080) {
                 return Err(Failure::Unsupported);
             }
             let picture = super::video_viewport(rect.width, rect.height);

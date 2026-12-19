@@ -60,16 +60,16 @@
 use super::{test_store, TestHost, ENTRY};
 use crate::player::PlayerScreen;
 use crate::registry::{AppFx, AppMsg, PageMemory, PlayerReq};
-use plx_appkit::player_hud::{overscan_rects, slot_for, Busy, ControlSlot, Controls};
-use plx_machine::machine::{
+use ott_appkit::player_hud::{overscan_rects, slot_for, Busy, ControlSlot, Controls};
+use ott_machine::machine::{
     Cx, Effects, EntryId, GroupId, Handled, InputEvent, InputOwner, InstanceId, Key, MachineId,
     Host, NavOp, TimerId, UiMode,
 };
-use plx_machine::present::Present;
-use plx_ui::dispatch::{CxParts, Dispatcher, NoTap, Rig, Split};
-use plx_ui::fixture::{key, key_up, tick, FixtureArg, FixtureMeasure};
-use plx_ui::frame::Budget;
-use plx_ui::screen::{At, Focusable, GroupSpec, Mounter, ReturnState, Screen};
+use ott_machine::present::Present;
+use ott_ui::dispatch::{CxParts, Dispatcher, NoTap, Rig, Split};
+use ott_ui::fixture::{key, key_up, tick, FixtureArg, FixtureMeasure};
+use ott_ui::frame::Budget;
+use ott_ui::screen::{At, Focusable, GroupSpec, Mounter, ReturnState, Screen};
 
 /// The longest key string any pin replays. Past it the clock this harness runs (600 ms a press)
 /// would reach the transport's own timeout and the Up Next countdown, and a pin would start to
@@ -113,13 +113,13 @@ enum Occupant {
     UpNext,
 }
 
-fn marker(kind: plx_data::metadata::MarkerKind, final_seg: bool) -> plx_data::metadata::Marker {
-    plx_data::metadata::Marker { kind, start_ms: 10_000, end_ms: 40_000, final_seg }
+fn marker(kind: ott_data::metadata::MarkerKind, final_seg: bool) -> ott_data::metadata::Marker {
+    ott_data::metadata::Marker { kind, start_ms: 10_000, end_ms: 40_000, final_seg }
 }
 
 fn slot_of(occupant: Occupant) -> ControlSlot {
-    use plx_data::metadata::MarkerKind::{Credits, Intro};
-    use plx_media::route::NextEpisodeMode::Countdown;
+    use ott_data::metadata::MarkerKind::{Credits, Intro};
+    use ott_media::route::NextEpisodeMode::Countdown;
     let discs = |previous, next| ControlSlot::Discs(Controls { previous, next, restart: false });
     let slot = match occupant {
         Occupant::Plain => ControlSlot::Discs(Controls::NONE),
@@ -147,13 +147,13 @@ fn slot_of(occupant: Occupant) -> ControlSlot {
 /// mismatching table row that looks like a behaviour change.
 fn assert_idle_playhead() {
     use std::sync::atomic::Ordering::Relaxed;
-    assert_eq!(plx_media::player::SHARED.duration_ns.load(Relaxed), 0, "a leaked duration");
-    assert!(!plx_media::player::TX.paused.load(Relaxed), "a leaked pause");
-    let ps = plx_media::route::idle_session_for_test();
-    assert!(!plx_media::player::loading(ps), "a busy pipeline");
+    assert_eq!(ott_media::player::SHARED.duration_ns.load(Relaxed), 0, "a leaked duration");
+    assert!(!ott_media::player::TX.paused.load(Relaxed), "a leaked pause");
+    let ps = ott_media::route::idle_session_for_test();
+    assert!(!ott_media::player::loading(ps), "a busy pipeline");
     assert_ne!(
-        plx_media::route::instant_dpad_seeking(),
-        plx_plex::plex::session::InstantDpadSeeking::On,
+        ott_media::route::instant_dpad_seeking(),
+        ott_plex::plex::session::InstantDpadSeeking::On,
         "instant D-pad seeking changes what LEFT and RIGHT do on a hidden transport",
     );
 }
@@ -300,7 +300,7 @@ impl Run {
     /// One bound key as the television delivers it.
     fn press(&mut self, k: Key) {
         let now = self.now;
-        let ps = plx_media::route::idle_session_for_test();
+        let ps = ott_media::route::idle_session_for_test();
         // the app's per-key preamble, before the key-down frame
         self.screen().hud.note_fresh_press(ps, now, false);
         self.frame(now, vec![key(k, tick(now))]);
@@ -380,16 +380,16 @@ impl Run {
 struct Chaptered;
 impl Chaptered {
     fn install() -> Chaptered {
-        let chapter = |index: i64| plx_data::metadata::Chapter {
+        let chapter = |index: i64| ott_data::metadata::Chapter {
             index,
             start_ms: index * 60_000,
             title: format!("Chapter {index}"),
             thumb: String::new(),
         };
-        assert!(test_store().run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(
-            plx_data::metadata::PlayingItem {
+        assert!(test_store().run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(
+            ott_data::metadata::PlayingItem {
                 part_id: 0,
-                sid: plx_plex::plex::ServerId::from_raw(0),
+                sid: ott_plex::plex::ServerId::from_raw(0),
                 rk: "rk".into(),
                 show_rk: String::new(),
                 kind: String::new(),
@@ -410,7 +410,7 @@ impl Chaptered {
 }
 impl Drop for Chaptered {
     fn drop(&mut self) {
-        let _ = test_store().run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(None));
+        let _ = test_store().run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(None));
     }
 }
 
@@ -456,7 +456,7 @@ fn check_case(case: &Case) {
 
 type Ext = (f32, f32, f32, f32);
 
-fn ext(r: plx_ui::Rect) -> Ext {
+fn ext(r: ott_ui::Rect) -> Ext {
     (r.x, r.y, r.w, r.h)
 }
 
@@ -468,9 +468,9 @@ fn near(a: Ext, b: Ext) -> bool {
 
 #[test]
 fn clip_rounding_uses_the_existing_bound_and_rejects_geometry_drift() {
-    let rail = plx_ui::Rect::new(96.0, 773.52, 1728.0, 68.48);
+    let rail = ott_ui::Rect::new(96.0, 773.52, 1728.0, 68.48);
     // Exercise the same public clipping operation as DrawFrame, not rounded expected literals.
-    let clipped = plx_ui::Rect::FULL.intersect(rail);
+    let clipped = ott_ui::Rect::FULL.intersect(rail);
     assert_ne!(clipped.h, rail.h, "fixture must exercise f32 endpoint reconstruction");
     assert!(near(ext(clipped), ext(rail)));
     let (x, y, w, h) = ext(rail);
@@ -512,7 +512,7 @@ fn census_screen(occupant: Occupant, failed: bool) -> PlayerScreen {
     screen.slot = slot_of(occupant);
     if failed {
         screen.busy = Busy::Readout(
-            plx_ui::widgets::StatusKind::Failed,
+            ott_ui::widgets::StatusKind::Failed,
             core::ffi::CStr::from_bytes_with_nul(b"failed\0").unwrap(),
         );
     }
@@ -532,12 +532,12 @@ impl Host for CensusHost {
     fn ui_mode(views: &Self::Views<'_>) -> UiMode { *views }
 }
 impl crate::registry::PlayerLike for CensusHost {
-    fn session<'a>(_: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession {
-        plx_media::route::idle_session_for_test()
+    fn session<'a>(_: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession {
+        ott_media::route::idle_session_for_test()
     }
 }
 impl crate::registry::MetadataLike for CensusHost {
-    fn metadata<'a>(_: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+    fn metadata<'a>(_: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
         test_store().view()
     }
 }
@@ -556,7 +556,7 @@ fn check_census(case: &Census) {
     let identity_cx = census_cx(UiMode::Modern);
     // Keep the PRE-mode numeric characterization. Current presentation intentionally moves
     // these rectangles; test its actual focus/hits separately rather than rewriting the pins.
-    let geometry = plx_appkit::player_hud::classic::geometry(
+    let geometry = ott_appkit::player_hud::classic::geometry(
         screen.slot, &screen.row, if case.chapters { 2 } else { 1 }, cx.measure);
     let mut groups: Vec<GroupSpec> = Vec::new();
     screen.groups_in(&geometry, &cx, &mut groups);
@@ -587,7 +587,7 @@ fn check_census(case: &Census) {
                 // a transport element's resting rect is its drawn rect, it is never clipped and
                 // it is not an indexed card
                 assert_eq!(got.rest_rect, got.rect, "{}: element {elem}'s rest rect", case.name);
-                assert_eq!(got.clip, plx_ui::Rect::FULL, "{}: element {elem}'s clip", case.name);
+                assert_eq!(got.clip, ott_ui::Rect::FULL, "{}: element {elem}'s clip", case.name);
                 assert_eq!(got.index, None, "{}: element {elem}'s index", case.name);
             }
             (got, want) => panic!(
@@ -608,7 +608,7 @@ fn check_census(case: &Census) {
 
 #[test]
 fn the_pins_run_against_an_idle_playhead() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     assert_idle_playhead();
     // and the same state, read the other way: a fresh page is hidden, on the scrubber, with the
     // row's first button selected, and asks for nothing
@@ -623,7 +623,7 @@ macro_rules! walks {
     ($($test:ident: $name:expr, $occupant:expr, $chapters:expr, $table:ident;)*) => {$(
         #[test]
         fn $test() {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             check_case(&Case { name: $name, occupant: $occupant, chapters: $chapters, pins: $table });
         }
     )*};
@@ -650,7 +650,7 @@ walks! {
 
 #[test]
 fn the_hit_census_of_every_occupant() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for case in CENSUSES {
         check_census(case);
     }
@@ -661,10 +661,10 @@ fn the_hit_census_of_every_occupant() {
 /// the historical numeric geometry above remains an independent characterization.
 #[test]
 fn current_modes_keep_the_censused_controls_and_presented_hits() {
-    use plx_appkit::player_hud::{ELEM_SCRUB, row_index};
-    use plx_ui::hit::{HitMap, PointerKind};
-    use plx_ui::screen::DrawFrame;
-    let _g = plx_base::testlock::serial();
+    use ott_appkit::player_hud::{ELEM_SCRUB, row_index};
+    use ott_ui::hit::{HitMap, PointerKind};
+    use ott_ui::screen::DrawFrame;
+    let _g = ott_base::testlock::serial();
     assert_idle_playhead();
     for case in CENSUSES {
         let _chapters = case.chapters.then(Chaptered::install);
@@ -699,11 +699,11 @@ fn current_modes_keep_the_censused_controls_and_presented_hits() {
                     assert_eq!(placed.rest_rect, placed.rect);
                     assert_eq!(placed.index, None);
                     let clip = if mode == UiMode::Modern && matches!(screen.slot, ControlSlot::Discs(_))
-                        && row_index(elem).is_some() { geometry.row } else { plx_ui::Rect::FULL };
+                        && row_index(elem).is_some() { geometry.row } else { ott_ui::Rect::FULL };
                     assert_eq!(placed.clip, clip, "{} {mode:?} {elem}", case.name);
                 }
             }
-            let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+            let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
             screen.record_stops(&mut frame, true);
             let stops = frame.into_stops();
             let expected_stops: Vec<_> = case.places.iter().filter_map(|&(elem, group, rect)| {
@@ -738,8 +738,8 @@ fn current_modes_keep_the_censused_controls_and_presented_hits() {
 
 #[test]
 fn the_overscan_audits_rects() {
-    let _g = plx_base::testlock::serial();
-    let mut got: Vec<(&'static str, plx_ui::Rect)> = Vec::new();
+    let _g = ott_base::testlock::serial();
+    let mut got: Vec<(&'static str, ott_ui::Rect)> = Vec::new();
     overscan_rects(&mut got);
     let names: Vec<&str> = got.iter().map(|g| g.0).collect();
     let want: Vec<&str> = OVERSCAN.iter().map(|w| w.0).collect();
@@ -1663,11 +1663,11 @@ const OVERSCAN: &[(&str, Ext)] = &[
 /// These are screen/input tests only: no decoder, image fetch, or playback command is run.
 mod pointer_geometry {
     use super::*;
-    use plx_data::metadata::{MediaArt, MetadataView, NowPlaying, OttNowPlaying};
-    use plx_data::stores::metadata::{MetadataCmd, MetadataStore};
-    use plx_machine::machine::{Edge, Fx, InputKind, Machine, Source, Tick};
-    use plx_ui::hit::{HitMap, PointerKind};
-    use plx_ui::screen::{DrawFrame, ScreenEvent};
+    use ott_data::metadata::{MediaArt, MetadataView, NowPlaying, OttNowPlaying};
+    use ott_data::stores::metadata::{MetadataCmd, MetadataStore};
+    use ott_machine::machine::{Edge, Fx, InputKind, Machine, Source, Tick};
+    use ott_ui::hit::{HitMap, PointerKind};
+    use ott_ui::screen::{DrawFrame, ScreenEvent};
     use std::sync::atomic::Ordering::Relaxed;
 
     const DURATION: i64 = 120_000_000_000;
@@ -1685,8 +1685,8 @@ mod pointer_geometry {
         fn ui_mode(views: &Self::Views<'_>) -> UiMode { views.0 }
     }
     impl crate::registry::PlayerLike for PointerHost {
-        fn session<'a>(_: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession {
-            plx_media::route::idle_session_for_test()
+        fn session<'a>(_: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession {
+            ott_media::route::idle_session_for_test()
         }
     }
     impl crate::registry::MetadataLike for PointerHost {
@@ -1701,19 +1701,19 @@ mod pointer_geometry {
     impl Restore {
         fn install() -> Self {
             let saved = Self {
-                duration: plx_media::player::SHARED.duration_ns.load(Relaxed),
-                hud_until: plx_media::player::TX.hud_until.load(Relaxed),
-                scrub: plx_media::player::TX.scrub_ns.load(Relaxed),
+                duration: ott_media::player::SHARED.duration_ns.load(Relaxed),
+                hud_until: ott_media::player::TX.hud_until.load(Relaxed),
+                scrub: ott_media::player::TX.scrub_ns.load(Relaxed),
             };
-            plx_media::player::SHARED.duration_ns.store(DURATION, Relaxed);
+            ott_media::player::SHARED.duration_ns.store(DURATION, Relaxed);
             saved
         }
     }
     impl Drop for Restore {
         fn drop(&mut self) {
-            plx_media::player::SHARED.duration_ns.store(self.duration, Relaxed);
-            plx_media::player::TX.hud_until.store(self.hud_until, Relaxed);
-            plx_media::player::TX.scrub_ns.store(self.scrub, Relaxed);
+            ott_media::player::SHARED.duration_ns.store(self.duration, Relaxed);
+            ott_media::player::TX.hud_until.store(self.hud_until, Relaxed);
+            ott_media::player::TX.scrub_ns.store(self.scrub, Relaxed);
         }
     }
     fn store(art: bool) -> MetadataStore {
@@ -1742,7 +1742,7 @@ mod pointer_geometry {
         page
     }
     fn map(page: &PlayerScreen, cx: &Cx<'_, PointerHost>, visible: bool) -> HitMap<u32> {
-        let mut frame = DrawFrame::new(cx, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(cx, ott_ui::Painter::root());
         page.record_stops(&mut frame, visible);
         let mut map = HitMap::new();
         map.fill(frame.into_stops());
@@ -1764,7 +1764,7 @@ mod pointer_geometry {
 
     #[test]
     fn current_mode_rail_clicks_preview_and_commit_the_pointed_fraction() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let _restore = Restore::install();
         for mode in [UiMode::Classic, UiMode::Modern] {
             for art in [false, true] {
@@ -1775,7 +1775,7 @@ mod pointer_geometry {
                     let geometry = page.hud_geometry(&cx);
                     let (x, y) = (geometry.playbar.x + geometry.playbar.w * fraction, geometry.playbar.cy());
                     let hit = map(&page, &cx, true).resolve(Some(ENTRY), PointerKind::Click, x, y, None);
-                    assert_eq!(hit.hit.map(|key| key.elem), Some(plx_appkit::player_hud::ELEM_SCRUB));
+                    assert_eq!(hit.hit.map(|key| key.elem), Some(ott_appkit::player_hud::ELEM_SCRUB));
                     assert!(input(&mut page, &cx, InputKind::Click { x, y, hit: hit.hit.map(|key| key.elem) }).is_empty());
                     assert!(page.scrub.drag);
                     assert_eq!(page.scrub.ns, expected, "{mode:?}, artwork {art}, fraction {fraction}");
@@ -1788,7 +1788,7 @@ mod pointer_geometry {
 
     #[test]
     fn engaged_drag_uses_current_rail_and_keeps_existing_end_bounds() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let _restore = Restore::install();
         let store = store(true);
         for mode in [UiMode::Classic, UiMode::Modern] {
@@ -1814,7 +1814,7 @@ mod pointer_geometry {
 
     #[test]
     fn missing_presented_hit_and_no_longer_seekable_rail_cannot_arm_pointer_seek() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let _restore = Restore::install();
         let store = store(true);
         for mode in [UiMode::Classic, UiMode::Modern] {
@@ -1831,7 +1831,7 @@ mod pointer_geometry {
             // A previously drawn scrub hit does not bypass the current decoder-domain gate.
             page.model.duration_ns = 0;
             assert!(input(&mut page, &cx, InputKind::Click {
-                x, y, hit: Some(plx_appkit::player_hud::ELEM_SCRUB),
+                x, y, hit: Some(ott_appkit::player_hud::ELEM_SCRUB),
             }).is_empty());
             assert!(!page.scrub.drag && page.scrub.ns < 0);
             assert!(release(&mut page, &cx).is_empty());

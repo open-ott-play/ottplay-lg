@@ -1,5 +1,5 @@
 use super::*;
-use plx_media::player::text_style::TextColor;
+use ott_media::player::text_style::TextColor;
 
 #[test]
 fn legacy_revision_starts_at_zero_and_every_real_edit_uses_one_counter() {

@@ -48,10 +48,10 @@ def main_doc(sha="0123456789ab", warnings=(), **over):
            "host": {"os": "Darwin 24.6.0", "machine": "Apple M1 (Virtual)", "cores": 3}, "runner": dict(RUNNER),
            "runs": 3, "warnings": list(warnings), "failure": None, "restored_clean": True,
            "scenarios": [scenario("noop", "No-op host test build", 2.4),
-                         scenario("leaf", "Edit leaf (plx_base cbuf.rs), non-incremental", 61.0),
-                         scenario("screens", "Edit leaf (plx_screens clock_readout.rs), non-incremental", 48.0),
+                         scenario("leaf", "Edit leaf (ott_base cbuf.rs), non-incremental", 61.0),
+                         scenario("screens", "Edit leaf (ott_screens clock_readout.rs), non-incremental", 48.0),
                          scenario("app", "Edit leaf (app coldstart.rs), non-incremental", 30.0),
-                         scenario("hub", "Edit hub (plx_ui lib.rs), non-incremental", 52.0),
+                         scenario("hub", "Edit hub (ott_ui lib.rs), non-incremental", 52.0),
                          scenario("tests", "Unit suite run (default features)", 40.0),
                          {"id": "sizes", "name": "Target dir sizes", "status": "ok", "samples": []}]}
     doc.update(over)
@@ -99,13 +99,13 @@ class RecordTests(unittest.TestCase):
         self.assertNotIn("noisy", rec)   # noise is a property of a row, not of a day
         self.assertEqual(list(rec["rows"]), ["noop", "leaf", "screens", "app", "hub", "tests", "check", "check.cargo", "check.python"])
         self.assertEqual({k: v["label"] for k, v in rec["rows"].items()},
-                         {"noop": "No-op build", "leaf": "plx_base", "screens": "plx_screens", "app": "app crate",
-                          "hub": "plx_ui hub", "tests": "Unit suite", "check": "make check",
+                         {"noop": "No-op build", "leaf": "ott_base", "screens": "ott_screens", "app": "app crate",
+                          "hub": "ott_ui hub", "tests": "Unit suite", "check": "make check",
                           "check.cargo": "make check: cargo branch", "check.python": "make check: python branch"})
         leaf = rec["rows"]["leaf"]
         self.assertEqual((leaf["median"], leaf["min"], leaf["max"], leaf["runs"]), (61.0, 54.9, 73.2, 3))
         self.assertEqual((leaf["spread"], leaf["noisy"]), (0.3, False))
-        self.assertEqual(leaf["title"], "Edit leaf (plx_base cbuf.rs), non-incremental")
+        self.assertEqual(leaf["title"], "Edit leaf (ott_base cbuf.rs), non-incremental")
         self.assertEqual(rec["rows"]["check"]["runs"], 1)
         self.assertEqual(rec["rows"]["check.cargo"]["median"], 250.0)
         self.assertNotIn("sizes", rec["rows"])
@@ -126,9 +126,9 @@ class RecordTests(unittest.TestCase):
         self.assertNotIn("somebodys-mac", json.dumps(bh.build_record([doc], date="2026-10-08", now=NOW)))
 
     def test_edit_labels_come_from_the_titles(self):
-        self.assertEqual(bh.row_label("ui", "Edit leaf (plx_ui dwell.rs), non-incremental"), "plx_ui")
-        self.assertEqual(bh.row_label("leaf-inc", "Edit leaf (plx_base cbuf.rs), incremental"), "plx_base (incremental)")
-        self.assertEqual(bh.row_label("hub-inc", "Edit hub (plx_ui lib.rs), incremental"), "plx_ui hub (incremental)")
+        self.assertEqual(bh.row_label("ui", "Edit leaf (ott_ui dwell.rs), non-incremental"), "ott_ui")
+        self.assertEqual(bh.row_label("leaf-inc", "Edit leaf (ott_base cbuf.rs), incremental"), "ott_base (incremental)")
+        self.assertEqual(bh.row_label("hub-inc", "Edit hub (ott_ui lib.rs), incremental"), "ott_ui hub (incremental)")
         self.assertEqual(bh.row_label("odd", "Something else"), "Something else")
 
     def test_load_warnings_are_counted_and_decide_nothing(self):
@@ -159,9 +159,9 @@ class RecordTests(unittest.TestCase):
             return scenario(sid, name, med, min=lo, max=hi)
         doc = main_doc(warnings=["w"] * 18, scenarios=[
             timed("noop", "No-op host test build", 0.33, 0.3, 1.21),
-            timed("leaf", "Edit leaf (plx_base cbuf.rs), non-incremental", 115.75, 99.7, 139.9),
-            timed("ui", "Edit leaf (plx_ui dwell.rs), non-incremental", 46.97, 46.4, 65.88),
-            timed("screens", "Edit leaf (plx_screens clock_readout.rs), non-incremental", 37.76, 32.52, 52.45),
+            timed("leaf", "Edit leaf (ott_base cbuf.rs), non-incremental", 115.75, 99.7, 139.9),
+            timed("ui", "Edit leaf (ott_ui dwell.rs), non-incremental", 46.97, 46.4, 65.88),
+            timed("screens", "Edit leaf (ott_screens clock_readout.rs), non-incremental", 37.76, 32.52, 52.45),
             timed("app", "Edit leaf (app coldstart.rs), non-incremental", 18.06, 17.77, 28.0),
             timed("tests", "Unit suite run (default features)", 53.8, 48.5, 62.61)])
         rows = bh.build_record([doc], date="2026-10-07", now=NOW)["rows"]
@@ -233,8 +233,8 @@ class MergeTests(unittest.TestCase):
     def test_every_stored_row_is_judged_again_on_each_write(self):
         legacy = {"date": "2026-10-07", "at": "2026-10-07T22:44:43Z", "commit": "e494cea2fbec", "runs": 3, "warnings": 18,
                   "noisy": True, "failed": ["check"], "rows": {
-                      "screens": {"label": "plx_screens", "median": 37.76, "min": 32.52, "max": 52.45, "runs": 3},
-                      "leaf": {"label": "plx_base", "median": 115.75, "min": 99.7, "max": 139.9, "runs": 3}}}
+                      "screens": {"label": "ott_screens", "median": 37.76, "min": 32.52, "max": 52.45, "runs": 3},
+                      "leaf": {"label": "ott_base", "median": 115.75, "min": 99.7, "max": 139.9, "runs": 3}}}
         doc = bh.merge({"updated": "x", "records": [legacy]}, self.record("2026-10-08"), NOW)
         old = doc["records"][0]
         self.assertNotIn("noisy", old)    # the day-level flag of the first record is gone
@@ -244,7 +244,7 @@ class MergeTests(unittest.TestCase):
 
     def record(self, date, leaf=61.0):
         doc = main_doc()
-        doc["scenarios"][1] = scenario("leaf", "Edit leaf (plx_base cbuf.rs), non-incremental", leaf)
+        doc["scenarios"][1] = scenario("leaf", "Edit leaf (ott_base cbuf.rs), non-incremental", leaf)
         return bh.build_record([doc], date=date, now=NOW)
 
     def test_a_same_day_rerun_replaces_that_days_record_and_nothing_else(self):

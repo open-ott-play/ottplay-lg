@@ -37,7 +37,7 @@ use super::document_reader::DocumentReader;
 use super::form::{RowKey, RowKeys};
 use super::frame::Budget;
 use super::geom::{Document, IndexElem, Table};
-use plx_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host, Measure, NavOpKind, PartId};
+use ott_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host, Measure, NavOpKind, PartId};
 use super::route_screen::RouteLayout;
 use super::screen::{
     composed_draw, composed_group_of, composed_groups, composed_neighbour, composed_place,
@@ -53,8 +53,8 @@ use super::{theme, Painter, Rect};
 
 /// Route owners use this same frame when advancing scroll that the mode
 /// adapter uses for painting and pointer geometry. Panel tables do not opt in.
-pub fn route_table_frame(mode: plx_machine::machine::UiMode, fallback: Rect, measure: &dyn Measure) -> Rect {
-    if mode == plx_machine::machine::UiMode::Classic { crate::classic::Layout::new(Rect::FULL, measure, false).list }
+pub fn route_table_frame(mode: ott_machine::machine::UiMode, fallback: Rect, measure: &dyn Measure) -> Rect {
+    if mode == ott_machine::machine::UiMode::Classic { crate::classic::Layout::new(Rect::FULL, measure, false).list }
     else { fallback }
 }
 
@@ -67,7 +67,7 @@ pub fn update_route_table<H: Host>(table: &mut TableView, dt: f32, fallback: Rec
 /// Bare TableScreen compositions with an empty header retain their owner frame.
 /// They still share Classic typography, but do not opt into the route adapter.
 pub fn update_fixed_table<H: Host>(table: &mut TableView, dt: f32, frame: Rect, cx: &Cx<'_, H>) {
-    table.set_classic(H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic);
+    table.set_classic(H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic);
     table.fit_notes(frame.w, cx.measure);
     table.update(dt, frame.h);
 }
@@ -163,7 +163,7 @@ where
 impl<H: Host> Part<H> for Header<'_> {
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, H>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>, _rect: Rect) {
-        if H::ui_mode(&f.cx.views) == plx_machine::machine::UiMode::Classic {
+        if H::ui_mode(&f.cx.views) == ott_machine::machine::UiMode::Classic {
             if !self.title.is_empty() {
                 crate::classic::caption(f.painter, crate::classic::Layout::new(Rect::FULL, f.measure, false), self.title, f.measure);
             }
@@ -307,7 +307,7 @@ where
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>, rect: Rect) {
         let p = f.painter;
         self.frame = rect;
-        self.table.set_classic(H::ui_mode(&f.cx.views) == plx_machine::machine::UiMode::Classic);
+        self.table.set_classic(H::ui_mode(&f.cx.views) == ott_machine::machine::UiMode::Classic);
         self.paint(p, f.measure);
         // Only visible rows enter the hit map. The table emits their shared
         // measured rectangles in one walk instead of one full scan per row.
@@ -556,7 +556,7 @@ impl<'a> TableScreen<'a> {
     /// A lightweight presentation adapter; rows, keys, actions and their motion
     /// remain in the original shared table. No catalogue or settings are cloned.
     fn classic_view<H: Host>(&self, cx: &Cx<'_, H>) -> Option<Self> {
-        if H::ui_mode(&cx.views) != plx_machine::machine::UiMode::Classic
+        if H::ui_mode(&cx.views) != ott_machine::machine::UiMode::Classic
             || (self.header.title.is_empty() && self.header.copy.is_empty()) { return None; }
         let layout = crate::classic::Layout::new(Rect::FULL, cx.measure, false);
         let mut header = self.header.clone();
@@ -865,7 +865,7 @@ where
 mod tests {
     use super::*;
     use crate::fixture::{FixtureHost, FixtureMeasure, FixtureView, FixtureViews};
-    use plx_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
+    use ott_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
     use crate::screen::{GroupKind, Seat};
     use crate::table::{Row, Section};
 
@@ -1078,7 +1078,7 @@ mod tests {
 #[cfg(test)]
 mod classic_route_tests {
     use super::*;
-    use plx_machine::machine::{FontScale, TypographyMeasure, UiMode};
+    use ott_machine::machine::{FontScale, TypographyMeasure, UiMode};
     use crate::fixture::FixtureHost;
     struct ModeHost;
     impl Host for ModeHost {
@@ -1101,7 +1101,7 @@ mod classic_route_tests {
         measure.set_font_scale(FontScale::from_percent(200).unwrap());
         let cx = Cx::<ModeHost> { views: UiMode::Classic, tick: Default::default(), measure: &measure,
             press: Default::default(), focus: Default::default(),
-            owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+            owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
         let old_frame = RouteLayout::screen().sectioned_table();
         for _ in 0..240 { update_route_table(&mut table, 1.0 / 60.0, old_frame, &cx); }
         let view = TableScreen::new(Header::new(RouteLayout::screen(), None, "Settings", ""), &table, GroupId(0), EntryId(1));
@@ -1122,7 +1122,7 @@ mod classic_route_tests {
         measure.set_font_scale(FontScale::from_percent(200).unwrap());
         let cx = Cx::<ModeHost> { views: UiMode::Classic, tick: Default::default(), measure: &measure,
             press: Default::default(), focus: Default::default(),
-            owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+            owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
         let frame = Rect::new(720.0, 170.0, 850.0, 500.0);
         for _ in 0..240 { update_fixed_table(&mut table, 1.0 / 60.0, frame, &cx); }
         let view = TableScreen::new(Header::new(RouteLayout::screen(), None, "", ""), &table,

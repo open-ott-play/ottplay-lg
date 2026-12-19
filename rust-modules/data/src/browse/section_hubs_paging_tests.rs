@@ -3,7 +3,7 @@
 
 use super::*;
 
-type Container = plx_plex::plex::MediaContainer;
+type Container = ott_plex::plex::MediaContainer;
 
 const ID: &str = "movie.genre";
 const KEY: &str = "/hubs/sections/1/genre/5";

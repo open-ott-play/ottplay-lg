@@ -3,7 +3,7 @@
 //! key-driven route-test [`World`] (the one harness the route lanes share).
 
 use super::*;
-use plx_ui::containers::transition::{PageImage, PagePaint};
+use ott_ui::containers::transition::{PageImage, PagePaint};
 
 /// **Put `route` on top, then run one frame** — the TEST driver that replaced `sync_page`.
 ///
@@ -27,7 +27,7 @@ pub(super) fn frame(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, route: AppArg
 /// …and the same driver for the two frames that also want the effect tap or a supplied result
 /// set. Only the `goto` is the test's: everything after it is production's own frame.
 pub(super) fn frame_with_tap(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, route: AppArg, tick: Tick,
-    inputs: Vec<InputEvent<u32>>, tap: &mut dyn plx_ui::dispatch::Tap<AppHost>)
+    inputs: Vec<InputEvent<u32>>, tap: &mut dyn ott_ui::dispatch::Tap<AppHost>)
     -> (&'static str, FrameReport) {
     goto(d, route);
     let out = presented(super::frame_with_tap(d, rig, tick, inputs, tap));
@@ -37,7 +37,7 @@ pub(super) fn frame_with_tap(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, rout
 
 pub(super) fn frame_with_results(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, route: AppArg, tick: Tick,
     inputs: Vec<InputEvent<u32>>, take: impl FnOnce() -> AppResults,
-    tap: &mut dyn plx_ui::dispatch::Tap<AppHost>) -> (&'static str, FrameReport) {
+    tap: &mut dyn ott_ui::dispatch::Tap<AppHost>) -> (&'static str, FrameReport) {
     goto(d, route);
     let out = presented(super::frame_with_results(d, rig, tick, inputs, take, tap));
     rig.assert_no_store_jobs_left_for_test();
@@ -48,13 +48,13 @@ pub(super) fn frame_with_results(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, 
 /// supply the identity. The fold puts the identity ON the argument, which is what makes the
 /// trail seeding this helper used to do unnecessary.
 pub(super) fn detail_arg(rk: &str) -> AppArg {
-    AppArg::Content(ContentArg::Detail { sid: plx_plex::plex::ServerId::UNSET, rk: rk.into() })
+    AppArg::Content(ContentArg::Detail { sid: ott_plex::plex::ServerId::UNSET, rk: rk.into() })
 }
 
 /// …and a person page's.
 pub(super) fn person_arg(key: &str) -> AppArg {
     AppArg::Content(ContentArg::Person {
-        sid: plx_plex::plex::ServerId::UNSET,
+        sid: ott_plex::plex::ServerId::UNSET,
         key: key.into(),
         guid: format!("tag://{key}"),
         name: String::new(),
@@ -99,8 +99,8 @@ pub(super) fn pump_navigation(d: &mut Dispatcher<AppHost>, rig: &mut Bridge) -> 
 /// card's Detail (`perform_home_detail`). The BACK fold (`content::fold_to_hero`) needs none of this
 /// state, so [`pump_navigation`] performs it too; Home's other requests are drained and left undone.
 pub(super) struct Pump {
-    ps: plx_media::route::PlaybackSession,
-    pa: plx_media::player::adapter::PlayerAdapter,
+    ps: ott_media::route::PlaybackSession,
+    pa: ott_media::player::adapter::PlayerAdapter,
     menu_play_await: Option<crate::app::input::MenuPlayAwait>,
     ok_armed: bool,
 }
@@ -109,8 +109,8 @@ impl Pump {
     pub(super) fn new() -> Pump {
         // SAFETY: the test thread is the main thread of its own world; `port.rs` installs `NoSink`
         // under `cfg(test)`, so no player verb is reached.
-        let mt = unsafe { plx_base::task::MainThread::assume() };
-        Pump { ps: Default::default(), pa: plx_media::player::adapter::PlayerAdapter::new(mt),
+        let mt = unsafe { ott_base::task::MainThread::assume() };
+        Pump { ps: Default::default(), pa: ott_media::player::adapter::PlayerAdapter::new(mt),
             menu_play_await: None, ok_armed: false }
     }
 
@@ -122,8 +122,8 @@ impl Pump {
 
 fn pump_requests(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, mut item: Option<(&mut Pump, u32)>) -> Vec<String> {
     use crate::app::content::{content_back, library_navigation, library_page_request, library_publish_shelves, watchlist_navigation, watchlist_request};
-    use plx_screens::registry::ContentReq;
-    use plx_screens::watchlist::page::WatchlistOut;
+    use ott_screens::registry::ContentReq;
+    use ott_screens::watchlist::page::WatchlistOut;
     // The entry that asked, while it is still the one holding input.
     fn asker(d: &Dispatcher<AppHost>, source: MachineId) -> Option<EntryId> {
         let MachineId::Instance(instance) = source else { return None };
@@ -142,7 +142,7 @@ fn pump_requests(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, mut item: Option
         if !d.top_arg().is_some_and(|arg| arg.is_library_family()) { continue; }
         // The publication is the store's business and the page re-asks every frame until it lands,
         // so it is performed as the loop does and never listed among what a key caused.
-        if let plx_screens::registry::LibraryReq::PublishShelves { target, hidden_page, at_head } = request {
+        if let ott_screens::registry::LibraryReq::PublishShelves { target, hidden_page, at_head } = request {
             if item.is_some() { library_publish_shelves(d, rig, entry, target, hidden_page, at_head); }
             continue;
         }
@@ -181,11 +181,11 @@ fn pump_requests(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, mut item: Option
         let Some(entry) = asker(d, source) else { continue };
         if d.top_arg() != Some(&AppArg::Home) { continue; }
         match (request, item.as_mut()) {
-            (plx_screens::registry::HomeReq::FoldToHero, _) => {
+            (ott_screens::registry::HomeReq::FoldToHero, _) => {
                 crate::app::content::fold_to_hero(d, source, entry);
                 seen.push("home:FoldToHero".into());
             }
-            (plx_screens::registry::HomeReq::Detail { sid, rk }, Some((pump, now))) => {
+            (ott_screens::registry::HomeReq::Detail { sid, rk }, Some((pump, now))) => {
                 perform_home_detail(pump, *now, d, rig, sid, &rk, ret);
                 seen.push("home:Detail".into());
             }
@@ -226,17 +226,17 @@ fn pump_requests(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, mut item: Option
 /// `activate_home_item` itself, which takes the whole `App` this rig does not build, so a loop that dropped
 /// `ret` between `home_requests` and `activate_deck_card` is not caught by a test that uses this.
 fn perform_home_detail(pump: &mut Pump, now: u32, d: &mut Dispatcher<AppHost>, rig: &mut Bridge,
-    sid: plx_plex::plex::ServerId, rk: &str, ret: plx_ui::screen::ReturnState<u32, plx_screens::registry::PageMemory>) {
+    sid: ott_plex::plex::ServerId, rk: &str, ret: ott_ui::screen::ReturnState<u32, ott_screens::registry::PageMemory>) {
     let item = {
         let snapshot = rig.hubs_snapshot();
         let view = snapshot.view();
         (0..view.hub_count()).find_map(|i| view.hub(i)?.items.iter()
-            .find(|item| plx_plex::plex::same_item((item.sid, &item.rk), (sid, rk))).map(|item| (**item).clone()))
+            .find(|item| ott_plex::plex::same_item((item.sid, &item.rk), (sid, rk))).map(|item| (**item).clone()))
     }.expect("the card the request names is in the published hubs");
     // SAFETY: the player seam is this pump's own `NoSink` session (`Pump::new`).
     unsafe {
         crate::app::input::activate_deck_card(&mut pump.ps, &mut pump.pa, &item, false, false,
-            plx_screens::player::input::HudStart::Ordinary, Some(ret), d, rig, &mut pump.menu_play_await, now);
+            ott_screens::player::input::HudStart::Ordinary, Some(ret), d, rig, &mut pump.menu_play_await, now);
     }
 }
 
@@ -270,16 +270,16 @@ pub(super) struct World {
     /// Landing what a page's store brought (the Watchlist's scripted plex.tv), once per frame.
     feed: Option<fn(&mut Dispatcher<AppHost>, &mut Bridge)>,
     /// The registered server the library's first section belongs to (`UNSET` in the Watchlist's world).
-    pub(super) own: plx_plex::plex::ServerId,
+    pub(super) own: ott_plex::plex::ServerId,
     /// The scripted plex.tv a Watchlist world runs over (the writes it was sent are the tests' to read).
     script: Option<std::sync::Arc<super::watchlist_press_tests::Script>>,
-    _session: plx_plex::plex::session::TempSession,
-    _serial: plx_base::testlock::Serial,
+    _session: ott_plex::plex::session::TempSession,
+    _serial: ott_base::testlock::Serial,
 }
 
 impl Drop for World {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         crate::app::collections_probe::clear_seeds_for_test();
     }
 }
@@ -300,7 +300,7 @@ impl DipImage {
     /// The paint the frame `d` just ran (at `ms`) gets, and `page_image_held` for the next tick.
     /// `None` when no page is on top.
     pub(super) fn plan(&mut self, d: &Dispatcher<AppHost>, ms: u32) -> Option<PagePaint> {
-        let quiescent = !plx_machine::idle::page_layout_moving();
+        let quiescent = !ott_machine::idle::page_layout_moving();
         let transition = &d.nav.tabs.stack.transition;
         let (alpha, flight) = (transition.page_alpha(), transition.in_flight());
         let entry = d.nav.top_page().map(|e| e.id)?;
@@ -311,7 +311,7 @@ impl DipImage {
             PagePaint::Live => { self.image = PageImage::default(); self.valid = false; }
             PagePaint::Held(_) => {}
         }
-        plx_ui::containers::transition::set_page_image_held(!matches!(paint, PagePaint::Live));
+        ott_ui::containers::transition::set_page_image_held(!matches!(paint, PagePaint::Live));
         Some(paint)
     }
 }
@@ -321,7 +321,7 @@ impl DipImage {
 pub(super) struct ImageHeld;
 
 impl Drop for ImageHeld {
-    fn drop(&mut self) { plx_ui::containers::transition::set_page_image_held(false); }
+    fn drop(&mut self) { ott_ui::containers::transition::set_page_image_held(false); }
 }
 
 /// How many collections the rig's probe stands in for on every section it seeds (a server the rig
@@ -333,7 +333,7 @@ impl Bridge {
     /// probe never reaches a server under test, `collections_probe::seed_for_test`), replacing the
     /// rig's earlier seeds: `Count(n)` puts the control on the Library header, `Count(0)` or
     /// `Forbidden` takes it off, `Unknown` is a probe that has not answered.
-    pub(crate) fn seed_collections_for_test(&self, answer: plx_plex::plex::collections::CollectionsCount) {
+    pub(crate) fn seed_collections_for_test(&self, answer: ott_plex::plex::collections::CollectionsCount) {
         for section in self.directory.view().sections() {
             if let Some(sid) = section.sid { crate::app::collections_probe::seed_for_test(sid, section.key, answer); }
         }
@@ -341,9 +341,9 @@ impl Bridge {
 }
 
 impl World {
-    fn lock(name: &str) -> (plx_base::testlock::Serial, plx_plex::plex::session::TempSession) {
-        let serial = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new(name);
+    fn lock(name: &str) -> (ott_base::testlock::Serial, ott_plex::plex::session::TempSession) {
+        let serial = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new(name);
         session.watching(&format!("u-{name}"));
         (serial, session)
     }
@@ -365,22 +365,22 @@ impl World {
     /// left as a section nothing has published for yet: the Recommended page's FIRST publication.
     fn build_shelves(name: &str, two_libraries: bool, answered: bool, shelved: bool) -> World {
         let (serial, session) = Self::lock(name);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         crate::app::collections_probe::clear_seeds_for_test();
-        let own = plx_plex::plex::register_for_test("route-own", "127.0.0.1", 9, "synthetic", "fixture");
-        let shared = plx_plex::plex::register_for_test("route-shared", "127.0.0.1", 10, "synthetic", "fixture");
-        plx_plex::plex::set_current(own);
+        let own = ott_plex::plex::register_for_test("route-own", "127.0.0.1", 9, "synthetic", "fixture");
+        let shared = ott_plex::plex::register_for_test("route-shared", "127.0.0.1", 10, "synthetic", "fixture");
+        ott_plex::plex::set_current(own);
         let d = Dispatcher::<AppHost>::new();
         let mut bridge = Bridge::for_test(|| 0);
         bridge.stores.browse.borrow_mut().seed_registered_table_for_test([own, shared]);
         // "Film Club" beside "Movies": the header then names two libraries (one library draws no
         // names, no plate and no scroll capsule).
         if two_libraries {
-            bridge.browse_run(plx_data::stores::browse::BrowseCmd::ApplyPins(vec![(FILM_CLUB, true)]));
+            bridge.browse_run(ott_data::stores::browse::BrowseCmd::ApplyPins(vec![(FILM_CLUB, true)]));
         }
         bridge.refresh_browse_directory();
-        bridge.seed_collections_for_test(plx_plex::plex::collections::CollectionsCount::Count(RIG_COLLECTIONS));
-        bridge.browse_run(plx_data::stores::browse::BrowseCmd::SetCur(0));
+        bridge.seed_collections_for_test(ott_plex::plex::collections::CollectionsCount::Count(RIG_COLLECTIONS));
+        bridge.browse_run(ott_data::stores::browse::BrowseCmd::SetCur(0));
         {
             let mut browse = bridge.stores.browse.borrow_mut();
             if answered { browse.seed_items_for_test(120); } else { browse.hold_listing_for_test(); }
@@ -404,7 +404,7 @@ impl World {
     /// The Movies library whose sections' Collections probe answered `answer` (a refusal, none, or a
     /// count other than the rig's), settled: the header the rig's server would give a library with
     /// that answer.
-    pub(super) fn movies_library_answering(name: &str, answer: plx_plex::plex::collections::CollectionsCount) -> World {
+    pub(super) fn movies_library_answering(name: &str, answer: ott_plex::plex::collections::CollectionsCount) -> World {
         let mut w = Self::build(name, false);
         w.bridge.seed_collections_for_test(answer);
         w.open_library();
@@ -503,7 +503,7 @@ impl World {
         let (serial, session) = Self::lock(name);
         let (d, mut bridge) = super::watchlist_press_tests::rig_over(&script);
         if held { super::watchlist_press_tests::hold_reads(&mut bridge); }
-        let mut w = World { d, bridge, frame: 1, pump: Pump::new(), performed: Vec::new(), own: plx_plex::plex::ServerId::UNSET,
+        let mut w = World { d, bridge, frame: 1, pump: Pump::new(), performed: Vec::new(), own: ott_plex::plex::ServerId::UNSET,
             script: Some(script), _session: session, _serial: serial, feed: Some(|d, bridge| {
                 bridge.watchlist_pump();
                 bridge.watchlist_feed(d);
@@ -519,8 +519,8 @@ impl World {
     /// settled. The Home and Detail discs are fed as the loop feeds them (`catalog_feed`).
     pub(super) fn home_with_disc(name: &str, hero: [u8; 12]) -> World {
         let mut w = Self::scripted(name);
-        w.bridge.stores.hubs.seed_for_test(1, plx_data::pms::HubState::Ready);
-        plx_data::pms::edit_test_item(w.bridge.stores.hubs.state_mut(), "1", &|m| { m.kind = 0; m.guid = Some(hero); });
+        w.bridge.stores.hubs.seed_for_test(1, ott_data::pms::HubState::Ready);
+        ott_data::pms::edit_test_item(w.bridge.stores.hubs.state_mut(), "1", &|m| { m.kind = 0; m.guid = Some(hero); });
         w.mount_home()
     }
 
@@ -543,23 +543,23 @@ impl World {
     /// A movie's Detail page (record `rk` carrying the guid of the catalog id `hex`) pushed over Home,
     /// over the same scripted plex.tv, settled.
     pub(super) fn detail_with_disc(name: &str, hex: [u8; 12]) -> World {
-        Self::detail_page(name, plx_data::metadata::Detail {
-            sid: plx_plex::plex::ServerId::UNSET,
+        Self::detail_page(name, ott_data::metadata::Detail {
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "movie".into(),
             kind: "movie".into(),
-            guid: format!("plex://movie/{}", plx_data::watchlist::encode_hex(&hex)),
+            guid: format!("plex://movie/{}", ott_data::watchlist::encode_hex(&hex)),
             ..Default::default()
         })
     }
 
     /// The Detail page of record `movie` holding `detail` (its `related` shelf, its collection), pushed
     /// over Home over the same scripted plex.tv, settled.
-    pub(super) fn detail_page(name: &str, detail: plx_data::metadata::Detail) -> World {
+    pub(super) fn detail_page(name: &str, detail: ott_data::metadata::Detail) -> World {
         let mut w = Self::scripted(name);
         super::show_page(&mut w.d, AppArg::Home);
         w.frames(20);
         // Installed BEFORE the mount: the page keys its element identities from the item it finds current.
-        plx_data::metadata::set_current_for_test(w.bridge.stores.metadata.state_mut(), Some(detail));
+        ott_data::metadata::set_current_for_test(w.bridge.stores.metadata.state_mut(), Some(detail));
         super::nav_push_with_return(&mut w.d, detail_arg("movie"), Default::default());
         w.frames(60);
         assert!(w.on(&detail_arg("movie")), "premise: the Detail page is on top");
@@ -568,10 +568,10 @@ impl World {
 
     /// The Search page with `shelves` (of the world's own server) published as its results, settled.
     /// The query is set the way a typed one is, so the page shows results rather than recents.
-    pub(super) fn search_results(name: &str, shelves: impl FnOnce(plx_plex::plex::ServerId) -> Vec<plx_data::search::Shelf>) -> World {
+    pub(super) fn search_results(name: &str, shelves: impl FnOnce(ott_plex::plex::ServerId) -> Vec<ott_data::search::Shelf>) -> World {
         let mut w = Self::new(name);
         super::show_page(&mut w.d, AppArg::Search);
-        w.bridge.search_run(plx_data::stores::search::SearchCmd::SetQuery("synthetic".into()));
+        w.bridge.search_run(ott_data::stores::search::SearchCmd::SetQuery("synthetic".into()));
         let shelves = shelves(w.own);
         w.bridge.stores.search.publish_shelves_over_directory_for_test(shelves, w.bridge.directory.view());
         w.frames(60);
@@ -581,7 +581,7 @@ impl World {
 
     /// The person page of `actor-a` whose filmography is `movies` and `shows`, `movie_roles` being the
     /// characters the roles batch named the movie tiles' credits as, settled.
-    pub(super) fn person_page(name: &str, movies: Vec<plx_data::pms::PmsMovie>, shows: Vec<plx_data::pms::PmsMovie>, movie_roles: &[&str]) -> World {
+    pub(super) fn person_page(name: &str, movies: Vec<ott_data::pms::PmsMovie>, shows: Vec<ott_data::pms::PmsMovie>, movie_roles: &[&str]) -> World {
         let mut w = Self::new(name);
         super::show_page(&mut w.d, person_arg("actor-a"));
         w.frames(30);
@@ -596,7 +596,7 @@ impl World {
         let (serial, session) = Self::lock(name);
         let script = super::watchlist_press_tests::Script::new(&(1..=40).collect::<Vec<u8>>());
         let (d, bridge) = super::watchlist_press_tests::rig_over(&script);
-        World { d, bridge, frame: 1, pump: Pump::new(), performed: Vec::new(), own: plx_plex::plex::ServerId::UNSET,
+        World { d, bridge, frame: 1, pump: Pump::new(), performed: Vec::new(), own: ott_plex::plex::ServerId::UNSET,
             script: Some(script), _session: session, _serial: serial, feed: Some(|d, bridge| {
                 bridge.watchlist_pump();
                 bridge.watchlist_feed(d);
@@ -605,7 +605,7 @@ impl World {
     }
 
     /// The writes the scripted plex.tv was sent, in order (`(catalog id, Add | Remove)`).
-    pub(super) fn writes(&self) -> Vec<([u8; 12], plx_data::watchlist::ledger::Intent)> {
+    pub(super) fn writes(&self) -> Vec<([u8; 12], ott_data::watchlist::ledger::Intent)> {
         self.script.as_ref().expect("a world over a scripted plex.tv").writes()
     }
 
@@ -614,7 +614,7 @@ impl World {
     pub(super) fn step(&mut self, inputs: Vec<InputEvent<u32>>) {
         self.frame += 1;
         if let Some(feed) = self.feed { feed(&mut self.d, &mut self.bridge); }
-        plx_machine::idle::frame_begin(0.016);
+        ott_machine::idle::frame_begin(0.016);
         super::frame(&mut self.d, &mut self.bridge, tick(self.frame), inputs);
         let now = self.frame * 16;
         self.performed.extend(self.pump.run(&mut self.d, &mut self.bridge, now));
@@ -662,16 +662,16 @@ impl World {
     /// that same draw: `draw_with`'s `Z::OPENER` pass repaints it. Which element it is, is
     /// `Dispatcher::lifted_opener`.)
     pub(super) fn drawn(&mut self) -> Drawn {
-        use plx_ui::frame::backdrop;
-        let mut glass = plx_ui::frame::glass::GlassPlan::new();
+        use ott_ui::frame::backdrop;
+        let mut glass = ott_ui::frame::glass::GlassPlan::new();
         let sources = glass.sources.clone();
         sources.borrow_mut().begin(self.d.backdrop_layers(1.0));
         let mut words = Vec::new();
         let mut runs = Vec::new();
-        let marks = plx_ui::draw_census::capture_play_marks(|| {
-            runs = plx_ui::draw_census::capture_runs(|| {
+        let marks = ott_ui::draw_census::capture_play_marks(|| {
+            runs = ott_ui::draw_census::capture_runs(|| {
                 let _declarations = backdrop::discover(sources.clone());
-                words = plx_ui::draw_census::capture_text(|| {
+                words = ott_ui::draw_census::capture_text(|| {
                     self.d.draw_with_glass_below(&mut self.bridge, &mut glass, true, backdrop::Z::ALL);
                 });
             });
@@ -706,7 +706,7 @@ impl World {
     }
 
     /// The screen that holds focus: the page, or the menu over it.
-    pub(super) fn focused_screen(&self) -> Option<&dyn plx_ui::screen::Screen<AppHost>> {
+    pub(super) fn focused_screen(&self) -> Option<&dyn ott_ui::screen::Screen<AppHost>> {
         let entry = self.d.nav.entry(self.d.focus()?.entry)?;
         entry.inst.as_ref().map(|inst| &*inst.screen)
     }
@@ -726,18 +726,18 @@ impl World {
     }
 
     /// The top page, as the Library-family screen it is (the grid or the Collections page).
-    pub(super) fn library(&self) -> &plx_screens::library::LibraryScreen {
+    pub(super) fn library(&self) -> &ott_screens::library::LibraryScreen {
         self.d.top_screen().and_then(|screen| screen.as_any()).and_then(|any| any.downcast_ref())
             .expect("a Library page (the grid or the Collections page) is on top")
     }
 
     /// Poster `i`'s settled cell on the grid page on top (the Library grid or the Collections page, the
     /// Watchlist, the Collection screen's members), the caption band folded in.
-    pub(super) fn poster_cell(&self, i: usize) -> plx_ui::Rect {
+    pub(super) fn poster_cell(&self, i: usize) -> ott_ui::Rect {
         let any = self.d.top_screen().and_then(|screen| screen.as_any()).expect("a page is on top");
-        if let Some(page) = any.downcast_ref::<plx_screens::library::LibraryScreen>() { return page.probe_cell(i).0; }
-        if let Some(page) = any.downcast_ref::<plx_screens::watchlist::page::WatchlistScreen>() { return page.probe_cell(i).expect("the Watchlist holds a grid"); }
-        if let Some(page) = any.downcast_ref::<plx_screens::collection::CollectionScreen>() { return page.probe_cell(i).expect("the Collection screen holds a grid"); }
+        if let Some(page) = any.downcast_ref::<ott_screens::library::LibraryScreen>() { return page.probe_cell(i).0; }
+        if let Some(page) = any.downcast_ref::<ott_screens::watchlist::page::WatchlistScreen>() { return page.probe_cell(i).expect("the Watchlist holds a grid"); }
+        if let Some(page) = any.downcast_ref::<ott_screens::collection::CollectionScreen>() { return page.probe_cell(i).expect("the Collection screen holds a grid"); }
         panic!("the top page holds no poster grid");
     }
 
@@ -747,8 +747,8 @@ impl World {
     /// focus is not on is a card that never came to rest (`Spring::land`).
     pub(super) fn card_pops(&self) -> Vec<Vec<f32>> {
         let any = self.d.top_screen().and_then(|screen| screen.as_any()).expect("a page is on top");
-        if let Some(page) = any.downcast_ref::<plx_screens::home::HomeScreen>() { return page.probe_card_pops(self.d.focus()); }
-        if let Some(page) = any.downcast_ref::<plx_screens::library::RecommendedScreen>() { return page.probe_card_pops(self.d.focus()); }
+        if let Some(page) = any.downcast_ref::<ott_screens::home::HomeScreen>() { return page.probe_card_pops(self.d.focus()); }
+        if let Some(page) = any.downcast_ref::<ott_screens::library::RecommendedScreen>() { return page.probe_card_pops(self.d.focus()); }
         panic!("the top page is neither Home nor the Recommended page");
     }
 
@@ -766,7 +766,7 @@ impl World {
     }
 
     /// The server and ratingKey of the Home card holding focus (`None` while focus is elsewhere).
-    pub(super) fn home_focused_item(&self) -> Option<(plx_plex::plex::ServerId, String)> {
+    pub(super) fn home_focused_item(&self) -> Option<(ott_plex::plex::ServerId, String)> {
         self.bridge.with_home(&self.d, |home, cx, focus| home.focused_item::<super::AppHost>(focus, cx)
             .map(|item| (item.sid, item.rk.clone()))).expect("Home is the top page")
     }
@@ -780,8 +780,8 @@ impl World {
     /// The scroll the page on top is travelling to (0 at its top).
     pub(super) fn scroll_target(&self) -> f32 {
         let any = self.d.top_screen().and_then(|screen| screen.as_any()).expect("a page is on top");
-        if let Some(page) = any.downcast_ref::<plx_screens::library::LibraryScreen>() { return page.probe_scroll_target(); }
-        if let Some(page) = any.downcast_ref::<plx_screens::watchlist::page::WatchlistScreen>() { return page.probe_scroll_target(); }
+        if let Some(page) = any.downcast_ref::<ott_screens::library::LibraryScreen>() { return page.probe_scroll_target(); }
+        if let Some(page) = any.downcast_ref::<ott_screens::watchlist::page::WatchlistScreen>() { return page.probe_scroll_target(); }
         panic!("the top page is neither a Library page nor the Watchlist");
     }
 
@@ -805,7 +805,7 @@ impl World {
     }
 
     /// Is focus on the top bar's strip (the nav)?
-    pub(super) fn on_nav(&self) -> bool { self.elem().is_some_and(|elem| elem >= plx_ui::dispatch::STRIP_BASE) }
+    pub(super) fn on_nav(&self) -> bool { self.elem().is_some_and(|elem| elem >= ott_ui::dispatch::STRIP_BASE) }
 
     /// Is focus on one of the Library header's stops?
     pub(super) fn on_header(&self) -> bool {
@@ -822,9 +822,9 @@ impl World {
     /// How many header rows the page on top has built (any of the four pages that wear one).
     pub(super) fn header_builds(&self) -> u32 {
         let any = self.d.top_screen().and_then(|screen| screen.as_any()).expect("a page is on top");
-        if let Some(page) = any.downcast_ref::<plx_screens::library::LibraryScreen>() { return page.probe_header_builds(); }
-        if let Some(page) = any.downcast_ref::<plx_screens::library::RecommendedScreen>() { return page.probe_header_builds(); }
-        if let Some(page) = any.downcast_ref::<plx_screens::watchlist::page::WatchlistScreen>() { return page.probe_header_builds(); }
+        if let Some(page) = any.downcast_ref::<ott_screens::library::LibraryScreen>() { return page.probe_header_builds(); }
+        if let Some(page) = any.downcast_ref::<ott_screens::library::RecommendedScreen>() { return page.probe_header_builds(); }
+        if let Some(page) = any.downcast_ref::<ott_screens::watchlist::page::WatchlistScreen>() { return page.probe_header_builds(); }
         panic!("the top page wears no header row");
     }
 
@@ -846,22 +846,22 @@ impl World {
 
 /// One frame's draw, as [`World::drawn`] reads it: the text, since a host paints no pixels.
 pub(super) struct Drawn {
-    pub(super) words: Vec<(String, plx_ui::Rect)>,
+    pub(super) words: Vec<(String, ott_ui::Rect)>,
     /// The same runs with their style: `ink[3]` is the alpha the page drew each at (the cascade folded in).
-    pub(super) runs: Vec<plx_ui::draw_census::Run>,
+    pub(super) runs: Vec<ott_ui::draw_census::Run>,
     /// Every amber play mark the frame drew (a host paints no icon: the census notes each one), as
     /// the rect it stands in.
-    pub(super) marks: Vec<plx_ui::Rect>,
+    pub(super) marks: Vec<ott_ui::Rect>,
 }
 
 impl Drawn {
     /// **The lines of the focused tile's label block this frame drew**, top to bottom, with no list of
     /// words to look for: every run `card_row::draw_label_block` drew, whatever its ink
-    /// (`plx_ui::draw_census::label_lines`), so a line the setting turned off, or one nothing asked
+    /// (`ott_ui::draw_census::label_lines`), so a line the setting turned off, or one nothing asked
     /// for, is not there, and one that should not be (a stray UNSHADOWED legacy block under Nothing
     /// included) fails the test that compares this list. A line's shadow and a gliding line's
     /// follower are the same line; two lines that read alike stay two.
-    pub(super) fn caption_lines(&self) -> Vec<String> { plx_ui::draw_census::label_lines(&self.runs) }
+    pub(super) fn caption_lines(&self) -> Vec<String> { ott_ui::draw_census::label_lines(&self.runs) }
 }
 
 pub(super) use super::super::words::every_route;
@@ -875,15 +875,15 @@ pub(super) fn notices(d: &Dispatcher<AppHost>) -> String {
 }
 
 pub(super) fn directory_policy_fixture(
-    own: plx_plex::plex::ServerId,
-    hidden: plx_plex::plex::ServerId,
-) -> plx_data::stores::browse::DirectorySnapshot {
+    own: ott_plex::plex::ServerId,
+    hidden: ott_plex::plex::ServerId,
+) -> ott_data::stores::browse::DirectorySnapshot {
     let section = |sid, key, section, title: &str, pinned| {
-        plx_data::stores::browse::SectionView {
+        ott_data::stores::browse::SectionView {
             sid: Some(sid),
             key,
-            kind: plx_data::stores::browse::SecKind::Movie,
-            row: plx_data::stores::browse::SrcRow {
+            kind: ott_data::stores::browse::SecKind::Movie,
+            row: ott_data::stores::browse::SrcRow {
                 section,
                 title: title.into(),
                 pinned,
@@ -892,7 +892,7 @@ pub(super) fn directory_policy_fixture(
             },
         }
     };
-    plx_data::stores::browse::DirectorySnapshot::fixture(41, 0, vec![
+    ott_data::stores::browse::DirectorySnapshot::fixture(41, 0, vec![
         section(own, 1, 0, "Retained Movies", true),
         section(hidden, 2, 1, "Hidden Movies", false),
     ])
@@ -904,14 +904,14 @@ impl Drop for DirectoryPolicyCleanup {
     fn drop(&mut self) {
         // Search and Hubs are now owned per-Bridge (`rig`, dropped with the test's own stack
         // frame), so there is no process-wide store state left for this cleanup to reset.
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// A test frame is a presenting frame: the product drains the Tracks/More text prewarm on the
 /// presenting side of the present decision (`app::run::prepare_window`), after the frame's update.
 fn presented<R>(frame: R) -> R {
-    plx_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
+    ott_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
     frame
 }
 
@@ -944,7 +944,7 @@ impl Pms {
         let flag = std::sync::Arc::clone(&stop);
         let thread = std::thread::spawn(move || {
             while !flag.load(Ordering::SeqCst) {
-                let Ok((mut conn, _)) = plx_base::testnet::accept(&listener) else {
+                let Ok((mut conn, _)) = ott_base::testnet::accept(&listener) else {
                     std::thread::sleep(std::time::Duration::from_millis(2));
                     continue;
                 };
@@ -980,7 +980,7 @@ impl Bridge {
     /// plex.tv credential when `credential`) and, where the test holds no scratch session of its own,
     /// seats one for the client id. The session lives as long as the rig. The caller holds the test lock.
     pub(crate) fn seat_watchlist_account_for_test(&mut self, credential: bool) {
-        use plx_plex::plex::session;
+        use ott_plex::plex::session;
         if session::peek().client_id.is_empty() {
             self.watchlist_session = Some(session::TempSession::new("watchlist-account"));
         }

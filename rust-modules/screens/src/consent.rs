@@ -16,25 +16,25 @@
 
 use std::borrow::Cow;
 
-use plx_telemetry::telemetry::consent::{self, Consent};
-use plx_ui::decision_alert::{Choice as AlertChoice, DecisionAlert};
-use plx_ui::document_reader::DocumentReader;
-use plx_ui::form::{Form, FormId, FormSection, FormTable, RowKey, RowKeys, RowKind};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_telemetry::telemetry::consent::{self, Consent};
+use ott_ui::decision_alert::{Choice as AlertChoice, DecisionAlert};
+use ott_ui::document_reader::DocumentReader;
+use ott_ui::form::{Form, FormId, FormSection, FormTable, RowKey, RowKeys, RowKind};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Delivery, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputEvent, InputKind,
     Key, LogicalState, Machine, MachineId, NavOp,
 };
-use plx_ui::route_screen::RouteLayout;
-use plx_ui::screen::{
+use ott_ui::route_screen::RouteLayout;
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusSource, FocusTarget,
     Focusable, GroupKind, GroupSpec, HitSource, Hover, Part, Placed, RenderStrategy, Screen,
     ScreenEvent, Seat, Step, Stop,
 };
-use plx_ui::table::{Row, TableView};
-use plx_ui::table_screen::{BandPart, DocumentFocus, DocumentScreen, Header, TableScreen};
-use plx_ui::widgets::CtlPop;
-use plx_ui::{theme, Rect};
+use ott_ui::table::{Row, TableView};
+use ott_ui::table_screen::{BandPart, DocumentFocus, DocumentScreen, Header, TableScreen};
+use ott_ui::widgets::CtlPop;
+use ott_ui::{theme, Rect};
 
 use super::family::{form_activate, form_focus, form_right_target, palette, InnerHost, SettingsPage, ALERT_GROUP, BAND_GROUP, TABLE_GROUP};
 use super::registry::{alert_index, band_index, word, AppFx, ConsentCmd, LoopReq, ALERT};
@@ -51,7 +51,7 @@ use super::legal::CONTACT_EMAIL;
 /// chose — a consent prompt in front of any of them would quietly re-point the entire harness at
 /// a screen nobody wrote an assertion for.
 pub fn should_show(c: &Consent, automated: bool) -> bool {
-    should_show_with_reporting(plx_telemetry::telemetry::sender::configured(), c, automated)
+    should_show_with_reporting(ott_telemetry::telemetry::sender::configured(), c, automated)
 }
 
 fn should_show_with_reporting(reporting: bool, c: &Consent, automated: bool) -> bool {
@@ -174,12 +174,12 @@ impl LogicalState for ConsentState {
 fn consent_form(mode: Mode, draft: (bool, bool), reporting: bool) -> Form<RowId, Act, SettingsPage> {
     if !reporting {
         return Form::new()
-            .section(FormSection::new(plx_platform::i18n::msg::settings_consent_information())
+            .section(FormSection::new(ott_platform::i18n::msg::settings_consent_information())
                 .item(RowId::Policy, RowKind::Nav(SettingsPage::Preview(2)), Act::Open,
-                    Row::new(plx_platform::i18n::msg::settings_consent_policy()).detail(plx_platform::i18n::msg::settings_consent_preview_policy()).chevron(true)))
-            .section(FormSection::new(plx_platform::i18n::msg::settings_consent_on_tv())
+                    Row::new(ott_platform::i18n::msg::settings_consent_policy()).detail(ott_platform::i18n::msg::settings_consent_preview_policy()).chevron(true)))
+            .section(FormSection::new(ott_platform::i18n::msg::settings_consent_on_tv())
                 .item(RowId::Delete, RowKind::Button, Act::Delete,
-                    Row::new(plx_platform::i18n::msg::settings_consent_delete()).detail(plx_platform::i18n::msg::settings_consent_delete_detail()).chevron(true)));
+                    Row::new(ott_platform::i18n::msg::settings_consent_delete()).detail(ott_platform::i18n::msg::settings_consent_delete_detail()).chevron(true)));
     }
     let flag = match mode {
         Mode::Settings => 0,
@@ -200,38 +200,38 @@ fn consent_form(mode: Mode, draft: (bool, bool), reporting: bool) -> Form<RowId,
             Form::new().section(
                 FormSection::new("")
                     .item_keyed(first, RowKey(0), preview(label), Act::Open,
-                        Row::new(plx_platform::i18n::msg::settings_consent_example()).chevron(true))
+                        Row::new(ott_platform::i18n::msg::settings_consent_example()).chevron(true))
                     .item_keyed(RowId::Policy, RowKey(1), preview(PreviewKind::Policy), Act::Open,
-                        Row::new(plx_platform::i18n::msg::settings_consent_policy()).chevron(true)),
+                        Row::new(ott_platform::i18n::msg::settings_consent_policy()).chevron(true)),
             )
         }
         Mode::Settings => {
             let (errors, usage) = draft;
             Form::new()
                 .section(
-                    FormSection::new(plx_platform::i18n::msg::settings_consent_reporting())
+                    FormSection::new(ott_platform::i18n::msg::settings_consent_reporting())
                         .item(RowId::Errors, RowKind::Toggle, Act::FlipErrors,
-                            Row::new(plx_platform::i18n::msg::settings_consent_crash_row()).detail(plx_platform::i18n::msg::settings_consent_crash_detail()).toggle(errors))
+                            Row::new(ott_platform::i18n::msg::settings_consent_crash_row()).detail(ott_platform::i18n::msg::settings_consent_crash_detail()).toggle(errors))
                         .item(RowId::Usage, RowKind::Toggle, Act::FlipUsage,
-                            Row::new(plx_platform::i18n::msg::settings_consent_usage_row()).detail(plx_platform::i18n::msg::settings_consent_usage_detail()).toggle(usage)),
+                            Row::new(ott_platform::i18n::msg::settings_consent_usage_row()).detail(ott_platform::i18n::msg::settings_consent_usage_detail()).toggle(usage)),
                 )
                 .section(
-                    FormSection::new(plx_platform::i18n::msg::settings_consent_information())
+                    FormSection::new(ott_platform::i18n::msg::settings_consent_information())
                         .item(RowId::PreviewCrash, preview(PreviewKind::Crash), Act::Open,
-                            Row::new(plx_platform::i18n::msg::settings_consent_crash_document()).detail(plx_platform::i18n::msg::settings_consent_preview_crash()).chevron(true))
+                            Row::new(ott_platform::i18n::msg::settings_consent_crash_document()).detail(ott_platform::i18n::msg::settings_consent_preview_crash()).chevron(true))
                         .item(RowId::PreviewUsage, preview(PreviewKind::Usage), Act::Open,
-                            Row::new(plx_platform::i18n::msg::settings_consent_usage_document()).detail(plx_platform::i18n::msg::settings_consent_preview_usage()).chevron(true))
+                            Row::new(ott_platform::i18n::msg::settings_consent_usage_document()).detail(ott_platform::i18n::msg::settings_consent_preview_usage()).chevron(true))
                         .item(RowId::Policy, preview(PreviewKind::Policy), Act::Open,
-                            Row::new(plx_platform::i18n::msg::settings_consent_policy()).detail(plx_platform::i18n::msg::settings_consent_preview_policy()).chevron(true))
+                            Row::new(ott_platform::i18n::msg::settings_consent_policy()).detail(ott_platform::i18n::msg::settings_consent_preview_policy()).chevron(true))
                         .item(RowId::ErrorsId, preview(PreviewKind::ErrorsId), Act::Open,
-                            Row::new(plx_platform::i18n::msg::settings_consent_crash_id()).detail(plx_platform::i18n::msg::settings_consent_preview_errors_id()).chevron(true))
+                            Row::new(ott_platform::i18n::msg::settings_consent_crash_id()).detail(ott_platform::i18n::msg::settings_consent_preview_errors_id()).chevron(true))
                         .item(RowId::AnalyticsId, preview(PreviewKind::AnalyticsId), Act::Open,
-                            Row::new(plx_platform::i18n::msg::settings_consent_analytics_id()).detail(plx_platform::i18n::msg::settings_consent_preview_analytics_id()).chevron(true)),
+                            Row::new(ott_platform::i18n::msg::settings_consent_analytics_id()).detail(ott_platform::i18n::msg::settings_consent_preview_analytics_id()).chevron(true)),
                 )
                 .section(
-                    FormSection::new(plx_platform::i18n::msg::settings_consent_on_tv()).item(
+                    FormSection::new(ott_platform::i18n::msg::settings_consent_on_tv()).item(
                         RowId::Delete, RowKind::Button, Act::Delete,
-                        Row::new(plx_platform::i18n::msg::settings_consent_delete()).detail(plx_platform::i18n::msg::settings_consent_delete_detail()).chevron(true),
+                        Row::new(ott_platform::i18n::msg::settings_consent_delete()).detail(ott_platform::i18n::msg::settings_consent_delete_detail()).chevron(true),
                     ),
                 )
         }
@@ -241,7 +241,7 @@ fn consent_form(mode: Mode, draft: (bool, bool), reporting: bool) -> Form<RowId,
 impl ConsentPage {
     /// Privacy & data, seeded from the published decision.
     pub fn settings(entry: EntryId, _cx: &Cx<'_, InnerHost>, _fx: &mut Effects<'_, InnerHost>) -> Self {
-        Self::settings_with_reporting(plx_telemetry::telemetry::sender::configured(), entry, _cx, _fx)
+        Self::settings_with_reporting(ott_telemetry::telemetry::sender::configured(), entry, _cx, _fx)
     }
 
     fn settings_with_reporting(reporting: bool, entry: EntryId, _cx: &Cx<'_, InnerHost>, _fx: &mut Effects<'_, InnerHost>) -> Self {
@@ -254,7 +254,7 @@ impl ConsentPage {
 
     /// One stage of the first-run question.
     pub fn first_run(entry: EntryId, stage: u8, cx: &Cx<'_, InnerHost>, fx: &mut Effects<'_, InnerHost>) -> Self {
-        Self::first_run_with_reporting(plx_telemetry::telemetry::sender::configured(), entry, stage, cx, fx)
+        Self::first_run_with_reporting(ott_telemetry::telemetry::sender::configured(), entry, stage, cx, fx)
     }
 
     fn first_run_with_reporting(reporting: bool, entry: EntryId, stage: u8, cx: &Cx<'_, InnerHost>, fx: &mut Effects<'_, InnerHost>) -> Self {
@@ -293,7 +293,7 @@ impl ConsentPage {
     /// `Enter` in `row_commit` below.
     fn request_band_focus(fx: &mut Effects<'_, InnerHost>) {
         fx.push(Fx::Deliver(
-            MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            MachineId::Instance(ott_machine::machine::InstanceId(0)),
             Delivery::Screen(ScreenEvent::Enter(Enter::Fresh {
                 focus: FocusTarget::ContainerGroup(BAND_GROUP),
             })),
@@ -342,23 +342,23 @@ impl ConsentPage {
 
     fn title(&self) -> &'static str {
         match self.mode {
-            Mode::Settings => plx_platform::i18n::msg::settings_privacy_title(),
-            Mode::FirstRun { product: false, .. } => plx_platform::i18n::msg::settings_consent_crash_title(),
-            Mode::FirstRun { product: true, .. } => plx_platform::i18n::msg::settings_consent_product_title(),
+            Mode::Settings => ott_platform::i18n::msg::settings_privacy_title(),
+            Mode::FirstRun { product: false, .. } => ott_platform::i18n::msg::settings_consent_crash_title(),
+            Mode::FirstRun { product: true, .. } => ott_platform::i18n::msg::settings_consent_product_title(),
         }
     }
     fn body(&self) -> &'static str {
         match self.mode {
-            Mode::Settings => plx_platform::i18n::msg::settings_consent_settings_copy(),
-            Mode::FirstRun { product: false, .. } => plx_platform::i18n::msg::settings_consent_crash_body(),
-            Mode::FirstRun { product: true, .. } => plx_platform::i18n::msg::settings_consent_product_body(),
+            Mode::Settings => ott_platform::i18n::msg::settings_consent_settings_copy(),
+            Mode::FirstRun { product: false, .. } => ott_platform::i18n::msg::settings_consent_crash_body(),
+            Mode::FirstRun { product: true, .. } => ott_platform::i18n::msg::settings_consent_product_body(),
         }
     }
     fn crumb(&self) -> Option<&'static str> {
         match self.mode {
-            Mode::Settings => Some(plx_platform::i18n::msg::settings_title()),
+            Mode::Settings => Some(ott_platform::i18n::msg::settings_title()),
             Mode::FirstRun { product: false, .. } => None,
-            Mode::FirstRun { product: true, .. } => Some(plx_platform::i18n::msg::settings_consent_crash_title()),
+            Mode::FirstRun { product: true, .. } => Some(ott_platform::i18n::msg::settings_consent_crash_title()),
         }
     }
     fn copy_size(&self) -> std::os::raw::c_int {
@@ -377,24 +377,24 @@ impl ConsentPage {
         match self.mode {
             Mode::Settings => {
                 if self.draft != self.base {
-                    vec![plx_platform::i18n::msg::settings_done_c()]
+                    vec![ott_platform::i18n::msg::settings_done_c()]
                 } else {
                     Vec::new()
                 }
             }
             Mode::FirstRun { product, .. } => {
                 if product {
-                    vec![plx_platform::i18n::msg::settings_consent_share_analytics_c(), plx_platform::i18n::msg::settings_consent_do_not_share_c()]
+                    vec![ott_platform::i18n::msg::settings_consent_share_analytics_c(), ott_platform::i18n::msg::settings_consent_do_not_share_c()]
                 } else {
-                    vec![plx_platform::i18n::msg::settings_consent_share_reports_c(), plx_platform::i18n::msg::settings_consent_do_not_share_c()]
+                    vec![ott_platform::i18n::msg::settings_consent_share_reports_c(), ott_platform::i18n::msg::settings_consent_do_not_share_c()]
                 }
             }
         }
     }
 
     fn first_run_layout(title: &str, body: &str, has_crumb: bool, table: &TableView,
-        labels: &[&std::ffi::CStr], measure: &dyn plx_machine::machine::Measure) -> RouteLayout {
-        let pill = |label: &std::ffi::CStr| plx_ui::table_screen::pill_w(measure, label, theme::size::BODY);
+        labels: &[&std::ffi::CStr], measure: &dyn ott_machine::machine::Measure) -> RouteLayout {
+        let pill = |label: &std::ffi::CStr| ott_ui::table_screen::pill_w(measure, label, theme::size::BODY);
         // `labels` is always the two-action pair of a first-run consent (`Mode::FirstRun` above).
         let &[lead, trail] = labels else {
             unreachable!("a first-run consent has exactly two actions, got {}", labels.len())
@@ -517,19 +517,19 @@ impl ConsentPage {
             }
             None | Some(Act::Open) => {}
             Some(Act::Delete) => {
-                self.alert.open_with_body(plx_platform::i18n::msg::settings_consent_delete_question_c(), plx_platform::i18n::msg::settings_consent_delete_scope());
+                self.alert.open_with_body(ott_platform::i18n::msg::settings_consent_delete_question_c(), ott_platform::i18n::msg::settings_consent_delete_scope());
                 self.state.alert_scroll = 0;
                 self.state.alert = true;
                 // the alert traps focus: seat the engine on its answers
                 fx.push(Fx::Deliver(
-                    MachineId::Instance(plx_machine::machine::InstanceId(0)),
+                    MachineId::Instance(ott_machine::machine::InstanceId(0)),
                     Delivery::Screen(ScreenEvent::Enter(Enter::Fresh {
                         focus: FocusTarget::ContainerGroup(ALERT_GROUP),
                     })),
                 ));
             }
         }
-        fx.invalidate(plx_machine::present::Provenance::Input);
+        fx.invalidate(ott_machine::present::Provenance::Input);
     }
 
     fn alert_answer(&mut self, destructive: bool, fx: &mut Effects<'_, InnerHost>) {
@@ -541,12 +541,12 @@ impl ConsentPage {
         }
         self.state.alert = false;
         fx.push(Fx::Deliver(
-            MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            MachineId::Instance(ott_machine::machine::InstanceId(0)),
             Delivery::Screen(ScreenEvent::Enter(Enter::Fresh {
                 focus: FocusTarget::ContainerGroup(TABLE_GROUP),
             })),
         ));
-        fx.invalidate(plx_machine::present::Provenance::Input);
+        fx.invalidate(ott_machine::present::Provenance::Input);
     }
 }
 
@@ -593,7 +593,7 @@ impl<'a> ConsentView<'a> {
             danger: None,
         })
     }
-    fn disclosure_frame(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn disclosure_frame(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         let top = self.screen().band.as_ref().map(|b| b.extent(measure).y).unwrap_or(self.layout.action.y);
         self.layout.narrative_copy_frame(self.has_crumb, self.title, top, measure)
     }
@@ -703,7 +703,7 @@ impl Focusable<InnerHost> for ConsentView<'_> {
     }
 }
 
-plx_ui::focusable_via_view!(ConsentPage, InnerHost, view);
+ott_ui::focusable_via_view!(ConsentPage, InnerHost, view);
 
 impl Machine<InnerHost> for ConsentPage {
     type Ev = ScreenEvent<InnerHost>;
@@ -712,7 +712,7 @@ impl Machine<InnerHost> for ConsentPage {
             ScreenEvent::Tick(t) => {
                 let dt = t.dt();
                 let frame = self.list_frame();
-                plx_ui::table_screen::update_fixed_table(&mut self.form.table, dt, frame, cx);
+                ott_ui::table_screen::update_fixed_table(&mut self.form.table, dt, frame, cx);
                 self.alert.update(dt);
                 self.disclosure.update(dt);
                 let band = cx.focus.current.and_then(|k| band_index(k.elem));
@@ -807,7 +807,7 @@ impl Machine<InnerHost> for ConsentPage {
             }
             ScreenEvent::Input(InputEvent {
                 kind: InputKind::Key { key: key @ (Key::Up | Key::Down), edge, .. }, ..
-            }) if *edge != plx_machine::machine::Edge::Up && self.alert.is_open() => {
+            }) if *edge != ott_machine::machine::Edge::Up && self.alert.is_open() => {
                 self.state.alert_scroll = self.alert.scroll_by(
                     cx.measure,
                     if *key == Key::Up { -1 } else { 1 });
@@ -815,7 +815,7 @@ impl Machine<InnerHost> for ConsentPage {
             }
             ScreenEvent::Input(InputEvent {
                 kind: InputKind::Key { key: key @ (Key::Up | Key::Down), edge, .. }, ..
-            }) if *edge != plx_machine::machine::Edge::Up
+            }) if *edge != ott_machine::machine::Edge::Up
                 && !self.alert.visible()
                 && cx.focus.current.is_some_and(|key| band_index(key.elem).is_some())
                 && matches!(self.mode, Mode::FirstRun { .. }) => {
@@ -829,7 +829,7 @@ impl Machine<InnerHost> for ConsentPage {
                 if moved { Handled::Yes } else { Handled::No }
             }
             ScreenEvent::Input(InputEvent {
-                kind: InputKind::Key { key, edge: plx_machine::machine::Edge::Down, at_edge, .. },
+                kind: InputKind::Key { key, edge: ott_machine::machine::Edge::Down, at_edge, .. },
                 ..
             }) => {
                 if self.alert.is_open() {
@@ -909,9 +909,9 @@ impl Machine<InnerHost> for ConsentPage {
 impl Screen<InnerHost> for ConsentPage {
     fn locale_changed(&mut self, _epoch: u64) {
         self.form.refresh(consent_form(self.mode, self.draft, self.state.reporting));
-        self.alert.reconcile_card(plx_platform::i18n::msg::settings_consent_delete_question_c(),
-            vec![std::borrow::Cow::Borrowed(plx_platform::i18n::msg::settings_consent_delete_scope())],
-            plx_ui::decision_alert::Answers::Two);
+        self.alert.reconcile_card(ott_platform::i18n::msg::settings_consent_delete_question_c(),
+            vec![std::borrow::Cow::Borrowed(ott_platform::i18n::msg::settings_consent_delete_scope())],
+            ott_ui::decision_alert::Answers::Two);
     }
 
     fn name(&self) -> &'static str {
@@ -973,7 +973,7 @@ impl Screen<InnerHost> for ConsentPage {
         // engine seats on while it is open
         if self.alert.visible() {
             self.alert.draw_scrim();
-            self.alert.draw(plx_platform::i18n::msg::settings_cancel_c(), plx_platform::i18n::msg::settings_delete_c(), f.measure);
+            self.alert.draw(ott_platform::i18n::msg::settings_cancel_c(), ott_platform::i18n::msg::settings_delete_c(), f.measure);
             let frames = self.alert.frames(f.measure);
             self.alert_frames.set(Some(frames));
             // **Register the two hit stops only once the entrance spring has actually arrived.**
@@ -987,7 +987,7 @@ impl Screen<InnerHost> for ConsentPage {
             if alert_open && self.alert.settled() {
                 for (i, r) in [frames.0, frames.1].into_iter().enumerate() {
                     f.stop(
-                        plx_ui::Painter::root(),
+                        ott_ui::Painter::root(),
                         Stop {
                             key: FocusKey {
                                 entry: self.entry,
@@ -1072,29 +1072,29 @@ impl LogicalState for PreviewState {
 
 fn preview_labels(which: u8, kind: PreviewKind) -> (&'static str, &'static str, &'static str, &'static str) {
         let (crumb, word) = if which & FIRST_RUN_CRASH != 0 {
-            (plx_platform::i18n::msg::settings_consent_crash_title(), word::CONSENT)
+            (ott_platform::i18n::msg::settings_consent_crash_title(), word::CONSENT)
         } else if which & FIRST_RUN_PRODUCT != 0 {
-            (plx_platform::i18n::msg::settings_consent_product_title(), word::CONSENT)
+            (ott_platform::i18n::msg::settings_consent_product_title(), word::CONSENT)
         } else {
-            (plx_platform::i18n::msg::settings_privacy_title(), word::PRIVACY)
+            (ott_platform::i18n::msg::settings_privacy_title(), word::PRIVACY)
         };
         let (title, subtitle): (&str, &str) = match kind {
             PreviewKind::ErrorsId => (
-                plx_platform::i18n::msg::settings_consent_crash_id(),
-                plx_platform::i18n::msg::settings_consent_errors_subtitle(),
+                ott_platform::i18n::msg::settings_consent_crash_id(),
+                ott_platform::i18n::msg::settings_consent_errors_subtitle(),
             ),
             PreviewKind::AnalyticsId => (
-                plx_platform::i18n::msg::settings_consent_analytics_id(),
-                plx_platform::i18n::msg::settings_consent_analytics_subtitle(),
+                ott_platform::i18n::msg::settings_consent_analytics_id(),
+                ott_platform::i18n::msg::settings_consent_analytics_subtitle(),
             ),
-            PreviewKind::Policy => (plx_platform::i18n::msg::settings_consent_policy(), plx_platform::i18n::msg::settings_consent_policy_subtitle()),
+            PreviewKind::Policy => (ott_platform::i18n::msg::settings_consent_policy(), ott_platform::i18n::msg::settings_consent_policy_subtitle()),
             PreviewKind::Crash => (
-                plx_platform::i18n::msg::settings_consent_crash_document(),
-                plx_platform::i18n::msg::settings_consent_crash_subtitle(),
+                ott_platform::i18n::msg::settings_consent_crash_document(),
+                ott_platform::i18n::msg::settings_consent_crash_subtitle(),
             ),
             PreviewKind::Usage => (
-                plx_platform::i18n::msg::settings_consent_usage_document(),
-                plx_platform::i18n::msg::settings_consent_usage_subtitle(),
+                ott_platform::i18n::msg::settings_consent_usage_document(),
+                ott_platform::i18n::msg::settings_consent_usage_subtitle(),
             ),
         };
     (crumb, word, title, subtitle)
@@ -1111,7 +1111,7 @@ fn preview_text(kind: PreviewKind, id: Option<&str>, preview: Option<&PreviewDoc
 
 impl PreviewPage {
     pub fn new(entry: EntryId, which: u8) -> Self {
-        Self::with_reporting(plx_telemetry::telemetry::sender::configured(), entry, which)
+        Self::with_reporting(ott_telemetry::telemetry::sender::configured(), entry, which)
     }
 
     fn with_reporting(reporting: bool, entry: EntryId, which: u8) -> Self {
@@ -1156,7 +1156,7 @@ impl PreviewPage {
     }
 }
 
-plx_ui::focusable_via_view!(PreviewPage, InnerHost, view);
+ott_ui::focusable_via_view!(PreviewPage, InnerHost, view);
 
 impl Machine<InnerHost> for PreviewPage {
     type Ev = ScreenEvent<InnerHost>;
@@ -1169,7 +1169,7 @@ impl Machine<InnerHost> for PreviewPage {
             ScreenEvent::Input(InputEvent {
                 kind: InputKind::Key { key: key @ (Key::Up | Key::Down), edge, .. },
                 ..
-            }) if *edge != plx_machine::machine::Edge::Up => {
+            }) if *edge != ott_machine::machine::Edge::Up => {
                 let inside = match key {
                     Key::Up => !self.reader.at_top(),
                     _ => !self.reader.at_end(),
@@ -1275,54 +1275,54 @@ pub fn preview_crash() -> String { crash_document().render() }
 
 fn crash_document() -> PreviewDocument {
     let mut out = PreviewDocument::default();
-    out.word(plx_platform::i18n::msg::settings_consent_preview_crash_intro);
-    out.word(plx_platform::i18n::msg::settings_consent_preview_native);
-    let crash = plx_telemetry::telemetry::native::preview_event();
+    out.word(ott_platform::i18n::msg::settings_consent_preview_crash_intro);
+    out.word(ott_platform::i18n::msg::settings_consent_preview_native);
+    let crash = ott_telemetry::telemetry::native::preview_event();
     let crash_text = serde_json::from_slice::<serde_json::Value>(&crash)
         .ok()
         .and_then(|v| serde_json::to_string_pretty(&v).ok())
         .unwrap_or_else(|| String::from_utf8_lossy(&crash).into_owned());
     out.push_str(&crash_text);
-    for (label, body) in plx_telemetry::telemetry::crashreport::preview_events() {
+    for (label, body) in ott_telemetry::telemetry::crashreport::preview_events() {
         out.push_str("\n\n");
         out.push_str(label);
-        out.word(plx_platform::i18n::msg::settings_consent_preview_fallback);
+        out.word(ott_platform::i18n::msg::settings_consent_preview_fallback);
         let text = serde_json::from_slice::<serde_json::Value>(&body)
             .ok()
             .and_then(|v| serde_json::to_string_pretty(&v).ok())
             .unwrap_or_else(|| String::from_utf8_lossy(&body).into_owned());
         out.push_str(&text);
     }
-    out.word(plx_platform::i18n::msg::settings_consent_preview_handled);
-    let handled = plx_telemetry::telemetry::playback::preview_event();
+    out.word(ott_platform::i18n::msg::settings_consent_preview_handled);
+    let handled = ott_telemetry::telemetry::playback::preview_event();
     let handled_text = serde_json::from_slice::<serde_json::Value>(&handled)
         .ok()
         .and_then(|v| serde_json::to_string_pretty(&v).ok())
         .unwrap_or_else(|| String::from_utf8_lossy(&handled).into_owned());
     out.push_str(&handled_text);
-    out.word(plx_platform::i18n::msg::settings_consent_preview_recovered);
-    let recovered = plx_telemetry::telemetry::playback::preview_refusal_recovered();
+    out.word(ott_platform::i18n::msg::settings_consent_preview_recovered);
+    let recovered = ott_telemetry::telemetry::playback::preview_refusal_recovered();
     let recovered_text = serde_json::from_slice::<serde_json::Value>(&recovered)
         .ok()
         .and_then(|v| serde_json::to_string_pretty(&v).ok())
         .unwrap_or_else(|| String::from_utf8_lossy(&recovered).into_owned());
     out.push_str(&recovered_text);
     out.push('\n');
-    out.prose(plx_telemetry::telemetry::playback::preview_recovered_domains);
-    out.word(plx_platform::i18n::msg::settings_consent_preview_incident);
-    let incident = plx_telemetry::telemetry::incident::preview_event();
+    out.prose(ott_telemetry::telemetry::playback::preview_recovered_domains);
+    out.word(ott_platform::i18n::msg::settings_consent_preview_incident);
+    let incident = ott_telemetry::telemetry::incident::preview_event();
     let incident_text = serde_json::from_slice::<serde_json::Value>(&incident)
         .ok()
         .and_then(|v| serde_json::to_string_pretty(&v).ok())
         .unwrap_or_else(|| String::from_utf8_lossy(&incident).into_owned());
     out.push_str(&incident_text);
     out.push_str("\n\n");
-    out.prose(plx_telemetry::telemetry::playback::preview_domains);
+    out.prose(ott_telemetry::telemetry::playback::preview_domains);
     out
 }
 
 /// **Item 14: the Analytics/Usage channel's own preview** — every
-/// [`DiagEvent`](plx_telemetry::diag::schema::DiagEvent) the build can emit, everything PostHog (Germany)
+/// [`DiagEvent`](ott_telemetry::diag::schema::DiagEvent) the build can emit, everything PostHog (Germany)
 /// can receive when product analytics is on. Runs the real `posthog::preview` serialiser, so an
 /// event added without being declared shows up here rather than only in a dashboard.
 ///
@@ -1331,10 +1331,10 @@ fn crash_document() -> PreviewDocument {
 pub fn preview_usage() -> String { usage_document().render() }
 
 fn usage_document() -> PreviewDocument {
-    use plx_telemetry::diag::schema::DiagEvent;
+    use ott_telemetry::diag::schema::DiagEvent;
     let mut out = PreviewDocument::default();
-    out.word(plx_platform::i18n::msg::settings_consent_preview_usage_intro);
-    out.word(plx_platform::i18n::msg::settings_consent_preview_usage_heading);
+    out.word(ott_platform::i18n::msg::settings_consent_preview_usage_intro);
+    out.word(ott_platform::i18n::msg::settings_consent_preview_usage_heading);
     for e in [
         DiagEvent::AppLaunch,
         DiagEvent::RouteEntered { screen: "home" },
@@ -1348,11 +1348,11 @@ fn usage_document() -> PreviewDocument {
         DiagEvent::SignInCompleted,
         DiagEvent::SignInStarted,
         DiagEvent::SignInFailed {
-            kind: plx_telemetry::diag::schema::SignInFailure::Authorization,
+            kind: ott_telemetry::diag::schema::SignInFailure::Authorization,
         },
         DiagEvent::SignInCancelled,
         DiagEvent::FeatureUsed {
-            feature: plx_telemetry::diag::schema::Feature::Seek,
+            feature: ott_telemetry::diag::schema::Feature::Seek,
         },
         // Representative values, not placeholders: every one of these is a real bucket the app can
         // actually emit, so what the person reads here is the shape of what would be sent. The
@@ -1407,11 +1407,11 @@ fn usage_document() -> PreviewDocument {
             // The REAL environment this build would report, not a placeholder: it is the one
             // field on the preview that differs between a developer's build and a shipped one, and
             // showing the wrong side would make the panel lie about where the data goes.
-            plx_telemetry::telemetry::posthog::preview(
+            ott_telemetry::telemetry::posthog::preview(
                 "<project key>",
                 "<random id>",
                 e,
-                plx_telemetry::telemetry::sender::ENVIRONMENT,
+                ott_telemetry::telemetry::sender::ENVIRONMENT,
             );
         // **Pretty-printed, and that is not cosmetic.** Compact JSON has almost no spaces, so a
         // greedy word-wrapper sees one enormous unbreakable word, fails to fit it, and ELIDES —
@@ -1459,7 +1459,7 @@ fn localize_placeholders(text: &str) -> String {
 
 /// A preview placeholder's words, or `None` for text that is not one of them.
 fn placeholder(token: &str) -> Option<&'static str> {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     Some(match token {
         "address" => msg::settings_consent_placeholder_address(),
         "flags" => msg::settings_consent_placeholder_flags(),
@@ -1549,8 +1549,8 @@ fn analytics_id_document() -> String {
 
 fn analytics_id_text(id: Option<&str>) -> String {
     match id {
-        Some(id) => plx_platform::i18n::msg::settings_consent_analytics_present(CONTACT_EMAIL, id),
-        None => plx_platform::i18n::msg::settings_consent_analytics_absent(CONTACT_EMAIL),
+        Some(id) => ott_platform::i18n::msg::settings_consent_analytics_present(CONTACT_EMAIL, id),
+        None => ott_platform::i18n::msg::settings_consent_analytics_absent(CONTACT_EMAIL),
     }
 }
 
@@ -1571,8 +1571,8 @@ fn errors_id_document() -> String {
 
 fn errors_id_text(id: Option<&str>) -> String {
     match id {
-        Some(id) => plx_platform::i18n::msg::settings_consent_errors_present(CONTACT_EMAIL, id),
-        None => plx_platform::i18n::msg::settings_consent_errors_absent(CONTACT_EMAIL),
+        Some(id) => ott_platform::i18n::msg::settings_consent_errors_present(CONTACT_EMAIL, id),
+        None => ott_platform::i18n::msg::settings_consent_errors_absent(CONTACT_EMAIL),
     }
 }
 
@@ -1581,7 +1581,7 @@ fn errors_id_text(id: Option<&str>) -> String {
 /// sign-in question's stage, `None` for Privacy & data under Settings.
 #[cfg(test)]
 pub fn nav_items_for_test(first_run: Option<bool>) -> Vec<(u32, SettingsPage)> {
-    nav_items_with_reporting_for_test(plx_telemetry::telemetry::sender::configured(), first_run)
+    nav_items_with_reporting_for_test(ott_telemetry::telemetry::sender::configured(), first_run)
 }
 
 #[cfg(test)]
@@ -1608,13 +1608,13 @@ mod capability_tests {
 
     #[test]
     fn unavailable_sender_never_requests_first_run_consent() {
-        assert!(!plx_telemetry::telemetry::sender::configured());
+        assert!(!ott_telemetry::telemetry::sender::configured());
         assert!(!should_show(&Consent::default(), false));
     }
 
     #[test]
     fn unavailable_sender_keeps_policy_first_and_delete_separate() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let cx = test_cx(&FixtureMeasure);
         let (mut out, mut present) = sink();
         let page = ConsentPage::settings(EntryId(1), &cx, &mut mk_fx(&mut out, &mut present));
@@ -1626,7 +1626,7 @@ mod capability_tests {
 
     #[test]
     fn stale_upload_keys_and_first_run_answers_cannot_record_or_delete() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let cx = test_cx(&FixtureMeasure);
         let (mut out, mut present) = sink();
         for stage in [0, STAGE_PRODUCT | ERRORS_SHARED] {
@@ -1646,7 +1646,7 @@ mod capability_tests {
     fn stale_upload_preview_routes_resolve_to_policy() {
         for which in [0, 1, 3, 4, FIRST_RUN_CRASH, FIRST_RUN_PRODUCT | 1] {
             let page = PreviewPage::new(EntryId(1), which);
-            assert_eq!(page.title, plx_platform::i18n::msg::settings_consent_policy());
+            assert_eq!(page.title, ott_platform::i18n::msg::settings_consent_policy());
             assert_eq!(page.text, super::super::legal::privacy_policy());
             assert_eq!(page.word, word::PRIVACY);
         }
@@ -1677,7 +1677,7 @@ mod text_fit_tests;
 #[cfg(test)]
 mod locale_refresh_tests {
     use super::*;
-    use plx_platform::i18n::{language_on_this_thread_for_test, Preference, msg};
+    use ott_platform::i18n::{language_on_this_thread_for_test, Preference, msg};
     #[test]
     fn privacy_preview_relabels_retained_payload_without_reselecting_document() {
         for which in 0..PreviewKind::ALL.len() as u8 {

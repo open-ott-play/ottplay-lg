@@ -7,7 +7,7 @@
 use super::*;
 use crate::player::text_ass::{self, TextDialect};
 use crate::player::text_style::{self, HudBand, TextStyle};
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
 
 fn text_key() -> Key {
     Key {

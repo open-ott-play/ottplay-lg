@@ -1,7 +1,7 @@
 //! Existing closed scene/slot CAS wire, backed only by this device's slots.
 use super::*;
 use crate::app::ott_remote::multiview as wire;
-use plx_data::ott::multiview::AudioPolicy;
+use ott_data::ott::multiview::AudioPolicy;
 
 pub(super) struct SourceReceipt {
     token: String,
@@ -103,7 +103,7 @@ impl Driver {
             && (self.active() || !super::super::multiview_local_present::has_owned_work(runtime))
             && !self.closing
             && (!self.cleanup_failed || !self.active())
-            && plx_media::local_multiview::available();
+            && ott_media::local_multiview::available();
         let admission = if supported {
             json!({"version":1,"operations":["status","sources","layout","play","focus","audio","stop","off"],
                 "layouts":["single","pip","grid4","grid9","perimeter"],"max_slots":9,
@@ -147,7 +147,7 @@ impl Driver {
                 .status_response(runtime.remote.runtime(), self.status(runtime))
                 .ok();
         }
-        if request.recovery() || !plx_media::local_multiview::available() {
+        if request.recovery() || !ott_media::local_multiview::available() {
             return rejected(wire::Reason::Unsupported);
         }
         if !eligible(runtime, app) {

@@ -1,6 +1,6 @@
 //! Private, source-scoped category organization. The raw catalog and portable
 //! Favorites stay unchanged. This pure candidate model owns no IO or selection.
-use plx_data::ott::{Catalog, MediaLocator, ProviderKind, ProviderProfile, ProviderProfiles};
+use ott_data::ott::{Catalog, MediaLocator, ProviderKind, ProviderProfile, ProviderProfiles};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,7 +32,7 @@ impl Source {
         let encoded = serde_json::to_vec(&(profile.kind, &profile.source))
             .map_err(|_| Error::Invalid)?;
         Ok(Self { profile_id: profile.id.clone(), kind: profile.kind,
-            fingerprint: plx_data::ott::favorites_wire::hash(&encoded) })
+            fingerprint: ott_data::ott::favorites_wire::hash(&encoded) })
     }
     fn matches(&self, overlay: &Overlay) -> bool {
         self.kind == overlay.kind && self.fingerprint == overlay.fingerprint
@@ -187,7 +187,7 @@ struct Raw {
 }
 impl Raw {
     fn new(source: &Source, catalog: &Catalog) -> Result<Self, Error> {
-        if catalog.entries.len() > plx_data::ott::MAX_CATALOG_ENTRIES { return Err(Error::Invalid); }
+        if catalog.entries.len() > ott_data::ott::MAX_CATALOG_ENTRIES { return Err(Error::Invalid); }
         let mut raw = Self { all: Vec::new(), ids: BTreeSet::new(),
             groups: vec![Category { id: ALL_ID.into(), label: "All".into(), members: Vec::new() }],
             labels: BTreeMap::new(), provider_keys: BTreeMap::new() };
@@ -204,13 +204,13 @@ impl Raw {
             { return Err(Error::UnsupportedSource); }
             if let MediaLocator::Plex { server_id, rating_key } = &entry.media {
                 let encoded = serde_json::to_vec(&(source.kind, server_id)).map_err(|_| Error::Invalid)?;
-                if plx_data::ott::favorites_wire::hash(&encoded) != source.fingerprint
+                if ott_data::ott::favorites_wire::hash(&encoded) != source.fingerprint
                     || entry.id.strip_prefix(source.profile_id.as_str()).and_then(|value| value.strip_prefix(':'))
                         != Some(rating_key.as_str())
                 { return Err(Error::Invalid); }
             }
             if let MediaLocator::Local { relative_path } = &entry.media {
-                if !plx_data::ott::valid_local_relative_path(relative_path) { return Err(Error::Invalid); }
+                if !ott_data::ott::valid_local_relative_path(relative_path) { return Err(Error::Invalid); }
             }
             if !raw.ids.insert(entry.id.clone()) { return Err(Error::IdentityCollision); }
             raw.all.push(entry.id.clone());
@@ -308,7 +308,7 @@ impl Document {
             // vector's existing order; neither memberships nor category order
             // are rewritten. Compute one key per entry, shared by every group.
             let keys: BTreeMap<&str, String> = catalog.entries.iter().map(|entry|
-                (entry.id.as_str(), plx_base::unicode::caseless_key(&entry.title))).collect();
+                (entry.id.as_str(), ott_base::unicode::caseless_key(&entry.title))).collect();
             available.sort_by(|a, b| keys[a.as_str()].cmp(&keys[b.as_str()]));
             for category in &mut categories {
                 category.members.sort_by(|a, b| keys[a.as_str()].cmp(&keys[b.as_str()]));
@@ -526,7 +526,7 @@ impl Document {
 
 fn is_false(value: &bool) -> bool { !*value }
 fn provider_id(raw: &str) -> String {
-    format!("{PROVIDER_PREFIX}{}", plx_data::ott::favorites_wire::hash(raw.as_bytes()))
+    format!("{PROVIDER_PREFIX}{}", ott_data::ott::favorites_wire::hash(raw.as_bytes()))
 }
 fn provider_key_id(key: &str) -> String {
     // Domain separation from the legacy label-derived IDs, including labels

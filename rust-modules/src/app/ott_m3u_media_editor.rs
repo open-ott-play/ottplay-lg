@@ -17,7 +17,7 @@ impl Runtime {
         let revision = self.m3u_attachments.context_revision();
         if revision == 0 { return None; }
         let entropy = self.entropy.as_ref()?;
-        Some(plx_data::ott::favorites_wire::hash(json!([
+        Some(ott_data::ott::favorites_wire::hash(json!([
             entropy, self.remote.runtime(), self.navigation_epoch, self.page,
             self.provider, revision, parent
         ]).to_string().as_bytes()))
@@ -78,17 +78,17 @@ impl Runtime {
         self.edit_serial = id;
         self.edit_session = Some(EditorSession { id, owner, key: KEY.into(),
             purpose: search::EditorPurpose::Setting });
-        let editor = OttEditor { kind: plx_screens::ott::OttEditorKind::Setting,
+        let editor = OttEditor { kind: ott_screens::ott::OttEditorKind::Setting,
             session: id, key: KEY.into(), title: "Media library link".into(),
             value, secret: false, limit: 16384, text_policy: OttTextPolicy::Literal };
         app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(owner),
-            Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttEditor(Arc::new(editor))))));
+            Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttEditor(Arc::new(editor))))));
         Ok(())
     }
 
     pub(super) fn m3u_media_candidate(&mut self, value: &str) -> Result<Saved, &'static str> {
         if value.len() > 16384 || (!value.trim().is_empty()
-            && plx_data::ott::parse_vportal_link(value).is_err()) { return Err(INVALID); }
+            && ott_data::ott::parse_vportal_link(value).is_err()) { return Err(INVALID); }
         let editor = self.m3u_media_editor.as_ref().ok_or(CHANGED)?;
         if editor.attachment_revision == 0
             || self.m3u_attachments.context_revision() != editor.attachment_revision

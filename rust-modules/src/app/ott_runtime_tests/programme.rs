@@ -1,7 +1,7 @@
 //! Real route ownership with injected native presentation observations. This
 //! proves metadata projection, not hardware presentation or wall-clock precision.
 use super::*;
-use plx_media::{player, route};
+use ott_media::{player, route};
 #[path = "programme_local_root_label.rs"]
 mod local_root_label;
 struct Globals(u8);
@@ -32,10 +32,10 @@ fn install(app: &mut App) {
     route::request_external_source(
         &mut app.player.session,
         &info,
-        plx_media::ff::ExternalSource::Http("https://media.invalid/programme.mkv".into()),
+        ott_media::ff::ExternalSource::Http("https://media.invalid/programme.mkv".into()),
         "Current file",
         "Collection",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     route::reset_player_control_for_test(&app.player.session);
@@ -114,7 +114,7 @@ fn publish(app: &mut App) {
     super::super::publish_programme(&mut runtime, app, true);
     app.ott = Some(runtime);
 }
-fn projection(app: &App) -> plx_data::metadata::OttNowPlaying {
+fn projection(app: &App) -> ott_data::metadata::OttNowPlaying {
     app.bridge
         .metadata_view()
         .now_playing()
@@ -125,7 +125,7 @@ fn projection(app: &App) -> plx_data::metadata::OttNowPlaying {
 }
 #[test]
 fn programme_confirmed_clock_rejects_outgoing_latch_during_new_admission() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = fixture();
     let id = route::playback_identity(&app.player.session).unwrap();
@@ -148,7 +148,7 @@ fn programme_confirmed_clock_rejects_outgoing_latch_during_new_admission() {
 }
 #[test]
 fn programme_projects_folder_file_actual_start_and_same_policy_successor() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = fixture();
     publish(&mut app);
@@ -168,7 +168,7 @@ fn programme_projects_folder_file_actual_start_and_same_policy_successor() {
     assert_eq!(next.estimated_start_unix_ms, Some(15_712_000));
     assert!(matches!(
         p.art,
-        Some(plx_data::metadata::MediaArt::Http { .. })
+        Some(ott_data::metadata::MediaArt::Http { .. })
     ));
     assert_eq!(
         player::SHARED.playpos_ns.load(Ordering::Acquire),
@@ -183,7 +183,7 @@ fn programme_projects_folder_file_actual_start_and_same_policy_successor() {
 }
 #[test]
 fn programme_omits_unknown_duration_and_incomplete_tail_and_reuses_catalog_art() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = fixture();
     player::SHARED.seen_frame.store(true, Ordering::Release);
@@ -210,12 +210,12 @@ fn programme_omits_unknown_duration_and_incomplete_tail_and_reuses_catalog_art()
     assert!(now.ott.as_ref().unwrap().next.is_none());
     assert!(now.summary.contains("Second paragraph"));
     assert!(
-        matches!(&now.ott.as_ref().unwrap().art,Some(plx_data::metadata::MediaArt::Http{url})if url.ends_with("updated.jpg"))
+        matches!(&now.ott.as_ref().unwrap().art,Some(ott_data::metadata::MediaArt::Http{url})if url.ends_with("updated.jpg"))
     );
 }
 #[test]
 fn programme_stale_metadata_cannot_change_a_new_same_url_playback_or_its_catalog() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = fixture();
     let old = route::playback_identity(&app.player.session).unwrap();
@@ -260,12 +260,12 @@ fn programme_stale_metadata_cannot_change_a_new_same_url_playback_or_its_catalog
 // commands and addressed Detail mailbox/pump below are real. No resolver runs.
 struct PlexRegistry;
 impl Drop for PlexRegistry {
-    fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); }
+    fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); }
 }
-fn plex_fixture() -> (App, plx_plex::plex::ServerId) {
-    plx_plex::plex::reset_servers_for_test();
-    let sid=plx_plex::plex::register_for_test("footer-machine", "127.0.0.1", 1, "fixture-token", "fixture-client");
-    plx_plex::plex::client_for(sid).unwrap().disable_data_io();
+fn plex_fixture() -> (App, ott_plex::plex::ServerId) {
+    ott_plex::plex::reset_servers_for_test();
+    let sid=ott_plex::plex::register_for_test("footer-machine", "127.0.0.1", 1, "fixture-token", "fixture-client");
+    ott_plex::plex::client_for(sid).unwrap().disable_data_io();
     let mut app=app_fixture();
     route::install_plex_identity_for_test(&mut app.player.session,sid,"b");
     let mut profile=synthetic_profile();
@@ -289,29 +289,29 @@ fn plex_fixture() -> (App, plx_plex::plex::ServerId) {
     assert!(super::super::playing_matches(app.ott.as_ref().unwrap().playing.as_ref().unwrap(),&app));
     // An explicit show-page caption remains legitimate native state; do not
     // clear it globally just to make this OTT projection safe.
-    assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(plx_data::metadata::NowPlaying {
+    assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(ott_data::metadata::NowPlaying {
         ott:None,is_episode:true,is_real_episode:true,title:"Previous show A".into(),ep_title:"Previous episode A".into(),
         season:1,index:2,summary:"Previous summary A".into(),year:2024,dur_ms:30_000,rating:"PG".into(),
         thumb:"/previous.jpg".into(),detail_rk:"show-a".into(),
     }))));
-    let mut leaf=plx_data::metadata::PlayingItem::with_subs(vec![]);
+    let mut leaf=ott_data::metadata::PlayingItem::with_subs(vec![]);
     leaf.sid=sid; leaf.rk="b".into(); leaf.kind="episode".into();
-    assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(leaf))));
+    assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(leaf))));
     assert_eq!(app.bridge.metadata_view().now_playing().unwrap().title,"Previous show A",
         "premise: native caption retention itself stays unchanged");
     (app,sid)
 }
-fn land_plex_detail(app:&mut App,sid:plx_plex::plex::ServerId,rk:&str,kind:&str,title:&str) {
+fn land_plex_detail(app:&mut App,sid:ott_plex::plex::ServerId,rk:&str,kind:&str,title:&str) {
     land_plex_detail_with_thumb(app, sid, rk, kind, title, "/current.jpg");
 }
-fn land_plex_detail_with_thumb(app:&mut App,sid:plx_plex::plex::ServerId,rk:&str,kind:&str,title:&str,thumb:&str) {
-    use plx_machine::job::Port;
+fn land_plex_detail_with_thumb(app:&mut App,sid:ott_plex::plex::ServerId,rk:&str,kind:&str,title:&str,thumb:&str) {
+    use ott_machine::job::Port;
     let store=app.bridge.metadata_mut();
-    let gen=plx_data::metadata::begin_detail_for_test(store.adapter_ref(),sid,rk);
-    store.detail_port().done(plx_machine::machine::Addr {
-        to:plx_machine::machine::MachineId::Store(plx_data::stores::StoreId::Metadata.ord()),
-        req:plx_machine::machine::RequestId(gen),
-    }, ((sid,rk.into()),Some(plx_data::metadata::Detail {
+    let gen=ott_data::metadata::begin_detail_for_test(store.adapter_ref(),sid,rk);
+    store.detail_port().done(ott_machine::machine::Addr {
+        to:ott_machine::machine::MachineId::Store(ott_data::stores::StoreId::Metadata.ord()),
+        req:ott_machine::machine::RequestId(gen),
+    }, ((sid,rk.into()),Some(ott_data::metadata::Detail {
         sid,rk:rk.into(),kind:kind.into(),title:title.into(),show_title:"Current show B".into(),
         show_rk:"show-b".into(),season:3,index:4,summary:"Current detail summary B".into(),
         year:2026,dur_ms:90_000,rating:"TV-PG".into(),thumb:thumb.into(),..Default::default()
@@ -321,7 +321,7 @@ fn land_plex_detail_with_thumb(app:&mut App,sid:plx_plex::plex::ServerId,rk:&str
 }
 #[test]
 fn programme_plex_never_adopts_retained_native_caption_without_matching_detail() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let _globals=Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry=PlexRegistry;
     let (mut app,sid)=plex_fixture();
@@ -333,7 +333,7 @@ fn programme_plex_never_adopts_retained_native_caption_without_matching_detail()
     assert!(!now.is_episode); assert!(now.ep_title.is_empty()); assert!(now.detail_rk.is_empty());
     assert_eq!(now.ott.as_ref().unwrap().collection_label,"Collection B");
     // The same item key on a foreign server is still unrelated browsing data.
-    let foreign=plx_plex::plex::ServerId::from_raw(sid.raw().wrapping_add(1));
+    let foreign=ott_plex::plex::ServerId::from_raw(sid.raw().wrapping_add(1));
     land_plex_detail(&mut app,foreign,"b","episode","Foreign episode");
     let mut runtime=app.ott.take().unwrap();
     super::super::publish_programme(&mut runtime,&mut app,false);
@@ -345,7 +345,7 @@ fn programme_plex_never_adopts_retained_native_caption_without_matching_detail()
 }
 #[test]
 fn programme_plex_late_matching_detail_refreshes_without_runtime_revision() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let _globals=Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry=PlexRegistry;
     let (mut app,sid)=plex_fixture();
@@ -377,7 +377,7 @@ fn publish_without_runtime_change(app: &mut App) {
     app.ott = Some(runtime);
 }
 
-fn admit_same_plex_leaf(app: &mut App, sid: plx_plex::plex::ServerId) -> route::PlaybackIdentity {
+fn admit_same_plex_leaf(app: &mut App, sid: ott_plex::plex::ServerId) -> route::PlaybackIdentity {
     route::install_plex_playback_for_test(&mut app.player.session, sid, "b");
     let identity = route::playback_identity(&app.player.session).expect("admitted logical playback");
     app.ott.as_mut().unwrap().playing.as_mut().unwrap().identity = Some(identity.clone());
@@ -385,7 +385,7 @@ fn admit_same_plex_leaf(app: &mut App, sid: plx_plex::plex::ServerId) -> route::
     identity
 }
 
-fn assert_leaf_projection_eq(actual: &plx_data::metadata::NowPlaying, expected: &plx_data::metadata::NowPlaying) {
+fn assert_leaf_projection_eq(actual: &ott_data::metadata::NowPlaying, expected: &ott_data::metadata::NowPlaying) {
     assert_eq!((actual.is_episode, actual.is_real_episode, actual.title.as_str(), actual.ep_title.as_str(),
         actual.season, actual.index, actual.summary.as_str(), actual.year, actual.dur_ms,
         actual.rating.as_str(), actual.thumb.as_str(), actual.detail_rk.as_str()),
@@ -396,7 +396,7 @@ fn assert_leaf_projection_eq(actual: &plx_data::metadata::NowPlaying, expected: 
 
 #[test]
 fn programme_plex_retains_attested_leaf_after_unrelated_and_foreign_detail() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = PlexRegistry;
     let (mut app, sid) = plex_fixture();
@@ -408,7 +408,7 @@ fn programme_plex_retains_attested_leaf_after_unrelated_and_foreign_detail() {
     assert_eq!(enriched.ep_title, "Current episode B");
     assert_eq!(enriched.rating, "TV-PG");
     let runtime_revision = app.ott.as_ref().unwrap().revision;
-    let foreign = plx_plex::plex::ServerId::from_raw(sid.raw().wrapping_add(1));
+    let foreign = ott_plex::plex::ServerId::from_raw(sid.raw().wrapping_add(1));
     for (browse_sid, rk) in [(sid, "c"), (foreign, "b")] {
         land_plex_detail(&mut app, browse_sid, rk, "movie", "Unrelated detail");
         assert_leaf_projection_eq(app.bridge.metadata_view().now_playing().unwrap(), &enriched);
@@ -423,7 +423,7 @@ fn programme_plex_retains_attested_leaf_after_unrelated_and_foreign_detail() {
 
 #[test]
 fn programme_plex_does_not_reuse_attested_leaf_for_a_new_admission_of_the_same_item() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = PlexRegistry;
     let (mut app, sid) = plex_fixture();
@@ -453,7 +453,7 @@ fn programme_plex_does_not_reuse_attested_leaf_for_a_new_admission_of_the_same_i
 
 #[test]
 fn programme_plex_matching_leaf_art_fills_empty_catalog_poster_and_survives_browsing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = PlexRegistry;
     let (mut app, sid) = plex_fixture();
@@ -463,7 +463,7 @@ fn programme_plex_matching_leaf_art_fills_empty_catalog_poster_and_survives_brow
     assert!(projection(&app).art.is_none(), "retained unverified native thumb must not seed artwork");
     land_plex_detail(&mut app, sid, "b", "episode", "Current episode B");
     publish_without_runtime_change(&mut app);
-    let expected = Some(plx_data::metadata::MediaArt::Plex { server: sid.raw(), key: "/current.jpg".into() });
+    let expected = Some(ott_data::metadata::MediaArt::Plex { server: sid.raw(), key: "/current.jpg".into() });
     assert_eq!(projection(&app).art, expected);
     land_plex_detail(&mut app, sid, "c", "movie", "Unrelated detail");
     publish_without_runtime_change(&mut app);
@@ -475,20 +475,20 @@ fn programme_plex_matching_leaf_art_fills_empty_catalog_poster_and_survives_brow
 
 #[test]
 fn programme_plex_foreign_leaf_cannot_supply_art_and_http_thumb_never_inherits_plex_credentials() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = PlexRegistry;
     let (mut app, sid) = plex_fixture();
     let _identity = admit_same_plex_leaf(&mut app, sid);
     publish(&mut app);
-    let foreign = plx_plex::plex::ServerId::from_raw(sid.raw().wrapping_add(1));
+    let foreign = ott_plex::plex::ServerId::from_raw(sid.raw().wrapping_add(1));
     land_plex_detail(&mut app, foreign, "b", "episode", "Foreign episode");
     publish_without_runtime_change(&mut app);
     assert!(projection(&app).art.is_none());
     land_plex_detail_with_thumb(&mut app, sid, "b", "episode", "Current episode B", "https://art.invalid/image.jpg");
     publish_without_runtime_change(&mut app);
-    assert_eq!(projection(&app).art, Some(plx_data::metadata::MediaArt::Http {
-        url: plx_data::ott::http_url("https://art.invalid/image.jpg").unwrap(),
+    assert_eq!(projection(&app).art, Some(ott_data::metadata::MediaArt::Http {
+        url: ott_data::ott::http_url("https://art.invalid/image.jpg").unwrap(),
     }));
     land_plex_detail_with_thumb(&mut app, sid, "b", "episode", "Current episode B", "//art.invalid/image.jpg");
     publish_without_runtime_change(&mut app);

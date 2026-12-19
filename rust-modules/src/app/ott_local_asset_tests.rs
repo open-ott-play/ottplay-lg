@@ -2,15 +2,15 @@
 use super::*;
 use crate::app::ott_local_session::{AuthorityRef, BoundSource};
 use crate::app::ott_runtime::tests::local_integration::{self as local_fixture, TempDir};
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use std::path::Path;
 
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
         sidecar::reset_local();
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
         route::reset_player_control_for_test(&route::PlaybackSession::IDLE);
     }
 }
@@ -23,7 +23,7 @@ fn fixture() -> (TempDir, Box<App>, BoundSource) {
     .unwrap();
     local_fixture::install(&mut app, Some(&root), "first");
     route::reset_player_control_for_test(&app.player.session);
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
     app.ott.as_mut().unwrap().resume_source_work();
     // Retain the real worker's occupied marker so the test intercepts its queued
     // task instead of starting another thread. Work::run is then called directly.
@@ -66,7 +66,7 @@ fn accept(app: &mut App, generation: u64, completion: Completion) {
     app.ott = Some(runtime);
 }
 fn discover(app: &mut App) {
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .seen_frame
         .store(true, Ordering::Release);
     poll(app);
@@ -97,16 +97,16 @@ fn read(app: &mut App) -> (u64, Work, Arc<AtomicBool>, sidecar::LocalReadRequest
 
 #[test]
 fn current_video_must_present_before_discovery_uses_the_existing_held_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .seen_frame
         .store(false, Ordering::Release);
     poll(&mut app);
     assert!(app.ott.as_ref().unwrap().metadata_next.is_none());
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .seen_frame
         .store(true, Ordering::Release);
     poll(&mut app);
@@ -126,7 +126,7 @@ fn current_video_must_present_before_discovery_uses_the_existing_held_slot() {
 
 #[test]
 fn actual_worker_merges_metadata_and_filters_adjacent_files_without_reordering_video() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
@@ -144,7 +144,7 @@ fn actual_worker_merges_metadata_and_filters_adjacent_files_without_reordering_v
     )
     .unwrap();
     file(&root, ".ottplay/metadata.json", br#"{"version":1,"items":[{"relative_path":"first.mp4","title":"Metadata title","description":"First paragraph.\nSecond paragraph.","duration_ms":120000,"poster_relative_path":".ottplay/art/film.jpg"}]}"#);
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .seen_frame
         .store(true, Ordering::Release);
     poll(&mut app);
@@ -189,7 +189,7 @@ fn actual_worker_merges_metadata_and_filters_adjacent_files_without_reordering_v
 
 #[test]
 fn discovery_capacity_and_cancellation_are_real_worker_bounds() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.en.srt", SRT);
@@ -244,11 +244,11 @@ fn discovery_capacity_and_cancellation_are_real_worker_bounds() {
 
 #[test]
 fn late_discovery_after_root_withdrawal_cannot_publish_rows_or_metadata() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .seen_frame
         .store(true, Ordering::Release);
     poll(&mut app);
@@ -266,7 +266,7 @@ fn late_discovery_after_root_withdrawal_cannot_publish_rows_or_metadata() {
 
 #[test]
 fn hover_cannot_cancel_explicit_read_or_release_its_worker_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
@@ -303,7 +303,7 @@ fn hover_cannot_cancel_explicit_read_or_release_its_worker_slot() {
 
 #[test]
 fn off_rejects_already_prepared_late_local_bytes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
@@ -316,7 +316,7 @@ fn off_rejects_already_prepared_late_local_bytes() {
     ));
     let off = route::external_tracks(&app.player.session)
         .unwrap()
-        .choice(plx_media::ff::inspect::TrackKind::Subtitle, None)
+        .choice(ott_media::ff::inspect::TrackKind::Subtitle, None)
         .unwrap();
     route::apply_external_track(&mut app.player.session, &off).unwrap();
     assert!(!sidecar::local_request_is_current(&request));
@@ -327,7 +327,7 @@ fn off_rejects_already_prepared_late_local_bytes() {
 
 #[test]
 fn new_playback_rejects_late_local_read_and_keeps_new_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
@@ -347,7 +347,7 @@ fn new_playback_rejects_late_local_read_and_keeps_new_identity() {
 
 #[test]
 fn suspend_keeps_actual_occupancy_and_hover_target_but_retires_read() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
@@ -370,7 +370,7 @@ fn suspend_keeps_actual_occupancy_and_hover_target_but_retires_read() {
 
 #[test]
 fn durable_local_profile_without_receipt_rejects_ambiguous_authorized_roots() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     app.ott
@@ -402,11 +402,11 @@ fn durable_local_profile_without_receipt_rejects_ambiguous_authorized_roots() {
 
 #[test]
 fn refused_discovery_start_is_terminal_and_does_not_resubmit_each_frame() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .seen_frame
         .store(true, Ordering::Release);
     poll(&mut app);
@@ -425,11 +425,11 @@ fn refused_discovery_start_is_terminal_and_does_not_resubmit_each_frame() {
 
 #[test]
 fn cancelled_generation_ignores_prepared_discovery_without_restoring_old_state() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .seen_frame
         .store(true, Ordering::Release);
     poll(&mut app);
@@ -451,11 +451,11 @@ fn cancelled_generation_ignores_prepared_discovery_without_restoring_old_state()
 
 #[test]
 fn busy_native_publication_retains_completed_data_in_same_slot_without_restarting_io() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .seen_frame
         .store(true, Ordering::Release);
     poll(&mut app);
@@ -516,7 +516,7 @@ fn busy_native_publication_retains_completed_data_in_same_slot_without_restartin
 
 #[test]
 fn catalog_cancel_retires_held_read_and_allows_fresh_ticket_without_accepting_old_bytes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     file(&root, "first.srt", SRT);
@@ -571,7 +571,7 @@ fn catalog_cancel_retires_held_read_and_allows_fresh_ticket_without_accepting_ol
 
 #[test]
 fn long_whitespace_prefix_keeps_usable_label_and_discovery_does_not_repeat() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, root) = fixture();
     let stem = format!("{}film", " ".repeat(128));
@@ -586,10 +586,10 @@ fn long_whitespace_prefix_keeps_usable_label_and_discovery_does_not_repeat() {
         &mut app.refresh_hubs,
         &mut app.pages,
     );
-    let source = plx_media::ff::ExternalSource::Local(
+    let source = ott_media::ff::ExternalSource::Local(
         Path::new(root.canonical_path.as_deref().unwrap()).join(&media_path),
     );
-    let info = plx_media::ff::inspect::MediaInfo {
+    let info = ott_media::ff::inspect::MediaInfo {
         tracks: Default::default(),
         resolved_source: None,
         hls_playback: None,
@@ -610,11 +610,11 @@ fn long_whitespace_prefix_keeps_usable_label_and_discovery_does_not_repeat() {
         source.clone(),
         "Film",
         "Movies",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     route::reset_player_control_for_test(&app.player.session);
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
     {
         let runtime = app.ott.as_mut().unwrap();
         let playing = runtime.playing.as_mut().unwrap();
@@ -645,12 +645,12 @@ fn long_whitespace_prefix_keeps_usable_label_and_discovery_does_not_repeat() {
 
 #[test]
 fn real_catalog_replacement_rejects_old_discovery_without_suppressing_a_valid_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replace_logical_playback in [false, true] {
         let _reset = Reset;
         let (_guard, mut app, root) = fixture();
         file(&root, "first.srt", SRT);
-        plx_media::player::SHARED.seen_frame.store(true, Ordering::Release);
+        ott_media::player::SHARED.seen_frame.store(true, Ordering::Release);
         poll(&mut app);
         let (old_generation, work, cancel) = next(&mut app);
         let old_catalog = work.context.native.clone().unwrap();
@@ -680,8 +680,8 @@ fn real_catalog_replacement_rejects_old_discovery_without_suppressing_a_valid_ow
             // The same file selected again is a different logical playback.
             local_fixture::install(&mut app, Some(&root), "first");
             route::reset_player_control_for_test(&app.player.session);
-            plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
-            plx_media::player::SHARED.seen_frame.store(true, Ordering::Release);
+            ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
+            ott_media::player::SHARED.seen_frame.store(true, Ordering::Release);
             assert_ne!(route::playback_identity(&app.player.session).as_ref(), Some(&identity));
         }
         poll(&mut app);
@@ -734,7 +734,7 @@ fn only_cached_art(runtime: &mut Runtime) {
 
 #[test]
 fn ordinary_local_cover_survives_another_successful_preview_without_copying_descriptions() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, _root) = fixture();
     let mut first = cover_context(&app, "first");
@@ -752,7 +752,7 @@ fn ordinary_local_cover_survives_another_successful_preview_without_copying_desc
 
 #[test]
 fn local_cached_art_rechecks_replaced_profile_root_generation_id_and_locator() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in ["profile", "root", "generation", "authority", "id", "locator"] {
         let _reset = Reset;
         let (_guard, mut app, root) = fixture();
@@ -784,7 +784,7 @@ fn local_cached_art_rechecks_replaced_profile_root_generation_id_and_locator() {
 
 #[test]
 fn local_art_cache_bounds_count_bytes_and_evicts_the_least_recently_used_proof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, _root) = fixture();
     let base = cover_context(&app, "first");
@@ -831,7 +831,7 @@ fn local_art_cache_bounds_count_bytes_and_evicts_the_least_recently_used_proof()
 
 #[test]
 fn missing_art_is_not_cached_absence_and_favorites_keep_selected_target_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, _root) = fixture();
     let context = cover_context(&app, "first");

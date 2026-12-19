@@ -41,7 +41,8 @@ fn run(
     let mut batch = !selectors.is_empty() && selectors.len() <= ott::MAX_CATALOG_ENTRIES
         && unique.len() == selectors.len();
     if !batch { report.reasons.insert(Reason::InvalidRequest); }
-    let mut snapshot = Snapshot { now_s: now, next_transition_s: None, programmes: HashMap::new() };
+    let mut snapshot = Snapshot { now_s: now, next_transition_s: None,
+        programmes: HashMap::new(), upcoming: HashMap::new() };
     let mut claimed = HashSet::new();
     let mut selected = None;
     let mut valid_source = sources.is_empty();
@@ -126,6 +127,14 @@ fn run(
                 if next_bytes > ott::MAX_CATALOG_MODEL_BYTES { report.reasons.insert(Reason::OutputLimit); batch = false; break; }
                 model_bytes = next_bytes;
                 snapshot.programmes.insert(selector.entry_id.clone(), programme);
+                if let Some(programme) = selection.next {
+                    let next_bytes = model_bytes.saturating_add(selector.entry_id.len())
+                        .saturating_add(programme.title.len())
+                        .saturating_add(std::mem::size_of::<(String, ott::guide::rows::CurrentProgramme)>());
+                    if next_bytes > ott::MAX_CATALOG_MODEL_BYTES { report.reasons.insert(Reason::OutputLimit); batch = false; break; }
+                    model_bytes = next_bytes;
+                    snapshot.upcoming.insert(selector.entry_id.clone(), programme);
+                }
             }
             // Commit claims only after the output passed admission. Stopping
             // returns this prefix; later sources never override it.

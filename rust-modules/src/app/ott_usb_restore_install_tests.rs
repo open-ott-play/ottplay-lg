@@ -3,8 +3,8 @@
 use super::*;
 use crate::app::ott_local_root::LocalSource;
 use crate::app::ott_local_sources::UsbBinding;
-use plx_base::task::OffFrame;
-use plx_platform::tv::removable::{identity, MountCandidate};
+use ott_base::task::OffFrame;
+use ott_platform::tv::removable::{identity, MountCandidate};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
@@ -105,13 +105,13 @@ fn deliver_into(app: &mut App, r: Box<Runtime>, result: Result<Saved, &'static s
     r.tx.send(Job::Saved(result, None, true, ok(json!({"persisted":true}))))
         .unwrap_or_else(|_| panic!("writer completion receiver"));
     app.ott = Some(r);
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     crate::app::ott_runtime::tick(app, sample);
 }
 
 #[test]
 fn real_worker_receipt_stages_without_publishing_source_or_checkpoint() {
-    let _lock = plx_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime();
+    let _lock = ott_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime();
     let before = serde_json::to_value(&r.saved).unwrap(); let checkpoints = r.checkpoints.clone();
     let saved = stage(&mut r, &directory);
     assert_eq!(serde_json::to_value(&r.saved).unwrap(), before);
@@ -129,7 +129,7 @@ fn real_worker_receipt_stages_without_publishing_source_or_checkpoint() {
 
 #[test]
 fn verified_saved_completion_installs_exact_source_and_preserves_relative_bookmark() {
-    let _lock = plx_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
+    let _lock = ott_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
     let saved = stage(&mut r, &directory); arm_writer(&mut r);
     let expected = saved.profiles.profiles[0].source.clone();
     let handle = r.local_inventory.usb.install.as_ref().unwrap().source.root_handle().unwrap().clone();
@@ -151,7 +151,7 @@ fn verified_saved_completion_installs_exact_source_and_preserves_relative_bookma
 
 #[test]
 fn failed_saved_completion_drops_proposal_without_grant_or_checkpoint_change() {
-    let _lock = plx_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
+    let _lock = ott_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
     let before = serde_json::to_value(&r.saved).unwrap(); let checkpoints = r.checkpoints.clone();
     let _saved = stage(&mut r, &directory); arm_writer(&mut r);
     let app = deliver(a, r, Err("Synthetic protected writer failure")); let r = app.ott.as_ref().unwrap();
@@ -163,7 +163,7 @@ fn failed_saved_completion_drops_proposal_without_grant_or_checkpoint_change() {
 
 #[test]
 fn revoked_root_before_saved_completion_never_installs_a_grant() {
-    let _lock = plx_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
+    let _lock = ott_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
     let saved = stage(&mut r, &directory); arm_writer(&mut r);
     r.local_inventory.usb.install.as_mut().unwrap().source.withdraw();
     assert!(!r.usb_save_ready(&saved));
@@ -173,10 +173,10 @@ fn revoked_root_before_saved_completion_never_installs_a_grant() {
 
 #[test]
 fn newer_navigation_before_saved_completion_prevents_installation() {
-    let _lock = plx_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
+    let _lock = ott_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
     let saved = stage(&mut r, &directory); arm_writer(&mut r);
     // Direct navigation dispatch needs the same clock input as a normal tick.
-    r.clock_sample = Some(plx_base::task::time::ClockSample::capture_main(
+    r.clock_sample = Some(ott_base::task::time::ClockSample::capture_main(
         a.adapters.player.mt(),
     ).expect("USB navigation fixture clock"));
     r.accepted_navigation(false); r.page = "settings";
@@ -188,7 +188,7 @@ fn newer_navigation_before_saved_completion_prevents_installation() {
 
 #[test]
 fn newer_playback_epoch_before_saved_completion_prevents_installation() {
-    let _lock = plx_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
+    let _lock = ott_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let a = app();
     let saved = stage(&mut r, &directory); arm_writer(&mut r);
     r.playback_epoch = r.playback_epoch.wrapping_add(1);
     assert!(!r.usb_save_ready(&saved));
@@ -198,9 +198,9 @@ fn newer_playback_epoch_before_saved_completion_prevents_installation() {
 
 #[test]
 fn newer_native_ticket_before_saved_completion_prevents_installation() {
-    let _lock = plx_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let mut a = app();
+    let _lock = ott_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime(); let mut a = app();
     let saved = stage(&mut r, &directory); arm_writer(&mut r);
-    plx_media::route::cancel_play(&mut a.player.session);
+    ott_media::route::cancel_play(&mut a.player.session);
     assert!(!r.usb_save_ready(&saved));
     let app = deliver(a, r, Ok(saved)); let r = app.ott.as_ref().unwrap();
     assert!(r.local_inventory.sources.is_empty()); assert!(r.local_inventory.usb.install.is_none());
@@ -208,7 +208,7 @@ fn newer_native_ticket_before_saved_completion_prevents_installation() {
 
 #[test]
 fn real_receipt_for_changed_source_name_cannot_rebase_the_saved_source() {
-    let _lock = plx_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime();
+    let _lock = ott_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime();
     let (target, source, relocation) = receive(&mut r, &directory, |source| source.name = "Different source".into());
     let before = serde_json::to_value(&r.saved).unwrap();
     assert!(r.stage_usb_install_with_relocation(target, source, Some(relocation)).is_err());
@@ -218,7 +218,7 @@ fn real_receipt_for_changed_source_name_cannot_rebase_the_saved_source() {
 
 #[test]
 fn real_receipt_for_different_authority_cannot_rebase_the_saved_source() {
-    let _lock = plx_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime();
+    let _lock = ott_base::testlock::serial(); let directory = Directory::new(); let mut r = runtime();
     let (target, source, relocation) = receive(&mut r, &directory, |source| source.authority_ref = AuthorityRef(999));
     assert!(r.stage_usb_install_with_relocation(target, source, Some(relocation)).is_err());
     assert!(r.local_inventory.usb.install.is_none());

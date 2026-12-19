@@ -6,9 +6,9 @@ use super::*;
 
 /// Preserve one IME commit and its place among key events. Desktop text does not imply an
 /// on-screen panel; the owning field decides whether it is editing when delivery reaches it.
-pub(crate) fn text_inputs(text: &str, panel: bool, at: plx_machine::machine::Tick,
-    source: plx_machine::machine::Source) -> Vec<plx_machine::machine::InputEvent<u32>> {
-    use plx_machine::machine::{InputEvent, InputKind, TextEdit};
+pub(crate) fn text_inputs(text: &str, panel: bool, at: ott_machine::machine::Tick,
+    source: ott_machine::machine::Source) -> Vec<ott_machine::machine::InputEvent<u32>> {
+    use ott_machine::machine::{InputEvent, InputKind, TextEdit};
     if text.is_empty() { return Vec::new(); }
     let mut events = Vec::with_capacity(if panel { 2 } else { 1 });
     if panel { events.push(InputEvent { at, source, kind: InputKind::SystemKeyboard(true) }); }
@@ -111,15 +111,15 @@ pub(crate) const SYNTH_WINDOW: u32 = 0x504c_584b; // "PLXK"
 
 /// Keep physical desktop input distinct from the synthetic remote carrier.
 /// The source travels with each queued event, including mixed SDL batches.
-pub(crate) fn key_source(ev: &[u8]) -> plx_machine::machine::Source {
+pub(crate) fn key_source(ev: &[u8]) -> ott_machine::machine::Source {
     if ev.len() >= 28 && cfg!(feature = "hostsim") && rd_u32(ev, 8) == SYNTH_WINDOW {
-        plx_machine::machine::Source::RemoteFifo
-    } else { plx_machine::machine::Source::Sdl }
+        ott_machine::machine::Source::RemoteFifo
+    } else { ott_machine::machine::Source::Sdl }
 }
 
-pub(crate) fn uses_native_remote_source(source: plx_machine::machine::Source) -> bool {
-    source == plx_machine::machine::Source::RemoteFifo
-        || (!cfg!(feature = "hostsim") && source == plx_machine::machine::Source::Sdl)
+pub(crate) fn uses_native_remote_source(source: ott_machine::machine::Source) -> bool {
+    source == ott_machine::machine::Source::RemoteFifo
+        || (!cfg!(feature = "hostsim") && source == ott_machine::machine::Source::Sdl)
 }
 
 /// The Magic Remote button a desktop keyboard stands in for, or 0.
@@ -131,10 +131,10 @@ pub(crate) fn uses_native_remote_source(source: plx_machine::machine::Source) ->
 pub(crate) fn host_wcode(sym: u32) -> u32 {
     // ASCII literals spelled numerically: `b'p' as u32` is an expression, not a pattern.
     match sym {
-        32 => plx_ui::consts::WCODE_PAUSE, // space
-        112 => plx_ui::consts::WCODE_PLAY, // 'p'
-        115 => plx_ui::consts::WCODE_STOP, // 's'
-        8 => plx_ui::consts::WCODE_BACK,   // backspace
+        32 => ott_ui::consts::WCODE_PAUSE, // space
+        112 => ott_ui::consts::WCODE_PLAY, // 'p'
+        115 => ott_ui::consts::WCODE_STOP, // 's'
+        8 => ott_ui::consts::WCODE_BACK,   // backspace
         _ => 0,
     }
 }
@@ -196,7 +196,7 @@ pub(crate) fn encode_key_repeat(sym: c_uint, wcode: c_uint) -> [u8; 128] {
 /// `surface::to_logical` is the identity while the drawable is 1920x1080, which it is 1:1 unless
 /// a webOS 1-3 owner picks a smaller Interface resolution (or the debug drawable trigger asks for one).
 pub(crate) fn ptr_xy(ev: &[u8]) -> (f32, f32) {
-    plx_base::surface::to_logical(rd_i32(ev, 20) as f32, rd_i32(ev, 24) as f32)
+    ott_base::surface::to_logical(rd_i32(ev, 20) as f32, rd_i32(ev, 24) as f32)
 }
 
 pub(crate) fn rd_i32(ev: &[u8], off: usize) -> i32 {
@@ -247,16 +247,16 @@ pub(crate) fn remote_token_key(tok: &str) -> Option<(c_uint, c_uint)> {
         "stop" => (0, WCODE_STOP),
         // The transport keys settled from LG's own scancode table (`ui::consts`' WCODE_REWIND doc).
         // Here for the same reason the edit keys below are: nothing else can press them headlessly.
-        "ff" | "fastforward" => (0, plx_ui::consts::WCODE_FASTFORWARD),
-        "rew" | "rewind" => (0, plx_ui::consts::WCODE_REWIND),
-        "playpause" => (0, plx_ui::consts::WCODE_PLAYPAUSE),
-        "exit" => (0, plx_ui::consts::WCODE_EXIT),
+        "ff" | "fastforward" => (0, ott_ui::consts::WCODE_FASTFORWARD),
+        "rew" | "rewind" => (0, ott_ui::consts::WCODE_REWIND),
+        "playpause" => (0, ott_ui::consts::WCODE_PLAYPAUSE),
+        "exit" => (0, ott_ui::consts::WCODE_EXIT),
         // The system keyboard's own two edit keys (`ui::consts`' doc has the protocol). They are
         // here because they are otherwise UNREACHABLE without a human at the panel: no trigger
         // raises the keyboard and `SDL_PushEvent` cannot carry a text event on the simulator, so
         // without these the only grader for backspace and Clear all is somebody's thumb.
-        "backspace" | "del" => (plx_ui::consts::SDLK_BACKSPACE, 42),
-        "clear" => (plx_ui::consts::SDLK_CLEAR, 156),
+        "backspace" | "del" => (ott_ui::consts::SDLK_BACKSPACE, 42),
+        "clear" => (ott_ui::consts::SDLK_CLEAR, 156),
         _ => return None,
     })
 }
@@ -282,8 +282,8 @@ fn remote_token_pointer(tok: &str) -> Option<(RemotePointer, i32, i32)> {
     };
     let (x, y) = coords.split_once(',')?;
     Some((kind,
-        x.parse::<i32>().ok()?.clamp(0, plx_base::surface::LOGICAL_W as i32 - 1),
-        y.parse::<i32>().ok()?.clamp(0, plx_base::surface::LOGICAL_H as i32 - 1)))
+        x.parse::<i32>().ok()?.clamp(0, ott_base::surface::LOGICAL_W as i32 - 1),
+        y.parse::<i32>().ok()?.clamp(0, ott_base::surface::LOGICAL_H as i32 - 1)))
 }
 
 /// SDL pointer bytes shared by clicks, held-pointer FIFO edges and recorded-event replay.
@@ -294,7 +294,7 @@ fn remote_token_pointer(tok: &str) -> Option<(RemotePointer, i32, i32)> {
 /// `offsetof` assertions verified these offsets; see `docs/testing-player-pointer.md`.
 fn encode_pointer(et: u32, x: i32, y: i32) -> [u8; 128] {
     let mut ev = [0u8; 128];
-    let (px, py) = plx_base::surface::to_physical(x as f32, y as f32);
+    let (px, py) = ott_base::surface::to_physical(x as f32, y as f32);
     ev[0..4].copy_from_slice(&et.to_ne_bytes());
     ev[20..24].copy_from_slice(&(px.round() as i32).to_ne_bytes());
     ev[24..28].copy_from_slice(&(py.round() as i32).to_ne_bytes());
@@ -437,7 +437,7 @@ mod input_event_tests {
 
     #[test]
     fn pointer_bytes_round_trip_through_the_common_coordinate_decoder() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for et in [SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP] {
             for (x, y) in [(0, 0), (1400, 870), (1919, 1079), (-200, 400)] {
                 let ev = encode_pointer(et, x, y);
@@ -490,12 +490,12 @@ mod input_event_tests {
 ///
 /// `true` means the token was accepted and injected/requested, not that the screen necessarily
 /// changed — pressing DOWN at the bottom of a list is still a successfully delivered command.
-pub(crate) fn dispatch_remote_token(tok: &str, ps: &plx_media::route::PlaybackSession) -> bool {
+pub(crate) fn dispatch_remote_token(tok: &str, ps: &ott_media::route::PlaybackSession) -> bool {
     #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
-    if let Some(event) = plx_platform::tv::secure::fixture::local_lifecycle(tok) {
+    if let Some(event) = ott_platform::tv::secure::fixture::local_lifecycle(tok) {
         // The normal SDL consumer owns every state transition and network invalidation.
         let accepted = try_remote_synth_lifecycle(event);
-        plx_platform::tv::secure::fixture::local_lifecycle_queued(event, accepted);
+        ott_platform::tv::secure::fixture::local_lifecycle_queued(event, accepted);
         return accepted;
     }
     // As the SDL loop: a modal's input is its own. NOT for `pat:`, which is not input at all — it
@@ -503,9 +503,9 @@ pub(crate) fn dispatch_remote_token(tok: &str, ps: &plx_media::route::PlaybackSe
     let _own_input = if tok.starts_with("pat:") {
         None
     } else {
-        plx_ui::popover::host::input_scope()
+        ott_ui::popover::host::input_scope()
     };
-    plx_machine::idle::invalidate(); // injected input is input like any other
+    ott_machine::idle::invalidate(); // injected input is input like any other
     if let Some((kind, x, y)) = remote_token_pointer(tok) {
         let name = match kind {
             RemotePointer::Click => "click",
@@ -573,7 +573,7 @@ pub(crate) fn dispatch_remote_token(tok: &str, ps: &plx_media::route::PlaybackSe
             None => false,
         }
     } else if tok == "diag" || tok == "diagnostics" {
-        if plx_platform::labcfg::menu_row_enabled() {
+        if ott_platform::labcfg::menu_row_enabled() {
             crate::lab::request_upload("command", ps);
             true
         } else {
@@ -581,9 +581,9 @@ pub(crate) fn dispatch_remote_token(tok: &str, ps: &plx_media::route::PlaybackSe
         }
     } else if let Some(spec) = tok.strip_prefix("pat:") {
         // `pat:flat:40` — swap the synthetic ground live for a one-session graded sweep.
-        let ok = plx_ui::testpat::set(spec);
+        let ok = ott_ui::testpat::set(spec);
         if !ok {
-            plx_base::eventlog::log(&format!("remote: unrecognised pattern {spec:?}"));
+            ott_base::eventlog::log(&format!("remote: unrecognised pattern {spec:?}"));
         }
         ok
     } else if let Some(text) = tok.strip_prefix("txt:") {
@@ -612,7 +612,7 @@ pub(crate) fn dispatch_remote_token(tok: &str, ps: &plx_media::route::PlaybackSe
 #[cfg(test)]
 mod key_layout_tests {
     use super::{decode_key, encode_key, encode_key_repeat};
-    use plx_ui::consts::{SDLK_DOWN, SDLK_RETURN, WCODE_BACK, WCODE_PAUSE};
+    use ott_ui::consts::{SDLK_DOWN, SDLK_RETURN, WCODE_BACK, WCODE_PAUSE};
 
     /// `encode_key` and `decode_key` must agree, in whichever layout this build compiled.
     ///
@@ -718,11 +718,11 @@ mod key_layout_tests {
         );
         assert_eq!(
             remote_token_key("chup"),
-            Some((0, plx_ui::consts::WCODE_CH_UP_KEY))
+            Some((0, ott_ui::consts::WCODE_CH_UP_KEY))
         );
         assert_eq!(
             remote_token_key("pageup"),
-            Some((plx_ui::consts::SDLK_PAGEUP, 0))
+            Some((ott_ui::consts::SDLK_PAGEUP, 0))
         );
     }
 }

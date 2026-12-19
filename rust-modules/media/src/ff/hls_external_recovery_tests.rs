@@ -1,8 +1,8 @@
 //! Exercise the actual external interval feeder, bounded FIFOs and native Play.
 use super::*;
 use crate::player::{engine,ffi_host,TX};
-use plx_base::task::MainThread;
-use plx_platform::tv::sink::VideoSink;
+use ott_base::task::MainThread;
+use ott_platform::tv::sink::VideoSink;
 use std::time::{Duration,Instant};
 fn interval()->HlsSegmentOutput {
  let mut output=HlsSegmentOutput {resident:None,transport_timing:None,webvtt_clock:None,observed:None,
@@ -79,7 +79,7 @@ fn wait_credit(){let until=Instant::now()+Duration::from_secs(2);
 }
 #[test]
 fn retained_external_segment_restarts_held_clock_before_full_fifo_can_finish(){
- let _serial=plx_base::testlock::serial();
+ let _serial=ott_base::testlock::serial();
  for held_before_feeding in [true,false] {
   let(mut eng,mt,g)=fixture(held_before_feeding);let(v,a)=pointers(&mut eng);
   let bytes=[0u8;64];for pts in [1_400_000_000,1_500_000_000]{assert_eq!(crate::aq::aq_push(v,bytes.as_ptr(),64,pts,1,1),0);}
@@ -107,7 +107,7 @@ fn retained_external_segment_restarts_held_clock_before_full_fifo_can_finish(){
 }
 #[test]
 fn aborted_seek_stale_or_incomplete_external_interval_cannot_credit_recovery(){
- let _serial=plx_base::testlock::serial();
+ let _serial=ott_base::testlock::serial();
  for kind in ["abort","seek","stale"]{
   let(mut eng,_mt,g)=fixture(true);let(v,a)=pointers(&mut eng);let output=interval();
   if kind=="abort"{crate::aq::aq_abort(v);}if kind=="seek"{SHARED.seek_to_ns.store(1,Ordering::Release);}
@@ -120,7 +120,7 @@ fn aborted_seek_stale_or_incomplete_external_interval_cannot_credit_recovery(){
 }
 #[test]
 fn retained_credit_cannot_invent_queued_or_fed_playable_media(){
- let _serial=plx_base::testlock::serial();let(mut eng,mt,g)=fixture(true);let(v,a)=pointers(&mut eng);
+ let _serial=ott_base::testlock::serial();let(mut eng,mt,g)=fixture(true);let(v,a)=pointers(&mut eng);
  // Both native lanes already satisfy decoder prime (1 s), but not the 1.2 s
  // acquisition runway. Publishing the retained future tails would wrongly Play.
  SHARED.hls_video_tail_ns.store(1_040_000_000,Ordering::Release);let bytes=[0u8;64];
@@ -133,7 +133,7 @@ fn retained_credit_cannot_invent_queued_or_fed_playable_media(){
 
 #[test]
 fn muxed_interval_without_audio_keeps_feeding_without_claiming_joined_recovery(){
- let _serial=plx_base::testlock::serial();
+ let _serial=ott_base::testlock::serial();
  for held in [false,true]{
   let(mut eng,_mt,g)=fixture(held);let(v,a)=pointers(&mut eng);let mut output=interval();
   output.aus.retain(|au|au.es==1);output.audio_tail_ns=None;
@@ -147,7 +147,7 @@ fn muxed_interval_without_audio_keeps_feeding_without_claiming_joined_recovery()
 
 #[test]
 fn fresh_external_hls_starts_from_real_queued_runway_when_paused_decoder_is_full() {
- let _serial=plx_base::testlock::serial();
+ let _serial=ott_base::testlock::serial();
  SHARED.reset_session();TX.reset();ffi_host::force_clocksink_for_test(true);
  let native=SHARED.begin_native_session().unwrap();assert!(SHARED.mark_native_load_returned(native,None).is_some());
  let mut eng=engine::engine_after_reload_for_test();eng.native_epoch=native;
@@ -195,7 +195,7 @@ fn fresh_external_hls_starts_from_real_queued_runway_when_paused_decoder_is_full
 
 #[test]
 fn fresh_external_queued_runway_cannot_bypass_source_or_decoder_guards() {
- let _serial=plx_base::testlock::serial();
+ let _serial=ott_base::testlock::serial();
  for case in ["no-lease","stale","seek","reset","audio-starved","abort","short-runway","viewer-pause","false-metadata"] {
   SHARED.reset_session();TX.reset();ffi_host::force_clocksink_for_test(true);
   let native=SHARED.begin_native_session().unwrap();assert!(SHARED.mark_native_load_returned(native,None).is_some());
@@ -250,7 +250,7 @@ fn fresh_external_queued_runway_cannot_bypass_source_or_decoder_guards() {
 
 #[test]
 fn completed_finite_external_segment_can_prime_after_its_producer_has_returned() {
- let _serial=plx_base::testlock::serial();SHARED.reset_session();TX.reset();ffi_host::force_clocksink_for_test(true);
+ let _serial=ott_base::testlock::serial();SHARED.reset_session();TX.reset();ffi_host::force_clocksink_for_test(true);
  let native=SHARED.begin_native_session().unwrap();assert!(SHARED.mark_native_load_returned(native,None).is_some());
  let mut eng=engine::engine_after_reload_for_test();eng.native_epoch=native;
  let cap=ffi_host::held_feed_capacity_for_test(1_000_000_000);
@@ -275,7 +275,7 @@ fn completed_finite_external_segment_can_prime_after_its_producer_has_returned()
 
 #[test]
 fn external_resident_segment_larger_than_native_and_queues_can_start_all_external_holds() {
- let _serial=plx_base::testlock::serial();
+ let _serial=ott_base::testlock::serial();
  let mut stalled=Vec::new();
  for hold in ["fresh","rebuffer","resume"] {
  SHARED.reset_session();TX.reset();ffi_host::force_clocksink_for_test(true);
@@ -337,7 +337,7 @@ fn external_resident_segment_larger_than_native_and_queues_can_start_all_externa
 
 #[test]
 fn disjoint_empty_or_internally_gapped_resident_aus_cannot_manufacture_fresh_runway() {
- let _serial=plx_base::testlock::serial();
+ let _serial=ott_base::testlock::serial();
  for case in ["disjoint","empty-audio","internal-gap"] {
   SHARED.reset_session();TX.reset();ffi_host::force_clocksink_for_test(true);
   let native=SHARED.begin_native_session().unwrap();assert!(SHARED.mark_native_load_returned(native,None).is_some());

@@ -2,10 +2,10 @@
 //! Title switch opens the title line, the Details picker the second, and the focused band is 0 / 80 /
 //! 112 px by what it will show. (Owner, on a TV: the page showed "Missing Link / 2019" with the Title
 //! switch Off.)
-use plx_data::watchlist::model::TileState;
-use plx_plex::plex::session::{UnderPosters, UnderPostersDetails};
-use plx_plex::plex::ListingFacts;
-use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
+use ott_data::watchlist::model::TileState;
+use ott_plex::plex::session::{UnderPosters, UnderPostersDetails};
+use ott_plex::plex::ListingFacts;
+use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
 
 use super::caption;
 use crate::registry::captions::TEST_UNDER_POSTERS;
@@ -73,7 +73,7 @@ fn drama() -> ListingFacts {
     }
 }
 
-fn details_of(row: &plx_data::watchlist::model::WatchRow, state: TileState, copy: &ListingFacts) -> Option<String> {
+fn details_of(row: &ott_data::watchlist::model::WatchRow, state: TileState, copy: &ListingFacts) -> Option<String> {
     caption::label(row, state, &caption::policy(), copy).caption.map(|c| c.to_string_lossy().into_owned())
 }
 
@@ -110,7 +110,7 @@ fn a_copy_with_no_such_fact_reads_the_year_under_a_pick_it_cannot_fill() {
 /// default every show tile reads.
 #[test]
 fn a_show_reads_its_seasons_and_its_new_episodes_like_every_show_tile() {
-    use plx_data::watchlist::model::Kind;
+    use ott_data::watchlist::model::Kind;
     let _guard = language_on_this_thread_for_test(Preference::En);
     set(false, UnderPostersDetails::YearLength);
     let mut show = row(1);

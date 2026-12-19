@@ -1,7 +1,7 @@
 //! Actual HUD catalog plus owned remote strict-only kiosk command admission.
 //! The revoked sole writer performs no IO; Saved outcomes are modeled below.
 use super::*;
-use plx_ui::containers::modal::Phase;
+use ott_ui::containers::modal::Phase;
 
 #[path = "programme_catalog_standalone.rs"]
 mod standalone;
@@ -79,8 +79,8 @@ fn finish_strict_dismissal(app: &mut App) {
     assert!(!app.pages.surface_up(), "strict catalog presentation did not retire");
 }
 
-fn assert_same_source(app: &mut App, identity: &Option<plx_media::route::PlaybackIdentity>,
-    page: Option<plx_machine::machine::InstanceId>, epoch: u64) {
+fn assert_same_source(app: &mut App, identity: &Option<ott_media::route::PlaybackIdentity>,
+    page: Option<ott_machine::machine::InstanceId>, epoch: u64) {
     assert_eq!(&route::playback_identity(&app.player.session), identity);
     assert_eq!(app.pages.top_page(), page);
     assert!(matches!(app.route(), AppArg::Player));
@@ -95,7 +95,7 @@ fn assert_same_source(app: &mut App, identity: &Option<plx_media::route::Playbac
 
 #[test]
 fn strict_saved_closes_real_catalog_and_retires_its_editor_without_restarting() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = pinned_catalog();
@@ -121,7 +121,7 @@ fn strict_saved_closes_real_catalog_and_retires_its_editor_without_restarting() 
     frame(&mut app, Vec::new());
     let surface = app.pages.nav.modals.surface(catalog).expect("catalog closes normally");
     assert_eq!(surface.phase, Phase::Closing);
-    assert_ne!(app.pages.nav.input_owner(), Some(plx_machine::machine::InputOwner::Entry(catalog)));
+    assert_ne!(app.pages.nav.input_owner(), Some(ott_machine::machine::InputOwner::Entry(catalog)));
     assert!(ott_surface(&app).is_none());
     assert_eq!(app.pages.top_page(), page);
     finish_strict_dismissal(&mut app);
@@ -145,7 +145,7 @@ fn covered_saved(expired: bool) {
     let epoch = app.ott.as_ref().unwrap().playback_epoch;
     let pending = request_strict(&mut app, if expired { 20 } else { 60_000 });
     if expired {
-        let now = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap().unix_ms();
+        let now = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap().unix_ms();
         std::thread::sleep(Duration::from_millis(pending.deadline.saturating_sub(now).saturating_add(2)));
     }
     let deadline = pending.deadline;
@@ -163,7 +163,7 @@ fn covered_saved(expired: bool) {
 
 #[test]
 fn strict_saved_closes_catalog_and_covering_more_without_restarting() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     covered_saved(false);
@@ -171,7 +171,7 @@ fn strict_saved_closes_catalog_and_covering_more_without_restarting() {
 
 #[test]
 fn expired_strict_saved_still_closes_catalog_and_cover_without_restarting() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     covered_saved(true);
@@ -179,7 +179,7 @@ fn expired_strict_saved_still_closes_catalog_and_cover_without_restarting() {
 
 #[test]
 fn strict_failed_save_keeps_catalog_editor_and_current_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = pinned_catalog();
@@ -200,7 +200,7 @@ fn strict_failed_save_keeps_catalog_editor_and_current_source() {
 
 #[test]
 fn strict_uncertain_save_does_not_apply_presentation_cleanup() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = pinned_catalog();

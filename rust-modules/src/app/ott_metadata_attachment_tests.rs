@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::ott_m3u_attachment::{Authorities, Registry, SETTINGS_KEY};
-use plx_data::ott::{favorites::{Locator, Origin}, PortalRequest, ProviderProfiles};
+use ott_data::ott::{favorites::{Locator, Origin}, PortalRequest, ProviderProfiles};
 use std::collections::BTreeMap;
 use std::sync::mpsc::channel;
 

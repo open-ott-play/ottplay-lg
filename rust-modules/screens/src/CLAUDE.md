@@ -23,7 +23,7 @@ A screen may name `ui/`, `appkit/` (the widgets several screens share — `playe
 `track_menu`, `source_list` and the rest of the player's panels), `stores/`, the data crates and
 this directory's `registry` — **never `app/`, and never a sibling screen module**. `ci/check-deps.sh`'s `layer` and `sibling` gates have
 held this since restructure phase 10, so a violation fails CI rather than review. Since Split 13
-this directory is the crate `plx_screens`, which cannot name the application at all (cargo has no
+this directory is the crate `ott_screens`, which cannot name the application at all (cargo has no
 edge from it to `plxnative-modules`, and the application depends on it); the `layer` gate still
 greps for the spelling `crate::app::`, and the `sibling` gate reads a sibling as `crate::<screen>`
 because the crate root is the module `screens`. What the screens crate needs from the build
@@ -134,7 +134,7 @@ Every Settings drill-down is a family-stack push through `family::form_activate`
   cast or Related, and holds ONE focus element, the primary pill (`Add to Watchlist` outline /
   `On Watchlist` filled). Its view-model (`CatalogViewModel`, local `Membership`, `Status`, `Load`)
   is the screen's own, with `From` impls from the data types, so it is drawn and tested without a
-  store. It shares hero geometry through `plx_appkit::hero_layout` (the same rung constants and pill
+  store. It shares hero geometry through `ott_appkit::hero_layout` (the same rung constants and pill
   width the Detail action row spends); do not copy them, and do not name `detail` from here. The
   Trailer button the board DetailNotOnServer draws is **omitted in v1**, an owner default (Q4).
 - **Unknown membership draws the Add face.** Detail, the item menu and the catalog page all treat
@@ -147,7 +147,7 @@ Every Settings drill-down is a family-stack push through `family::form_activate`
   the activation guard, because `WatchlistAdd` has no ratingKey.
 - **The hero disc is second and unlabelled** (`detail/hero.rs`: `ELEM_WATCHLIST`, `HeroCtl::Watchlist`;
   the face, glyphs, `flip_frame` and the `Disc` that owns the membership, flip spring and press flag are
-  `plx_appkit::watchlist_disc`, shared with Home's hero). There is one element id for both faces so focus survives a flip,
+  `ott_appkit::watchlist_disc`, shared with Home's hero). There is one element id for both faces so focus survives a flip,
   it is always the circle width so it never unfurls, and it is not a focus anchor in full-trailer
   mode. Its guid must be `plex://movie|show/<24 hex>` or it is absent: `HeroSet::watchlist` is
   set from `catalog_hex_of_guid` and `hero_ctls` omits the disc otherwise. When the fill snaps and
@@ -166,7 +166,7 @@ Every Settings drill-down is a family-stack push through `family::form_activate`
 
 ## Building a card page
 
-A new screen that shows media cards is a `plx_ui::cards::Stack` page; `collection.rs` is the
+A new screen that shows media cards is a `ott_ui::cards::Stack` page; `collection.rs` is the
 smallest worked example.
 
 - Implement `CardSource<H>` (`len`, `elem`, `index_of`, `art`, `label`; the rest default) once per
@@ -181,16 +181,16 @@ smallest worked example.
   under one is its `shelf_foot` (Search, Person), never a `Custom` gap section between two: a shelf's
   caption stops short of the next shelf's lifted heading, which `Stack` reads off the section that follows.
 - Hold the `Stack` in the screen, feed it every event with `stack.on(&page, ev, cx, fx)` and draw
-  through `stack.view(&page)`. Get `Focusable` from `plx_ui::focusable_via_view!`
+  through `stack.view(&page)`. Get `Focusable` from `ott_ui::focusable_via_view!`
   (`focusable_via_view!(Screen, H: [Bounds], view)` for a screen generic over its host).
 - Opt into the hold hint with `Stack::hold_hint()`; `card_has_menu` says which cards a hold
-  actually opens a menu on. The hint is once per INSTALL per surface (`plx_ui::hold_hint::Surface`: a card, and Detail's season pill, which takes a shorter dwell); the screen only names the surface and focus in `HintInput`, and the application persists what was taught (`app/hint_taught.rs`, the `hold_hint_taught` Install preference).
+  actually opens a menu on. The hint is once per INSTALL per surface (`ott_ui::hold_hint::Surface`: a card, and Detail's season pill, which takes a shorter dwell); the screen only names the surface and focus in `HintInput`, and the application persists what was taught (`app/hint_taught.rs`, the `hold_hint_taught` Install preference).
 - Register a conformance mount: a `cards_harness.rs` child module of the screen exposing
   `mount` (see `collection/cards_harness.rs`), and a row for it in `table()` of
   `cards_conformance_tests.rs`; the shared drivers live in `ui/src/cards/conformance.rs`.
 - A screen never names L0 (`CardRow`, `GridPop`, `GridBands`, `cards::paint_visible`, ...): the
   `cards` gate in `ci/check-deps.sh` fails it. Everything a layout needs is re-exported from
-  `plx_ui::cards`; which cards the grid actually paints (the Library's poster lookahead needs the
+  `ott_ui::cards`; which cards the grid actually paints (the Library's poster lookahead needs the
   rows it does NOT) is `Grid::painted`.
 
 ## Verifying a screen change

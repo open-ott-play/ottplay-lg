@@ -1,7 +1,7 @@
 //! Current list identity must survive the Modern card route.
 use super::*;
-use plx_machine::machine::{FontScale, TypographyMeasure, UiMode};
-use plx_ui::page_header::Slot;
+use ott_machine::machine::{FontScale, TypographyMeasure, UiMode};
+use ott_ui::page_header::Slot;
 
 fn catalog() -> OttScreen {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
@@ -13,21 +13,21 @@ fn catalog() -> OttScreen {
             duration_ms: None, progress: None, synopsis: None });
     }
     screen.install(Arc::new(view));
-    screen.refresh_presentation(UiMode::Modern, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Modern, &ott_ui::fixture::FixtureMeasure);
     screen
 }
 
 #[test]
 fn modern_grid_paints_current_list_and_category_without_a_new_focus_stop() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let screen = catalog();
     assert!(screen.grid_active());
-    let header = screen.header(&plx_ui::fixture::FixtureMeasure).unwrap();
+    let header = screen.header(&ott_ui::fixture::FixtureMeasure).unwrap();
     let caption = "Channel list · News / World";
     assert!(header.page.spec().left.iter().any(|item| item.title && item.label == caption));
     assert!(header.stops.iter().all(|(_, index)| header.layout.items[*index].focusable));
     assert_eq!(header.stops.iter().filter(|(key, _)| *key == screen.keys["nav:browse"]).count(), 1);
-    let runs = plx_ui::draw_census::capture_runs(|| header.draw(plx_ui::Painter::recording(),
+    let runs = ott_ui::draw_census::capture_runs(|| header.draw(ott_ui::Painter::recording(),
         0.0, &screen.header_capsules, 1.0, None));
     assert!(runs.iter().any(|run| run.text == caption));
 }
@@ -35,12 +35,12 @@ fn modern_grid_paints_current_list_and_category_without_a_new_focus_stop() {
 #[test]
 fn modern_caption_refreshes_between_categories_and_favorites_with_the_same_item() {
     let mut screen = catalog();
-    let first = screen.header(&plx_ui::fixture::FixtureMeasure).unwrap();
+    let first = screen.header(&ott_ui::fixture::FixtureMeasure).unwrap();
     let mut view = (*screen.snapshot).clone();
     view.revision += 1;
     view.category_label = Some("Documentaries".into());
     screen.install(Arc::new(view));
-    let changed = screen.header(&plx_ui::fixture::FixtureMeasure).unwrap();
+    let changed = screen.header(&ott_ui::fixture::FixtureMeasure).unwrap();
     assert!(!std::rc::Rc::ptr_eq(&first, &changed));
     assert!(changed.page.spec().left.iter().any(|item| item.label == "Channel list · Documentaries"));
     let mut view = (*screen.snapshot).clone();
@@ -49,7 +49,7 @@ fn modern_caption_refreshes_between_categories_and_favorites_with_the_same_item(
     view.title = "Favorites".into();
     view.category_label = Some("Favorites".into());
     screen.install(Arc::new(view));
-    let favorites = screen.header(&plx_ui::fixture::FixtureMeasure).unwrap();
+    let favorites = screen.header(&ott_ui::fixture::FixtureMeasure).unwrap();
     assert!(favorites.page.spec().left.iter().any(|item| item.label == "Favorites"));
     assert_eq!(screen.snapshot.rows[0].id, "one");
 }
@@ -60,10 +60,10 @@ fn modern_caption_keeps_grid_geometry_and_browse_return_subject() {
     let route = screen.route();
     let key = screen.keys["item:two"];
     deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: key }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: key }, by: ott_ui::screen::By::Dir });
     let opened = effects(|fx| screen.open_browse(fx));
     assert!(screen.browse);
-    assert!(!screen.header(&plx_ui::fixture::FixtureMeasure).unwrap().page.spec().left
+    assert!(!screen.header(&ott_ui::fixture::FixtureMeasure).unwrap().page.spec().left
         .iter().any(|item| item.title), "the Browse table already paints its title");
     let closed = effects(|fx| screen.close_browse(fx));
     assert!(screen.grid_active());
@@ -75,10 +75,10 @@ fn modern_caption_keeps_grid_geometry_and_browse_return_subject() {
 
 #[test]
 fn modern_long_caption_fits_shared_header_at_shipped_font_scales() {
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         for scale in [20, 100, 200] {
-            let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+            let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(scale).unwrap());
             let mut screen = catalog();
             let mut view = (*screen.snapshot).clone();
@@ -124,7 +124,7 @@ fn modern_description_retires_expired_guide_text_before_opening_the_reader() {
 
 #[test]
 fn modern_open_reader_uses_rolled_guide_body_instead_of_snapshot_synopsis() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = catalog();
     let mut view = (*screen.snapshot).clone();
     view.rows[0].description = "Stale synopsis".into();
@@ -137,13 +137,13 @@ fn modern_open_reader_uses_rolled_guide_body_instead_of_snapshot_synopsis() {
     effects(|fx| screen.show_details(fx));
     assert!(screen.reading);
     screen.guide_clock.update(Some(&guide), 6_000);
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let cx = Cx::<TestHost> { views: (), tick: Default::default(), measure: &measure,
         focus: Default::default(), press: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
-    let runs = plx_ui::draw_census::capture_runs(|| {
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording());
-        plx_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
+    let runs = ott_ui::draw_census::capture_runs(|| {
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording());
+        ott_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
     });
     assert!(runs.iter().any(|run| run.text == "Next synopsis"));
     assert!(runs.iter().all(|run| run.text != "Current synopsis" && run.text != "Stale synopsis"));
@@ -163,7 +163,7 @@ fn modern_browse_cards_have_header_captions_while_actual_settings_keep_the_form_
         };
         screen.install(Arc::new(view));
         assert_eq!(screen.grid_active(), page != "settings");
-        let header = screen.header(&plx_ui::fixture::FixtureMeasure).unwrap();
+        let header = screen.header(&ott_ui::fixture::FixtureMeasure).unwrap();
         assert_eq!(header.page.spec().left.iter().filter(|item| item.title).count(), usize::from(page != "settings"));
         if page != "settings" {
             assert!(header.page.spec().left.iter().any(|item| item.title && item.label.starts_with(page)));
@@ -207,7 +207,7 @@ fn modern_and_classic_browse_retire_expired_guide_description() {
         view.rows[0].description = "Stale snapshot synopsis".into();
         screen.install(Arc::new(view));
         screen.refresh_presentation(if classic { UiMode::Classic } else { UiMode::Modern },
-            &plx_ui::fixture::FixtureMeasure);
+            &ott_ui::fixture::FixtureMeasure);
         effects(|fx| screen.open_browse(fx));
         let description = screen.keys["nav:description"];
         assert!(screen.form.index_of_key(RowKey(description)).is_some());
@@ -279,15 +279,15 @@ fn modern_browse_open_through_expiry_removes_details_without_retargeting_media()
     effects(|fx| screen.open_browse(fx));
     let details = screen.keys["nav:description"];
     deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: details }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: details }, by: ott_ui::screen::By::Dir });
     assert_eq!(screen.form.selected_id().map(String::as_str), Some("nav:description"));
     for ms in [1_000, 6_000] {
-        let tick = plx_machine::machine::Tick { ms, dt_us: 0 };
+        let tick = ott_machine::machine::Tick { ms, dt_us: 0 };
         let cx = Cx::<ModeHost> { views: UiMode::Modern, tick,
-            measure: &plx_ui::fixture::FixtureMeasure, press: Default::default(),
-            focus: Default::default(), owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+            measure: &ott_ui::fixture::FixtureMeasure, press: Default::default(),
+            focus: Default::default(), owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
         let mut output = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present);
         screen.step(&ScreenEvent::Tick(tick), &cx, &mut fx);
         assert_eq!(screen.form.index_of_key(RowKey(details)).is_some(), ms == 1_000);
@@ -327,12 +327,12 @@ fn modern_browse_open_through_rollover_adds_new_synopsis_without_moving_focus() 
     effects(|fx| screen.open_browse(fx));
     assert!(screen.form.index_of_key(RowKey(screen.keys["nav:description"])).is_none());
     let focus = screen.form.selected_id().cloned();
-    let tick = plx_machine::machine::Tick { ms: 6_000, dt_us: 0 };
+    let tick = ott_machine::machine::Tick { ms: 6_000, dt_us: 0 };
     let cx = Cx::<ModeHost> { views: UiMode::Modern, tick,
-        measure: &plx_ui::fixture::FixtureMeasure, press: Default::default(),
-        focus: Default::default(), owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        measure: &ott_ui::fixture::FixtureMeasure, press: Default::default(),
+        focus: Default::default(), owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present);
     screen.step(&ScreenEvent::Tick(tick), &cx, &mut fx);
     assert!(screen.form.index_of_key(RowKey(screen.keys["nav:description"])).is_some());
@@ -343,7 +343,7 @@ fn modern_browse_open_through_rollover_adds_new_synopsis_without_moving_focus() 
 
 #[test]
 fn modern_browse_hidden_description_does_not_rebuild_on_each_guide_second() {
-    use plx_appkit::menu_visibility::{self, Item, Visibility};
+    use ott_appkit::menu_visibility::{self, Item, Visibility};
     struct Reset(Visibility);
     impl Drop for Reset { fn drop(&mut self) { menu_visibility::project(self.0); } }
     struct ModeHost;
@@ -357,7 +357,7 @@ fn modern_browse_hidden_description_does_not_rebuild_on_each_guide_second() {
         type Memory = PageMemory;
         fn ui_mode(mode: &UiMode) -> UiMode { *mode }
     }
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset(menu_visibility::projected());
     let mut hidden = Visibility::default();
     hidden.hide(Item::Description);
@@ -367,12 +367,12 @@ fn modern_browse_hidden_description_does_not_rebuild_on_each_guide_second() {
     let focus = screen.form.selected_id().cloned();
     assert!(screen.has_description());
     for ms in [1_000, 2_000] {
-        let tick = plx_machine::machine::Tick { ms, dt_us: 0 };
+        let tick = ott_machine::machine::Tick { ms, dt_us: 0 };
         let cx = Cx::<ModeHost> { views: UiMode::Modern, tick,
-            measure: &plx_ui::fixture::FixtureMeasure, press: Default::default(),
-            focus: Default::default(), owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+            measure: &ott_ui::fixture::FixtureMeasure, press: Default::default(),
+            focus: Default::default(), owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
         let mut output = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         // A fresh gate owes its initial paint; measure only work caused by this Tick.
         assert!(present.take(0));
         assert!(!present.changed(), "fixture must start after its initial paint");

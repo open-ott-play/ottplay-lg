@@ -62,16 +62,16 @@ fn main() {
         Ok(None) => argv,
         Err(reason) => {
             eprintln!("host fixture refused: {reason}");
-            plx_base::process::exit_now(2)
+            ott_base::process::exit_now(2)
         }
     };
     #[cfg(not(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux"))))]
     if argv.iter().any(|arg| arg.starts_with("--fixture-")) {
         eprintln!("host fixture unavailable in this build");
-        plx_base::process::exit_now(2);
+        ott_base::process::exit_now(2);
     }
     if plxnative_modules::hud_cli::wants(&argv) {
-        plx_base::process::exit_now(plxnative_modules::hud_cli::main_from(&argv));
+        ott_base::process::exit_now(plxnative_modules::hud_cli::main_from(&argv));
     }
 
     let mut args = argv.into_iter();
@@ -99,7 +99,7 @@ fn main() {
                 .open(path).map_err(|_| "cannot create initial input file")?;
             file.write_all(encoded.as_bytes()).map_err(|_| "cannot write initial input file")
         })();
-        if let Err(reason) = result { eprintln!("synthetic initial input: {reason}"); plx_base::process::exit_now(2); }
+        if let Err(reason) = result { eprintln!("synthetic initial input: {reason}"); ott_base::process::exit_now(2); }
         return;
     }
     // The simulator has no firmware file, so the webOS version is unknown (0) and webOS-1-3-only UI
@@ -140,7 +140,7 @@ fn main() {
             "plxnative-sim: cannot create runtime dir {}: {e}",
             root.display()
         );
-        plx_base::process::exit_now(1);
+        ott_base::process::exit_now(1);
     }
     let events = plxnative_modules::sim_events_log();
     // The banner is the FIRST line of the log, so a log read from the middle, tailed, or pasted
@@ -150,7 +150,7 @@ fn main() {
                   frame rates here describe this Mac's GPU and must never be read as an fps gate.\n";
     if let Err(e) = std::fs::write(&events, banner) {
         eprintln!("plxnative-sim: cannot truncate {}: {e}", events.display());
-        plx_base::process::exit_now(1);
+        ott_base::process::exit_now(1);
     }
 
     eprintln!(
@@ -161,12 +161,12 @@ fn main() {
 
     let c_host = CString::new(host).unwrap_or_else(|_| {
         eprintln!("plxnative-sim: host contains a NUL byte");
-        plx_base::process::exit_now(2)
+        ott_base::process::exit_now(2)
     });
 
     // `as c_int` directly — an intermediate i16 would wrap every port above 32767.
-    // `plex_run` ends the process itself through `plx_base::process::exit_now` (no `atexit`
+    // `plex_run` ends the process itself through `ott_base::process::exit_now` (no `atexit`
     // handlers under live workers, #1115); the call is typed `c_int` only for the C shim.
     let rc = plex_run(c_host.as_ptr(), port as c_int);
-    plx_base::process::exit_now(rc)
+    ott_base::process::exit_now(rc)
 }

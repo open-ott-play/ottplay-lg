@@ -7,8 +7,8 @@ use super::test_support::{frame};
 
 #[test]
 fn search_publication_is_frozen_for_the_frame_then_notified_once_at_the_next_split() {
-    let _guard = plx_base::testlock::serial();
-    use plx_data::stores::search::SearchCmd;
+    let _guard = ott_base::testlock::serial();
+    use ott_data::stores::search::SearchCmd;
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     // Search is owned by `rig` now, so there is no process-wide state to reset — the store's
@@ -60,17 +60,17 @@ fn search_publication_is_frozen_for_the_frame_then_notified_once_at_the_next_spl
 #[test]
 fn capture_views_grades_the_scope_with_the_sessions_current_household() {
     const OWNER_ID: i64 = 123;
-    let _serial = plx_base::testlock::serial();
-    let _session = plx_plex::plex::session::TempSession::new("search-scope-household");
-    plx_plex::plex::reset_servers_for_test();
-    let session_with = |home_users: Vec<plx_plex::plex::session::HomeUserRef>|
-        plx_plex::plex::session::Session {
+    let _serial = ott_base::testlock::serial();
+    let _session = ott_plex::plex::session::TempSession::new("search-scope-household");
+    ott_plex::plex::reset_servers_for_test();
+    let session_with = |home_users: Vec<ott_plex::plex::session::HomeUserRef>|
+        ott_plex::plex::session::Session {
             client_id: "synthetic-client".into(), home_users, ..Default::default()
         };
-    plx_plex::plex::session::save(&session_with(vec![
-        plx_plex::plex::session::HomeUserRef { id: OWNER_ID, ..Default::default() }]));
-    let sid = plx_plex::plex::register_for_test("scope-house", "127.0.0.1", 9, "t", "scope");
-    plx_plex::plex::describe_server(sid, "Synthetic house", "", plx_plex::plex::GrantEvidence {
+    ott_plex::plex::session::save(&session_with(vec![
+        ott_plex::plex::session::HomeUserRef { id: OWNER_ID, ..Default::default() }]));
+    let sid = ott_plex::plex::register_for_test("scope-house", "127.0.0.1", 9, "t", "scope");
+    ott_plex::plex::describe_server(sid, "Synthetic house", "", ott_plex::plex::GrantEvidence {
         owned: false, home: false, owner_id: OWNER_ID,
     });
     let mut d = Dispatcher::<AppHost>::new();
@@ -84,11 +84,11 @@ fn capture_views_grades_the_scope_with_the_sessions_current_household() {
     assert!(inside.view().scope().sources()[0].household,
         "the owner is a member of the signed-in profile's household");
 
-    plx_plex::plex::session::save(&session_with(Vec::new()));
+    ott_plex::plex::session::save(&session_with(Vec::new()));
     rig.capture_views(&mut d);
     assert!(!rig.search.view().scope().sources()[0].household,
         "a household without that member regrades the scope in the very next capture");
     assert!(!rig.search.same_publication(&inside), "the regraded scope is a new publication");
 
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

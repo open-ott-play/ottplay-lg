@@ -6,14 +6,14 @@ use super::*;
 #[cfg(test)]
 mod carry_matrix {
     use super::*;
-    use plx_session::auth::{AuthProgress, LoginProgress, RegistryProgress, SessionCmd};
-    use plx_session::auth::owner::{AdmissionId, AdmissionState, CommitAdmission, CommitReply, Identity, Pending, Receipt,
+    use ott_session::auth::{AuthProgress, LoginProgress, RegistryProgress, SessionCmd};
+    use ott_session::auth::owner::{AdmissionId, AdmissionState, CommitAdmission, CommitReply, Identity, Pending, Receipt,
         RegistryPlan, SessionEnvelope, SessionEvent, SessionFx, SessionOp, SessionWorkKey, StreamPhase};
-    use plx_plex::plex::session::{Session, SourceRef, UserRef, ServerRef};
-    use plx_machine::machine::{RequestId, Stamped};
+    use ott_plex::plex::session::{Session, SourceRef, UserRef, ServerRef};
+    use ott_machine::machine::{RequestId, Stamped};
 
     const EPOCH: u64 = u32::MAX as u64 + 191;
-    const BUDGET: usize = plx_ui::dispatch::MAX_STEPS_PRE as usize + plx_ui::dispatch::MAX_STEPS_POST as usize;
+    const BUDGET: usize = ott_ui::dispatch::MAX_STEPS_PRE as usize + ott_ui::dispatch::MAX_STEPS_POST as usize;
 
     #[derive(Default)]
     struct Trace {
@@ -22,7 +22,7 @@ mod carry_matrix {
         publications: usize,
         ready: usize,
     }
-    impl plx_ui::dispatch::Tap<AppHost> for Trace {
+    impl ott_ui::dispatch::Tap<AppHost> for Trace {
         fn effect(&mut self, _: u64, s: &Stamped<AppHost>) {
             match &s.fx {
                 Fx::App(AppFx::SessionEffect(SessionFx::Acknowledge(receipts))) => self.acks.extend(receipts),
@@ -51,14 +51,14 @@ mod carry_matrix {
             server: ServerRef { machine_id: source.machine_id.clone(), address: source.address.clone(),
                 origin_url: source.origin_url.clone(), port: source.port, token: source.token.clone(), ..Default::default() },
             sources: vec![source], home_users: ["profile-a", "profile-b"].into_iter().map(|uuid|
-                plx_plex::plex::session::HomeUserRef { uuid: uuid.into(), title: uuid.into(), ..Default::default() }
+                ott_plex::plex::session::HomeUserRef { uuid: uuid.into(), title: uuid.into(), ..Default::default() }
             ).collect(), ..Default::default() }
     }
     fn rig(ops: &[(u32, SessionOp)]) -> Bridge {
-        let mut init = plx_session::auth::SessionInit::captured(stored());
+        let mut init = ott_session::auth::SessionInit::captured(stored());
         init.epoch = EPOCH;
-        init.phase = if ops[0].1 == SessionOp::ProfileSwitch { plx_session::auth::Phase::Switching }
-            else { plx_session::auth::Phase::Discovering };
+        init.phase = if ops[0].1 == SessionOp::ProfileSwitch { ott_session::auth::Phase::Switching }
+            else { ott_session::auth::Phase::Discovering };
         init.authorized_in_flow = true;
         for &(req, op) in ops {
             init.next_req = init.next_req.max(req);
@@ -75,7 +75,7 @@ mod carry_matrix {
         d.emit(MachineId::Session, Fx::Deliver(MachineId::Session, Delivery::Machine(AppMsg::Session(event))));
     }
     fn frame(rig: &mut Bridge, d: &mut Dispatcher<AppHost>, records: Vec<SessionEnvelope>, trace: &mut Trace)
-        -> plx_ui::dispatch::FrameReport {
+        -> ott_ui::dispatch::FrameReport {
         let results = records.into_iter().map(|r| (r.addr, AppMsg::Session(SessionEvent::Result(r)))).collect();
         d.frame_with(rig, Tick::default(), Vec::new(), results, trace, false)
     }
@@ -87,7 +87,7 @@ mod carry_matrix {
                     epoch: key.epoch, expected: None, sources: Vec::new(), primary: None,
                 })).unwrap();
             }
-            output.complete(LoginProgress::Failed { epoch: key.epoch, message: "old flow".into(), incident: plx_session::auth::synthetic_incident(), plaintext: None, account: None }.into()).unwrap();
+            output.complete(LoginProgress::Failed { epoch: key.epoch, message: "old flow".into(), incident: ott_session::auth::synthetic_incident(), plaintext: None, account: None }.into()).unwrap();
         }).unwrap();
         let records = rig.session_adapter.take_results();
         assert_eq!(records.len(), 3);
@@ -118,7 +118,7 @@ mod carry_matrix {
         assert!(records.iter().all(|r| rig.session_adapter.admitted(r)));
         let next_key = SessionWorkKey { epoch: EPOCH + 1, op: SessionOp::Login };
         rig.session_adapter.launch(RequestId(2), next_key, true, |job| { job(); true }, move |output| {
-            output.complete(LoginProgress::Failed { epoch: next_key.epoch, message: "next batch".into(), incident: plx_session::auth::synthetic_incident(), plaintext: None, account: None }.into()).unwrap();
+            output.complete(LoginProgress::Failed { epoch: next_key.epoch, message: "next batch".into(), incident: ott_session::auth::synthetic_incident(), plaintext: None, account: None }.into()).unwrap();
         }).unwrap();
         assert!(rig.session_adapter.take_results().is_empty());
         assert!(frame(&mut rig, &mut d, Vec::new(), &mut trace).carried > 0);
@@ -161,10 +161,10 @@ mod carry_matrix {
             if event_form {
                 // The real screen-command effect adds one normal delivery hop. Old ACK schedules
                 // Pump(App); that becomes Pump(Event) before this command cancels the old flow.
-                d.emit(MachineId::Session, Fx::App(AppFx::Session(SessionCmd::StartSwitch(plx_session::auth::Picker::ChangeProfile))));
+                d.emit(MachineId::Session, Fx::App(AppFx::Session(SessionCmd::StartSwitch(ott_session::auth::Picker::ChangeProfile))));
                 pad(&mut d, BUDGET - 5);
             } else {
-                execute_session_command(&mut d, SessionCmd::StartSwitch(plx_session::auth::Picker::ChangeProfile));
+                execute_session_command(&mut d, SessionCmd::StartSwitch(ott_session::auth::Picker::ChangeProfile));
                 pad(&mut d, BUDGET - 2);
             }
             let second = frame(&mut rig, &mut d, Vec::new(), &mut trace);
@@ -201,7 +201,7 @@ mod carry_matrix {
 
     #[test]
     fn seating_cancels_obsolete_interests_and_busy_pump_reschedules_late_roster_after_handoff_ack() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         use std::sync::mpsc::{sync_channel, SyncSender};
         use std::time::Duration;
         struct Producer { release: SyncSender<()>, worker: Option<std::thread::JoinHandle<()>> }
@@ -223,7 +223,7 @@ mod carry_matrix {
         seated.sources[0].origin_url = seated.server.origin_url.clone();
         seated.sources[0].token = "profile-b".into();
         let ready = serde_json::from_value(serde_json::json!({
-            "epoch":EPOCH, "expected":plx_session::auth::SessionIdentity::of(&old),
+            "epoch":EPOCH, "expected":ott_session::auth::SessionIdentity::of(&old),
             "outcome":{"Ready":{"delta":{"server":seated.server,"sources":seated.sources,
                 "user":seated.user,"cache":null},"probes":[]}}
         })).unwrap();
@@ -231,7 +231,7 @@ mod carry_matrix {
         late.address = "127.0.0.3".into();
         late.origin_url = "http://127.0.0.3:32400".into();
         let roster = serde_json::from_value(serde_json::json!({
-            "epoch":EPOCH, "expected":plx_session::auth::SessionIdentity::of(&seated),
+            "epoch":EPOCH, "expected":ott_session::auth::SessionIdentity::of(&seated),
             "resources":[{"clientIdentifier":"primary","provides":"server","owned":true,"accessToken":"profile-b"}],
             "reached":[late],"probes":[]
         })).unwrap();
@@ -247,7 +247,7 @@ mod carry_matrix {
                 output.complete(AuthProgress::ProfileRoster(roster)).unwrap();
             }).unwrap();
         entered.recv_timeout(Duration::from_secs(10)).unwrap();
-        let expected = plx_session::auth::SessionIdentity::of(&old);
+        let expected = ott_session::auth::SessionIdentity::of(&old);
         rig.session_adapter.launch(RequestId(2), SessionWorkKey { epoch: EPOCH, op: SessionOp::ServerRoster }, true,
             |job| { job(); true }, move |output| {
                 output.progress(AuthProgress::Registry(RegistryProgress::Install {
@@ -273,7 +273,7 @@ mod carry_matrix {
         assert_eq!(rig.session_adapter.fixture_resources().registry_writes.len(), 1);
         assert!(rig.session.snapshot_init().pending_commit.is_some());
         assert_eq!(rig.session.snapshot_init().inbox.len(), 3);
-        assert_eq!(rig.auth_read().0.phase, plx_session::auth::Phase::Switching);
+        assert_eq!(rig.auth_read().0.phase, ott_session::auth::Phase::Switching);
         execute_session_command(&mut d, SessionCmd::TakeReady);
         pad(&mut d, BUDGET - 2); // Real old ACK then TakeReady; C remains in the dispatcher.
         queue(&mut d, SessionEvent::Result(carried_obsolete.clone()));
@@ -317,19 +317,19 @@ mod carry_matrix {
 }
 
 fn home_roster_failure_history(cached: bool, failure: u8) {
-    use plx_session::auth::{SessionCmd, Phase};
-    use plx_session::auth::owner::{SessionEvent, SessionWork, SessionOp, SessionWorkKey, SESSION_TOTAL_RESERVATIONS};
-    use plx_machine::machine::RequestId;
-    let mut stored = plx_plex::plex::session::Session {
+    use ott_session::auth::{SessionCmd, Phase};
+    use ott_session::auth::owner::{SessionEvent, SessionWork, SessionOp, SessionWorkKey, SESSION_TOTAL_RESERVATIONS};
+    use ott_machine::machine::RequestId;
+    let mut stored = ott_plex::plex::session::Session {
         client_id: "synthetic-client".into(), account_token: "synthetic-account".into(),
         ..Default::default()
     };
     if cached {
-        stored.home_users.push(plx_plex::plex::session::HomeUserRef {
+        stored.home_users.push(ott_plex::plex::session::HomeUserRef {
             uuid: "cached-user".into(), title: "Cached".into(), ..Default::default()
         });
     }
-    let mut rig = Bridge::for_session_test(plx_session::auth::SessionInit::captured(stored));
+    let mut rig = Bridge::for_session_test(ott_session::auth::SessionInit::captured(stored));
     let mut delayed = Vec::new();
     if failure == 4 {
         for req in 100..100 + SESSION_TOTAL_RESERVATIONS {
@@ -347,11 +347,11 @@ fn home_roster_failure_history(cached: bool, failure: u8) {
             let fact = serde_json::from_value(serde_json::json!({
                 "epoch":2, "expected":expected, "users":null
             })).unwrap();
-            output.complete(plx_session::auth::AuthProgress::HomeRoster(fact)).unwrap();
+            output.complete(ott_session::auth::AuthProgress::HomeRoster(fact)).unwrap();
         });
     } // 0: real spawn refusal; 1: real Dropped guard; 2: rejected body; 3: accepted None.
     let mut d = Dispatcher::<AppHost>::new();
-    execute_session_command(&mut d, SessionCmd::StartSwitch(plx_session::auth::Picker::ChangeProfile));
+    execute_session_command(&mut d, SessionCmd::StartSwitch(ott_session::auth::Picker::ChangeProfile));
     d.frame_with(&mut rig, Tick::default(), Vec::new(), Vec::new(), &mut NoTap, false);
     if failure != 4 { assert_eq!(rig.auth_read().0.phase, Phase::Profiles); }
     let records = rig.session_adapter.take_results();
@@ -363,7 +363,7 @@ fn home_roster_failure_history(cached: bool, failure: u8) {
     assert_eq!(rig.auth_read().0.phase, Phase::Profiles,
         "failure kind {failure}, cached={cached}: completed work cannot leave an empty picker loading");
     assert_eq!(rig.auth_read().0.users.len(), usize::from(cached));
-    assert_eq!(&*rig.auth_read().0.error, if cached { "" } else { plx_session::auth::owner::roster_unreachable() });
+    assert_eq!(&*rig.auth_read().0.error, if cached { "" } else { ott_session::auth::owner::roster_unreachable() });
     assert!(rig.session.snapshot_init().pending.is_empty());
     assert!(rig.take_session_ready().is_none());
     rig.session_adapter.cancel_all();
@@ -386,10 +386,10 @@ fn home_roster_admission_failure_finishes_empty_picker_but_preserves_cached_tile
 #[cfg(test)]
 mod qr_exhaustion_guard {
     use super::*;
-    use plx_session::auth::owner::{AdmissionId, AdmissionState, Identity, Pending, SessionEvent,
+    use ott_session::auth::owner::{AdmissionId, AdmissionState, Identity, Pending, SessionEvent,
         SessionFx, SessionOp, SessionWorkKey, StreamPhase, SESSION_TOTAL_RESERVATIONS};
-    use plx_machine::landing::AdmissionError;
-    use plx_machine::machine::{RequestId, Stamped};
+    use ott_machine::landing::AdmissionError;
+    use ott_machine::machine::{RequestId, Stamped};
     use std::sync::mpsc::{sync_channel, SyncSender};
     use std::time::Duration;
 
@@ -421,7 +421,7 @@ mod qr_exhaustion_guard {
         cancelled: Vec<u32>,
         retired: Vec<u32>,
     }
-    impl plx_ui::dispatch::Tap<AppHost> for Cancellation {
+    impl ott_ui::dispatch::Tap<AppHost> for Cancellation {
         fn effect(&mut self, _: u64, effect: &Stamped<AppHost>) {
             match &effect.fx {
                 Fx::App(AppFx::SessionEffect(SessionFx::Cancel { requests, .. })) =>
@@ -435,11 +435,11 @@ mod qr_exhaustion_guard {
     #[test]
     fn qr_allocator_exhaustion_cancel_and_retire_hold_running_producer_until_guard_ack() {
         let key = SessionWorkKey { epoch: u64::from(u32::MAX) + 181, op: SessionOp::Login };
-        let mut init = plx_session::auth::SessionInit::captured(plx_plex::plex::session::Session {
+        let mut init = ott_session::auth::SessionInit::captured(ott_plex::plex::session::Session {
             client_id: "synthetic-client".into(), ..Default::default()
         });
         init.epoch = key.epoch;
-        init.phase = plx_session::auth::Phase::Creating;
+        init.phase = ott_session::auth::Phase::Creating;
         init.next_qr = u64::MAX;
         init.next_req = SESSION_TOTAL_RESERVATIONS;
         init.pending.insert(1, Pending { key, expected: Identity::of(&init.persisted),
@@ -454,7 +454,7 @@ mod qr_exhaustion_guard {
         jobs.rig.session_adapter.launch(RequestId(1), key, true,
             |job| { *running = Some(std::thread::spawn(job)); true }, move |output| {
                 assert_ne!(std::thread::current().id(), main_thread);
-                output.progress(plx_session::auth::LoginProgress::CodeReady {
+                output.progress(ott_session::auth::LoginProgress::CodeReady {
                     epoch: key.epoch, code: "ABCD".into(), qr_png: vec![1, 2, 3],
                 }.into()).unwrap();
                 entered_tx.send(()).unwrap();
@@ -474,7 +474,7 @@ mod qr_exhaustion_guard {
         d.frame_with(&mut jobs.rig, Tick::default(), Vec::new(), results, &mut tap, false);
         assert_eq!(tap.cancelled, [1]);
         assert_eq!(tap.retired, [1]);
-        assert_eq!(jobs.rig.auth_read().0.phase, plx_session::auth::Phase::Error);
+        assert_eq!(jobs.rig.auth_read().0.phase, ott_session::auth::Phase::Error);
         assert_eq!(jobs.rig.auth_read().0.qr_generation, 0);
         assert_eq!(jobs.rig.session.snapshot_init().next_qr, u64::MAX);
         assert!(jobs.rig.session.snapshot_init().pending.is_empty());
@@ -493,20 +493,20 @@ mod qr_exhaustion_guard {
 
 #[test]
 fn admission_refusal_correlation_survives_carried_acceptance_and_transferred_terminal() {
-    use plx_session::auth::owner::{AdmissionId, AdmissionReply, AdmissionState, Identity, Pending,
+    use ott_session::auth::owner::{AdmissionId, AdmissionReply, AdmissionState, Identity, Pending,
         SessionEvent, SessionOp, SessionWork, SessionWorkKey, StreamPhase, SESSION_TOTAL_RESERVATIONS};
-    use plx_machine::machine::{Addr, RequestId};
+    use ott_machine::machine::{Addr, RequestId};
     fn deliver(rig: &mut Bridge, d: &mut Dispatcher<AppHost>, event: SessionEvent) {
         d.emit(MachineId::Session, Fx::Deliver(MachineId::Session, Delivery::Machine(AppMsg::Session(event))));
         d.frame_with(rig, Tick::default(), Vec::new(), Vec::new(), &mut NoTap, false);
     }
     let key = SessionWorkKey { epoch: u64::from(u32::MAX) + 171, op: SessionOp::Login };
     let fixture = |req| {
-        let mut init = plx_session::auth::SessionInit::captured(plx_plex::plex::session::Session {
+        let mut init = ott_session::auth::SessionInit::captured(ott_plex::plex::session::Session {
             client_id: "synthetic-client".into(), ..Default::default()
         });
         init.epoch = key.epoch;
-        init.phase = plx_session::auth::Phase::Creating;
+        init.phase = ott_session::auth::Phase::Creating;
         init.next_req = req;
         init.pending.insert(req, Pending { key, expected: Identity::of(&init.persisted),
             lifecycle: None, last_arrival: None, phase: StreamPhase::Running, capture: None,
@@ -524,8 +524,8 @@ fn admission_refusal_correlation_survives_carried_acceptance_and_transferred_ter
     let mut d = Dispatcher::<AppHost>::new();
     deliver(&mut rig, &mut d, SessionEvent::Admission(negative));
     assert_eq!(rig.session_subhash(), before, "resource acceptance protects even before its first observation/reply");
-    for _ in 0..plx_ui::dispatch::MAX_STEPS_PRE + plx_ui::dispatch::MAX_STEPS_POST {
-        execute_session_command(&mut d, plx_session::auth::SessionCmd::DismissPinError);
+    for _ in 0..ott_ui::dispatch::MAX_STEPS_PRE + ott_ui::dispatch::MAX_STEPS_POST {
+        execute_session_command(&mut d, ott_session::auth::SessionCmd::DismissPinError);
     }
     d.emit(MachineId::Session, Fx::Deliver(MachineId::Session, Delivery::Machine(AppMsg::Session(
         SessionEvent::Admission(AdmissionReply { accepted: true, ..negative })))));
@@ -582,7 +582,7 @@ fn admission_refusal_correlation_survives_carried_acceptance_and_transferred_ter
     assert_eq!(rig.session_subhash(), before, "stale rejection cannot retire never-admitted current work either");
     deliver(&mut rig, &mut d, SessionEvent::Admission(refusal));
     assert!(rig.session.snapshot_init().pending.is_empty());
-    assert_eq!(rig.auth_read().0.phase, plx_session::auth::Phase::Error);
+    assert_eq!(rig.auth_read().0.phase, ott_session::auth::Phase::Error);
     rig.session_adapter.cancel_all();
     for job in delayed { job(); }
     assert!(rig.session_adapter.take_results().is_empty());
@@ -590,7 +590,7 @@ fn admission_refusal_correlation_survives_carried_acceptance_and_transferred_ter
 
 #[test]
 fn bridge_cached_session_hash_distinguishes_logical_state_without_ui_damage() {
-    let init = plx_session::auth::SessionInit::captured(Default::default());
+    let init = ott_session::auth::SessionInit::captured(Default::default());
     let mut other = init.clone();
     other.next_req = 1;
     let mut a = Bridge::for_session_test(init);
@@ -602,7 +602,7 @@ fn bridge_cached_session_hash_distinguishes_logical_state_without_ui_damage() {
     let before = a.session_subhash();
     let read = a.session.publication();
     let mut d = Dispatcher::<AppHost>::new();
-    execute_session_command(&mut d, plx_session::auth::SessionCmd::DismissPinError);
+    execute_session_command(&mut d, ott_session::auth::SessionCmd::DismissPinError);
     d.frame_with(&mut a, Tick::default(), Vec::new(), Vec::new(), &mut NoTap, false);
     assert_eq!(a.session_subhash(), before);
     assert!(!a.session.take_logical_dirty());
@@ -611,14 +611,14 @@ fn bridge_cached_session_hash_distinguishes_logical_state_without_ui_damage() {
 
 #[test]
 fn dismissing_the_keypad_clears_the_pin_verdict() {
-    let mut init = plx_session::auth::SessionInit::captured(Default::default());
-    init.phase = plx_session::auth::Phase::Profiles;
+    let mut init = ott_session::auth::SessionInit::captured(Default::default());
+    init.phase = ott_session::auth::Phase::Profiles;
     init.pin_denied = true;
     init.error = "Couldn't switch profile — check the connection.".into();
     let mut rig = Bridge::for_session_test(init);
     let retained = rig.session.publication();
     let mut d = Dispatcher::<AppHost>::new();
-    execute_session_command(&mut d, plx_session::auth::SessionCmd::DismissPinError);
+    execute_session_command(&mut d, ott_session::auth::SessionCmd::DismissPinError);
     assert!(rig.auth_read().0.pin_denied, "emission alone cannot dismiss the verdict");
     d.frame_with(&mut rig, Tick::default(), Vec::new(), Vec::new(), &mut NoTap, false);
     assert!(!rig.auth_read().0.pin_denied, "the verdict goes with the pad");
@@ -626,15 +626,15 @@ fn dismissing_the_keypad_clears_the_pin_verdict() {
         "the non-PIN roster banner is not collateral");
     assert!(retained.pin_denied, "a retained old view remains coherent");
     let after = rig.session.subhash();
-    execute_session_command(&mut d, plx_session::auth::SessionCmd::DismissPinError);
+    execute_session_command(&mut d, ott_session::auth::SessionCmd::DismissPinError);
     d.frame_with(&mut rig, Tick::default(), Vec::new(), Vec::new(), &mut NoTap, false);
     assert_eq!(rig.session.subhash(), after, "repeat dismissal is a logical no-op");
 }
 
 #[test]
 fn refused_restart_preserves_the_exact_owner_state_through_dispatch() {
-    use plx_session::auth::{Phase, SessionCmd};
-    use plx_session::auth::owner::ReplyTo;
+    use ott_session::auth::{Phase, SessionCmd};
+    use ott_session::auth::owner::ReplyTo;
     // Ready, changed phase, and replacement code are the three old wait-identity refusals.
     // Checked allocator exhaustion must also refuse BEFORE cancellation of a matching wait.
     for (phase, generation, epoch, next_req) in [
@@ -644,7 +644,7 @@ fn refused_restart_preserves_the_exact_owner_state_through_dispatch() {
         (Phase::Waiting, 7, u64::MAX, 3),
         (Phase::Waiting, 7, 19, u32::MAX),
     ] {
-        let mut init = plx_session::auth::SessionInit::captured(Default::default());
+        let mut init = ott_session::auth::SessionInit::captured(Default::default());
         init.phase = phase;
         init.qr_gen = generation;
         init.epoch = epoch;
@@ -675,19 +675,19 @@ fn refused_restart_preserves_the_exact_owner_state_through_dispatch() {
 
 #[test]
 fn mounted_profiles_selection_crosses_owner_and_live_ack_with_constructor_and_command_carry() {
-    use plx_session::auth::owner::Command;
-    use plx_machine::machine::{PressId, RequestId};
-    let _guard = plx_base::testlock::serial();
+    use ott_session::auth::owner::Command;
+    use ott_machine::machine::{PressId, RequestId};
+    let _guard = ott_base::testlock::serial();
     let epoch = u64::from(u32::MAX) + 31;
-    let mut init = plx_session::auth::SessionInit::captured(plx_plex::plex::session::Session {
+    let mut init = ott_session::auth::SessionInit::captured(ott_plex::plex::session::Session {
         client_id: "synthetic-client".into(), account_token: "synthetic-account".into(),
-        user: plx_plex::plex::session::UserRef { uuid: "synthetic-user".into(),
+        user: ott_plex::plex::session::UserRef { uuid: "synthetic-user".into(),
             token: "synthetic-profile-token".into(), ..Default::default() }, ..Default::default()
     });
     init.epoch = epoch;
-    init.phase = plx_session::auth::Phase::Profiles;
+    init.phase = ott_session::auth::Phase::Profiles;
     init.pin_denied = true;
-    init.users = vec![plx_session::auth::UserTile { uuid: "synthetic-user".into(),
+    init.users = vec![ott_session::auth::UserTile { uuid: "synthetic-user".into(),
         title: "Synthetic user".into(), ..Default::default() }];
     let mut rig = Bridge::for_session_test(init);
     let mut d = Dispatcher::<AppHost>::new();
@@ -696,7 +696,7 @@ fn mounted_profiles_selection_crosses_owner_and_live_ack_with_constructor_and_co
         d.top_screen().unwrap().state().probe(&mut text);
         text
     };
-    for _ in 0..plx_ui::dispatch::MAX_STEPS_PRE + plx_ui::dispatch::MAX_STEPS_POST {
+    for _ in 0..ott_ui::dispatch::MAX_STEPS_PRE + ott_ui::dispatch::MAX_STEPS_POST {
         execute_session_command(&mut d, Command::NoteDeleteLeftovers(0));
     }
     d.request(MachineId::Nav, NavOp::Root(AppArg::Profiles));
@@ -713,7 +713,7 @@ fn mounted_profiles_selection_crosses_owner_and_live_ack_with_constructor_and_co
     // A committed press reaches the actual mounted screen and its real focus-selected action.
     // Gesture recognition itself is covered by the existing press tests; no Session command
     // is manufactured here for the selection.
-    for _ in 0..plx_ui::dispatch::MAX_STEPS_PRE + plx_ui::dispatch::MAX_STEPS_POST - 1 {
+    for _ in 0..ott_ui::dispatch::MAX_STEPS_PRE + ott_ui::dispatch::MAX_STEPS_POST - 1 {
         execute_session_command(&mut d, Command::NoteDeleteLeftovers(0));
     }
     d.emit(MachineId::Input, Fx::Deliver(MachineId::Instance(instance),
@@ -736,7 +736,7 @@ fn mounted_profiles_selection_crosses_owner_and_live_ack_with_constructor_and_co
     let accepted = d.frame_with(&mut rig, Tick { ms: 48, dt_us: 16_000 }, Vec::new(), Vec::new(), &mut NoTap, false);
     assert!(accepted.dropped_deliveries > 0, "foreign-instance delivery must be rejected by the dispatcher");
     assert_eq!(rig.auth_read().0.flow_epoch, epoch + 1);
-    assert_eq!(rig.auth_read().0.phase, plx_session::auth::Phase::Ready);
+    assert_eq!(rig.auth_read().0.phase, ott_session::auth::Phase::Ready);
     assert!(probe(&d).contains("selection_accepted=true"),
         "the real live screen, not a Tap, must receive the owner's acceptance");
     d.emit(MachineId::Session, Fx::Deliver(MachineId::Instance(instance), Delivery::Screen(
@@ -767,34 +767,34 @@ fn mounted_profiles_selection_crosses_owner_and_live_ack_with_constructor_and_co
 
 #[test]
 fn erased_publication_waits_for_carried_resource_completion() {
-    use plx_session::auth::owner::Command;
-    let mut init = plx_session::auth::SessionInit::captured(plx_plex::plex::session::Session {
+    use ott_session::auth::owner::Command;
+    let mut init = ott_session::auth::SessionInit::captured(ott_plex::plex::session::Session {
         client_id: "synthetic-client".into(), account_token: "synthetic-account".into(),
         ..Default::default()
     });
-    init.phase = plx_session::auth::Phase::Profiles;
+    init.phase = ott_session::auth::Phase::Profiles;
     init.pin_code = "old-code".into();
     init.signin_active = true;
     let mut rig = Bridge::for_session_test(init);
     rig.session_adapter.fixture_resources().sweep_leftovers = 2;
     let mut d = Dispatcher::<AppHost>::new();
-    for _ in 0..plx_ui::dispatch::MAX_STEPS_PRE + plx_ui::dispatch::MAX_STEPS_POST - 1 {
+    for _ in 0..ott_ui::dispatch::MAX_STEPS_PRE + ott_ui::dispatch::MAX_STEPS_POST - 1 {
         execute_session_command(&mut d, Command::DismissPinError);
     }
     execute_session_command(&mut d, Command::EraseLocal);
     let first = d.frame_with(&mut rig, Tick::default(), Vec::new(), Vec::new(), &mut NoTap, false);
     assert!(first.carried > 0);
     assert!(!rig.session_adapter.fixture_resources().disk.account_token.is_empty());
-    assert_ne!(rig.auth_read().0.phase, plx_session::auth::Phase::Deleted,
+    assert_ne!(rig.auth_read().0.phase, ott_session::auth::Phase::Deleted,
         "logical cancellation is not completion of the still-carried disk/resource erase");
     let erased_epoch = rig.auth_read().0.flow_epoch;
     let pending = rig.session.snapshot_init();
-    let restored = plx_session::auth::SessionMachine::from_init(pending);
+    let restored = ott_session::auth::SessionMachine::from_init(pending);
     assert_eq!(restored.subhash(), rig.session.subhash(), "pending erase is canonical/init state");
     execute_session_command(&mut d, Command::StartLogin);
     d.frame_with(&mut rig, Tick { ms: 16, dt_us: 16_000 }, Vec::new(), Vec::new(), &mut NoTap, false);
     assert!(rig.session_adapter.fixture_resources().disk.account_token.is_empty());
-    assert_eq!(rig.auth_read().0.phase, plx_session::auth::Phase::Deleted);
+    assert_eq!(rig.auth_read().0.phase, ott_session::auth::Phase::Deleted);
     // Preserve the former deleted_ctl constructor assertions through actual queued erasure.
     let erased = rig.session.snapshot_init();
     assert!(erased.persisted.client_id.is_empty());
@@ -806,25 +806,25 @@ fn erased_publication_waits_for_carried_resource_completion() {
     assert!(rig.session.snapshot_init().pending_erase.is_none());
     assert!(rig.take_reqs().iter().any(|req| matches!(req, LoopReq::LocalDataErased)));
     let events = &rig.session_adapter.fixture_resources().coordinator_events;
-    assert!(matches!(events.first(), Some(plx_session::auth::owner::CoordinatorAction::CloseTelemetry)));
-    assert!(!events.iter().any(|event| matches!(event, plx_session::auth::owner::CoordinatorAction::SignInStarted)),
+    assert!(matches!(events.first(), Some(ott_session::auth::owner::CoordinatorAction::CloseTelemetry)));
+    assert!(!events.iter().any(|event| matches!(event, ott_session::auth::owner::CoordinatorAction::SignInStarted)),
         "a carried start cannot launch before erase completion");
     execute_session_command(&mut d, Command::StartLogin);
     d.emit(MachineId::Session, Fx::Deliver(MachineId::Session, Delivery::Machine(AppMsg::Session(
-        plx_session::auth::owner::SessionEvent::Erased { epoch: erased_epoch, leftovers: 99 }))));
+        ott_session::auth::owner::SessionEvent::Erased { epoch: erased_epoch, leftovers: 99 }))));
     d.frame_with(&mut rig, Tick { ms: 32, dt_us: 16_000 }, Vec::new(), Vec::new(), &mut NoTap, false);
-    assert_eq!(rig.auth_read().0.phase, plx_session::auth::Phase::Creating);
+    assert_eq!(rig.auth_read().0.phase, ott_session::auth::Phase::Creating);
     assert_eq!(rig.auth_read().0.delete_leftovers, 2, "duplicate old completion cannot overwrite a newer flow");
 }
 
 #[test]
 fn selection_acceptance_uses_exact_instance_correlation_and_full_epoch_through_carry() {
-    use plx_session::auth::owner::{Command, ReplyTo};
-    use plx_ui::dispatch::Tap;
+    use ott_session::auth::owner::{Command, ReplyTo};
+    use ott_ui::dispatch::Tap;
     #[derive(Default)]
     struct Replies(Vec<(u32, u32, bool, u64)>);
     impl Tap<AppHost> for Replies {
-        fn effect(&mut self, _: u64, stamped: &plx_machine::machine::Stamped<AppHost>) {
+        fn effect(&mut self, _: u64, stamped: &ott_machine::machine::Stamped<AppHost>) {
             if let Fx::Deliver(MachineId::Instance(instance), Delivery::Screen(ScreenEvent::Async(req,
                 AppMsg::SelectionReply { correlation, accepted, flow_epoch }))) = &stamped.fx {
                 assert_eq!(req.0, *correlation);
@@ -836,14 +836,14 @@ fn selection_acceptance_uses_exact_instance_correlation_and_full_epoch_through_c
     for case in 0..5 {
         for carry in [false, true] {
             let epoch = if case == 4 { u64::MAX } else { u64::from(u32::MAX) + 23 };
-            let mut init = plx_session::auth::SessionInit::captured(plx_plex::plex::session::Session {
+            let mut init = ott_session::auth::SessionInit::captured(ott_plex::plex::session::Session {
                 client_id: "synthetic-client".into(), account_token: "synthetic-account".into(),
-                user: plx_plex::plex::session::UserRef { uuid: "synthetic-user".into(),
+                user: ott_plex::plex::session::UserRef { uuid: "synthetic-user".into(),
                     token: "synthetic-profile-token".into(), ..Default::default() }, ..Default::default()
             });
             init.epoch = epoch;
-            init.phase = plx_session::auth::Phase::Profiles;
-            init.users = vec![plx_session::auth::UserTile { uuid: "synthetic-user".into(),
+            init.phase = ott_session::auth::Phase::Profiles;
+            init.users = vec![ott_session::auth::UserTile { uuid: "synthetic-user".into(),
                 title: "Synthetic user".into(), protected: case == 1, ..Default::default() }];
             if case == 3 { init.next_req = u32::MAX; }
             let mut rig = Bridge::for_session_test(init);
@@ -852,7 +852,7 @@ fn selection_acceptance_uses_exact_instance_correlation_and_full_epoch_through_c
             let mut d = Dispatcher::<AppHost>::new();
             let mut replies = Replies::default();
             if carry {
-                for _ in 0..plx_ui::dispatch::MAX_STEPS_PRE + plx_ui::dispatch::MAX_STEPS_POST - 1 {
+                for _ in 0..ott_ui::dispatch::MAX_STEPS_PRE + ott_ui::dispatch::MAX_STEPS_POST - 1 {
                     execute_session_command(&mut d, Command::DismissPinError);
                 }
             }
@@ -873,13 +873,13 @@ fn selection_acceptance_uses_exact_instance_correlation_and_full_epoch_through_c
             assert_eq!(replies.0, [(41, 17, accepted, actual_epoch)]);
             assert_eq!(rig.auth_read().0.flow_epoch, actual_epoch, "selection executes once, not again at ACK");
             if case == 0 {
-                assert_eq!(rig.auth_read().0.phase, plx_session::auth::Phase::Ready);
+                assert_eq!(rig.auth_read().0.phase, ott_session::auth::Phase::Ready);
                 assert_eq!(rig.session.snapshot_init().next_req, 0, "fast Ready needs no worker request identity");
             } else if case == 1 {
-                assert_eq!(rig.auth_read().0.phase, plx_session::auth::Phase::Switching);
+                assert_eq!(rig.auth_read().0.phase, ott_session::auth::Phase::Switching);
                 assert_eq!(rig.session.snapshot_init().next_req, 1);
             } else {
-                assert_eq!(rig.auth_read().0.phase, plx_session::auth::Phase::Profiles);
+                assert_eq!(rig.auth_read().0.phase, ott_session::auth::Phase::Profiles);
                 assert_eq!(rig.session.subhash(), old_hash, "refusal does not mutate the existing flow");
                 assert!(std::sync::Arc::ptr_eq(&old, &rig.session.publication()));
             }
@@ -889,14 +889,14 @@ fn selection_acceptance_uses_exact_instance_correlation_and_full_epoch_through_c
 
 #[test]
 fn full_transfer_and_refilled_landing_use_production_ingest_and_carried_owner_acks() {
-    use plx_session::auth::owner::{AdmissionId, AdmissionState, Command, Identity, Pending, Receipt,
+    use ott_session::auth::owner::{AdmissionId, AdmissionState, Command, Identity, Pending, Receipt,
         SessionEvent, SessionFx, SessionOp, SessionWorkKey, StreamPhase,
         SESSION_DATA_RECORDS, SESSION_TOTAL_RESERVATIONS, SESSION_TRANSFER_RECORDS};
-    use plx_machine::machine::RequestId;
+    use ott_machine::machine::RequestId;
     // frame_ingest also captures the OTHER stores. Serialize that real frame boundary;
     // Session's own resources remain private and every network operation is injected.
-    let _guard = plx_base::testlock::serial();
-    let mut init = plx_session::auth::SessionInit::captured(plx_plex::plex::session::Session {
+    let _guard = ott_base::testlock::serial();
+    let mut init = ott_session::auth::SessionInit::captured(ott_plex::plex::session::Session {
         client_id: "synthetic-client".into(), account_token: "synthetic-account".into(),
         ..Default::default()
     });
@@ -907,7 +907,7 @@ fn full_transfer_and_refilled_landing_use_production_ingest_and_carried_owner_ac
             lifecycle: None, last_arrival: None, phase: StreamPhase::Running, capture: None,
             admission: AdmissionState::Awaiting(AdmissionId(req)) });
     }
-    let expected = plx_session::auth::SessionIdentity::of(&init.persisted);
+    let expected = ott_session::auth::SessionIdentity::of(&init.persisted);
     let mut rig = Bridge::for_session_test(init);
     let fill = |rig: &mut Bridge, first: u32| {
         for offset in 0..SESSION_TOTAL_RESERVATIONS {
@@ -916,8 +916,8 @@ fn full_transfer_and_refilled_landing_use_production_ingest_and_carried_owner_ac
                 |job| { job(); true }, move |output| {
                     if offset == 0 {
                         for _ in 0..SESSION_DATA_RECORDS {
-                            assert!(output.progress(plx_session::auth::AuthProgress::Registry(
-                                plx_session::auth::RegistryProgress::Install { epoch: 1,
+                            assert!(output.progress(ott_session::auth::AuthProgress::Registry(
+                                ott_session::auth::RegistryProgress::Install { epoch: 1,
                                     expected: Some(expected.clone()), sources: Vec::new(), primary: None })).is_ok());
                         }
                     }
@@ -989,39 +989,39 @@ fn full_transfer_and_refilled_landing_use_production_ingest_and_carried_owner_ac
 
 #[test]
 fn endpoint_owner_bridge_preserves_https_pin_and_rejects_native_replacements() {
-    use plx_session::auth::owner::{RegistryPlan, SessionEvent, SessionWork};
-    let _guard = plx_base::testlock::serial();
+    use ott_session::auth::owner::{RegistryPlan, SessionEvent, SessionWork};
+    let _guard = ott_base::testlock::serial();
     for replacement in 0..3 {
-        plx_plex::plex::reset_servers_for_test();
-        let initial_origin = plx_plex::plex::Origin::http("127.0.0.1", 9);
-        let sid = plx_plex::plex::register_pinned_with_client_id("synthetic-server", &initial_origin,
-            "synthetic-profile-token", None, "synthetic-client", plx_plex::plex::ConnectionFacts::default());
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        ott_plex::plex::reset_servers_for_test();
+        let initial_origin = ott_plex::plex::Origin::http("127.0.0.1", 9);
+        let sid = ott_plex::plex::register_pinned_with_client_id("synthetic-server", &initial_origin,
+            "synthetic-profile-token", None, "synthetic-client", ott_plex::plex::ConnectionFacts::default());
+        let client = ott_plex::plex::client_for(sid).unwrap();
         let instance = client.instance_gen();
         let token_gen = client.token_gen();
-        let grant = plx_plex::plex::session::SourceRef { machine_id: "synthetic-server".into(),
+        let grant = ott_plex::plex::session::SourceRef { machine_id: "synthetic-server".into(),
             name: "Synthetic server".into(), address: "127.0.0.1".into(), port: 9,
             origin_url: initial_origin.base(), token: "synthetic-profile-token".into(),
             owned: true, ..Default::default() };
-        let stored = plx_plex::plex::session::Session {
+        let stored = ott_plex::plex::session::Session {
             client_id: "synthetic-client".into(), account_token: "synthetic-account-token".into(),
-            user: plx_plex::plex::session::UserRef { uuid: "synthetic-profile".into(),
+            user: ott_plex::plex::session::UserRef { uuid: "synthetic-profile".into(),
                 token: grant.token.clone(), ..Default::default() },
-            server: plx_plex::plex::session::ServerRef { machine_id: grant.machine_id.clone(),
+            server: ott_plex::plex::session::ServerRef { machine_id: grant.machine_id.clone(),
                 address: grant.address.clone(), port: grant.port, origin_url: grant.origin_url.clone(),
                 token: grant.token.clone(), ..Default::default() },
             sources: vec![grant.clone()], ..Default::default()
         };
-        let fresh = plx_plex::plex::session::SourceRef {
+        let fresh = ott_plex::plex::session::SourceRef {
             address: "192.0.2.20".into(), port: 32400,
             origin_url: "https://192-0-2-20.synthetic.plex.direct:32400".into(),
             token: "synthetic-account-grant-not-profile-token".into(),
-            tier: Some(plx_plex::plex::probe::Location::Local), ..grant.clone()
+            tier: Some(ott_plex::plex::probe::Location::Local), ..grant.clone()
         };
         let expected_origin = fresh.origin().unwrap();
         let expected_pin = fresh.resolve_pin().unwrap();
         assert!(expected_origin.is_tls());
-        let mut rig = Bridge::for_session_test(plx_session::auth::SessionInit::captured(stored));
+        let mut rig = Bridge::for_session_test(ott_session::auth::SessionInit::captured(stored));
         rig.session_adapter.fixture_resources().native_endpoints.insert(sid.raw(), client);
         rig.session_adapter.inject_fixture_work(1, move |output, input| {
             let SessionWork::Endpoint { expected, lifecycle, machine_id, .. } = input
@@ -1030,34 +1030,34 @@ fn endpoint_owner_bridge_preserves_https_pin_and_rejects_native_replacements() {
             assert_eq!(lifecycle.instance_gen, instance);
             assert_eq!(lifecycle.token_gen, token_gen);
             assert_eq!(expected.profile_uuid, "synthetic-profile");
-            let probe = plx_session::auth::settled_probe_for_test(&machine_id,
-                plx_plex::plex::probe::Outcome::Reachable,
-                Some(plx_plex::plex::probe::Location::Local), Some(fresh.address.clone()));
-            assert!(output.complete(plx_session::auth::endpoint_work_fact(1, expected, lifecycle,
+            let probe = ott_session::auth::settled_probe_for_test(&machine_id,
+                ott_plex::plex::probe::Outcome::Reachable,
+                Some(ott_plex::plex::probe::Location::Local), Some(fresh.address.clone()));
+            assert!(output.complete(ott_session::auth::endpoint_work_fact(1, expected, lifecycle,
                 machine_id, Some(fresh), Some(probe))).is_ok());
         });
         let mut d = Dispatcher::<AppHost>::new();
-        execute_session_command(&mut d, plx_session::auth::SessionCmd::RequestEndpoint { sid });
+        execute_session_command(&mut d, ott_session::auth::SessionCmd::RequestEndpoint { sid });
         d.frame_with(&mut rig, Tick::default(), Vec::new(), Vec::new(), &mut NoTap, false);
         let records = rig.session_adapter.take_results();
         assert_eq!(records.len(), 1);
         assert!(rig.session_adapter.fixture_resources().registry_writes.is_empty());
         assert_eq!(rig.session_adapter.fixture_resources().disk.sources[0].origin_url, initial_origin.base());
-        rig.session_adapter.fixture_resources().disk.prefs.playback_quality = Some(plx_plex::plex::session::PlaybackQuality::Original);
+        rig.session_adapter.fixture_resources().disk.prefs.playback_quality = Some(ott_plex::plex::session::PlaybackQuality::Original);
         match replacement {
             1 => {
                 client.set_token("synthetic-new-profile-token");
-                assert!(std::ptr::eq(client, plx_plex::plex::client_for(sid).unwrap()));
+                assert!(std::ptr::eq(client, ott_plex::plex::client_for(sid).unwrap()));
                 assert_ne!(client.token_gen(), token_gen);
                 assert_eq!(client.instance_gen(), instance);
             }
             2 => {
-                let newer = plx_plex::plex::Origin::http("127.0.0.1", 10);
-                let replaced_sid = plx_plex::plex::register_pinned_with_client_id("synthetic-server", &newer,
-                    "synthetic-new-profile-token", None, "synthetic-client", plx_plex::plex::ConnectionFacts::default());
+                let newer = ott_plex::plex::Origin::http("127.0.0.1", 10);
+                let replaced_sid = ott_plex::plex::register_pinned_with_client_id("synthetic-server", &newer,
+                    "synthetic-new-profile-token", None, "synthetic-client", ott_plex::plex::ConnectionFacts::default());
                 assert_eq!(replaced_sid, sid);
-                assert!(!std::ptr::eq(client, plx_plex::plex::client_for(sid).unwrap()));
-                assert_ne!(plx_plex::plex::client_for(sid).unwrap().instance_gen(), instance);
+                assert!(!std::ptr::eq(client, ott_plex::plex::client_for(sid).unwrap()));
+                assert_ne!(ott_plex::plex::client_for(sid).unwrap().instance_gen(), instance);
             }
             _ => {}
         }
@@ -1065,7 +1065,7 @@ fn endpoint_owner_bridge_preserves_https_pin_and_rejects_native_replacements() {
             AppMsg::Session(SessionEvent::Result(envelope)))).collect();
         d.frame_with(&mut rig, Tick { ms: 16, dt_us: 16_000 }, Vec::new(), results, &mut NoTap, false);
         let resources = rig.session_adapter.fixture_resources();
-        assert_eq!(resources.disk.prefs.playback_quality, Some(plx_plex::plex::session::PlaybackQuality::Original));
+        assert_eq!(resources.disk.prefs.playback_quality, Some(ott_plex::plex::session::PlaybackQuality::Original));
         if replacement == 0 {
             let [RegistryPlan::Endpoint { source, .. }] = resources.registry_writes.as_slice()
                 else { panic!("positive endpoint observation did not commit exactly one route") };
@@ -1073,17 +1073,17 @@ fn endpoint_owner_bridge_preserves_https_pin_and_rejects_native_replacements() {
             assert_eq!(source.resolve_pin().as_ref(), Some(&expected_pin));
             assert_eq!(source.token, "synthetic-profile-token");
             assert_eq!(resources.disk.sources[0].origin_url, expected_origin.base());
-            let installed = plx_plex::plex::client_for(sid).unwrap();
+            let installed = ott_plex::plex::client_for(sid).unwrap();
             assert_eq!(installed.origin(), &expected_origin);
             assert_eq!(installed.resolve_pin(), Some(&expected_pin));
         } else {
             assert!(resources.registry_writes.is_empty());
             assert_eq!(resources.disk.sources[0].origin_url, initial_origin.base());
-            assert_ne!(plx_plex::plex::client_for(sid).unwrap().origin(), &expected_origin);
+            assert_ne!(ott_plex::plex::client_for(sid).unwrap().origin(), &expected_origin);
         }
         assert!(rig.session.snapshot_init().pending.is_empty());
         assert!(rig.session.snapshot_init().pending_commit.is_none());
         assert!(records.iter().all(|record| !rig.session_adapter.admitted(record)));
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

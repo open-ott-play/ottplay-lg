@@ -10,8 +10,8 @@ fn terminal_fixture() -> Box<App> {
 }
 
 fn mark_eof() {
-    plx_media::player::SHARED.ended.store(true, Ordering::Release);
-    assert!(plx_media::player::ended());
+    ott_media::player::SHARED.ended.store(true, Ordering::Release);
+    assert!(ott_media::player::ended());
 }
 
 fn seed_bookmark(app: &mut App) {
@@ -32,9 +32,9 @@ fn admit_successor(app: &mut App, id: &str) -> u64 {
     info.video_codec = "h264".into(); info.audio_codec = "aac".into();
     info.audio_channels = 2; info.audio_sample_rate = 48_000; info.audio_bit_depth = 16;
     runtime.tx.send(Job::Play(generation, profile(), Ok((entry(id),
-        ReadySource::External(plx_media::ff::ExternalSource::Http(PRIVATE_URL.into()), info, None)))))
+        ReadySource::External(ott_media::ff::ExternalSource::Http(PRIVATE_URL.into()), info, None)))))
         .unwrap_or_else(|_| panic!("fixture receiver disappeared"));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     let mut resources = AcceptedResources::default();
     tick_with_start(app, clock, |runtime, app, profile, entry, source|
         start_resolved_with(runtime, app, profile, entry, source, &mut resources));
@@ -49,7 +49,7 @@ fn admit_successor(app: &mut App, id: &str) -> u64 {
 
 #[test]
 fn owned_error_eof_preserves_exact_attempt_and_bookmark_until_failure_reconciliation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = terminal_fixture();
     let generation = admit(&mut app, "first");
@@ -60,7 +60,7 @@ fn owned_error_eof_preserves_exact_attempt_and_bookmark_until_failure_reconcilia
     let saved = serde_json::to_value(&runtime.saved).unwrap();
     let checkpoints = serde_json::to_value(&runtime.checkpoints).unwrap();
     let selected = runtime.selected.clone();
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     signal_error(&app, FailureKind::TvPipeline);
     mark_eof();
 
@@ -76,8 +76,8 @@ fn owned_error_eof_preserves_exact_attempt_and_bookmark_until_failure_reconcilia
         assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
         assert_eq!(runtime.playing.as_ref().unwrap().selection_id, "first");
         assert!(!runtime.playing.as_ref().unwrap().advance_on_failure);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
-        assert_eq!(plx_media::player::state(&app.player.session), PlaybackState::Error);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
+        assert_eq!(ott_media::player::state(&app.player.session), PlaybackState::Error);
     }
     reconcile(&mut app);
     let runtime = app.ott.as_ref().unwrap();
@@ -89,7 +89,7 @@ fn owned_error_eof_preserves_exact_attempt_and_bookmark_until_failure_reconcilia
 
 #[test]
 fn error_eof_does_not_renew_the_automatic_failure_budget() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = terminal_fixture();
     app.ott.as_mut().unwrap().catalog.entries.push(entry("third"));
@@ -119,7 +119,7 @@ fn error_eof_does_not_renew_the_automatic_failure_budget() {
 
 #[test]
 fn non_error_eof_keeps_short_and_near_end_no_callback_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     // These are terminal-consumer samples, not claims about native decoding.
     for (duration_ns, position_ns, seen) in [
@@ -131,12 +131,12 @@ fn non_error_eof_keeps_short_and_near_end_no_callback_completion() {
         admit(&mut app, "first");
         app.ott.as_mut().unwrap().resolver_busy = true;
         seed_bookmark(&mut app);
-        let shared = &plx_media::player::SHARED;
+        let shared = &ott_media::player::SHARED;
         shared.duration_ns.store(duration_ns, Ordering::Release);
         shared.playpos_ns.store(position_ns, Ordering::Release);
         shared.seen_frame.store(seen, Ordering::Release);
         shared.frames.store(if seen { 1 } else { 0 }, Ordering::Release);
-        plx_media::player::swap_state_for_test(if seen { PlaybackState::Playing } else { PlaybackState::Buffering });
+        ott_media::player::swap_state_for_test(if seen { PlaybackState::Playing } else { PlaybackState::Buffering });
         mark_eof();
         assert!(finish_catalog_playback(&mut app));
         let runtime = app.ott.as_ref().unwrap();
@@ -149,7 +149,7 @@ fn non_error_eof_keeps_short_and_near_end_no_callback_completion() {
 
 #[test]
 fn error_eof_does_not_claim_an_unowned_native_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = terminal_fixture();
     let generation = admit(&mut app, "first");
@@ -160,12 +160,12 @@ fn error_eof_does_not_claim_an_unowned_native_source() {
     let runtime = app.ott.as_ref().unwrap();
     assert_eq!(runtime.play_generation, generation);
     assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
-    assert_eq!(plx_media::player::state(&app.player.session), PlaybackState::Error);
+    assert_eq!(ott_media::player::state(&app.player.session), PlaybackState::Error);
 }
 
 #[test]
 fn outgoing_error_eof_does_not_replace_a_pending_viewer_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = terminal_fixture();
     admit(&mut app, "first");
@@ -183,7 +183,7 @@ fn outgoing_error_eof_does_not_replace_a_pending_viewer_choice() {
 
 #[test]
 fn exact_live_eof_retains_channel_and_queues_only_same_source_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = terminal_fixture();
     make_live(&mut app);
@@ -193,7 +193,7 @@ fn exact_live_eof_retains_channel_and_queues_only_same_source_retry() {
     let playing = runtime.playing.as_mut().unwrap();
     let selected = playing.selection_id.clone();
     let resume_key = playing.profile.id.clone();
-    plx_media::player::swap_state_for_test(PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(PlaybackState::Playing);
     mark_eof();
     assert!(finish_catalog_playback(&mut app));
     let runtime = app.ott.as_ref().unwrap();
@@ -210,7 +210,7 @@ fn exact_live_eof_retains_channel_and_queues_only_same_source_retry() {
 
 #[test]
 fn cold_restore_normalizes_live_failure_policy_before_resolver_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = terminal_fixture();
     let runtime = app.ott.as_mut().unwrap();
@@ -233,7 +233,7 @@ fn cold_restore_normalizes_live_failure_policy_before_resolver_admission() {
 
 #[test]
 fn unresolved_favorite_failure_is_exact_without_changing_vod_eof_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = terminal_fixture();
     let runtime = app.ott.as_mut().unwrap();

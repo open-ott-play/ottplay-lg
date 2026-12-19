@@ -35,7 +35,7 @@
 /// The product name. Unique, and not `Plex …` anything.
 pub const PRODUCT: &str = "OTTPlay";
 
-/// The app version, handed in by the application: `plx_plex` cannot see `PLX_VERSION`, because a
+/// The app version, handed in by the application: `ott_plex` cannot see `PLX_VERSION`, because a
 /// `cargo:rustc-env` reaches one crate only and the rule that derives it (`rust-modules/build.rs`)
 /// is written exactly once. The application passes `env!("PLX_VERSION")` to [`set_version`] before
 /// its first request, the way it hands `storage::diagnostics::start` the same string.
@@ -85,7 +85,7 @@ pub fn version() -> &'static str {
 
 pub const PLATFORM: &str = "webOS";
 
-/// The OS version — the REAL one, read off the set at boot ([`plx_platform::tv::device`]), because the
+/// The OS version — the REAL one, read off the set at boot ([`ott_platform::tv::device`]), because the
 /// app runs on webOS 4 through 11 now and a literal is wrong on every set but one. This was
 /// `const … = "4.5"` while the app was packaged `>=4.0, <5.0`; the webosbrew reviewer flagged it
 /// reporting 4.5 from a 6.5.2 television (issue #22). PMS augments our named Generic profile
@@ -96,7 +96,7 @@ pub const PLATFORM: &str = "webOS";
 /// empty-string case no server has ever been shown. Safe by boot order: `tv::probe_device()` runs
 /// before any PMS request, so none can precede the read.
 pub fn platform_version() -> &'static str {
-    let r = &plx_platform::tv::device::info().release;
+    let r = &ott_platform::tv::device::info().release;
     if r.is_empty() {
         "4.5"
     } else {
@@ -106,7 +106,7 @@ pub fn platform_version() -> &'static str {
 
 /// The resolved UI language for this launch, also requested from Plex metadata endpoints.
 pub fn language() -> Option<&'static str> {
-    Some(plx_platform::i18n::current().language().tag())
+    Some(ott_platform::i18n::current().language().tag())
 }
 
 /// Device CLASS — what kind of thing this is. Generic on purpose: this app runs on any rooted
@@ -129,14 +129,14 @@ pub const VENDOR: &str = "LG";
 /// distinguishable from an official client sharing the same TV.
 ///
 /// **A flavoured install says so.** Two builds can sit on one television now
-/// ([`plx_base::paths::app_id`]) and they hold separate session files, so each mints its own
+/// ([`ott_base::paths::app_id`]) and they hold separate session files, so each mints its own
 /// `X-Plex-Client-Identifier` and each appears as its own authorized device. Without the suffix
 /// the account grows two entries spelled identically, and revoking "the one on the TV" is a
 /// coin flip. Display names follow the current product branding; the persisted client
 /// identifier remains the device identity when that display name changes.
 pub fn device_name() -> &'static str {
     static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    NAME.get_or_init(|| match plx_base::paths::flavour() {
+    NAME.get_or_init(|| match ott_base::paths::flavour() {
         None => "OTTPlay (LG TV)".to_string(),
         Some(f) => format!("OTTPlay {f} (LG TV)"),
     })
@@ -212,7 +212,7 @@ mod tests {
     #[test]
     fn only_a_flavoured_install_renames_the_device() {
         let name = super::device_name();
-        match plx_base::paths::flavour() {
+        match ott_base::paths::flavour() {
             None => assert_eq!(name, "OTTPlay (LG TV)"),
             Some(f) => assert!(name.contains(f), "{name:?} does not name the {f} install"),
         }
@@ -232,18 +232,18 @@ mod tests {
     #[test]
     fn a_process_locale_becomes_a_safe_plex_language_tag() {
         assert_eq!(
-            plx_platform::i18n::normalize("en_US.UTF-8"),
+            ott_platform::i18n::normalize("en_US.UTF-8"),
             Some("en-US".into())
         );
         assert_eq!(
-            plx_platform::i18n::normalize("mn_Cyrl_MN.UTF-8"),
+            ott_platform::i18n::normalize("mn_Cyrl_MN.UTF-8"),
             Some("mn-Cyrl-MN".into())
         );
-        assert_eq!(plx_platform::i18n::normalize("pt-BR"), Some("pt-BR".into()));
-        assert_eq!(plx_platform::i18n::normalize("C.UTF-8"), None);
-        assert_eq!(plx_platform::i18n::normalize("POSIX"), None);
+        assert_eq!(ott_platform::i18n::normalize("pt-BR"), Some("pt-BR".into()));
+        assert_eq!(ott_platform::i18n::normalize("C.UTF-8"), None);
+        assert_eq!(ott_platform::i18n::normalize("POSIX"), None);
         assert_eq!(
-            plx_platform::i18n::normalize("en_US\r\nX-Plex-Token: stolen"),
+            ott_platform::i18n::normalize("en_US\r\nX-Plex-Token: stolen"),
             None
         );
     }

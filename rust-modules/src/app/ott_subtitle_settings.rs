@@ -1,10 +1,10 @@
 //! Typed native subtitle preferences. Storage and publication remain owned by Runtime.
 use super::{App, Runtime, Saved};
-use plx_appkit::track_menu::{TrackCommit, TrackCommitFailure, TrackCommitOutcome, TrackCommitSource};
-use plx_media::player::text_style::TextAppearance;
-use plx_media::route::NativeSubtitlePreferences;
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
-use plx_screens::registry::{PlayerReq, TrackCommitRequest};
+use ott_appkit::track_menu::{TrackCommit, TrackCommitFailure, TrackCommitOutcome, TrackCommitSource};
+use ott_media::player::text_style::TextAppearance;
+use ott_media::route::NativeSubtitlePreferences;
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
+use ott_screens::registry::{PlayerReq, TrackCommitRequest};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
@@ -71,7 +71,7 @@ impl Edit {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Stored {
     pub appearance: TextAppearance,
-    selection: plx_media::route::HlsSubtitlePolicy,
+    selection: ott_media::route::HlsSubtitlePolicy,
     size: Option<SubtitleSize>,
     position: Option<SubtitlePosition>,
     tone: Option<SubtitleTone>,
@@ -109,19 +109,19 @@ impl Stored {
     /// preparing a newly admitted source from the already verified Saved record.
     pub(super) fn apply(self, app: &mut super::App, initialize: bool) {
         let ps = &mut app.player.session;
-        plx_media::route::restore_hls_subtitle_policy(ps, self.selection.clone());
-        plx_media::route::restore_subtitle_text_appearance(ps, self.appearance);
-        if let Some(current) = plx_media::route::native_subtitle_preferences(ps) {
+        ott_media::route::restore_hls_subtitle_policy(ps, self.selection.clone());
+        ott_media::route::restore_subtitle_text_appearance(ps, self.appearance);
+        if let Some(current) = ott_media::route::native_subtitle_preferences(ps) {
             let fallback = if initialize {
                 NativeSubtitlePreferences {
-                    size: plx_media::route::subtitle_size(),
-                    position: plx_media::route::subtitle_position(),
-                    tone: plx_media::player::subtitle_tone(),
+                    size: ott_media::route::subtitle_size(),
+                    position: ott_media::route::subtitle_position(),
+                    tone: ott_media::player::subtitle_tone(),
                 }
             } else {
                 current
             };
-            plx_media::route::restore_native_subtitle_preferences(ps, self.effective(fallback));
+            ott_media::route::restore_native_subtitle_preferences(ps, self.effective(fallback));
         }
         app.bridge.sync_subtitle_preferences(ps);
     }
@@ -149,8 +149,8 @@ impl PendingSave {
     }
 }
 
-fn playback_gate(has_url: bool, state: plx_media::player::PlaybackState) -> Result<(), TrackCommitFailure> {
-    use plx_media::player::PlaybackState;
+fn playback_gate(has_url: bool, state: ott_media::player::PlaybackState) -> Result<(), TrackCommitFailure> {
+    use ott_media::player::PlaybackState;
     if !has_url || matches!(state, PlaybackState::Idle | PlaybackState::Error) {
         Err(TrackCommitFailure::Unavailable)
     } else if matches!(state, PlaybackState::Resolving | PlaybackState::Connecting) {
@@ -164,13 +164,13 @@ fn current_playback(app: &App) -> Result<(), TrackCommitFailure> {
     if !super::playback_allowed(app) {
         return Err(TrackCommitFailure::Unavailable);
     }
-    playback_gate(plx_media::route::has_url(&app.player.session),
-        plx_media::player::state(&app.player.session))
+    playback_gate(ott_media::route::has_url(&app.player.session),
+        ott_media::player::state(&app.player.session))
 }
 
 fn save_refusal(runtime: &Runtime) -> Option<TrackCommitFailure> {
     if runtime.persistence_uncertain || runtime.saved.receipts.iter().any(|receipt|
-        receipt.outcome == plx_data::ott::favorites_wire::Outcome::Unknown) {
+        receipt.outcome == ott_data::ott::favorites_wire::Outcome::Unknown) {
         Some(TrackCommitFailure::SaveUncertain)
     } else if !runtime.loaded || runtime.saving {
         Some(TrackCommitFailure::Busy)
@@ -182,7 +182,7 @@ fn save_refusal(runtime: &Runtime) -> Option<TrackCommitFailure> {
 fn perform(app: &mut App, commit: TrackCommit, request: Option<TrackCommitRequest>)
     -> Option<TrackCommitOutcome>
 {
-    let external = plx_media::route::native_subtitle_preferences(&app.player.session).is_some();
+    let external = ott_media::route::native_subtitle_preferences(&app.player.session).is_some();
     let Some(edit) = Edit::from_commit(&commit, external) else {
         return Some(super::playback::commit_track_outcome(&mut app.player.session, commit));
     };
@@ -219,7 +219,7 @@ fn perform(app: &mut App, commit: TrackCommit, request: Option<TrackCommitReques
 
 pub(super) fn trusted_commit(app: &mut App, commit: TrackCommit) {
     if let Some(TrackCommitOutcome::Rejected(_)) = perform(app, commit, None) {
-        plx_base::eventlog::log("track setting: request was not applied");
+        ott_base::eventlog::log("track setting: request was not applied");
     }
 }
 
@@ -260,7 +260,7 @@ pub(super) fn player_request(app: &mut App, request: PlayerReq) -> Option<Player
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_media::player::text_style::{TextBackground, TextColor, TextFont, TextOutline};
+    use ott_media::player::text_style::{TextBackground, TextColor, TextFont, TextOutline};
 
     fn geometry() -> NativeSubtitlePreferences {
         NativeSubtitlePreferences {
@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn playback_gate_allows_pause_buffering_and_seek_but_not_a_new_or_failed_start() {
-        use plx_media::player::PlaybackState::*;
+        use ott_media::player::PlaybackState::*;
         for state in [Buffering, Seeking, Playing, Paused] {
             assert_eq!(playback_gate(true, state), Ok(()));
             assert_eq!(playback_gate(false, state), Err(TrackCommitFailure::Unavailable));

@@ -2,20 +2,20 @@
 //! Only in-memory native routes and held producer slots are used here. Durable
 //! private-record removal is covered separately at the storage boundary.
 use super::*;
-use plx_screens::registry::LoopReq;
+use ott_screens::registry::LoopReq;
 
 struct ResetMedia;
 impl Drop for ResetMedia {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
 #[test]
 fn delete_all_local_data_retires_ott_before_session_erasure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _media = ResetMedia;
     let mut app = app_fixture();
     mount_player(&mut app);
@@ -23,7 +23,7 @@ fn delete_all_local_data_retires_ott_before_session_erasure() {
     let mut entry = synthetic_entry();
     entry.id = "erase-fixture".into();
     entry.title = "Synthetic erase fixture".into();
-    let source = plx_media::ff::ExternalSource::Http(
+    let source = ott_media::ff::ExternalSource::Http(
         "https://media.invalid/nas/stream/fixture.token/media.mp4".into(),
     );
     let mut info = unsupported_info();
@@ -32,18 +32,18 @@ fn delete_all_local_data_retires_ott_before_session_erasure() {
     info.audio_channels = 2;
     info.audio_sample_rate = 48_000;
     info.audio_bit_depth = 16;
-    plx_media::route::request_external_source(
+    ott_media::route::request_external_source(
         &mut app.player.session,
         &info,
         source.clone(),
         &entry.title,
         "Fixture",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .expect("the synthetic native route must be installed before erasure");
     // Admission canonicalizes HTTP addresses. Track the actual native owner,
     // just as the production runtime does, rather than the pre-admission text.
-    let source = plx_media::route::external_source(&app.player.session)
+    let source = ott_media::route::external_source(&app.player.session)
         .expect("admission must retain the synthetic native source");
     let (lease, release, _finished) = crate::app::ott_vportal_lease::Lease::pending_for_test();
     let (tx, catalog_tx, metadata_tx, cancel, play_cancel, metadata_cancel, saved) = {
@@ -65,7 +65,7 @@ fn delete_all_local_data_retires_ott_before_session_erasure() {
         archive: None,
         transient_owner: None,
         local_selection: None,
-            identity: plx_media::route::playback_identity(&app.player.session),
+            identity: ott_media::route::playback_identity(&app.player.session),
             profile,
             entry: entry.clone(),
             selection_id: entry.id.clone(),
@@ -97,7 +97,7 @@ fn delete_all_local_data_retires_ott_before_session_erasure() {
         )
     };
     assert_eq!(
-        plx_media::route::external_source(&app.player.session),
+        ott_media::route::external_source(&app.player.session),
         Some(source)
     );
     assert!(playing_matches(
@@ -164,12 +164,12 @@ fn delete_all_local_data_retires_ott_before_session_erasure() {
         "the old metadata receiver survived erasure admission"
     );
     assert!(
-        plx_media::route::external_source(&app.player.session).is_none(),
+        ott_media::route::external_source(&app.player.session).is_none(),
         "Delete all local data left the native media source installed"
     );
-    assert!(!plx_media::route::has_url(&app.player.session));
-    assert!(!plx_media::route::can_retry_current_play(&app.player.session));
-    assert!(!plx_media::player::engine::restart_current(
+    assert!(!ott_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::can_retry_current_play(&app.player.session));
+    assert!(!ott_media::player::engine::restart_current(
         &mut app.player.session,
         &mut app.adapters.player,
         app.bridge.metadata_mut(),
@@ -183,7 +183,7 @@ fn delete_all_local_data_retires_ott_before_session_erasure() {
 
 #[test]
 fn controlled_replay_cannot_retire_ott_or_revoke_its_writes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _media = ResetMedia;
     let mut app = app_fixture();
     let initial = crate::app::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
@@ -233,7 +233,7 @@ fn controlled_replay_cannot_retire_ott_or_revoke_its_writes() {
 
 #[test]
 fn account_sign_out_preserves_the_independent_ott_runtime() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _media = ResetMedia;
     let mut app = app_fixture();
     let (tx, write_permit) = {

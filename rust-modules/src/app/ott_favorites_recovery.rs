@@ -1,7 +1,7 @@
 //! Read-only recovery evidence for the native sealed namespace. No acknowledgement
 //! or write is supported: both physical revisions name the SAME inspected value.
 use super::*;
-use plx_data::ott::favorites_wire::{self as wire, DurableStatus, Outcome, Receipt};
+use ott_data::ott::favorites_wire::{self as wire, DurableStatus, Outcome, Receipt};
 use std::collections::BTreeSet;
 
 const PAGE_SIZE: usize = 16;
@@ -431,7 +431,7 @@ struct Work {
     expected: Value,
     receiver: String,
     context: String,
-    deadline: plx_base::task::time::Deadline,
+    deadline: ott_base::task::time::Deadline,
 }
 pub(super) struct Completion {
     work: Work,
@@ -475,7 +475,7 @@ pub(super) fn command(runtime: &mut Runtime, invocation: &Invocation) -> Option<
             }))
             .unwrap_or(Err("storage_unavailable"));
             let _ = tx.send(Job::FavoriteRecovery(Completion { work, result }));
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         })
     })
 }
@@ -508,7 +508,7 @@ fn command_with(
             .persisted_device_id()
             .ok_or("storage_unavailable")?
             .to_owned();
-        let context = context(plx_base::paths::app_id(), &receiver);
+        let context = context(ott_base::paths::app_id(), &receiver);
         let deadline = runtime
             .clock_sample
             .ok_or("storage_unavailable")?
@@ -563,7 +563,7 @@ pub(super) fn finish(runtime: &mut Runtime, completion: Completion) {
         }
         readiness(runtime)?;
         if runtime.remote.persisted_device_id() != Some(receiver.as_str())
-            || context(plx_base::paths::app_id(), &receiver) != captured_context
+            || context(ott_base::paths::app_id(), &receiver) != captured_context
         {
             return Err("context_changed");
         }

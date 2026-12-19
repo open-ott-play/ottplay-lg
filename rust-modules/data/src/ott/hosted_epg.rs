@@ -1,4 +1,5 @@
 //! Explicit hosted guide v1 wire. No URL guessing or XMLTV substitution.
+use std::collections::HashMap;
 use super::{CatalogError, MAX_METADATA_BYTES};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -194,6 +195,8 @@ pub fn current(
             id.into(),
             super::guide::rows::CurrentProgramme {
                 title: title.into(),
+                // The hosted snapshot is the compact shape: it carries no synopsis.
+                description: String::new(),
                 start_s: start,
                 end_s: end,
             },
@@ -204,6 +207,8 @@ pub fn current(
         now_s: now,
         next_transition_s: next,
         programmes,
+        // The hosted snapshot is the current-programme shape; it names no next one.
+        upcoming: HashMap::new(),
     })
 }
 #[cfg(test)]

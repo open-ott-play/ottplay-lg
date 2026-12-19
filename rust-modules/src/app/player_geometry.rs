@@ -2,22 +2,22 @@
 //! Only the live More owner can change it. Native capability and placement remain
 //! in the media layer; this runner neither starts playback nor changes transport.
 use super::{bridge::AppHost, App};
-use plx_machine::machine::{Delivery, Fx, InputOwner, InstanceId, MachineId, RequestId};
-use plx_media::{
+use ott_machine::machine::{Delivery, Fx, InputOwner, InstanceId, MachineId, RequestId};
+use ott_media::{
     player::{
         video_geometry::Transform,
         viewport::{self, Source},
     },
     route::{self, PlaybackIdentity},
 };
-use plx_screens::{
+use ott_screens::{
     player::overlay::{OverlayKind, PlayerOverlayScreen},
     registry::{
         AppArg, AppMsg, PlayerGeometryFailure as Failure, PlayerGeometryOffer as Offer,
         PlayerGeometryOutcome as Outcome, PlayerGeometryRequest as Request, PlayerReq,
     },
 };
-use plx_ui::{containers::modal::Phase, dispatch::Dispatcher, screen::ScreenEvent};
+use ott_ui::{containers::modal::Phase, dispatch::Dispatcher, screen::ScreenEvent};
 
 const UNRECORDED: &str = "Native fullscreen geometry is outside the supported recording domain";
 

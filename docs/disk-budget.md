@@ -133,7 +133,7 @@ almost nothing, and the next lane's first build is cold.
 - A tree on another volume.
 - **A cargo tree that is not PlxNative's.** `CACHEDIR.TAG` alone proves nothing (any cargo writes
   it); a tree is ours only if its `deps/`, `.fingerprint/`, `build/` or `incremental/` hold a
-  `plx_*`, `libplx_*` or `plxnative*` entry. Other trees are reported as "not ours" and never planned.
+  `ott_*`, `libott_*` or `plxnative*` entry. Other trees are reported as "not ours" and never planned.
 
 The planner checks these again itself, on top of the inventory's filtering. It is a pure function
 (`plan(inventory, free, need, thresholds, me, now)`; no I/O inside, tested with the filesystem,

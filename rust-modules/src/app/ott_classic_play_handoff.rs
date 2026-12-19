@@ -11,15 +11,15 @@ struct Pending {
     generation: u64,
     request: PlaybackRequest,
     profile: ProviderProfile,
-    admitted: Option<plx_media::route::PlaybackIdentity>,
+    admitted: Option<ott_media::route::PlaybackIdentity>,
 }
 
 fn classic(runtime: &Runtime) -> bool {
-    runtime.interface_mode() == plx_machine::machine::UiMode::Classic
+    runtime.interface_mode() == ott_machine::machine::UiMode::Classic
 }
 
 pub(super) fn begin(runtime: &mut Runtime, app: &App) {
-    if !classic(runtime) || app.bridge.ui_mode() != plx_machine::machine::UiMode::Classic
+    if !classic(runtime) || app.bridge.ui_mode() != ott_machine::machine::UiMode::Classic
         || !runtime.loaded || runtime.persistence_uncertain
         || !matches!(runtime.page, "channels" | "favorites" | "guide" | "guide-programme")
     { return; }

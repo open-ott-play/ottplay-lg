@@ -3,7 +3,7 @@
 The module layout, build, code rules and the audits that shaped them.
 
 - [Detailed agent reference](../agent-reference.md) — the long-form architecture, build, portability and verification reference.
-- [Module layers](../module-layers.md) — the `rust-modules` cycle and the leaf `plx_shared_core` crate.
+- [Module layers](../module-layers.md) — the `rust-modules` cycle and the leaf `ott_shared_core` crate.
 - [Rust-first migration plan](../rust-first-plan.md) — moving from a C core with Rust leaves to a Rust-first app.
 - [Sans-IO: logic never performs IO](../sans-io.md) — the rule and the four ledgers that gate it.
 - [Writing Sans-IO code](../sans-io-guide.md) — how to write a store, screen or machine step under that rule.

@@ -1,10 +1,10 @@
 //! New semantic API guards; run after the production prerequisite.
 use super::*;
-use plx_screens::registry::{OttPlayerAction, OttPlayerRequest, PlayerReq};
+use ott_screens::registry::{OttPlayerAction, OttPlayerRequest, PlayerReq};
 
 #[test]
 fn info_cycle_rejects_replaced_source_and_stale_close_cannot_hide_new_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = app_with_description("Description", UiMode::Classic);
     press_right(&mut app); press_right(&mut app); assert!(info(&app));
@@ -12,7 +12,7 @@ fn info_cycle_rejects_replaced_source_and_stale_close_cannot_hide_new_playback()
     // Model an accepted replacement before the stale overlay receives its next key.
     // Use the existing route fixture; full teardown would correctly remove the panel first.
     route::install_plex_playback_for_test(&mut app.player.session,
-        plx_plex::plex::ServerId::from_raw(0), "replacement");
+        ott_plex::plex::ServerId::from_raw(0), "replacement");
     let new = route::playback_identity(&app.player.session).unwrap();
     assert_ne!(new, old);
     right(&mut app, Edge::Down); right(&mut app, Edge::Up);
@@ -28,7 +28,7 @@ fn info_cycle_rejects_replaced_source_and_stale_close_cannot_hide_new_playback()
 
 #[test]
 fn modern_live_right_keeps_hud_navigation_and_strict_policy_refuses_description() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = app_with_description("Description", UiMode::Modern);
     press_right(&mut app); press_right(&mut app);

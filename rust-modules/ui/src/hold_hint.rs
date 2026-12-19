@@ -72,7 +72,7 @@
 //! and have no setting here).
 //!
 //! **Motion.** It fades in over ~.36 s and rises [`RISE_PX`] on a slower spring, both critically
-//! damped [`Spring`]s, so the present gate ([`plx_machine::idle`]) hears them move and hears them
+//! damped [`Spring`]s, so the present gate ([`ott_machine::idle`]) hears them move and hears them
 //! stop: a resting hint (shown or hidden) asks for no frame. The dwell and life counters are TIMERS,
 //! not animators — like `Home`'s hero countdown they report nothing while they count (the loop
 //! delivers `Tick` to the page whether or not a frame presents) and the fade's first step is what
@@ -110,8 +110,8 @@
 
 use std::ffi::CString;
 
-use plx_machine::machine::Measure;
-use plx_machine::present::PresentEvent;
+use ott_machine::machine::Measure;
+use ott_machine::present::PresentEvent;
 
 use crate::hstack::{Align, HStack, Item};
 use crate::widgets::{self, CapFace, CapLook, CapMetrics};
@@ -166,9 +166,9 @@ pub const READ_MS: u32 = 1000;
 // hint retires everywhere for the rest of the run, and a held OK no longer shows the capsule either.
 // It is NOT stored. What is stored, once per INSTALL, is `SHOWN`: one bit per [`Surface`], set when a
 // read showing happened on that surface (or a menu was opened, which teaches every surface). This
-// crate cannot name the session record (`plx_ui` may not name Plex types), so the application seeds
+// crate cannot name the session record (`ott_ui` may not name Plex types), so the application seeds
 // the bits at boot ([`seed_taught`]) and persists the transitions it polls ([`take_newly_taught`]),
-// the way `plx_platform::i18n` is handed its saved preference. After a relaunch on a taught install
+// the way `ott_platform::i18n` is handed its saved preference. After a relaunch on a taught install
 // `LEARNED` is false again, so a held OK shows the capsule's fill (progress feedback) but nothing
 // self-appears.
 thread_local! {
@@ -349,7 +349,7 @@ impl HintInput {
         let near = |a: f32, b: f32| (a - b).abs() < REST_PX;
         let (d, r) = (drawn.rect, drawn.rest_rect);
         let settled = page_still
-            && !plx_machine::motion::phase_clocks_held()
+            && !ott_machine::motion::phase_clocks_held()
             && near(d.x, r.x)
             && near(d.y, r.y)
             && near(d.w, r.w)
@@ -470,7 +470,7 @@ impl HoldHint {
         // The capsule stands over the page and moves nothing under it: its springs wake the
         // present gate but are not LAYOUT motion, so a fade still running when a route's dip ends
         // cannot hold the page image past the dissolve (`idle::decorative`).
-        plx_machine::idle::decorative(|| self.fade.step(if show { 1.0 } else { 0.0 }, K_FADE, dt));
+        ott_machine::idle::decorative(|| self.fade.step(if show { 1.0 } else { 0.0 }, K_FADE, dt));
         // the surface's one showing is spent only once it could be read: the fade-in has completed
         // while this instance holds the claim (an interrupted fade-in clears the claim and spends
         // nothing, so it is offered again)
@@ -483,7 +483,7 @@ impl HoldHint {
             self.full_at = None;
         }
         if show {
-            plx_machine::idle::decorative(|| self.rise.step(1.0, K_RISE, dt));
+            ott_machine::idle::decorative(|| self.rise.step(1.0, K_RISE, dt));
         } else if self.fade.pos <= VISIBLE {
             // leaving is a plain fade; the capsule goes back under its resting place unseen
             self.rise.jump(0.0);
@@ -555,7 +555,7 @@ impl HoldHint {
             lift,
             r.h * 0.5,
             [1.0, 1.0, 1.0, opacity],
-            plx_gfx::gfx::GlassRim::Standing,
+            ott_gfx::gfx::GlassRim::Standing,
             widgets::chip_face(glass_face(), opacity),
             theme::Material::UltraThin,
         );
@@ -605,8 +605,8 @@ impl HoldHint {
 
 /// What the capsule wears over its backdrop: the track's rim and lit top edge, at the hint's own
 /// fixed scrim weight (`theme::HINT_GLASS_TOP`/`BOT`).
-pub(crate) fn glass_face() -> plx_gfx::gfx::GlassFace {
-    plx_gfx::gfx::GlassFace {
+pub(crate) fn glass_face() -> ott_gfx::gfx::GlassFace {
+    ott_gfx::gfx::GlassFace {
         scrim_top: crate::palette::color(crate::palette::Role::Surface, theme::HINT_GLASS_TOP),
         scrim_bot: crate::palette::color(crate::palette::Role::Surface, theme::HINT_GLASS_BOT),
         rim: crate::palette::color(crate::palette::Role::Border, theme::GLASS_RIM),
@@ -623,7 +623,7 @@ pub fn key_label() -> &'static str { KEY.to_str().expect("ASCII key identity") }
 
 /// The catalog sentence, `{key}` held by the object-replacement character.
 fn sentence() -> String {
-    plx_platform::i18n::msg::widgets_hint_hold_options("\u{fffc}")
+    ott_platform::i18n::msg::widgets_hint_hold_options("\u{fffc}")
 }
 
 /// One measured arrangement of the three runs — the single place width is summed, so the capsule
@@ -657,7 +657,7 @@ impl Layout {
     /// The layout for the current language under `measure`, resolved once and reused until the
     /// language (or the measurer's cap width) changes.
     fn cached(measure: &dyn Measure) -> std::rc::Rc<Self> {
-        let locale = plx_platform::i18n::current() as *const _ as usize;
+        let locale = ott_platform::i18n::current() as *const _ as usize;
         let probe = widgets::key_cap_w_with(CapFace::Label(KEY), CapMetrics::HINT, measure);
         LAYOUT.with(|slot| {
             let mut slot = slot.borrow_mut();
@@ -712,7 +712,7 @@ impl Layout {
 
 #[cfg(test)]
 mod tests {
-    //! The schedule is pure arithmetic over `dt`; the motion half touches `plx_machine::idle`'s
+    //! The schedule is pure arithmetic over `dt`; the motion half touches `ott_machine::idle`'s
     //! per-thread flags, so every test that steps a springs holds `testlock::serial()` like
     //! `xfade`'s. What these cannot say is how the capsule READS: that is a simulator capture, and
     //! the device fps scenes (`fps_floor` for the fade, `fps_ceiling` for the rest) are not run here.
@@ -749,13 +749,13 @@ mod tests {
     fn run(h: &mut HoldHint, input: HintInput, n: usize) -> usize {
         let mut notes = 0;
         for _ in 0..n {
-            plx_machine::idle::note_present(10_000);
-            plx_machine::idle::frame_begin(DT);
+            ott_machine::idle::note_present(10_000);
+            ott_machine::idle::frame_begin(DT);
             tstep(h, input, &mut |ev| {
                 notes += 1;
-                plx_machine::idle::note(ev)
+                ott_machine::idle::note(ev)
             });
-            plx_machine::idle::should_present(10_016);
+            ott_machine::idle::should_present(10_016);
         }
         notes
     }
@@ -764,8 +764,8 @@ mod tests {
         (s * 60.0).round() as usize
     }
 
-    fn fresh() -> (plx_base::testlock::Serial, HoldHint) {
-        let g = plx_base::testlock::serial();
+    fn fresh() -> (ott_base::testlock::Serial, HoldHint) {
+        let g = ott_base::testlock::serial();
         reset_learned_for_test();
         reset_shown_for_test();
         let _ = take_newly_taught();
@@ -778,10 +778,10 @@ mod tests {
     /// into the flag `frame_begin` clears, so the tick has to happen BETWEEN the two calls, with a
     /// present just behind us so the 2 s keepalive cannot answer in the hint's place.
     fn frame_asks(h: &mut HoldHint, input: HintInput) -> bool {
-        plx_machine::idle::note_present(10_000);
-        plx_machine::idle::frame_begin(DT);
-        tstep(h, input, &mut |ev| plx_machine::idle::note(ev));
-        plx_machine::idle::should_present(10_016)
+        ott_machine::idle::note_present(10_000);
+        ott_machine::idle::frame_begin(DT);
+        tstep(h, input, &mut |ev| ott_machine::idle::note(ev));
+        ott_machine::idle::should_present(10_016)
     }
 
     /// **The capsule's fade is decoration, not page layout.** It stands over the page and moves
@@ -795,19 +795,19 @@ mod tests {
         run(&mut h, rested(7), secs(2.5));
         assert!(h.visible(), "premise: the hint stands");
         // a focus move starts its fade out
-        plx_machine::idle::frame_begin(DT);
-        tstep(&mut h, rested(8), &mut |ev| plx_machine::idle::note(ev));
+        ott_machine::idle::frame_begin(DT);
+        tstep(&mut h, rested(8), &mut |ev| ott_machine::idle::note(ev));
         assert!(h.visible() && h.opacity() < 1.0, "premise: the fade out is under way");
-        assert!(plx_machine::idle::page_moving(), "the fade is page motion (the gate presents it)");
-        assert!(!plx_machine::idle::page_layout_moving(), "but no layout moves, so it cannot hold a page image");
+        assert!(ott_machine::idle::page_moving(), "the fade is page motion (the gate presents it)");
+        assert!(!ott_machine::idle::page_layout_moving(), "but no layout moves, so it cannot hold a page image");
         // and the fade in
         let mut h = HoldHint::new();
         run(&mut h, rested(7), secs(1.6));
-        plx_machine::idle::frame_begin(DT);
-        tstep(&mut h, rested(7), &mut |ev| plx_machine::idle::note(ev));
+        ott_machine::idle::frame_begin(DT);
+        tstep(&mut h, rested(7), &mut |ev| ott_machine::idle::note(ev));
         assert!(h.visible() && h.opacity() < 1.0, "premise: the fade in is under way");
-        assert!(plx_machine::idle::page_moving());
-        assert!(!plx_machine::idle::page_layout_moving());
+        assert!(ott_machine::idle::page_moving());
+        assert!(!ott_machine::idle::page_layout_moving());
     }
 
     #[test]
@@ -1138,9 +1138,9 @@ mod tests {
         let r = Rect::new(10.0, 10.0, 100.0, 100.0);
         let placed = crate::screen::Placed { rect: r, rest_rect: r, clip: r, index: None };
         assert!(HintInput::for_placed(7, placed, true, None).settled, "control: a card at rest");
-        plx_machine::motion::hold_phase_clocks(Some(4000));
+        ott_machine::motion::hold_phase_clocks(Some(4000));
         let pinned = HintInput::for_placed(7, placed, true, Some(400));
-        plx_machine::motion::hold_phase_clocks(None);
+        ott_machine::motion::hold_phase_clocks(None);
         assert!(!pinned.settled, "a documentation figure never settles");
         assert!(pinned.hold.is_some(), "a real hold is input, not a clock");
     }
@@ -1212,11 +1212,11 @@ mod tests {
             fn frames(&mut self, n: usize) {
                 for _ in 0..n {
                     let input = HintInput::new(self.focus, self.settled, self.held_ms);
-                    tstep(&mut self.hint, input, &mut |ev| plx_machine::idle::note(ev));
+                    tstep(&mut self.hint, input, &mut |ev| ott_machine::idle::note(ev));
                 }
             }
         }
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         reset_learned_for_test();
         reset_shown_for_test();
         let mut o = FakeOwner { hint: HoldHint::new(), focus: Some(42), settled: true, held_ms: None };
@@ -1377,7 +1377,7 @@ mod tests {
 
     #[test]
     fn the_capsule_stands_bottom_centre_and_the_hold_fill_is_the_only_per_frame_note() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let lay = Layout::resolve(&FixtureMeasure, "Hold \u{fffc} for options");
         let r = lay.rect(0.0);
         assert_eq!(r.y + r.h, crate::consts::SCR_H - BOTTOM);
@@ -1410,7 +1410,7 @@ mod tests {
     /// language changes (the sentence is the catalog's, so a new language is a new layout).
     #[test]
     fn the_layout_is_reused_across_frames_and_rebuilt_on_a_language_change() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
+        use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
         let (_g, _) = fresh();
         let resolves = || RESOLVES.with(|r| r.get());
         let en = HoldHint::width(&FixtureMeasure);
@@ -1455,26 +1455,26 @@ mod tests {
     /// separation is what keeps a bottom surface from dragging the band's one grab toward full screen.
     #[test]
     fn the_capsules_own_blur_region_fits_the_budget_and_never_meets_the_top_band() {
-        use plx_base::fontcov::advances::ShippedMeasure;
+        use ott_base::fontcov::advances::ShippedMeasure;
         let band = {
             let h = crate::widgets::TAB_PILL_H + 2.0 * crate::widgets::TAB_TRACK_PAD;
             let y = crate::widgets::TOP_BAR_Y - crate::widgets::TAB_TRACK_PAD;
-            plx_gfx::gfx::blur_region(0.0, y, crate::consts::SCR_W, h)
+            ott_gfx::gfx::blur_region(0.0, y, crate::consts::SCR_W, h)
         };
         let mut widest = 0.0f32;
-        for language in plx_platform::i18n::SHIPPED {
-            let _guard = plx_platform::i18n::language_on_this_thread_for_test(language);
+        for language in ott_platform::i18n::SHIPPED {
+            let _guard = ott_platform::i18n::language_on_this_thread_for_test(language);
             let lay = Layout::resolve(&ShippedMeasure, &sentence());
             for lift in [0.0, RISE_PX] {
                 let r = lay.rect(lift);
-                let reg = plx_gfx::gfx::blur_region(r.x, r.y, r.w, r.h);
+                let reg = ott_gfx::gfx::blur_region(r.x, r.y, r.w, r.h);
                 let area = reg[2] * reg[3];
                 widest = widest.max(area);
                 assert!(
-                    area <= plx_gfx::gfx::GLASS_REGION_BUDGET,
+                    area <= ott_gfx::gfx::GLASS_REGION_BUDGET,
                     "{}: the capsule's region is {area:.0} px^2, past the {:.0} a moving host carries",
                     language.tag(),
-                    plx_gfx::gfx::GLASS_REGION_BUDGET,
+                    ott_gfx::gfx::GLASS_REGION_BUDGET,
                 );
                 assert!(
                     reg[1] > band[1] + band[3],
@@ -1487,7 +1487,7 @@ mod tests {
         }
         // the budget the pair spends if both ever refresh in the same frame: stated, not graded
         // against 60 fps (that is a television measurement)
-        assert!(widest + band[2] * band[3] > plx_gfx::gfx::GLASS_REGION_BUDGET, "the pair is two grabs, not one: do not price them as a union");
+        assert!(widest + band[2] * band[3] > ott_gfx::gfx::GLASS_REGION_BUDGET, "the pair is two grabs, not one: do not price them as a union");
     }
 
     /// The fixed glass weight is the track's ceiling family, never heavier than the flat capsule it
@@ -1537,10 +1537,10 @@ mod tests {
     /// whole-pixel advances. It never elides — there is nothing to ellipsize into.
     #[test]
     fn the_capsule_fits_the_safe_frame_in_every_shipped_language() {
-        use plx_base::fontcov::advances::ShippedMeasure;
+        use ott_base::fontcov::advances::ShippedMeasure;
         let mut bad = Vec::new();
-        for language in plx_platform::i18n::SHIPPED {
-            let _guard = plx_platform::i18n::language_on_this_thread_for_test(language);
+        for language in ott_platform::i18n::SHIPPED {
+            let _guard = ott_platform::i18n::language_on_this_thread_for_test(language);
             let message = sentence();
             let tag = language.tag();
             if message.matches('\u{fffc}').count() != 1 {

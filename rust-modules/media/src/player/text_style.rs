@@ -7,7 +7,7 @@
 //! mirror the maths `player_hud::caption_geometry`/`caption_layout` use, kept with hard-coded
 //! constants so a tie test in appkit can pin that the two cannot drift apart.
 
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
 use serde::{Deserialize, Serialize};
 
 /// General-text faces shipped in every subtitle renderer. Script-specific Noto
@@ -130,9 +130,9 @@ impl TextAppearance {
 }
 
 /// The logical canvas a text-origin subtitle frame is rendered into (`PlayResX/Y` of the header).
-/// `plx_base::surface::LOGICAL_*` is the one definition of the canvas; they are whole numbers.
-pub const SCR_W: f32 = plx_base::surface::LOGICAL_W;
-pub const SCR_H: f32 = plx_base::surface::LOGICAL_H;
+/// `ott_base::surface::LOGICAL_*` is the one definition of the canvas; they are whole numbers.
+pub const SCR_W: f32 = ott_base::surface::LOGICAL_W;
+pub const SCR_H: f32 = ott_base::surface::LOGICAL_H;
 
 /// The caption's face in px at scale 1 (the default Medium size), before [`size_scale`].
 pub const CAPTION_FACE: f32 = 36.0;
@@ -215,7 +215,7 @@ impl HudBand {
 /// bottom-anchored, so a three-line caption never overlaps the capsule.
 pub const CAPSULE_BOTTOM_Y: f32 = SUB_BASE_Y - CAPTION_ANCHOR_LINES as f32 * CAPTION_LINE_PITCH;
 
-/// The screen's bottom margin (`plx_ui::consts::MARGIN_Y`, which media cannot name): the lowest y
+/// The screen's bottom margin (`ott_ui::consts::MARGIN_Y`, which media cannot name): the lowest y
 /// a caption block may reach with the transport down.
 pub const CAPTION_FLOOR_Y: f32 = SCR_H - 54.0;
 

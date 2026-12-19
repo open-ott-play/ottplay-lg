@@ -70,7 +70,7 @@ fn an_abort_at_the_exact_wait_boundary_wins_over_reserve_expiry() {
         &mut *aq,
         std::time::Duration::ZERO,
         Some(std::time::Instant::now()),
-        &mut plx_base::checkpoint::NoCheckpoint,
+        &mut ott_base::checkpoint::NoCheckpoint,
     );
     assert!(matches!(result, Err(HlsExit::Aborted)));
     crate::aq::aq_destroy(&mut *aq);
@@ -89,7 +89,7 @@ fn a_downshift_remains_available_because_it_is_the_recovery_edge() {
 #[test]
 fn teardown_wins_over_an_expired_plaintext_open_snapshot() {
     assert!(matches!(
-        classify_plaintext_open_failure(plx_net::stream::HttpOpenError::Aborted),
+        classify_plaintext_open_failure(ott_net::stream::HttpOpenError::Aborted),
         HlsExit::Aborted
     ));
 }
@@ -240,7 +240,7 @@ fn a_fresh_original_probe_switches_on_its_own_media_boundary() {
 
 #[test]
 fn a_post_feed_transition_defaults_to_fenced_until_teardown() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let stable = SHARED
         .hls_candidate_generation
         .load(std::sync::atomic::Ordering::Acquire);
@@ -268,7 +268,7 @@ fn a_post_feed_transition_defaults_to_fenced_until_teardown() {
 
 #[test]
 fn proven_candidate_transition_settlement_reopens_generation() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let stable = SHARED
         .hls_candidate_generation
         .load(std::sync::atomic::Ordering::Acquire);
@@ -297,7 +297,7 @@ fn proven_candidate_transition_settlement_reopens_generation() {
 
 #[test]
 fn unwind_after_candidate_media_publication_stays_fenced_until_teardown() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let stable = SHARED
         .hls_candidate_generation
         .load(std::sync::atomic::Ordering::Acquire);
@@ -385,7 +385,7 @@ fn a_hold_racing_a_blocking_timeout_releases_instead_of_expiring_the_floor() {
 
 #[test]
 fn a_user_pause_does_not_spend_media_reserve_but_the_playhead_does() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let start_ns = 40_000_000_000;
     let old = SHARED
         .playpos_ns
@@ -448,7 +448,7 @@ fn a_user_pause_does_not_spend_media_reserve_but_the_playhead_does() {
 
 #[test]
 fn a_pause_cannot_revive_reserve_already_spent_by_the_playhead() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let start_ns = 50_000_000_000;
     let old = SHARED
         .playpos_ns
@@ -500,7 +500,7 @@ fn a_pause_cannot_revive_reserve_already_spent_by_the_playhead() {
 
 #[test]
 fn wall_time_between_projection_and_classification_cannot_spend_playhead_reserve() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let start_ns = 60_000_000_000;
     let old = SHARED
         .playpos_ns
@@ -542,7 +542,7 @@ fn wall_time_between_projection_and_classification_cannot_spend_playhead_reserve
 
 #[test]
 fn stale_reserve_wakes_cannot_renew_transport_liveness() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let start_ns = 65_000_000_000;
     let old = SHARED
         .playpos_ns
@@ -620,7 +620,7 @@ fn stale_reserve_wakes_cannot_renew_transport_liveness() {
 
 #[test]
 fn spent_playhead_reserve_wins_before_live_transport_watchdog() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let start_ns = 66_000_000_000;
     let old = SHARED
         .playpos_ns
@@ -655,7 +655,7 @@ fn spent_playhead_reserve_wins_before_live_transport_watchdog() {
 
 #[test]
 fn an_earlier_liveness_boundary_stays_transport_even_if_reserve_spends_before_classification() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let start_ns = 67_000_000_000;
     let old = SHARED
         .playpos_ns
@@ -698,7 +698,7 @@ fn an_earlier_liveness_boundary_stays_transport_even_if_reserve_spends_before_cl
 /// an 80 ms budget.
 #[test]
 fn bounded_downshift_spends_internal_hold_but_excludes_a_hidden_user_pause_cycle() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let old_paused = crate::player::TX
         .paused
         .load(std::sync::atomic::Ordering::Acquire);
@@ -741,7 +741,7 @@ fn bounded_downshift_spends_internal_hold_but_excludes_a_hidden_user_pause_cycle
 /// buffer moved only 5.251→4.834 s. The SAME playhead clock must cross control and media.
 #[test]
 fn a_pause_cannot_turn_an_upshift_control_snapshot_into_a_media_deadline() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let start_ns = 70_000_000_000;
     let old = SHARED
         .playpos_ns
@@ -814,7 +814,7 @@ fn a_pause_cannot_turn_an_upshift_control_snapshot_into_a_media_deadline() {
 
 #[test]
 fn resume_during_a_blocked_pause_projection_cannot_overspend_reserve() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let start_ns = 71_000_000_000;
     let old_pos = SHARED
         .playpos_ns
@@ -868,7 +868,7 @@ fn resume_during_a_blocked_pause_projection_cannot_overspend_reserve() {
 
 #[test]
 fn a_pause_projection_spends_neither_reserve_nor_transport_liveness() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let start_ns = 72_000_000_000;
     let old_pos = SHARED
         .playpos_ns
@@ -913,7 +913,7 @@ fn a_pause_projection_spends_neither_reserve_nor_transport_liveness() {
 
 #[test]
 fn hls_open_cause_whitelists_only_exact_current_request_evidence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct StatusRestore(i32);
     impl Drop for StatusRestore {
         fn drop(&mut self) { SHARED.dg_http_status.store(self.0, Ordering::Relaxed); }
@@ -938,7 +938,7 @@ fn hls_open_cause_whitelists_only_exact_current_request_evidence() {
         } else { TraceOutcome::Refused };
         assert!(matches!(classify_curl_open_err(OpenErr::Status(status)),
             HlsExit::OpenFailed { outcome, .. } if outcome == expected));
-        assert!(matches!(classify_plaintext_open_failure(plx_net::stream::HttpOpenError::Status(status)),
+        assert!(matches!(classify_plaintext_open_failure(ott_net::stream::HttpOpenError::Status(status)),
             HlsExit::OpenFailed { outcome, .. } if outcome == expected));
     }
     for error in [OpenErr::Local, OpenErr::Unavailable, OpenErr::Multi(6)] {
@@ -947,7 +947,7 @@ fn hls_open_cause_whitelists_only_exact_current_request_evidence() {
     }
     assert!(matches!(classify_curl_open_err(OpenErr::RangeIgnored),
         HlsExit::OpenFailed { outcome: TraceOutcome::Refused, .. }));
-    assert!(matches!(classify_plaintext_open_failure(plx_net::stream::HttpOpenError::Transport),
+    assert!(matches!(classify_plaintext_open_failure(ott_net::stream::HttpOpenError::Transport),
         HlsExit::OpenFailed { outcome: TraceOutcome::Inconclusive, .. }));
     // A final fresh-open error is classified from itself, not from an earlier
     // failed reused connection or the last successful/failed status mirror.
@@ -958,7 +958,7 @@ fn hls_open_cause_whitelists_only_exact_current_request_evidence() {
         HlsExit::OpenFailed { outcome: TraceOutcome::ServerState, .. }));
     // Explicit reserve/checkpoint deadlines retain their accounting owner.
     assert!(matches!(classify_curl_open_err(OpenErr::Deadline), HlsExit::PrimeExpired));
-    assert!(matches!(classify_plaintext_open_failure(plx_net::stream::HttpOpenError::Deadline), HlsExit::PrimeExpired));
+    assert!(matches!(classify_plaintext_open_failure(ott_net::stream::HttpOpenError::Deadline), HlsExit::PrimeExpired));
     assert!(matches!(classify_curl_open_err(OpenErr::Stopped), HlsExit::Failed(_)));
     assert!(matches!(classify_curl_open_err(OpenErr::Status(404)), HlsExit::NotReady));
 }

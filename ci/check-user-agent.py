@@ -32,7 +32,7 @@ in the same non-test code: a file may not call `curl_easy_init` more often than 
 `apply_user_agent` (each easy handle needs its own apply, and `net.rs` is held to it as well), and may
 not hold more hand-built request lines (a string with `... HTTP/1.1` ending the line, the plaintext
 stream's) than it calls `user_agent_header_line`. A C file may not open a curl handle at all: it has no
-helper to apply the value with, so a request belongs in `plx_net`. This is a count, not a proof that the
+helper to apply the value with, so a request belongs in `ott_net`. This is a count, not a proof that the
 call is on the path every request takes; the wire tests (`net_user_agent_tests.rs`,
 `stream_user_agent_tests.rs`, `curlio_redirect_tests.rs`) are what prove the value reaches the socket.
 A libavformat open of a URL (its own HTTP, its own name) is not visible to this gate; the only one is the
@@ -103,7 +103,7 @@ def c_scan(text):
         if token == OPTION: found.add(OPTION)
         elif token[0] == '"' and HEADER.search(token[1:-1]): found.add(HEADER_USE)
         elif token == INIT and re.match(r'\s*\(', text[m.end():]):
-            gaps.append(f'it calls {INIT}: C has no helper that applies the User-Agent, so the request belongs in plx_net')
+            gaps.append(f'it calls {INIT}: C has no helper that applies the User-Agent, so the request belongs in ott_net')
     return sorted(found), gaps[:1]
 
 

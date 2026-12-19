@@ -2,9 +2,9 @@
 //! Native presentation is injected; no provider worker, network or decoder runs.
 use super::*;
 use crate::app::ott_metadata::{Event, Guide};
-use plx_base::task::time::ClockSample;
-use plx_data::metadata::OttLivePlaying;
-use plx_data::ott::{epg::Programme, guide::{ChannelMetadata, Context, Coverage, Request, ResultSet}};
+use ott_base::task::time::ClockSample;
+use ott_data::metadata::OttLivePlaying;
+use ott_data::ott::{epg::Programme, guide::{ChannelMetadata, Context, Coverage, Request, ResultSet}};
 
 fn live_app() -> (App, ClockSample) {
     let mut app = fixture();
@@ -104,7 +104,7 @@ fn ready_live() -> (App, ClockSample) {
 
 #[test]
 fn live_hud_publishes_actual_channel_raw_ordinal_and_full_broadcast_facts() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (app, sample) = ready_live();
     let value = live(&app).expect("presented live projection");
@@ -123,7 +123,7 @@ fn live_hud_publishes_actual_channel_raw_ordinal_and_full_broadcast_facts() {
 
 #[test]
 fn live_hud_shows_admitted_header_but_waits_for_frame_before_programme_clock() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, sample) = live_app();
     arm_playing(&mut app);
@@ -146,7 +146,7 @@ fn live_hud_shows_admitted_header_but_waits_for_frame_before_programme_clock() {
 
 #[test]
 fn live_hud_browsing_and_metadata_for_another_row_preserve_playing_a() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, sample) = ready_live();
     let before = live(&app).unwrap();
@@ -163,7 +163,7 @@ fn live_hud_browsing_and_metadata_for_another_row_preserve_playing_a() {
 
 #[test]
 fn live_hud_current_error_clears_guide_but_stale_error_cannot_clear_new_facts() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, sample) = ready_live();
     let mut stale_error = reply(&app, "unused");
@@ -198,7 +198,7 @@ fn live_hud_current_error_clears_guide_but_stale_error_cannot_clear_new_facts() 
 
 #[test]
 fn live_hud_same_url_new_lifetime_retires_old_guide_and_rejects_old_completion() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, sample) = ready_live();
     let mut old = reply(&app, "Old lifetime");
@@ -222,7 +222,7 @@ fn live_hud_same_url_new_lifetime_retires_old_guide_and_rejects_old_completion()
 
 #[test]
 fn live_hud_foreign_same_id_source_cannot_lend_its_title_or_number() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, _sample) = ready_live();
     let runtime = app.ott.as_mut().unwrap();
@@ -237,7 +237,7 @@ fn live_hud_foreign_same_id_source_cannot_lend_its_title_or_number() {
 
 #[test]
 fn live_hud_favorite_uses_only_proven_underlying_catalog_number() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, _sample) = ready_live();
     let runtime = app.ott.as_mut().unwrap();
@@ -254,7 +254,7 @@ fn live_hud_favorite_uses_only_proven_underlying_catalog_number() {
 
 #[test]
 fn live_hud_rejects_typed_reply_with_same_ids_but_wrong_source_profile() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, sample) = ready_live();
     refresh_playing(&mut app);
@@ -267,7 +267,7 @@ fn live_hud_rejects_typed_reply_with_same_ids_but_wrong_source_profile() {
 
 #[test]
 fn live_hud_return_to_player_rearms_playing_source_once_without_restarting_media() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, sample) = ready_live();
     let before_live = live(&app).unwrap();
@@ -299,7 +299,7 @@ mod info_cycle;
 
 #[test]
 fn live_hud_admitted_header_hands_off_to_presented_clock_without_metadata_change() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, sample) = live_app();
     publish_without_runtime_change(&mut app);
@@ -317,9 +317,9 @@ fn live_hud_admitted_header_hands_off_to_presented_clock_without_metadata_change
 
 #[test]
 fn failed_live_header_survives_ui_suspension_without_lending_command_authority() {
-    use plx_machine::machine::UiMode;
-    use plx_screens::registry::{OttPlayerAction, OttPlayerRequest};
-    let _lock = plx_base::testlock::serial();
+    use ott_machine::machine::UiMode;
+    use ott_screens::registry::{OttPlayerAction, OttPlayerRequest};
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for (mode, revoke_source) in [UiMode::Classic, UiMode::Modern].into_iter()
         .flat_map(|mode| [(mode, false), (mode, true)]) {

@@ -3,18 +3,18 @@
 //! filesystem/key-manager IO. Injected Saved/Uncertain Jobs test the application
 //! completion boundary; they do not prove an encrypted durable write.
 use super::*;
-use plx_appkit::track_menu::{StyleField, TrackCommit, TrackCommitSource, TrackPage, TrackRow};
-use plx_machine::machine::{Delivery, InputOwner, ScreenEvent};
-use plx_media::player::{
+use ott_appkit::track_menu::{StyleField, TrackCommit, TrackCommitSource, TrackPage, TrackRow};
+use ott_machine::machine::{Delivery, InputOwner, ScreenEvent};
+use ott_media::player::{
     self,
     text_style::{TextAppearance, TextColor},
     PlaybackState,
 };
-use plx_media::route::{self, NativeSubtitlePreferences};
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
-use plx_screens::player::overlay::{OverlayKind, Panel};
-use plx_screens::registry::TrackCommitRequest;
-use plx_ui::form::FormId;
+use ott_media::route::{self, NativeSubtitlePreferences};
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
+use ott_screens::player::overlay::{OverlayKind, Panel};
+use ott_screens::registry::TrackCommitRequest;
+use ott_ui::form::FormId;
 
 struct StyleGlobals {
     state: u8,
@@ -71,12 +71,12 @@ fn install_external_fixture(app: &mut App, name: &str, active_subtitle: bool) {
     assert!(!app.adapters.player.is_live());
     route::forget_external_source(&mut app.player.session);
     route::reset_player_control_for_test(&app.player.session);
-    let info = plx_media::ff::inspect::MediaInfo {
+    let info = ott_media::ff::inspect::MediaInfo {
         // Style is meaningful only for an admitted active subtitle. The real
         // external menu intentionally omits it for an empty or Off catalog.
-        tracks: if active_subtitle { plx_media::ff::inspect::TrackInventory::from_partial(Vec::new(), vec![
-            plx_media::ff::inspect::InspectedTrack {
-                kind: plx_media::ff::inspect::TrackKind::Subtitle,
+        tracks: if active_subtitle { ott_media::ff::inspect::TrackInventory::from_partial(Vec::new(), vec![
+            ott_media::ff::inspect::InspectedTrack {
+                kind: ott_media::ff::inspect::TrackKind::Subtitle,
                 stream_index: 2,
                 ordinal: 0,
                 codec: "subrip".into(),
@@ -102,22 +102,22 @@ fn install_external_fixture(app: &mut App, name: &str, active_subtitle: bool) {
         audio_channels: 2,
         audio_sample_rate: 48_000,
         audio_bit_depth: 16,
-        dovi: plx_data::metadata::Dovi::NONE,
+        dovi: ott_data::metadata::Dovi::NONE,
     };
     route::request_external_source(
         &mut app.player.session,
         &info,
-        plx_media::ff::ExternalSource::Http(format!("https://media.invalid/{name}.mkv")),
+        ott_media::ff::ExternalSource::Http(format!("https://media.invalid/{name}.mkv")),
         name,
         "Subtitle boundary fixture",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .expect("the inert external route must be admitted");
     route::reset_player_control_for_test(&app.player.session);
     if active_subtitle {
         let subtitle = route::external_tracks(&app.player.session)
             .expect("admitted external catalog")
-            .choice(plx_media::ff::inspect::TrackKind::Subtitle, Some(0))
+            .choice(ott_media::ff::inspect::TrackKind::Subtitle, Some(0))
             .expect("fixture text subtitle must be supported");
         assert_eq!(route::apply_external_track(&mut app.player.session, &subtitle), Ok(true));
         assert_eq!(route::external_tracks(&app.player.session).unwrap().selected_subtitle(), Some(0));
@@ -157,7 +157,7 @@ fn through_content_from(app: &mut App, from: MachineId, request: PlayerReq) {
     let tick = next_tick(app);
     bridge::frame(&mut app.pages, &mut app.bridge, tick, Vec::new());
     let frame = run::Frame {
-        ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+        ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: tick.ms,
         dt: 0.016,
         underlay_moving: false,
@@ -217,7 +217,7 @@ fn live_size(app: &App) -> SubtitleSize {
 
 #[test]
 fn late_subtitle_saved_for_a_does_not_publish_into_b_until_fresh_overlay() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
     let old_source = TrackCommitSource::capture(&app.player.session);
@@ -270,7 +270,7 @@ fn late_subtitle_saved_for_a_does_not_publish_into_b_until_fresh_overlay() {
 
 #[test]
 fn unknown_subtitle_completion_stays_blocked_after_overlay_reopen() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
     let candidate = subtitle_settings::Edit::Size(SubtitleSize::Large)
@@ -326,7 +326,7 @@ fn unknown_subtitle_completion_stays_blocked_after_overlay_reopen() {
 
 #[test]
 fn definite_subtitle_write_failure_releases_slot_and_allows_a_real_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
     let before = app.ott.as_ref().unwrap().saved.settings.clone();
@@ -372,19 +372,19 @@ fn definite_subtitle_write_failure_releases_slot_and_allows_a_real_retry() {
 // Additional lifecycle boundary cases, appended to the shared app test fixture.
 #[test]
 fn verified_subtitle_save_publishes_to_same_source_while_standby_without_starting_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
-    let before = plx_appkit::track_menu::TrackCommitSource::capture(&app.player.session);
-    let wanted = plx_media::player::text_style::TextAppearance {
-        color: plx_media::player::text_style::TextColor::Yellow,
+    let before = ott_appkit::track_menu::TrackCommitSource::capture(&app.player.session);
+    let wanted = ott_media::player::text_style::TextAppearance {
+        color: ott_media::player::text_style::TextColor::Yellow,
         ..Default::default()
     };
     let candidate =
         subtitle_settings::Edit::Appearance(wanted).candidate(&app.ott.as_ref().unwrap().saved).unwrap();
     through_content(
         &mut app,
-        PlayerReq::CommitTrack(plx_appkit::track_menu::TrackCommit::TextAppearance(wanted)),
+        PlayerReq::CommitTrack(ott_appkit::track_menu::TrackCommit::TextAppearance(wanted)),
     );
     drop(capture_revoked_worker(&mut app));
 
@@ -394,7 +394,7 @@ fn verified_subtitle_save_publishes_to_same_source_while_standby_without_startin
     assert!(!super::super::playback_allowed(&app));
     deliver_model_saved(&mut app, candidate);
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         wanted
     );
     assert!(before.matches(&app.player.session));
@@ -409,7 +409,7 @@ fn verified_subtitle_save_publishes_to_same_source_while_standby_without_startin
     super::super::resume(&mut app);
     runtime_tick(&mut app);
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         wanted,
         "returning to the same source must not retain the old subtitle style"
     );
@@ -418,30 +418,30 @@ fn verified_subtitle_save_publishes_to_same_source_while_standby_without_startin
 
 #[test]
 fn verified_subtitle_save_is_not_lost_during_same_source_resolving_state() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
-    let before = plx_appkit::track_menu::TrackCommitSource::capture(&app.player.session);
-    let wanted = plx_media::player::text_style::TextAppearance {
-        font: plx_media::player::text_style::TextFont::InterRegular,
+    let before = ott_appkit::track_menu::TrackCommitSource::capture(&app.player.session);
+    let wanted = ott_media::player::text_style::TextAppearance {
+        font: ott_media::player::text_style::TextFont::InterRegular,
         ..Default::default()
     };
     let candidate =
         subtitle_settings::Edit::Appearance(wanted).candidate(&app.ott.as_ref().unwrap().saved).unwrap();
     through_content(
         &mut app,
-        PlayerReq::CommitTrack(plx_appkit::track_menu::TrackCommit::TextAppearance(wanted)),
+        PlayerReq::CommitTrack(ott_appkit::track_menu::TrackCommit::TextAppearance(wanted)),
     );
     drop(capture_revoked_worker(&mut app));
 
     // Model the transient Resolving state while retaining the admitted source.
     // This is a completion-state boundary, not a running resolver fixture.
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Resolving);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Resolving);
     assert_eq!(player::state(&app.player.session), PlaybackState::Resolving);
     assert!(before.matches(&app.player.session));
     deliver_model_saved(&mut app, candidate);
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         wanted
     );
     assert!(before.matches(&app.player.session));
@@ -450,22 +450,22 @@ fn verified_subtitle_save_is_not_lost_during_same_source_resolving_state() {
 
 #[test]
 fn trusted_subtitle_command_without_runtime_cannot_publish_or_bypass_storage() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
-    let before = plx_media::route::subtitle_text_appearance(&app.player.session);
+    let before = ott_media::route::subtitle_text_appearance(&app.player.session);
     app.ott = None;
     super::super::commit_track(
         &mut app,
-        plx_appkit::track_menu::TrackCommit::TextAppearance(
-            plx_media::player::text_style::TextAppearance {
-                color: plx_media::player::text_style::TextColor::Cyan,
+        ott_appkit::track_menu::TrackCommit::TextAppearance(
+            ott_media::player::text_style::TextAppearance {
+                color: ott_media::player::text_style::TextColor::Cyan,
                 ..Default::default()
             },
         ),
     );
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         before
     );
     assert!(app.ott.is_none());
@@ -608,12 +608,12 @@ fn native_settings_fixture() -> App {
 
 #[test]
 fn signed_out_ott_settings_opens_actual_audio_and_subtitle_panels_without_restarting() {
-    let _serial = plx_base::testlock::serial();
-    let _session = plx_plex::plex::session::TempSession::new("ott-native-settings");
+    let _serial = ott_base::testlock::serial();
+    let _session = ott_plex::plex::session::TempSession::new("ott-native-settings");
     let _globals = StyleGlobals::capture();
     for (key, tab) in [("native.audio", 0), ("native.subtitles", 1)] {
         let mut app = native_settings_fixture();
-        assert_eq!(plx_plex::plex::session::current_snapshot().seat(), plx_plex::plex::session::Seat::Unseated);
+        assert_eq!(ott_plex::plex::session::current_snapshot().seat(), ott_plex::plex::session::Seat::Unseated);
         let ticket = route::play_request_ticket();
         assert!(app.ott.as_ref().unwrap().view().rows.iter().any(|row|
             row.action == OttAction::EditSetting(key.into())));
@@ -630,8 +630,8 @@ fn signed_out_ott_settings_opens_actual_audio_and_subtitle_panels_without_restar
 
 #[test]
 fn signed_out_subtitle_settings_reaches_real_addressed_saved_preference_path() {
-    let _serial = plx_base::testlock::serial();
-    let _session = plx_plex::plex::session::TempSession::new("ott-native-subtitle-save");
+    let _serial = ott_base::testlock::serial();
+    let _session = ott_plex::plex::session::TempSession::new("ott-native-subtitle-save");
     let _globals = StyleGlobals::capture();
     let mut app = native_settings_fixture();
     install_external_fixture(&mut app, "native-settings", true);
@@ -652,8 +652,8 @@ fn signed_out_subtitle_settings_reaches_real_addressed_saved_preference_path() {
 
 #[test]
 fn native_settings_without_stream_refuses_without_account_navigation_or_worker() {
-    let _serial = plx_base::testlock::serial();
-    let _session = plx_plex::plex::session::TempSession::new("ott-native-settings-idle");
+    let _serial = ott_base::testlock::serial();
+    let _session = ott_plex::plex::session::TempSession::new("ott-native-settings-idle");
     let _globals = StyleGlobals::capture();
     let mut app = app_fixture();
     app.ott.as_mut().unwrap().loaded = true;
@@ -677,8 +677,8 @@ fn native_settings_without_stream_refuses_without_account_navigation_or_worker()
 
 #[test]
 fn cancelled_source_cannot_receive_a_deferred_settings_track_panel() {
-    let _serial = plx_base::testlock::serial();
-    let _session = plx_plex::plex::session::TempSession::new("ott-native-settings-retired");
+    let _serial = ott_base::testlock::serial();
+    let _session = ott_plex::plex::session::TempSession::new("ott-native-settings-retired");
     let _globals = StyleGlobals::capture();
     let mut app = native_settings_fixture();
     native_settings_action(&mut app, OttAction::EditSetting("native.subtitles".into()));
@@ -691,8 +691,8 @@ fn cancelled_source_cannot_receive_a_deferred_settings_track_panel() {
 
 #[test]
 fn changed_kiosk_authority_cancels_a_deferred_settings_track_panel() {
-    let _serial = plx_base::testlock::serial();
-    let _session = plx_plex::plex::session::TempSession::new("ott-native-settings-policy");
+    let _serial = ott_base::testlock::serial();
+    let _session = ott_plex::plex::session::TempSession::new("ott-native-settings-policy");
     let _globals = StyleGlobals::capture();
     let mut app = native_settings_fixture();
     native_settings_action(&mut app, OttAction::EditSetting("native.subtitles".into()));
@@ -704,10 +704,10 @@ fn changed_kiosk_authority_cancels_a_deferred_settings_track_panel() {
 
 #[test]
 fn addressed_content_admits_real_overlay_choice_then_reports_actual_save_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture_with_subtitle(true);
-    let before = plx_media::route::subtitle_text_appearance(&app.player.session);
+    let before = ott_media::route::subtitle_text_appearance(&app.player.session);
     let saved_before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let request = content_request_color(&mut app, TextColor::Yellow);
 
@@ -718,7 +718,7 @@ fn addressed_content_admits_real_overlay_choice_then_reports_actual_save_failure
     );
     assert!(app.ott.as_ref().unwrap().subtitle_save.is_some());
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         before
     );
     assert_eq!(
@@ -745,7 +745,7 @@ fn addressed_content_admits_real_overlay_choice_then_reports_actual_save_failure
     assert!(!app.ott.as_ref().unwrap().saving);
     assert!(app.ott.as_ref().unwrap().subtitle_save.is_none());
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         before
     );
     assert_eq!(
@@ -763,13 +763,13 @@ fn addressed_content_admits_real_overlay_choice_then_reports_actual_save_failure
 
 #[test]
 fn addressed_content_rejects_a_real_choice_after_source_replacement_before_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture_with_subtitle(true);
     let request = content_request_color(&mut app, TextColor::Yellow);
     install_external(&mut app, "b");
     assert!(!request.source.matches(&app.player.session));
-    let before = plx_media::route::subtitle_text_appearance(&app.player.session);
+    let before = ott_media::route::subtitle_text_appearance(&app.player.session);
     let saved_before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
 
     through_content(&mut app, PlayerReq::CommitTrackAddressed(request));
@@ -781,14 +781,14 @@ fn addressed_content_rejects_a_real_choice_after_source_replacement_before_admis
     assert!(runtime.subtitle_save.is_none());
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved_before);
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         before
     );
 }
 
 #[test]
 fn addressed_content_cannot_retarget_a_retired_overlay_choice_to_its_replacement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture_with_subtitle(true);
     let retired = content_request_color(&mut app, TextColor::Yellow);
@@ -829,7 +829,7 @@ fn addressed_content_cannot_retarget_a_retired_overlay_choice_to_its_replacement
 
 #[test]
 fn addressed_late_model_success_cannot_complete_or_close_reopened_overlay() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture_with_subtitle(true);
     let retired = content_request_color(&mut app, TextColor::Yellow);
@@ -849,7 +849,7 @@ fn addressed_late_model_success_cannot_complete_or_close_reopened_overlay() {
     deliver_model_saved(&mut app, candidate);
     settle_pages(&mut app);
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         appearance
     );
     let overlay = bridge::player_overlay_mut(&mut app.pages).expect("new overlay must stay open");
@@ -863,10 +863,10 @@ fn addressed_late_model_success_cannot_complete_or_close_reopened_overlay() {
 
 #[test]
 fn trusted_app_commit_uses_runtime_persistence_before_applying_subtitle_appearance() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
-    let before = plx_media::route::subtitle_text_appearance(&app.player.session);
+    let before = ott_media::route::subtitle_text_appearance(&app.player.session);
     let after = TextAppearance {
         color: TextColor::Yellow,
         ..before
@@ -879,7 +879,7 @@ fn trusted_app_commit_uses_runtime_persistence_before_applying_subtitle_appearan
     assert!(app.ott.as_ref().unwrap().saving);
     assert!(app.ott.as_ref().unwrap().subtitle_save.is_some());
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         before
     );
     let failure = capture_revoked_worker(&mut app);
@@ -892,7 +892,7 @@ fn trusted_app_commit_uses_runtime_persistence_before_applying_subtitle_appearan
     runtime_tick(&mut app);
     assert!(!app.ott.as_ref().unwrap().saving);
     assert_eq!(
-        plx_media::route::subtitle_text_appearance(&app.player.session),
+        ott_media::route::subtitle_text_appearance(&app.player.session),
         before
     );
     assert_eq!(
@@ -903,7 +903,7 @@ fn trusted_app_commit_uses_runtime_persistence_before_applying_subtitle_appearan
 
 #[test]
 fn retired_external_subtitle_save_does_not_overwrite_nonexternal_geometry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
     let old_source = TrackCommitSource::capture(&app.player.session);
@@ -934,7 +934,7 @@ fn retired_external_subtitle_save_does_not_overwrite_nonexternal_geometry() {
 
 #[test]
 fn addressed_content_requires_the_actual_emitter_to_own_the_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture_with_subtitle(true);
     let request = content_request_color(&mut app, TextColor::Yellow);
@@ -984,8 +984,8 @@ fn protect_native_track_settings(app: &mut App) {
 
 #[test]
 fn direct_native_track_menu_admission_requires_current_parental_settings_access() {
-    let _serial=plx_base::testlock::serial();
-    let _session=plx_plex::plex::session::TempSession::new("ott-native-settings-protected");
+    let _serial=ott_base::testlock::serial();
+    let _session=ott_plex::plex::session::TempSession::new("ott-native-settings-protected");
     let _globals=StyleGlobals::capture();
     let mut app=native_settings_fixture();
     protect_native_track_settings(&mut app);
@@ -1003,8 +1003,8 @@ fn direct_native_track_menu_admission_requires_current_parental_settings_access(
 
 #[test]
 fn revoked_parental_settings_access_retires_pending_native_track_menu() {
-    let _serial=plx_base::testlock::serial();
-    let _session=plx_plex::plex::session::TempSession::new("ott-native-settings-revoked");
+    let _serial=ott_base::testlock::serial();
+    let _session=ott_plex::plex::session::TempSession::new("ott-native-settings-revoked");
     let _globals=StyleGlobals::capture();
     let mut app=native_settings_fixture();
     native_settings_action(&mut app,OttAction::EditSetting("native.subtitles".into()));

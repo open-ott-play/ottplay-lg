@@ -8,7 +8,7 @@ fn opening() -> Box<App> {
     queue(&mut app, "second");
     signal_error(&app, FailureKind::MediaSource);
     assert!(
-        !plx_media::route::play_pending(),
+        !ott_media::route::play_pending(),
         "the OTT resolver precedes a native route flight"
     );
     app
@@ -16,23 +16,23 @@ fn opening() -> Box<App> {
 
 #[test]
 fn startup_pending_covers_outgoing_error_without_clearing_its_evidence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let app = opening();
     assert!(player_startup_pending(&app));
     assert_eq!(
-        plx_media::player::state(&app.player.session),
+        ott_media::player::state(&app.player.session),
         PlaybackState::Error
     );
     assert_eq!(
-        plx_media::player::error_now(&app.player.session).kind,
+        ott_media::player::error_now(&app.player.session).kind,
         FailureKind::MediaSource
     );
 }
 
 #[test]
 fn startup_pending_is_revoked_by_cancel_generation_ticket_and_source_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = opening();
     assert!(player_startup_pending(&app));
@@ -53,7 +53,7 @@ fn startup_pending_is_revoked_by_cancel_generation_ticket_and_source_changes() {
     );
     app.ott.as_mut().unwrap().saved.profiles.profiles[0] = profile;
     assert!(player_startup_pending(&app));
-    plx_media::route::cancel_play(&mut app.player.session);
+    ott_media::route::cancel_play(&mut app.player.session);
     assert!(
         !player_startup_pending(&app),
         "a native cancellation revokes the admission ticket"
@@ -61,14 +61,14 @@ fn startup_pending_is_revoked_by_cancel_generation_ticket_and_source_changes() {
     app.ott.as_mut().unwrap().cancel_play_request();
     assert!(!player_startup_pending(&app));
     assert_eq!(
-        plx_media::player::state(&app.player.session),
+        ott_media::player::state(&app.player.session),
         PlaybackState::Error
     );
 }
 
 #[test]
 fn startup_pending_cannot_outlive_foreground_or_a_terminal_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = opening();
     app.ott_standby = true;
@@ -90,7 +90,7 @@ fn startup_pending_cannot_outlive_foreground_or_a_terminal_request() {
 
 #[test]
 fn startup_pending_covers_only_the_exact_bounded_live_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = live_failure();
     mount_player(&mut app);
@@ -116,7 +116,7 @@ fn startup_pending_covers_only_the_exact_bounded_live_retry() {
 
 #[test]
 fn stale_failure_cannot_end_new_start_but_matching_terminal_failure_does() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = fixture();
     mount_player(&mut app);
@@ -130,7 +130,7 @@ fn stale_failure_cannot_end_new_start_but_matching_terminal_failure_does() {
         .tx
         .send(Job::Play(old, profile(), Err("stale refusal")))
         .unwrap();
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(&mut app, clock, |_, _, _, _, _| {
         panic!("a refusal cannot start media")
     });
@@ -154,13 +154,13 @@ fn stale_failure_cannot_end_new_start_but_matching_terminal_failure_does() {
 
 #[test]
 fn viewer_pause_stops_retry_feedback_before_the_next_policy_tick() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = live_failure();
     mount_player(&mut app);
     app.running = true;
     assert!(player_startup_pending(&app));
-    plx_media::player::transport::set_paused(true);
+    ott_media::player::transport::set_paused(true);
     assert!(app
         .ott
         .as_ref()
@@ -174,7 +174,7 @@ fn viewer_pause_stops_retry_feedback_before_the_next_policy_tick() {
 
 #[test]
 fn paced_live_retries_keep_working_feedback_until_explicit_cancellation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = live_failure();
     mount_player(&mut app);

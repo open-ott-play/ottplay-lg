@@ -1,18 +1,18 @@
 //! The catalog page's tests: the state x membership table, the pill faces, the status icons, the
 //! Coming line, text fit in every shipped language, the summary clamp, the focus contract, what a
 //! press and BACK ask for, and that the page never reads the metadata layer.
-use plx_base::fontcov::advances::ShippedMeasure;
-use plx_data::watchlist::model::Kind;
-use plx_machine::machine::{
+use ott_base::fontcov::advances::ShippedMeasure;
+use ott_data::watchlist::model::Kind;
+use ott_machine::machine::{
     Cx, Edge, Effects, EntryId, FocusKey, FocusRead, Fx, Host, InputEvent, InputKind, InputOwner, Key, LogicalState,
     Machine, Measure, PressId, PressRead, Source, Stamped, Tick,
 };
-use plx_platform::i18n::{language_on_this_thread_for_test, msg, Preference, SHIPPED};
-use plx_ui::fit::HEADROOM;
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::icons::Icon;
-use plx_ui::screen::{At, Dir, Focusable, ScreenEvent, Step};
-use plx_ui::{detail_layout, theme};
+use ott_platform::i18n::{language_on_this_thread_for_test, msg, Preference, SHIPPED};
+use ott_ui::fit::HEADROOM;
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::icons::Icon;
+use ott_ui::screen::{At, Dir, Focusable, ScreenEvent, Step};
+use ott_ui::{detail_layout, theme};
 
 use super::*;
 use crate::registry::{AppMsg, PageMemory};
@@ -69,12 +69,12 @@ fn pill() -> Option<FocusKey<u32>> {
 
 /// Step one event and return the effects it queued.
 fn step(s: &mut CatalogScreen, ev: ScreenEvent<CatHost>, focus: Option<FocusKey<u32>>) -> Vec<Stamped<CatHost>> {
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut out = Vec::new();
     {
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(9)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(9)),
             &mut present,
         );
         Machine::<CatHost>::step(s, &ev, &cx(focus), &mut fx);
@@ -217,7 +217,7 @@ fn every_line_fits_in_every_shipped_language() {
         for m in [Membership::On, Membership::Off] {
             let label = pill_label(m);
             let w = hero_layout::pill_w(&ShippedMeasure, label, theme::size::BODY, true, None);
-            let room = (plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X) * HEADROOM;
+            let room = (ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X) * HEADROOM;
             if w > room {
                 over.push(format!("{} pill {m:?}: {w}px of {room}px: {label:?}", language.tag()));
             }
@@ -232,7 +232,7 @@ fn a_long_title_elides_within_the_column() {
     let (_, _, _, sz) = (0.0, 0.0, 0.0, theme::size::HERO as i32);
     let title = "The Extraordinarily Long and Winding Chronicle of a Coast That Was Never Mapped ".repeat(3);
     let col = detail_layout::HERO_TEXT_W;
-    let line = plx_gfx::text::elide_by(&title, col, false, |t| ShippedMeasure.width_str(t, sz, true));
+    let line = ott_gfx::text::elide_by(&title, col, false, |t| ShippedMeasure.width_str(t, sz, true));
     assert!(ShippedMeasure.width_str(&line, sz, true) <= col, "{line:?}");
     assert!(line.chars().count() < title.chars().count());
 }
@@ -244,8 +244,8 @@ fn the_summary_is_line_clamped_and_the_rows_stack_in_order() {
     let long = "A sentence that keeps going and going. ".repeat(200);
     for measure in [&FixtureMeasure as &dyn Measure, &ShippedMeasure] {
         let tall = stack(true, true, &long, measure);
-        assert!(tall.summary_h <= plx_ui::hero_syn_h(plx_ui::HERO_SYN_MAXLINES) + 0.5, "{}", tall.summary_h);
-        assert!(tall.pill + hero_layout::CD <= plx_ui::consts::SCR_H - plx_ui::consts::MARGIN_Y, "{tall:?}");
+        assert!(tall.summary_h <= ott_ui::hero_syn_h(ott_ui::HERO_SYN_MAXLINES) + 0.5, "{}", tall.summary_h);
+        assert!(tall.pill + hero_layout::CD <= ott_ui::consts::SCR_H - ott_ui::consts::MARGIN_Y, "{tall:?}");
         let rows = [tall.coming.unwrap(), tall.meta, tall.status.unwrap(), tall.summary, tall.pill];
         assert!(rows.windows(2).all(|w| w[0] < w[1]), "{rows:?}");
         let bare = stack(false, false, "", measure);
@@ -266,7 +266,7 @@ fn the_focus_contract() {
     let placed = Focusable::<CatHost>::place(&s, &PILL_ELEM, &c, At::SpringTarget).unwrap();
     let expect = s.pill_rect(&FixtureMeasure).unwrap();
     assert_eq!(placed.rect, expect);
-    assert_eq!(placed.rect.x, plx_ui::consts::MARGIN_X);
+    assert_eq!(placed.rect.x, ott_ui::consts::MARGIN_X);
     assert_eq!(placed.rect.h, hero_layout::CD);
     assert!(Focusable::<CatHost>::place(&s, &1, &c, At::SpringTarget).is_none());
     let k = FocusKey { entry: ENTRY, elem: PILL_ELEM };
@@ -345,7 +345,7 @@ fn the_word_and_the_metadata_wall() {
 /// frame registers the pill as a stop.
 #[test]
 fn every_state_draws_and_the_pill_registers_a_stop() {
-    use plx_ui::screen::{DrawFrame, Screen};
+    use ott_ui::screen::{DrawFrame, Screen};
     let _g = language_on_this_thread_for_test(Preference::En);
     let loads = [
         Load::Loading,
@@ -360,9 +360,9 @@ fn every_state_draws_and_the_pill_registers_a_stop() {
         for membership in [Membership::On, Membership::Off, Membership::Unknown] {
             let mut s = page(load.clone(), membership);
             let c = cx(pill());
-            let mut f = DrawFrame::new(&c, plx_ui::Painter::recording());
-            plx_ui::screen::record_stops_while_recording(|| {
-                plx_gfx::gfx::without_frame_clear(|| Screen::<CatHost>::draw(&mut s, &mut f))
+            let mut f = DrawFrame::new(&c, ott_ui::Painter::recording());
+            ott_ui::screen::record_stops_while_recording(|| {
+                ott_gfx::gfx::without_frame_clear(|| Screen::<CatHost>::draw(&mut s, &mut f))
             });
             let loaded = matches!(load, Load::Loaded { .. });
             assert_eq!(f.stops().iter().any(|st| st.key.elem == PILL_ELEM), loaded, "{load:?} {membership:?}");

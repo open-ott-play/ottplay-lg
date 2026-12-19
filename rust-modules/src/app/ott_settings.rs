@@ -5,7 +5,7 @@
 //! this adapter never starts playback or wakes a suspended player.
 use super::*;
 use super::super::menu_visibility as menus;
-use plx_appkit::menu_visibility::{Item as MenuItem, Change as MenuChange};
+use ott_appkit::menu_visibility::{Item as MenuItem, Change as MenuChange};
 #[path = "ott_settings_appearance.rs"]
 mod appearance;
 #[path = "ott_settings_geometry.rs"]
@@ -81,7 +81,7 @@ impl Setting {
             Self::HostedEpg => "nativeEpgApiV1",
             Self::InfoTimeout => "infoTimeout",
             Self::FontScale => "uiFontScale",
-            Self::UiColors => plx_ui::palette::KEY,
+            Self::UiColors => ott_ui::palette::KEY,
             Self::VolumeStep => "volumeStep",
             Self::MultiviewBackgroundVolume => "multiviewBackgroundVolume",
             Self::Player => "players",
@@ -101,7 +101,7 @@ impl Setting {
         match self {
             Self::MultiviewBackend => json!("local"),
             Self::NativeInputProbe | Self::HostedEpg | Self::UiColors | Self::MultiviewService => json!(""),
-            Self::InfoTimeout => json!(plx_screens::player::input::InfoTimeout::DEFAULT.seconds()),
+            Self::InfoTimeout => json!(ott_screens::player::input::InfoTimeout::DEFAULT.seconds()),
             Self::FontScale => json!(100), Self::VolumeStep => json!(5), Self::MultiviewBackgroundVolume => json!(20), Self::Player => json!(0), Self::Interface => json!(0),
             Self::Appearance(field) => field.default_value(),
             Self::Geometry(field) => field.default_value(),
@@ -121,9 +121,9 @@ impl Setting {
             Self::MultiviewService => multiview::valid(value),
             Self::NativeInputProbe => value.as_str().is_some_and(|text|text.len()<=4096),
             Self::HostedEpg => hosted_epg_settings::parse(value).is_ok(),
-            Self::UiColors => value.as_str().is_some_and(|text| plx_ui::palette::Config::parse(text).is_ok()),
+            Self::UiColors => value.as_str().is_some_and(|text| ott_ui::palette::Config::parse(text).is_ok()),
             Self::M3uMedia => value.as_str().is_some_and(|value| value.len() <= 4096
-                && (value.trim().is_empty() || plx_data::ott::parse_vportal_link(value).is_ok())),
+                && (value.trim().is_empty() || ott_data::ott::parse_vportal_link(value).is_ok())),
             Self::Appearance(field) => field.merge(Default::default(), value).is_ok(),
             Self::Geometry(field) => field.edit(value).is_ok(),
             Self::SubtitleSelection(field) => field.valid(value),
@@ -132,12 +132,12 @@ impl Setting {
             Self::Menu(_) => value.as_u64().is_some_and(|value| value <= 1),
             _ => value.as_u64().is_some_and(|number| match self {
                 Self::FontScale => u16::try_from(number).ok()
-                    .and_then(plx_machine::machine::FontScale::from_percent).is_some(),
+                    .and_then(ott_machine::machine::FontScale::from_percent).is_some(),
                 Self::VolumeStep => (3..=10).contains(&number),
                 Self::MultiviewBackgroundVolume => number <= 100,
-                Self::InfoTimeout => plx_screens::player::input::InfoTimeout::from_seconds(number).is_some(),
+                Self::InfoTimeout => ott_screens::player::input::InfoTimeout::from_seconds(number).is_some(),
                 Self::Player => number == 0,
-                Self::Interface => plx_machine::machine::UiMode::from_index(number).is_some(),
+                Self::Interface => ott_machine::machine::UiMode::from_index(number).is_some(),
                 Self::Sleep => super::super::sleep_timer::Choice::from_index(number).is_some(),
                 Self::NativeInputProbe | Self::HostedEpg | Self::UiColors | Self::MultiviewService | Self::MultiviewBackend | Self::Appearance(_) | Self::Geometry(_) | Self::SubtitleSelection(_) | Self::Osd(_) | Self::Classic(_) | Self::Menu(_) | Self::M3uMedia => unreachable!(),
             }),
@@ -180,7 +180,7 @@ impl Setting {
         if matches!(self, Self::UiColors) {
             return json!({"id":self.id(),"type":"string","scope":"application","sensitive":false,
                 "access":{"read":true,"write":true},"default_value":"","apply":"immediate",
-                "constraints":{"max_utf8_bytes":plx_ui::palette::MAX_BYTES},
+                "constraints":{"max_utf8_bytes":ott_ui::palette::MAX_BYTES},
                 "description":"Canonical interface palette. Empty inherits the current theme; OSD opacity is separate."});
         }
         if let Self::Appearance(field) = self { return field.descriptor(); }
@@ -204,8 +204,8 @@ impl Setting {
         }
         match self {
             Self::FontScale => {
-                result["constraints"] = json!({"minimum":plx_machine::machine::FontScale::MIN_PERCENT,
-                    "maximum":plx_machine::machine::FontScale::MAX_PERCENT});
+                result["constraints"] = json!({"minimum":ott_machine::machine::FontScale::MIN_PERCENT,
+                    "maximum":ott_machine::machine::FontScale::MAX_PERCENT});
                 result["description"] = json!("Interface text scale.");
                 result["unit"] = json!("percent");
             }
@@ -308,7 +308,7 @@ fn stored(saved: &Saved, setting: Setting) -> Value {
     }
     if matches!(setting, Setting::UiColors) {
         let raw = saved.settings.get(setting.id());
-        let decoded = raw.and_then(Value::as_str).and_then(|text| plx_ui::palette::Config::decode(text).ok());
+        let decoded = raw.and_then(Value::as_str).and_then(|text| ott_ui::palette::Config::decode(text).ok());
         let mut result = json!({"id":setting.id(),
             "storage":if raw.is_none() {"default"} else if decoded.is_some() {"stored"} else {"invalid"},
             "value":decoded.unwrap_or_default().encode()});
@@ -568,7 +568,7 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
         } else if matches!(setting, Setting::FontScale) {
             result["setting"]["effective_value"] = json!(app.bridge.ui_font_scale_percent());
         } else if matches!(setting, Setting::UiColors) {
-            result["setting"]["effective_value"] = json!(plx_ui::palette::current().encode());
+            result["setting"]["effective_value"] = json!(ott_ui::palette::current().encode());
         } else if matches!(setting, Setting::MultiviewBackgroundVolume) {
             result["setting"]["effective_value"] = json!(runtime.multiview_background_volume());
         } else if matches!(setting, Setting::VolumeStep) {
@@ -580,23 +580,23 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
         } else if matches!(setting, Setting::Sleep) {
             result["setting"]["effective_value"] = json!(runtime.sleep_timer_choice().index());
         } else if let Setting::Menu(item) = setting {
-            result["setting"]["effective_value"] = json!(u8::from(plx_appkit::menu_visibility::projected().visible(item)));
+            result["setting"]["effective_value"] = json!(u8::from(ott_appkit::menu_visibility::projected().visible(item)));
         } else if let Setting::Appearance(field) = setting {
             result["setting"]["effective_value"] = field.value(
-                plx_media::route::subtitle_text_appearance(&app.player.session));
+                ott_media::route::subtitle_text_appearance(&app.player.session));
         } else if let Setting::Osd(field) = setting {
             result["setting"]["effective_value"] = field.value(runtime.osd_preferences());
         } else if let Setting::Classic(field) = setting {
             result["setting"]["effective_value"] = field.value(runtime.classic_preferences());
         } else if let Setting::SubtitleSelection(field) = setting {
-            if plx_media::route::external_source(&app.player.session).is_some() {
+            if ott_media::route::external_source(&app.player.session).is_some() {
                 result["setting"]["effective_value"] = field.value(
-                    &plx_media::route::hls_subtitle_policy(&app.player.session));
+                    &ott_media::route::hls_subtitle_policy(&app.player.session));
             }
         } else if let Setting::Geometry(field) = setting {
             // Plex geometry belongs to its profile; do not invent an effective
             // external-source value when that consumer is absent.
-            if let Some(value) = plx_media::route::native_subtitle_preferences(&app.player.session) {
+            if let Some(value) = ott_media::route::native_subtitle_preferences(&app.player.session) {
                 result["setting"]["effective_value"] = field.value(value);
             }
         }
@@ -738,7 +738,7 @@ impl Runtime {
     }
     pub(in crate::app::ott_runtime) fn ui_color_candidate(&self, text: &str, session: u64)
         -> Result<Saved, &'static str> {
-        plx_ui::palette::Config::parse(text)?;
+        ott_ui::palette::Config::parse(text)?;
         let mut saved = self.saved.clone();
         saved.settings.insert(Setting::UiColors.id().into(), json!(text));
         saved.settings.insert(revision_key(Setting::UiColors), json!(hash(&json!([
@@ -770,10 +770,10 @@ impl Runtime {
         saved
     }
 
-    pub(in crate::app::ott_runtime) fn info_timeout(&self) -> plx_screens::player::input::InfoTimeout {
+    pub(in crate::app::ott_runtime) fn info_timeout(&self) -> ott_screens::player::input::InfoTimeout {
         self.saved.settings.get("infoTimeout").and_then(Value::as_u64)
-            .and_then(plx_screens::player::input::InfoTimeout::from_seconds)
-            .unwrap_or(plx_screens::player::input::InfoTimeout::DEFAULT)
+            .and_then(ott_screens::player::input::InfoTimeout::from_seconds)
+            .unwrap_or(ott_screens::player::input::InfoTimeout::DEFAULT)
     }
     pub(in crate::app::ott_runtime) fn info_timeout_candidate(&self, text: &str, session: u64) -> Result<Saved, &'static str> {
         let text = text.trim();
@@ -781,7 +781,7 @@ impl Runtime {
             return Err("Enter an integer from 3 to 20");
         }
         let value = text.parse::<u64>().ok()
-            .and_then(plx_screens::player::input::InfoTimeout::from_seconds)
+            .and_then(ott_screens::player::input::InfoTimeout::from_seconds)
             .ok_or("Enter an integer from 3 to 20")?;
         let mut saved = self.saved.clone();
         saved.settings.insert("infoTimeout".into(), json!(value.seconds()));
@@ -793,11 +793,11 @@ impl Runtime {
 
     /// Only accepted Loaded/Saved publication updates this display snapshot.
     pub(in crate::app) fn osd_preferences(&self)
-        -> (plx_appkit::player_hud::model::OsdOpacity, plx_appkit::player_hud::model::PermanentClock)
+        -> (ott_appkit::player_hud::model::OsdOpacity, ott_appkit::player_hud::model::PermanentClock)
     { self.osd_display }
 
     /// Only accepted Loaded/Saved publication updates this consumer snapshot.
-    pub(in crate::app) fn classic_preferences(&self) -> plx_appkit::classic_settings::Preferences {
+    pub(in crate::app) fn classic_preferences(&self) -> ott_appkit::classic_settings::Preferences {
         let [number, name, program, description, progress] = self.classic_display
             .get(wire_provider(self.provider)).copied().unwrap_or([1; 5]);
         self.classic_preferences.with_channel_display(number, name, program, description)
@@ -850,9 +850,9 @@ impl Runtime {
         Ok(saved)
     }
 
-    pub(in crate::app::ott_runtime) fn interface_mode(&self) -> plx_machine::machine::UiMode {
+    pub(in crate::app::ott_runtime) fn interface_mode(&self) -> ott_machine::machine::UiMode {
         let index = stored(&self.saved, Setting::Interface)["value"].as_u64().unwrap_or(0);
-        plx_machine::machine::UiMode::from_index(index).unwrap_or_default()
+        ott_machine::machine::UiMode::from_index(index).unwrap_or_default()
     }
 
     pub(in crate::app::ott_runtime) fn interface_mode_token(&self) -> String {
@@ -863,7 +863,7 @@ impl Runtime {
     }
 
     pub(in crate::app::ott_runtime) fn interface_mode_candidate(
-        &self, mode: plx_machine::machine::UiMode,
+        &self, mode: ott_machine::machine::UiMode,
     ) -> Saved {
         let mut saved = self.saved.clone();
         saved.settings.insert(Setting::Interface.id().into(), json!(mode.index()));
@@ -943,10 +943,10 @@ pub(super) fn after_saved(runtime: &mut Runtime, app: &mut App) -> Result<(), &'
         .map(|_| ())
         .map_err(|_| "Interface text scale could not be applied")?;
     subtitles.apply(app, false);
-    plx_appkit::menu_visibility::project(menu.visibility());
+    ott_appkit::menu_visibility::project(menu.visibility());
     let palette = stored(&runtime.saved, Setting::UiColors)["value"].as_str()
-        .and_then(|text| plx_ui::palette::Config::parse(text).ok()).unwrap_or_default();
-    plx_ui::palette::project(palette);
+        .and_then(|text| ott_ui::palette::Config::parse(text).ok()).unwrap_or_default();
+    ott_ui::palette::project(palette);
     app.bridge.apply_ui_mode(runtime.interface_mode());
     let timeout = runtime.info_timeout();
     app.bridge.apply_info_timeout(timeout);
@@ -1303,7 +1303,7 @@ mod volume_step_tests {
 
     #[test]
     fn volume_step_local_candidates_validate_without_publishing_and_retire_aba() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
         runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
         runtime.saved.settings.insert("unrelated".into(), json!({"keep":true}));
@@ -1360,7 +1360,7 @@ mod color_tests {
         assert_eq!(schema["default_value"],"");
         assert_eq!(canonical.default(),json!(""));
         assert!(canonical.valid(&json!("")));
-        let text = plx_ui::palette::Config::preset("midnight").unwrap().encode();
+        let text = ott_ui::palette::Config::preset("midnight").unwrap().encode();
         assert!(canonical.valid(&json!(text)));
         for value in [json!(0),json!({}),json!("null"),json!(" "),json!("{\"version\":1,\"colors\":{}}"),json!(text.to_lowercase())] {
             assert!(!canonical.valid(&value));

@@ -25,7 +25,7 @@ fn scoped(url: &str, bundle: &str) -> Result<Resp, RequestFailure> {
 
 #[test]
 fn explicit_bundle_accepts_valid_chain_without_installing_global_trust() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert!(global_init() && available(), "requires real host libcurl");
     assert!(test_ca_bundle::get().is_none());
     let cert = Arc::new(mint_ca_issued_cert(&["127.0.0.1"], ymd_from_now(-1), ymd_from_now(1)));
@@ -51,7 +51,7 @@ fn explicit_bundle_accepts_valid_chain_without_installing_global_trust() {
 
 #[test]
 fn explicit_bundle_preserves_hostname_dates_and_chain_verification() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert!(global_init() && available(), "requires real host libcurl");
     for (names, before, after) in [
         (vec!["wrong.example.test"], -1, 1),
@@ -92,7 +92,7 @@ fn explicit_bundle_preserves_hostname_dates_and_chain_verification() {
 
 #[test]
 fn explicit_bundle_refuses_missing_bundle_and_does_not_follow_redirects() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert!(global_init() && available(), "requires real host libcurl");
     let cert = Arc::new(mint_ca_issued_cert(&["127.0.0.1"], ymd_from_now(-1), ymd_from_now(1)));
     let ca = CaFile::new(&cert.pem);
@@ -109,7 +109,7 @@ fn explicit_bundle_refuses_missing_bundle_and_does_not_follow_redirects() {
 
 #[test]
 fn explicit_bundle_never_uses_a_remembered_or_already_latched_key() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert!(global_init() && available(), "requires real host libcurl");
     let cert = expired_leaf(&["127.0.0.1"]);
     let ca = CaFile::new(&cert.pem);

@@ -1,12 +1,12 @@
 //! The Tier 2 card-conformance harness for Home (`cards_conformance_tests.rs`): the first grid
-//! shelf of the real `HomeScreen`, seeded through the same `plx_data::pms` test hooks Home's own
+//! shelf of the real `HomeScreen`, seeded through the same `ott_data::pms` test hooks Home's own
 //! tests use (`seed_for_test` mints the rating keys "1".."n"). A child module of `home` so it reads
 //! the private geometry and motion helpers the screen's own tests read.
 use super::*;
-use plx_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
-use plx_ui::cards::conformance::{CardHarness, Landing, Nb};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::screen::By;
+use ott_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
+use ott_ui::cards::conformance::{CardHarness, Landing, Nb};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::screen::By;
 
 struct HomeHost;
 impl Host for HomeHost {
@@ -27,9 +27,9 @@ const INSTANCE: InstanceId = InstanceId(9);
 
 pub(crate) struct Harness {
     n: usize,
-    state: plx_data::pms::PmsState,
-    adapter: std::sync::Arc<plx_data::pms::PmsAdapter>,
-    snap: plx_data::pms::HubsSnapshot,
+    state: ott_data::pms::PmsState,
+    adapter: std::sync::Arc<ott_data::pms::PmsAdapter>,
+    snap: ott_data::pms::HubsSnapshot,
     /// Behind a cell because the real `Screen::draw` the stops are read from takes `&mut`.
     screen: std::cell::RefCell<HomeScreen>,
     focus: Option<FocusKey<u32>>,
@@ -41,12 +41,12 @@ pub(crate) fn mount(n: usize) -> Box<dyn CardHarness> { Box::new(Harness::new(n)
 
 impl Harness {
     fn new(n: usize) -> Self {
-        let mut state = plx_data::pms::PmsState::default();
-        let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-        plx_data::pms::seed_for_test(&mut state, &adapter, n, plx_data::pms::HubState::Ready);
-        let snap = plx_data::pms::hubs_snapshot(&state);
+        let mut state = ott_data::pms::PmsState::default();
+        let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+        ott_data::pms::seed_for_test(&mut state, &adapter, n, ott_data::pms::HubState::Ready);
+        let snap = ott_data::pms::hubs_snapshot(&state);
         let mut h = Self { n, state, adapter, snap, screen: std::cell::RefCell::new(HomeScreen::new(ENTRY, INSTANCE)), focus: None, press: 1.0, ms: 0 };
-        let snap = plx_data::pms::hubs_snapshot(&h.state);
+        let snap = ott_data::pms::hubs_snapshot(&h.state);
         {
             let cx = Cx::<HomeHost> { views: snap.view(), tick: Tick::default(), measure: &FixtureMeasure,
                 press: PressRead::default(), focus: FocusRead::default(), owner: InputOwner::Entry(ENTRY) };
@@ -79,13 +79,13 @@ impl Harness {
     }
 
     fn step(&mut self, ev: ScreenEvent<HomeHost>) -> bool {
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
-        let (_, moving) = plx_machine::idle::scoped_motion(|| {
+        let (_, moving) = ott_machine::idle::scoped_motion(|| {
             let cx = Cx::<HomeHost> { views: self.snap.view(), tick: Tick { ms: self.ms, dt_us: 16_667 }, measure: &FixtureMeasure,
                 press: PressRead { scale: self.press, owner: self.focus, ..Default::default() },
                 focus: FocusRead { current: self.focus, ..Default::default() }, owner: InputOwner::Entry(ENTRY) };
-            let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Instance(INSTANCE), &mut present);
+            let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Instance(INSTANCE), &mut present);
             Machine::<HomeHost>::step(self.screen.get_mut(), &ev, &cx, &mut fx);
         });
         moving || present.page_moving()
@@ -99,7 +99,7 @@ impl Harness {
 
     /// The store changed under the page: re-publish and deliver the event the host sends.
     fn republish(&mut self) {
-        self.snap = plx_data::pms::hubs_snapshot(&self.state);
+        self.snap = ott_data::pms::hubs_snapshot(&self.state);
         self.step(ScreenEvent::StoreChanged(StoreId::Hubs.ord(), 1));
     }
 }
@@ -137,9 +137,9 @@ impl CardHarness for Harness {
     fn drawn_rect(&self, elem: u32, press: f32) -> Option<Rect> {
         let mut cx = self.cx();
         cx.press = PressRead { scale: press, owner: cx.focus.current, ..Default::default() };
-        let mut f = DrawFrame::new(&cx, plx_ui::Painter::recording());
-        plx_ui::screen::record_stops_while_recording(|| {
-            plx_gfx::gfx::without_frame_clear(|| Screen::<HomeHost>::draw(&mut *self.screen.borrow_mut(), &mut f));
+        let mut f = DrawFrame::new(&cx, ott_ui::Painter::recording());
+        ott_ui::screen::record_stops_while_recording(|| {
+            ott_gfx::gfx::without_frame_clear(|| Screen::<HomeHost>::draw(&mut *self.screen.borrow_mut(), &mut f));
         });
         f.into_stops().into_iter().find(|stop| stop.key.elem == elem).map(|stop| stop.rect)
     }
@@ -163,16 +163,16 @@ impl CardHarness for Harness {
             // A landing the row can follow: the focused card moves one place along a row that
             // scrolls further than a place (reversing the row would send it past the scroll range,
             // where the shelf's clamp rightly lets the tile move on screen).
-            Landing::Reorder => plx_data::pms::rotate_test_shelves_right(&mut self.state),
+            Landing::Reorder => ott_data::pms::rotate_test_shelves_right(&mut self.state),
             // No hook inserts a card; a longer catalog rotated puts the new card (the last minted
             // rk) first and every old card one place later.
             Landing::InsertAbove => {
-                plx_data::pms::seed_for_test(&mut self.state, &self.adapter, self.n + 1, plx_data::pms::HubState::Ready);
-                plx_data::pms::rotate_test_shelves_right(&mut self.state);
+                ott_data::pms::seed_for_test(&mut self.state, &self.adapter, self.n + 1, ott_data::pms::HubState::Ready);
+                ott_data::pms::rotate_test_shelves_right(&mut self.state);
             }
             Landing::RemoveFocused => {
                 let rk = self.screen.borrow().item_at(self.snap.view(), 0, col).map(|m| m.rk.clone()).ok_or("no item behind the focus")?;
-                plx_data::pms::remove_test_item(&mut self.state, &rk);
+                ott_data::pms::remove_test_item(&mut self.state, &rk);
             }
         }
         self.republish();

@@ -1,7 +1,7 @@
 //! Passive observations from the current native attempt. No value here proves
 //! decoded frames, audible output, a powered-on panel, or physical visibility.
 use super::{playing_matches, App, Runtime};
-use plx_media::player::report;
+use ott_media::player::report;
 use serde::Serialize;
 
 #[derive(Serialize)]

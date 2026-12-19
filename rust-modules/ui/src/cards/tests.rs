@@ -9,10 +9,10 @@ use crate::poster_grid;
 use crate::screen::{At, By, Dir, DrawFrame, Placed, ScreenEvent, Step};
 use crate::widgets::Art;
 use crate::{Painter, Rect, Spring};
-use plx_machine::machine::{
+use ott_machine::machine::{
     Canon, Cx, Effects, Enter, EntryId, FocusKey, FocusRead, InputOwner, InstanceId, MachineId, PressId, PressRead, Tick,
 };
-use plx_machine::present::Present;
+use ott_machine::present::Present;
 
 const ENTRY: EntryId = EntryId(9);
 const SHELF_AT: SectionFrame = SectionFrame::new(300.0, Rect::FULL);
@@ -125,7 +125,7 @@ impl CardSource<FixtureHost> for Cards {
     fn more_before(&self) -> bool {
         self.before
     }
-    fn overlay(&self, p: Painter, i: usize, tile: &super::Tile, _measure: &dyn plx_machine::machine::Measure) {
+    fn overlay(&self, p: Painter, i: usize, tile: &super::Tile, _measure: &dyn ott_machine::machine::Measure) {
         // a tile is on screen: a marker in the draw census, so a test reads the order of paint
         crate::draw_census::note(TILE_PAINTED, p.to_screen(tile.rect).1);
         self.drawn.borrow_mut().push((self.elems[i], p.to_screen(tile.rect).1));
@@ -346,7 +346,7 @@ impl<S: Section> Rig<S> {
         let mut present = Present::new();
         let mut out = Vec::new();
         let mut reported = None;
-        let (_, moving) = plx_machine::idle::scoped_motion(|| {
+        let (_, moving) = ott_machine::idle::scoped_motion(|| {
             let cx = cx9_pressed(&self.view, self.ms, self.press, self.focus, self.pressed.or(self.focus));
             let mut fx = Effects::new(&mut out, MachineId::Instance(InstanceId(9)), &mut present);
             reported = self.sect.on(&ev, &cx, &self.src, &mut fx);
@@ -1555,7 +1555,7 @@ fn a_grid_takes_its_columns_style_and_left_edge_from_its_spec() {
     assert!(((r2.y + r2.h / 2.0) - (r1.y + r1.h / 2.0) - pitch).abs() < 0.01, "rows are one style pitch apart");
     assert!(matches!(r.sect.grid.neighbour(&r.src, r.key(100), Dir::Down), Step::Move(k) if k == r.key(104)));
     assert!(matches!(r.sect.grid.neighbour(&r.src, r.key(103), Dir::Right), Step::Edge), "the last column is the fourth");
-    match r.sect.grid.group_spec(plx_machine::machine::GroupId(1), 600).kind {
+    match r.sect.grid.group_spec(ott_machine::machine::GroupId(1), 600).kind {
         crate::screen::GroupKind::Grid { cols, .. } => assert_eq!(cols, 4),
         _ => panic!("a grid registers a Grid group"),
     }
@@ -2178,7 +2178,7 @@ fn set_columns_regrids_the_cells_and_keeps_the_pop_and_bands() {
     assert!((c1.cx() - c0.cx() - (narrow.w + narrow.gap)).abs() < 0.01, "columns are the new width apart");
     assert!((c6.cx() - c0.cx()).abs() < 0.01, "the seventh card wraps to column 0 of the next row");
     assert!(matches!(r.sect.grid.neighbour(&r.src, r.key(100), Dir::Down), Step::Move(k) if k == r.key(106)));
-    match r.sect.grid.group_spec(plx_machine::machine::GroupId(1), 600).kind {
+    match r.sect.grid.group_spec(ott_machine::machine::GroupId(1), 600).kind {
         crate::screen::GroupKind::Grid { cols, .. } => assert_eq!(cols, 6),
         _ => panic!("a grid registers a Grid group"),
     }
@@ -2210,7 +2210,7 @@ impl CardSource<FixtureHost> for Holey {
     fn index_of(&self, e: &u32) -> Option<usize> { self.0.index_of(e) }
     fn art(&self, i: usize) -> Art<'_> { self.0.art(i) }
     fn label(&self, i: usize) -> TileLabel { self.0.label(i) }
-    fn overlay(&self, p: Painter, i: usize, tile: &super::Tile, m: &dyn plx_machine::machine::Measure) {
+    fn overlay(&self, p: Painter, i: usize, tile: &super::Tile, m: &dyn ott_machine::machine::Measure) {
         self.0.overlay(p, i, tile, m)
     }
     fn loaded(&self, i: usize) -> bool { i != 1 }
@@ -2278,7 +2278,7 @@ mod stack {
     use crate::cards::{Kind, SectionSpec, Stack, StackEvent, StackPage};
     use crate::card_row;
     use crate::screen::Focusable;
-    use plx_machine::machine::GroupId;
+    use ott_machine::machine::GroupId;
 
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     enum Sec { Head, Aside, Row, Items, Status }
@@ -2384,7 +2384,7 @@ mod stack {
             let mut present = Present::new();
             let mut out = Vec::new();
             let mut got = None;
-            let (_, moving) = plx_machine::idle::scoped_motion(|| {
+            let (_, moving) = ott_machine::idle::scoped_motion(|| {
                 let cx = cx9(&self.view, self.ms, 1.0, self.focus);
                 let mut fx = Effects::new(&mut out, MachineId::Instance(InstanceId(9)), &mut present);
                 got = self.stack.on(&self.page, &ev, &cx, &mut fx);
@@ -2647,10 +2647,10 @@ mod stack {
     /// and only that shelf; a `Pan` over the grid below moves nothing.
     #[test]
     fn a_sideways_glide_moves_the_shelf_under_the_pointer() {
-        let pan = |y: f32| ScreenEvent::Input(plx_machine::machine::InputEvent {
+        let pan = |y: f32| ScreenEvent::Input(ott_machine::machine::InputEvent {
             at: Default::default(),
-            source: plx_machine::machine::Source::Script,
-            kind: plx_machine::machine::InputKind::Pan { dx: 30.0, x: 1900.0, y },
+            source: ott_machine::machine::Source::Script,
+            kind: ott_machine::machine::InputKind::Pan { dx: 30.0, x: 1900.0, y },
         });
         let mut r = rig(24, 60);
         r.go(100, By::Restore);
@@ -2670,10 +2670,10 @@ mod stack {
     /// focused row; a hover moves focus and not the page, and a key's move brings it back.
     #[test]
     fn a_wheel_glides_the_page_and_it_stays_until_focus_moves() {
-        let wheel = |dy: f32| ScreenEvent::Input(plx_machine::machine::InputEvent {
+        let wheel = |dy: f32| ScreenEvent::Input(ott_machine::machine::InputEvent {
             at: Default::default(),
-            source: plx_machine::machine::Source::Script,
-            kind: plx_machine::machine::InputKind::Wheel { dy },
+            source: ott_machine::machine::Source::Script,
+            kind: ott_machine::machine::InputKind::Wheel { dy },
         });
         let mut r = rig(6, 60);
         r.go(1000, By::Restore);
@@ -3724,7 +3724,7 @@ fn abandoned_press_trace<S: Section + 'static>() -> Vec<AbandonRow> {
             what = "RIGHT";
         }
         r.ms += MS;
-        let (_, motion) = plx_machine::idle::scoped_motion(|| press.tick(r.ms, MS as f32 / 1000.0));
+        let (_, motion) = ott_machine::idle::scoped_motion(|| press.tick(r.ms, MS as f32 / 1000.0));
         r.feed(ScreenEvent::Tick(Tick { ms: r.ms, dt_us: 16_667 }));
         let dip = if press.is_active() { press.scale() } else { 1.0 };
         rows.push(row(&r, r.ms - t0, what, dip, motion));
@@ -4652,7 +4652,7 @@ fn the_conformance_cases_and_the_removal_contract_pass_with_landings_animated() 
     let matrix = conformance::run_all(&table);
     let bad: Vec<_> = matrix.iter().filter(|(_, _, o)| *o != Outcome::Pass).collect();
     assert!(bad.is_empty(), "{bad:#?}");
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (screen, mount) in table {
         assert_eq!(conformance::removal_focuses_next(mount), Outcome::Pass, "{screen}");
     }
@@ -5127,7 +5127,7 @@ impl KeptByTheStore {
     /// One frame of a screen: tell the band what is in view and send what it answers.
     fn frame(&mut self, band: &mut super::HoldBand, seen: (usize, usize), len: usize) {
         if let Some(sent) = band.next(seen, len) {
-            self.held = Some(plx_base::hold::clamp_hold(sent));
+            self.held = Some(ott_base::hold::clamp_hold(sent));
             self.sends += 1;
         }
     }
@@ -5158,7 +5158,7 @@ fn a_back_to_the_top_from_deep_in_the_page_gets_the_top_rows_held_by_the_time_it
         let seen = (0, top + 3);
         store.frame(&mut band, seen, len);
         let need = hold_band(seen, len);
-        if need.1 - need.0 < plx_base::hold::HOLD_ROWS {
+        if need.1 - need.0 < ott_base::hold::HOLD_ROWS {
             fitting_frames += 1;
             assert!(store.covers(need), "view at row {top}: the store kept {:?}, the view needs {need:?}", store.held);
         }
@@ -5180,7 +5180,7 @@ fn a_view_too_tall_for_the_store_is_not_sent_the_same_cut_again() {
     let (mut band, mut store) = (HoldBand::default(), KeptByTheStore::default());
     for _ in 0..20 { store.frame(&mut band, (0, 30), len); }
     assert_eq!(store.sends, 1, "one band, kept as far as the store can");
-    assert_eq!(store.held.map(|(lo, hi)| hi - lo + 1), Some(plx_base::hold::HOLD_ROWS));
+    assert_eq!(store.held.map(|(lo, hi)| hi - lo + 1), Some(ott_base::hold::HOLD_ROWS));
     // a taller view that the store would keep the same way is still not sent again
     for _ in 0..20 { store.frame(&mut band, (0, 31), len); }
     assert_eq!(store.sends, 1, "the same cut, once");
@@ -5194,7 +5194,7 @@ fn a_view_too_tall_for_the_store_is_not_sent_the_same_cut_again() {
 #[test]
 fn the_rows_in_view_and_their_hold_reach_fit_the_rows_the_store_keeps() {
     use super::{HOLD_MARGIN, HOLD_SLACK, ROWS_IN_VIEW_MAX};
-    assert!(ROWS_IN_VIEW_MAX + 2 * (HOLD_MARGIN + HOLD_SLACK) <= plx_base::hold::HOLD_ROWS);
+    assert!(ROWS_IN_VIEW_MAX + 2 * (HOLD_MARGIN + HOLD_SLACK) <= ott_base::hold::HOLD_ROWS);
     // and the premise of ROWS_IN_VIEW_MAX: the fixed pitch of a row, whole rows that fit, plus two cut
     let pitch = crate::card_row::ROW_PITCH_FIXED;
     assert!(ROWS_IN_VIEW_MAX as f32 * pitch >= crate::consts::SCR_H + pitch, "{ROWS_IN_VIEW_MAX} rows of {pitch}px");
@@ -5202,7 +5202,7 @@ fn the_rows_in_view_and_their_hold_reach_fit_the_rows_the_store_keeps() {
 
 #[test]
 fn persistent_grid_captions_draw_every_visible_card_and_keep_focus_and_next_row_clear() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut r = Rig::<Grid>::new(30);
     r.src.captioned = true; r.src.sort_caption = true;
     r.sect.set_persistent_captions(true);
@@ -5242,7 +5242,7 @@ fn persistent_grid_captions_draw_every_visible_card_and_keep_focus_and_next_row_
 
 #[test]
 fn plain_sort_caption_uses_the_regular_details_face() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (value, bold) in [("25 июн. 2026", false), ("2 ч 14 мин", false), ("64%", true)] {
         let label = TileLabel { sort_info: Some(std::ffi::CString::new(value).unwrap()),
             sort_bold: bold,
@@ -5274,7 +5274,7 @@ fn review_persistent_grid_borrows_labels_only_after_culling() {
             read(&self.label)
         }
     }
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let sources = std::rc::Rc::new(std::cell::RefCell::new(crate::frame::backdrop::Sources::default()));
     sources.borrow_mut().begin(vec![]);
     let _discovery = crate::frame::backdrop::discover(sources);

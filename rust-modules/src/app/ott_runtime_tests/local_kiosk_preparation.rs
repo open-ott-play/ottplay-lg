@@ -3,11 +3,11 @@
 use super::*;
 use crate::app::ott_kiosk_stored::{self as stored, Stored};
 use crate::app::ott_runtime::work_lifecycle::RestoreStartError;
-use plx_data::ott::favorites::Origin;
+use ott_data::ott::favorites::Origin;
 
 fn fixture() -> (TempDir, Box<App>, local::BoundSource, String) {
     let (directory, mut app, root) = setup();
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     let runtime = app.ott.as_mut().unwrap();
     runtime.clock_sample = Some(sample);
     runtime.resume_source_work();
@@ -71,7 +71,7 @@ fn first_row(app: &mut App) {
 
 #[test]
 fn authorized_unremembered_folder_uses_same_candidate_without_durable_provider_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -101,7 +101,7 @@ fn authorized_unremembered_folder_uses_same_candidate_without_durable_provider_c
 
 #[test]
 fn first_prefix_queues_exact_local_entry_and_staged_binder_rejects_changed_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     start(&mut app, &root, &fingerprint);
@@ -134,7 +134,7 @@ fn first_prefix_queues_exact_local_entry_and_staged_binder_rejects_changed_reque
 
 #[test]
 fn started_receipt_allows_only_its_exact_first_pending_target_on_suspend() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let receipt = start(&mut app, &root, &fingerprint);
@@ -149,7 +149,7 @@ fn started_receipt_allows_only_its_exact_first_pending_target_on_suspend() {
 
 #[test]
 fn resume_policy_uses_current_strictness_and_rejects_revoked_root() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let receipt = start(&mut app, &root, &fingerprint);
@@ -174,7 +174,7 @@ fn resume_policy_uses_current_strictness_and_rejects_revoked_root() {
 
 #[test]
 fn own_failed_admission_rebases_receipt_but_manual_generation_change_invalidates_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let original = start(&mut app, &root, &fingerprint);
@@ -209,7 +209,7 @@ fn own_failed_admission_rebases_receipt_but_manual_generation_change_invalidates
 
 #[test]
 fn existing_watchdog_at_sixty_seconds_retires_pending_with_retryable_timeout() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let receipt = start(&mut app, &root, &fingerprint);
@@ -234,7 +234,7 @@ fn existing_watchdog_at_sixty_seconds_retires_pending_with_retryable_timeout() {
 
 #[test]
 fn explicit_stop_cancels_receipt_instead_of_scheduling_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let receipt = start(&mut app, &root, &fingerprint);
@@ -251,7 +251,7 @@ fn explicit_stop_cancels_receipt_instead_of_scheduling_retry() {
 
 #[test]
 fn stale_fingerprint_or_failed_inventory_cannot_begin_or_replace_existing_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let mut runtime = app.ott.take().unwrap();
@@ -273,17 +273,17 @@ fn stale_fingerprint_or_failed_inventory_cannot_begin_or_replace_existing_owner(
 
 #[test]
 fn addressed_native_failure_after_actual_ticket_advance_keeps_retry_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let original = start(&mut app, &root, &fingerprint);
     first_row(&mut app);
     let mut runtime = app.ott.take().unwrap();
-    let before = plx_media::route::play_request_ticket();
+    let before = ott_media::route::play_request_ticket();
     // Exercise the real route owner, not a fabricated ticket value. This is
     // the same ticket transition a synchronous native teardown can perform.
-    plx_media::route::cancel_play(&mut app.player.session);
-    let after = plx_media::route::play_request_ticket();
+    ott_media::route::cancel_play(&mut app.player.session);
+    let after = ott_media::route::play_request_ticket();
     assert_ne!(before, after);
     let native = NativeStartReceipt {
         generation: runtime.play_generation,
@@ -313,15 +313,15 @@ fn addressed_native_failure_after_actual_ticket_advance_keeps_retry_receipt() {
 
 #[test]
 fn wrong_native_generation_cannot_refresh_a_real_advanced_ticket() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let original = start(&mut app, &root, &fingerprint);
     first_row(&mut app);
     let mut runtime = app.ott.take().unwrap();
-    let before = plx_media::route::play_request_ticket();
-    plx_media::route::cancel_play(&mut app.player.session);
-    let after = plx_media::route::play_request_ticket();
+    let before = ott_media::route::play_request_ticket();
+    ott_media::route::cancel_play(&mut app.player.session);
+    let after = ott_media::route::play_request_ticket();
     assert_ne!(before, after);
     let wrong = NativeStartReceipt {
         generation: runtime.play_generation.wrapping_add(1),
@@ -343,7 +343,7 @@ fn wrong_native_generation_cannot_refresh_a_real_advanced_ticket() {
 
 #[test]
 fn native_accepted_local_receipt_requires_exact_installed_playback_and_preserves_saved_state() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let original = start(&mut app, &root, &fingerprint);
@@ -354,7 +354,7 @@ fn native_accepted_local_receipt_requires_exact_installed_playback_and_preserves
     let (profile, entry) = transient::staged_native_binding(&runtime, &request)
         .unwrap()
         .unwrap();
-    let source = plx_media::ff::ExternalSource::Local(
+    let source = ott_media::ff::ExternalSource::Local(
         std::path::Path::new(root.canonical_path.as_deref().unwrap()).join("new-first.mp4"),
     );
     let mut info = unsupported_info();
@@ -363,19 +363,19 @@ fn native_accepted_local_receipt_requires_exact_installed_playback_and_preserves
     info.audio_channels = 2;
     info.audio_sample_rate = 48000;
     info.audio_bit_depth = 16;
-    let before = plx_media::route::play_request_ticket();
-    plx_media::route::request_external_source(
+    let before = ott_media::route::play_request_ticket();
+    ott_media::route::request_external_source(
         &mut app.player.session,
         &info,
         source.clone(),
         "new-first",
         "Movies",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    let after = plx_media::route::play_request_ticket();
+    let after = ott_media::route::play_request_ticket();
     assert_ne!(before, after);
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     assert!(identity.is_some());
     runtime.playing = Some(Playing { channel_capture: None,
         archive: None,
@@ -420,7 +420,7 @@ fn native_accepted_local_receipt_requires_exact_installed_playback_and_preserves
 
 #[test]
 fn accepted_navigation_rejects_a_late_first_local_prefix() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let receipt = start(&mut app, &root, &fingerprint);
@@ -441,7 +441,7 @@ fn accepted_navigation_rejects_a_late_first_local_prefix() {
 
 #[test]
 fn accepted_navigation_prevents_local_preparation_resurrection_on_wake() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root, fingerprint) = fixture();
     let receipt = start(&mut app, &root, &fingerprint);

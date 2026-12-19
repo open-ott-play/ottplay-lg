@@ -54,7 +54,7 @@ fn owner(runtime: &Runtime, app: &App, rendered: bool) -> Option<Owner> {
     let favorites = !torrent && runtime.view_selection().1;
     let (instance, list_ordinals) = if let Some(instance) = bridge::ott_ui_target(&app.pages) {
         let screen = app.pages.nav.instance(instance)?.screen.as_any()?
-            .downcast_ref::<plx_screens::ott::OttScreen>()?;
+            .downcast_ref::<ott_screens::ott::OttScreen>()?;
         if !screen.accepts_channel_number() { return None; }
         if rendered && !screen.channel_number_context(
             &runtime.search_page_id().unwrap_or_else(|| runtime.page.into()), runtime.revision) {
@@ -76,7 +76,7 @@ fn owner(runtime: &Runtime, app: &App, rendered: bool) -> Option<Owner> {
         // Archive playback retains its live channel metadata but owns VOD transport keys.
         if !favorites && (playing.archive.is_some() || !guide_ui::is_live(&playing.profile, &playing.entry)) { return None; }
         if !recovery && !playing.identity.as_ref().is_some_and(|identity|
-            plx_media::route::playback_identity_matches(&app.player.session, identity)) { return None; }
+            ott_media::route::playback_identity_matches(&app.player.session, identity)) { return None; }
         (app.pages.top_page()?, false)
     };
     if !torrent && !matches!((runtime.page, favorites), ("channels", false) | ("favorites", true)) { return None; }
@@ -103,7 +103,7 @@ fn torrent_page(page: &str) -> bool {
 /// saved provider catalogue. Sparse backend indices remain in the action IDs.
 pub(super) fn torrent_numbers(view: &OttView) -> commands::NumberedChannels {
     commands::NumberedChannels::from_numbered(view.rows.iter()
-        .filter(|row| plx_screens::ott::torrent_catalogue_row(&view.page_id, row))
+        .filter(|row| ott_screens::ott::torrent_catalogue_row(&view.page_id, row))
         .enumerate()
         .filter(|(_, row)| row.enabled)
         .filter_map(|(index, row)| match &row.action {
@@ -119,7 +119,7 @@ pub(super) fn torrent_context(view: &OttView, settings: &BTreeMap<String, Value>
         (&row.id, &row.title, &row.content_title, &row.description, row.enabled, format!("{:?}", row.action))).collect();
     let value = json!([view.page_id, rows,
         settings.get("nativeCompanion"), settings.get("nativeCompanionRevision")]);
-    Some(plx_data::ott::favorites_wire::hash(&serde_json::to_vec(&value).ok()?))
+    Some(ott_data::ott::favorites_wire::hash(&serde_json::to_vec(&value).ok()?))
 }
 
 // Bare live video and mixed Favorites keep their canonical number owner. Only the actual
@@ -137,7 +137,7 @@ fn seek13(runtime: &mut Runtime, app: &mut App, sym: u32) -> bool {
     let Some(playing) = runtime.playing.as_ref() else { return false; };
     if (playing.archive.is_none() && guide_ui::is_live(&playing.profile, &playing.entry))
         || !playing.identity.as_ref().is_some_and(|identity|
-            plx_media::route::playback_identity_matches(&app.player.session, identity))
+            ott_media::route::playback_identity_matches(&app.player.session, identity))
     { return false; }
     let now = clock::now();
     let Some(page) = bridge::player_mut(&mut app.pages) else { return false; };
@@ -162,13 +162,13 @@ fn seek13(runtime: &mut Runtime, app: &mut App, sym: u32) -> bool {
 fn category_number(runtime: &mut Runtime, app: &mut App, sym: u32) -> bool {
     if !(u32::from(b'1')..=u32::from(b'9')).contains(&sym)
         || !ready(runtime, app) || runtime.page != "categories"
-        || runtime.interface_mode() != plx_machine::machine::UiMode::Classic
+        || runtime.interface_mode() != ott_machine::machine::UiMode::Classic
     { return false; }
     let Some(instance) = bridge::ott_ui_target(&app.pages) else { return false; };
     if runtime.reply != Some(instance) { return false; }
     let Some(screen) = app.pages.nav.instance(instance)
         .and_then(|instance| instance.screen.as_any())
-        .and_then(|screen| screen.downcast_ref::<plx_screens::ott::OttScreen>())
+        .and_then(|screen| screen.downcast_ref::<ott_screens::ott::OttScreen>())
     else { return false; };
     if !screen.channel_number_context("categories", runtime.revision) { return false; }
     let Some(action) = screen.category_number_action((sym - u32::from(b'0')) as u8)
@@ -194,7 +194,7 @@ fn context(runtime: &Runtime) -> Option<String> {
         runtime.transient.accepted.as_ref().map(transient::TransientMedia::owner).map(|o| o.0),
         runtime.saved.settings.get(catalog_organization::KEY),
         favorites.then_some(&runtime.saved.favorites), favorites.then_some(&runtime.saved.profiles)]);
-    Some(plx_data::ott::favorites_wire::hash(&serde_json::to_vec(&value).ok()?))
+    Some(ott_data::ott::favorites_wire::hash(&serde_json::to_vec(&value).ok()?))
 }
 fn notice(app: &mut App, instance: InstanceId, value: Option<(String, String)>) {
     // Presentation only, applied in input order just like volume/reminder
@@ -202,9 +202,9 @@ fn notice(app: &mut App, instance: InstanceId, value: Option<(String, String)>) 
     let now = clock::now();
     let Some(body) = app.pages.nav.instance_mut(instance) else { return; };
     let Some(screen) = body.screen.as_any_mut() else { return; };
-    if let Some(player) = screen.downcast_mut::<plx_screens::player::PlayerScreen>() {
+    if let Some(player) = screen.downcast_mut::<ott_screens::player::PlayerScreen>() {
         player.set_number_notice(&value, now);
-    } else if let Some(catalog) = screen.downcast_mut::<plx_screens::ott::OttScreen>() {
+    } else if let Some(catalog) = screen.downcast_mut::<ott_screens::ott::OttScreen>() {
         catalog.set_number_notice(&value, now);
     }
 }

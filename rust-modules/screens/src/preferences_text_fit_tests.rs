@@ -6,12 +6,12 @@
 //! [`field_form`] builds the field list, [`field_options`] a picker level.
 
 use super::*;
-use plx_base::fontcov::advances::ShippedMeasure as M;
-use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-use plx_plex::plex::account::AudioPreferences;
-use plx_media::route::available_quality_ladder;
-use plx_ui::table::{Section, TableView};
-use plx_machine::machine::Measure;
+use ott_base::fontcov::advances::ShippedMeasure as M;
+use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+use ott_plex::plex::account::AudioPreferences;
+use ott_media::route::available_quality_ladder;
+use ott_ui::table::{Section, TableView};
+use ott_machine::machine::Measure;
 
 fn frame_w() -> f32 {
     RouteLayout::screen().sectioned_table().w
@@ -54,7 +54,7 @@ fn check_field_section(tag: &str, inputs: &FieldListInputs<'_>, out: &mut Vec<St
 /// Every value readout and detail line each field can show, through [`field_form`] directly.
 #[test]
 fn every_field_readout_and_detail_fits_its_column_in_every_language() {
-    let _serial = plx_base::testlock::serial(); // Subtitle Size/Position read the route globals below
+    let _serial = ott_base::testlock::serial(); // Subtitle Size/Position read the route globals below
     let mut out = Vec::new();
     for language in SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
@@ -68,31 +68,31 @@ fn every_field_readout_and_detail_fits_its_column_in_every_language() {
         for direct_play in [DirectPlayMode::Auto, DirectPlayMode::Forced, DirectPlayMode::Disabled] {
             check_field_section(&format!("{tag} direct_play={direct_play:?}"), &playback(Quality::Original, direct_play), &mut out);
         }
-        for size in plx_media::route::SubtitleSize::LADDER {
-            plx_media::route::restore_subtitle_size(size);
+        for size in ott_media::route::SubtitleSize::LADDER {
+            ott_media::route::restore_subtitle_size(size);
             check_field_section(&format!("{tag} subtitle_size={size:?}"), &playback(Quality::Original, DirectPlayMode::Auto), &mut out);
         }
-        plx_media::route::restore_subtitle_size(plx_media::route::SubtitleSize::Medium);
-        for position in plx_media::route::SubtitlePosition::LADDER {
-            plx_media::route::restore_subtitle_position(position);
+        ott_media::route::restore_subtitle_size(ott_media::route::SubtitleSize::Medium);
+        for position in ott_media::route::SubtitlePosition::LADDER {
+            ott_media::route::restore_subtitle_position(position);
             check_field_section(&format!("{tag} subtitle_position={position:?}"), &playback(Quality::Original, DirectPlayMode::Auto), &mut out);
         }
-        plx_media::route::restore_subtitle_position(plx_media::route::SubtitlePosition::Low);
-        for mode in plx_media::route::NextEpisodeMode::LADDER {
-            plx_media::route::restore_next_episode_mode(mode);
+        ott_media::route::restore_subtitle_position(ott_media::route::SubtitlePosition::Low);
+        for mode in ott_media::route::NextEpisodeMode::LADDER {
+            ott_media::route::restore_next_episode_mode(mode);
             check_field_section(&format!("{tag} next_episode={mode:?}"), &playback(Quality::Original, DirectPlayMode::Auto), &mut out);
         }
-        plx_media::route::restore_next_episode_mode(plx_media::route::NextEpisodeMode::Countdown);
-        for mode in plx_media::route::DeckPress::LADDER {
-            plx_media::route::restore_deck_press(mode);
+        ott_media::route::restore_next_episode_mode(ott_media::route::NextEpisodeMode::Countdown);
+        for mode in ott_media::route::DeckPress::LADDER {
+            ott_media::route::restore_deck_press(mode);
             check_field_section(&format!("{tag} deck_press={mode:?}"), &playback(Quality::Original, DirectPlayMode::Auto), &mut out);
         }
-        plx_media::route::restore_deck_press(plx_media::route::DeckPress::Details);
-        for interval in plx_media::route::SkipInterval::LADDER {
-            plx_media::route::restore_skip_interval(interval);
+        ott_media::route::restore_deck_press(ott_media::route::DeckPress::Details);
+        for interval in ott_media::route::SkipInterval::LADDER {
+            ott_media::route::restore_skip_interval(interval);
             check_field_section(&format!("{tag} skip_interval={interval:?}"), &playback(Quality::Original, DirectPlayMode::Auto), &mut out);
         }
-        plx_media::route::restore_skip_interval(plx_media::route::SkipInterval::Seconds10);
+        ott_media::route::restore_skip_interval(ott_media::route::SkipInterval::Seconds10);
 
         // Nobody seated: the same rows, read-only (dimmed).
         check_field_section(&format!("{tag} read-only"), &FieldListInputs { read_only: true, ..playback(Quality::Original, DirectPlayMode::Auto) }, &mut out);
@@ -102,7 +102,7 @@ fn every_field_readout_and_detail_fits_its_column_in_every_language() {
 
         // Every catalog language as the Audio/Subtitle Language read-out (app data, so judged).
         let mut prefs = AudioPreferences::default();
-        for l in plx_plex::plex::languages::LANGUAGES {
+        for l in ott_plex::plex::languages::LANGUAGES {
             prefs.stated_language = Some(l.code.to_string());
             prefs.subtitle_language = Some(l.code.to_string());
             check_field_section(&format!("{tag} language={}", l.code), &audio(Some(&prefs)), &mut out);
@@ -121,7 +121,7 @@ fn every_field_readout_and_detail_fits_its_column_in_every_language() {
             check_field_section(&format!("{tag} subtitle_forced={forced}"), &audio(Some(&prefs)), &mut out);
         }
     }
-    plx_ui::table::assert_no_fit_failures(&out);
+    ott_ui::table::assert_no_fit_failures(&out);
 }
 
 /// Every picker level's rows, through `field_options`, including the full language
@@ -129,7 +129,7 @@ fn every_field_readout_and_detail_fits_its_column_in_every_language() {
 /// separate check from the field row's trailing value.
 #[test]
 fn every_picker_level_fits_its_column_in_every_language() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut out = Vec::new();
     for language in SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
@@ -151,7 +151,7 @@ fn every_picker_level_fits_its_column_in_every_language() {
             }
         }
     }
-    plx_ui::table::assert_no_fit_failures(&out);
+    ott_ui::table::assert_no_fit_failures(&out);
 }
 
 /// The Direct Play row's trailing read-out (`direct_play_readout`, the function `field_form`
@@ -167,15 +167,15 @@ fn direct_play_readout_fits_beside_its_label_in_every_language() {
             let value = direct_play_readout(mode);
             let table = table_of(
                 Section::new("")
-                    .row(Row::new(plx_platform::i18n::msg::settings_playback_quality())
-                        .value(plx_platform::i18n::msg::settings_audio_not_set()).chevron(true))
-                    .row(Row::new(plx_platform::i18n::msg::settings_playback_direct_play()).value(value).chevron(true)),
+                    .row(Row::new(ott_platform::i18n::msg::settings_playback_quality())
+                        .value(ott_platform::i18n::msg::settings_audio_not_set()).chevron(true))
+                    .row(Row::new(ott_platform::i18n::msg::settings_playback_direct_play()).value(value).chevron(true)),
             );
             out.extend(table.app_fit_failures(frame_w(), &format!("{} playback ({value})", language.tag())));
             let direct_play_row = &table.sections[0].rows[1];
             let cols = table.row_columns(direct_play_row, frame_w(), &M);
             let value_natural = M.width_str(value, theme::size::LABEL, true);
-            let label_natural = M.width_str(plx_platform::i18n::msg::settings_playback_direct_play(), theme::size::HEADLINE, true);
+            let label_natural = M.width_str(ott_platform::i18n::msg::settings_playback_direct_play(), theme::size::HEADLINE, true);
             assert!(cols.value_w + 1.0 >= value_natural,
                 "{} {value:?}: an app-owned Direct Play value must never be elided ({} px column vs {value_natural} px natural)",
                 language.tag(), cols.value_w);
@@ -184,7 +184,7 @@ fn direct_play_readout_fits_beside_its_label_in_every_language() {
                 language.tag(), cols.label_w);
         }
     }
-    plx_ui::table::assert_no_fit_failures(&out);
+    ott_ui::table::assert_no_fit_failures(&out);
 }
 
 /// The Subtitles row's read-out for the foreign-audio mode names the SUBTITLE language (it once
@@ -216,9 +216,9 @@ fn the_subtitle_mode_readouts_are_pinned_in_every_language() {
             prefs.subtitle_mode = mode;
             field_readout(PickerKind::SubtitleMode, Quality::Original, DirectPlayMode::Auto, Some(&prefs))
         }).collect();
-        assert_eq!(readouts[0], plx_platform::i18n::msg::settings_audio_manual(), "{}", language.tag());
-        assert_eq!(readouts[1], plx_platform::i18n::msg::settings_audio_foreign_short(), "{}", language.tag());
-        assert_eq!(readouts[2], plx_platform::i18n::msg::settings_audio_always(), "{}", language.tag());
+        assert_eq!(readouts[0], ott_platform::i18n::msg::settings_audio_manual(), "{}", language.tag());
+        assert_eq!(readouts[1], ott_platform::i18n::msg::settings_audio_foreign_short(), "{}", language.tag());
+        assert_eq!(readouts[2], ott_platform::i18n::msg::settings_audio_always(), "{}", language.tag());
         let want = WANT.iter().find(|(tag, _)| *tag == language.tag()).map(|(_, want)| *want)
             .unwrap_or_else(|| panic!("{}: add its reviewed read-out to WANT", language.tag()));
         assert_eq!(readouts[1], want, "{}", language.tag());
@@ -226,9 +226,9 @@ fn the_subtitle_mode_readouts_are_pinned_in_every_language() {
 }
 
 /// The copy as `RouteLayout::draw_narrative` draws it under the title.
-fn copy_view<'a>(copy: &'a str) -> plx_ui::text_view::TextView<'a> {
+fn copy_view<'a>(copy: &'a str) -> ott_ui::text_view::TextView<'a> {
     let size = theme::size::LABEL;
-    plx_ui::text_view::TextView::new(copy, size, theme::TEXT_READING)
+    ott_ui::text_view::TextView::new(copy, size, theme::TEXT_READING)
         .leading(size as f32 + theme::space::XS).max_lines(12).with_measure(&M)
 }
 
@@ -246,7 +246,7 @@ fn long_profile() -> Whose {
 #[test]
 fn every_explanation_under_a_title_fits_the_column_in_every_language() {
     const MAX_COPY_LINES: usize = 5;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let layout = RouteLayout::screen();
     let all_fields = [PickerKind::Quality, PickerKind::DirectPlay, PickerKind::SubtitleSize, PickerKind::SubtitlePosition,
         PickerKind::NextEpisode, PickerKind::DeckPress, PickerKind::SkipInterval, PickerKind::InstantDpadSeeking, PickerKind::UiResolution, PickerKind::AudioLanguage, PickerKind::SubtitleMode,
@@ -264,7 +264,7 @@ fn every_explanation_under_a_title_fits_the_column_in_every_language() {
             };
             for (direct_play, whose) in [DirectPlayMode::Auto, DirectPlayMode::Forced].into_iter()
                 .flat_map(|mode| [(mode, Whose::Nobody), (mode, long_profile())]) {
-                for status in ["", plx_platform::i18n::msg::settings_playback_save_failed()] {
+                for status in ["", ott_platform::i18n::msg::settings_playback_save_failed()] {
                     let copy = copy_text(subject, status, direct_play, &whose);
                     let view = copy_view(&copy);
                     let top = layout.narrative_copy_frame(true, title, layout.action.y, &M).y;
@@ -290,7 +290,7 @@ fn every_explanation_under_a_title_fits_the_column_in_every_language() {
 /// neither is the retired "for this television" blurb. The fit sweep above judges the widths.
 #[test]
 fn the_playback_page_names_its_profile_or_asks_for_one_in_every_language() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for language in SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
         let tag = language.tag();
@@ -300,10 +300,10 @@ fn the_playback_page_names_its_profile_or_asks_for_one_in_every_language() {
         assert!(!unseated.is_empty() && !unseated.contains("Maya") && !unseated.contains('{') && unseated != named, "{tag}: {unseated:?}");
         // Force Direct Play does not take the name away: Settings has no other place that names the profile.
         let named_forced = copy_text(Subject::Page(Kind::Playback), "", DirectPlayMode::Forced, &Whose::Profile("Maya".into())).into_owned();
-        assert!(named_forced.contains("Maya") && named_forced.contains(plx_platform::i18n::msg::settings_playback_force_note()), "{tag}: {named_forced:?}");
+        assert!(named_forced.contains("Maya") && named_forced.contains(ott_platform::i18n::msg::settings_playback_force_note()), "{tag}: {named_forced:?}");
         // The text view draws every newline as a space, so the layout must not lean on one: the profile
         // line is a full sentence, and the Force note follows it in the same paragraph.
-        let force_note = plx_platform::i18n::msg::settings_playback_force_note();
+        let force_note = ott_platform::i18n::msg::settings_playback_force_note();
         let profile_line = named_forced.strip_suffix(force_note).unwrap_or(&named_forced).trim_end();
         assert!(!named_forced.contains('\n') && profile_line.ends_with('.'), "{tag}: {named_forced:?}");
         let unseated_forced = copy_text(Subject::Page(Kind::Playback), "", DirectPlayMode::Forced, &Whose::Nobody).into_owned();
@@ -317,7 +317,7 @@ fn the_playback_page_names_its_profile_or_asks_for_one_in_every_language() {
 /// text or copy a neighbour.
 #[test]
 fn each_local_picker_has_its_own_explanation_in_every_language() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let fields = [PickerKind::Quality, PickerKind::DirectPlay, PickerKind::SubtitleSize, PickerKind::SubtitlePosition,
         PickerKind::NextEpisode, PickerKind::DeckPress, PickerKind::SkipInterval, PickerKind::InstantDpadSeeking];
     for language in SHIPPED {
@@ -330,27 +330,27 @@ fn each_local_picker_has_its_own_explanation_in_every_language() {
             assert_ne!(*copy, page, "{tag} {:?} must not repeat the page blurb", fields[i]);
             assert!(copies.iter().enumerate().all(|(j, other)| i == j || other != copy), "{tag} {:?} reads like a sibling", fields[i]);
         }
-        assert_eq!(copies[0], plx_platform::i18n::msg::settings_playback_quality_copy(), "{tag}");
+        assert_eq!(copies[0], ott_platform::i18n::msg::settings_playback_quality_copy(), "{tag}");
         // Force Direct Play overrides only what it changes: the page list, Quality and Direct Play.
         let forced = |subject| copy_text(subject, "", DirectPlayMode::Forced, &Whose::Nobody).into_owned();
         for subject in [Subject::Picker(PickerKind::Quality), Subject::Picker(PickerKind::DirectPlay)] {
-            assert_eq!(forced(subject), plx_platform::i18n::msg::settings_playback_force_note(), "{tag} {subject:?}");
+            assert_eq!(forced(subject), ott_platform::i18n::msg::settings_playback_force_note(), "{tag} {subject:?}");
         }
         // The page keeps its own line under Force: nobody seated says the rows are read-only (the
         // Force advice cannot be acted on from them), a seated profile is named above the Force note.
-        assert_eq!(forced(Subject::Page(Kind::Playback)), plx_platform::i18n::msg::settings_playback_unseated(), "{tag}");
+        assert_eq!(forced(Subject::Page(Kind::Playback)), ott_platform::i18n::msg::settings_playback_unseated(), "{tag}");
         for (i, &field) in fields.iter().enumerate().skip(2) {
             assert_eq!(forced(Subject::Picker(field)), copies[i], "{tag} {field:?} is untouched by Force");
         }
         // The account pickers keep the account note under every mode.
         for field in [PickerKind::AudioLanguage, PickerKind::SubtitleMode, PickerKind::SubtitleLanguage, PickerKind::ForcedSubtitles] {
-            assert_eq!(copy_text(Subject::Picker(field), "", DirectPlayMode::Forced, &Whose::Nobody), plx_platform::i18n::msg::settings_audio_account_note(), "{tag} {field:?}");
+            assert_eq!(copy_text(Subject::Picker(field), "", DirectPlayMode::Forced, &Whose::Nobody), ott_platform::i18n::msg::settings_audio_account_note(), "{tag} {field:?}");
         }
         // A status wins, with the Force note appended only where Force matters.
-        let status = plx_platform::i18n::msg::settings_playback_save_failed();
+        let status = ott_platform::i18n::msg::settings_playback_save_failed();
         assert_eq!(copy_text(Subject::Picker(PickerKind::SkipInterval), status, DirectPlayMode::Forced, &Whose::Nobody), status, "{tag}");
         assert_eq!(copy_text(Subject::Picker(PickerKind::DirectPlay), status, DirectPlayMode::Forced, &Whose::Nobody),
-            format!("{status}\n\n{}", plx_platform::i18n::msg::settings_playback_force_note()), "{tag}");
+            format!("{status}\n\n{}", ott_platform::i18n::msg::settings_playback_force_note()), "{tag}");
         assert_eq!(copy_text(Subject::Picker(PickerKind::DirectPlay), status, DirectPlayMode::Auto, &Whose::Nobody), status, "{tag}");
     }
 }

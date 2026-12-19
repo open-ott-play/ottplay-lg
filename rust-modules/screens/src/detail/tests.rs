@@ -5,8 +5,8 @@
 //! package, either in this module or beside the factored helper it exercises.
 
 use super::*;
-use plx_machine::machine::{Chrome, Host, InputEvent, PressRead, ScreenId};
-use plx_ui::screen::{At, Focusable, ScreenArg};
+use ott_machine::machine::{Chrome, Host, InputEvent, PressRead, ScreenId};
+use ott_ui::screen::{At, Focusable, ScreenArg};
 
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct TestArg;
@@ -54,39 +54,39 @@ thread_local! {
     // owner API); this only changes WHERE the owner lives, not a second mechanism for reaching
     // it. `testlock::serial()` (already required before any of these helpers may be called)
     // keeps two tests from ever overlapping even if the runner reuses this thread.
-    static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-        std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+    static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+        std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
 }
 
-pub(super) fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+pub(super) fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
     TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
 }
 
 impl crate::registry::CollectionLike for TestHost {
-    fn collection<'a>(_cx: &Cx<'a, Self>) -> plx_data::collection::CollectionView<'a> {
-        plx_data::collection::CollectionView::default()
+    fn collection<'a>(_cx: &Cx<'a, Self>) -> ott_data::collection::CollectionView<'a> {
+        ott_data::collection::CollectionView::default()
     }
 }
 
 impl crate::registry::MetadataLike for TestHost {
-    fn metadata<'a>(_cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+    fn metadata<'a>(_cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
         test_store().view()
     }
 }
 
-fn cx<'a>(measure: &'a dyn plx_machine::machine::Measure, elem: Option<u32>) -> Cx<'a, TestHost> {
+fn cx<'a>(measure: &'a dyn ott_machine::machine::Measure, elem: Option<u32>) -> Cx<'a, TestHost> {
     Cx {
         views: (),
         tick: Default::default(),
         measure,
         press: PressRead::default(),
-        focus: plx_machine::machine::FocusRead {
+        focus: ott_machine::machine::FocusRead {
             current: elem.map(|elem| FocusKey {
                 entry: EntryId(7),
                 elem,
             }),
         ..Default::default() },
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(7)),
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(7)),
     }
 }
 
@@ -96,14 +96,14 @@ fn cx<'a>(measure: &'a dyn plx_machine::machine::Measure, elem: Option<u32>) -> 
 /// no GL, so the draw runs through a recording painter with its stops switched on
 /// (`record_stops_while_recording`); the frame clear is kept off the framebuffer.
 pub(super) fn drawn_stops(screen: &mut DetailScreen, context: &Cx<'_, TestHost>) -> Vec<Stop<u32>> {
-    let mut f = DrawFrame::new(context, plx_ui::Painter::recording());
-    plx_ui::screen::record_stops_while_recording(|| {
-        plx_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(screen, &mut f));
+    let mut f = DrawFrame::new(context, ott_ui::Painter::recording());
+    ott_ui::screen::record_stops_while_recording(|| {
+        ott_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(screen, &mut f));
     });
     f.into_stops()
 }
 
-fn bare(_guard: &plx_base::testlock::Serial, sid: ServerId, rk: &str) -> DetailScreen {
+fn bare(_guard: &ott_base::testlock::Serial, sid: ServerId, rk: &str) -> DetailScreen {
     bare_held(sid, rk)
 }
 
@@ -145,39 +145,39 @@ pub(super) fn bare_held(sid: ServerId, rk: &str) -> DetailScreen {
         episode_cells: episodes::Cells::new(),
             ep_want: Default::default(),
             strip_seat: Default::default(),
-        about_card_lift: plx_ui::text_lift::TextLift::new(),
-        about_lang_lift: plx_ui::text_lift::TextLift::new(),
-        related: plx_ui::cards::Shelf::new(EntryId(7), &plx_ui::cards::RowStyle::HOME),
-        collection: plx_ui::cards::Shelf::new(EntryId(7), &plx_ui::cards::RowStyle::HOME),
-        extras: plx_ui::cards::Shelf::new(EntryId(7), &plx_ui::cards::RowStyle::EPISODE),
-        cast: plx_ui::cards::Shelf::new(EntryId(7), &plx_ui::cards::RowStyle::CAST),
+        about_card_lift: ott_ui::text_lift::TextLift::new(),
+        about_lang_lift: ott_ui::text_lift::TextLift::new(),
+        related: ott_ui::cards::Shelf::new(EntryId(7), &ott_ui::cards::RowStyle::HOME),
+        collection: ott_ui::cards::Shelf::new(EntryId(7), &ott_ui::cards::RowStyle::HOME),
+        extras: ott_ui::cards::Shelf::new(EntryId(7), &ott_ui::cards::RowStyle::EPISODE),
+        cast: ott_ui::cards::Shelf::new(EntryId(7), &ott_ui::cards::RowStyle::CAST),
         tabs: TabStrip::new(),
         season_pop: CtlPop::new(),
         ctl_pop: CtlPop::new(),
         disc_unfurl: [Spring::at(0.0); hero::DISCS],
-        watchlist: plx_appkit::watchlist_disc::Disc::new(plx_data::catalog::Membership::Unknown), watchlist_hex: None,
+        watchlist: ott_appkit::watchlist_disc::Disc::new(ott_data::catalog::Membership::Unknown), watchlist_hex: None,
         season_metrics: season::Metrics::new(),
         about_rows: about::Rows::new(),
         ground: AmbientWash::flat(theme::SURFACE_APP),
         selected: {
-            let pms_state = plx_data::pms::PmsState::default();
-            plx_data::pms::movie(&pms_state, plx_data::pms::index_of_rk(&pms_state, sid, rk).max(0) as usize)
-                .filter(|_| plx_data::pms::index_of_rk(&pms_state, sid, rk) >= 0)
+            let pms_state = ott_data::pms::PmsState::default();
+            ott_data::pms::movie(&pms_state, ott_data::pms::index_of_rk(&pms_state, sid, rk).max(0) as usize)
+                .filter(|_| ott_data::pms::index_of_rk(&pms_state, sid, rk) >= 0)
                 .cloned()
         },
         spin_ms: 0.0,
-        spin_phase: plx_machine::motion::Phase::default(),
+        spin_phase: ott_machine::motion::Phase::default(),
         layout: std::cell::Cell::new(None),
         layout_pinned: std::cell::Cell::new(false),
         spot_facts: SpotFacts::default(),
-        hold_hint: plx_ui::hold_hint::HoldHint::new(),
+        hold_hint: ott_ui::hold_hint::HoldHint::new(),
     };
     screen.sync_keys(test_store().view());
     screen
 }
 
-fn season(index: i64) -> plx_data::metadata::Season {
-    plx_data::metadata::Season {
+fn season(index: i64) -> ott_data::metadata::Season {
+    ott_data::metadata::Season {
         rk: format!("season-{index}"),
         index,
         title: format!("Season {index}"),
@@ -186,8 +186,8 @@ fn season(index: i64) -> plx_data::metadata::Season {
     }
 }
 
-fn episode(rk: &str, index: i64) -> plx_data::metadata::Episode {
-    plx_data::metadata::Episode {
+fn episode(rk: &str, index: i64) -> ott_data::metadata::Episode {
+    ott_data::metadata::Episode {
         rk: rk.into(),
         index,
         season: 1,
@@ -209,19 +209,19 @@ fn detail(sid: ServerId, rk: &str) -> Detail {
     }
 }
 
-fn install(d: Detail) -> plx_base::testlock::Serial {
-    let guard = plx_base::testlock::serial();
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
+fn install(d: Detail) -> ott_base::testlock::Serial {
+    let guard = ott_base::testlock::serial();
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
     guard
 }
 
 fn clear() {
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     // The *Also available* store outlives a page, so a test that seeded it hands the next one an
     // empty one — the addressed store cannot MIS-answer, but it can answer for an item a later
     // test happens to reuse the pair of.
-    test_store().run(plx_data::stores::metadata::MetadataCmd::AltInstall {
-        sid: plx_plex::plex::ServerId::UNSET,
+    test_store().run(ott_data::stores::metadata::MetadataCmd::AltInstall {
+        sid: ott_plex::plex::ServerId::UNSET,
         rk: String::new(),
         copies: Vec::new(),
     });
@@ -231,7 +231,7 @@ fn step(
     screen: &mut DetailScreen,
     event: &ScreenEvent<TestHost>,
     focus: Option<u32>,
-) -> (Handled, Vec<plx_machine::machine::Stamped<TestHost>>) {
+) -> (Handled, Vec<ott_machine::machine::Stamped<TestHost>>) {
     screen.sync_keys(test_store().view());
     let focus = focus.and_then(|key| screen.engine_key(key).or(Some(key)));
     let translated;
@@ -247,14 +247,14 @@ fn step(
         }
         _ => event,
     };
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, focus);
     let mut effects = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let handled = {
         let mut sink = Effects::new(
             &mut effects,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
             &mut present,
         );
         Machine::<TestHost>::step(screen, event, &context, &mut sink)
@@ -267,10 +267,10 @@ fn step(
 /// scaffold, since none of the call sites below inspect the pushed effects.
 fn pump_restore(screen: &mut DetailScreen) {
     let mut effects = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut sink = Effects::new(
         &mut effects,
-        plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+        ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
         &mut present,
     );
     screen.pump_restore::<TestHost>(test_store().view(), &mut sink);
@@ -278,7 +278,7 @@ fn pump_restore(screen: &mut DetailScreen) {
 
 #[test]
 fn logical_hash_names_the_mounted_item() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     assert_ne!(
         bare(&_guard, ServerId::UNSET, "a").hash(),
         bare(&_guard, ServerId::UNSET, "b").hash()
@@ -287,7 +287,7 @@ fn logical_hash_names_the_mounted_item() {
 
 #[test]
 fn logical_hash_names_the_full_restore_target() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut a = bare(&_guard, ServerId::UNSET, "show");
     let mut b = bare(&_guard, ServerId::UNSET, "show");
     let mut left = Spot {
@@ -309,7 +309,7 @@ fn logical_hash_names_the_full_restore_target() {
 
 #[test]
 fn logical_hash_names_the_debounce_deadline() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut a = bare(&_guard, ServerId::UNSET, "show");
     let mut b = bare(&_guard, ServerId::UNSET, "show");
     a.pending_season = Some(1);
@@ -321,7 +321,7 @@ fn logical_hash_names_the_debounce_deadline() {
 
 #[test]
 fn refresh_obligation_is_logical_state_without_a_restore_intent() {
-    let guard = plx_base::testlock::serial();
+    let guard = ott_base::testlock::serial();
     let mut screen = bare(&guard, ServerId::UNSET, "show");
     let none = screen.hash();
     screen.refresh = DetailRefreshPhase::Deferred;
@@ -348,7 +348,7 @@ fn a_reconcile_owes_the_re_read_but_moves_neither_focus_nor_scroll() {
         screen.sync_keys(test_store().view());
         let focus = episode_key(&screen, 1, episodes::Row::Still).expect("the second episode is keyed");
         let want = FocusKey { entry: EntryId(7), elem: focus };
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let held = |screen: &DetailScreen| Focusable::<TestHost>::reconcile(screen, want, &cx(&measure, Some(focus))).elem;
         screen.scroll_target = 480.0;
         screen.scroll.pos = 480.0;
@@ -361,13 +361,13 @@ fn a_reconcile_owes_the_re_read_but_moves_neither_focus_nor_scroll() {
         assert_eq!(held(&screen), focus, "the obligation leaves the focus where it was ({phase:?})");
 
         // …and neither does the re-read it asks for, when it lands
-        let generation = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
+        let generation = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
         {
             let (state, adapter) = test_store().split_for_test();
-            plx_data::metadata::land_detail_for_test(state, adapter, sid, "show", generation, Some(detail(sid, "show")));
+            ott_data::metadata::land_detail_for_test(state, adapter, sid, "show", generation, Some(detail(sid, "show")));
         }
         test_store().pump_detail();
-        let _ = step(&mut screen, &ScreenEvent::Tick(plx_machine::machine::Tick { ms: 16, dt_us: 16_667 }), Some(focus));
+        let _ = step(&mut screen, &ScreenEvent::Tick(ott_machine::machine::Tick { ms: 16, dt_us: 16_667 }), Some(focus));
         assert_eq!(episode_key(&screen, 1, episodes::Row::Still), Some(focus), "the episode keeps its key ({phase:?})");
         assert_eq!(held(&screen), focus, "the landing leaves the focus where it was ({phase:?})");
         assert!(screen.restore_intent.is_none() && !screen.return_pending, "and seats nothing ({phase:?})");
@@ -384,7 +384,7 @@ fn a_reconcile_landing_holds_the_focus_on_an_episode_past_the_first_page() {
     let mut screen = bare(&guard, sid, "show");
     screen.sync_keys(test_store().view());
     let focus = episode_key(&screen, 70, episodes::Row::Still).expect("page 1 is keyed");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let want = FocusKey { entry: EntryId(7), elem: focus };
     let held = |screen: &DetailScreen| Focusable::<TestHost>::reconcile(screen, want, &cx(&measure, Some(focus))).elem;
     assert_eq!(held(&screen), focus);
@@ -393,10 +393,10 @@ fn a_reconcile_landing_holds_the_focus_on_an_episode_past_the_first_page() {
     assert_eq!(held(&screen), focus, "the obligation alone moves nothing");
 
     // the re-read lands: the server's page 0 of the same season
-    let generation = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
+    let generation = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
     {
         let (state, adapter) = test_store().split_for_test();
-        plx_data::metadata::land_detail_for_test(state, adapter, sid, "show", generation, Some(long_season(total, &[0])));
+        ott_data::metadata::land_detail_for_test(state, adapter, sid, "show", generation, Some(long_season(total, &[0])));
     }
     test_store().pump_detail();
     screen.sync_keys(test_store().view());
@@ -407,26 +407,26 @@ fn a_reconcile_landing_holds_the_focus_on_an_episode_past_the_first_page() {
 
 #[test]
 fn detail_enter_preserves_the_refresh_truth_table_without_focus_restoration() {
-    let guard = plx_base::testlock::serial();
+    let guard = ott_base::testlock::serial();
     let sid = ServerId::UNSET;
     for cached in [false, true] {
         for phase in [DetailRefreshPhase::None, DetailRefreshPhase::Deferred, DetailRefreshPhase::Requested] {
             for status in [None, Some(true), Some(false)] {
                 test_store().run(MetadataCmd::Clear);
-                plx_data::metadata::set_current_for_test(test_store().state_mut(), cached.then(|| detail(sid, "show")));
+                ott_data::metadata::set_current_for_test(test_store().state_mut(), cached.then(|| detail(sid, "show")));
                 let pending = status.and_then(|loading| {
-                    let generation = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
+                    let generation = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
                     if !loading {
                         let (__s, __a) = test_store().split_for_test();
-                        plx_data::metadata::land_detail_for_test(__s, __a, sid, "show", generation, None);
+                        ott_data::metadata::land_detail_for_test(__s, __a, sid, "show", generation, None);
                     }
                     loading.then_some(generation)
                 });
                 assert_eq!(test_store().view().detail_request_status(sid, "show"), status);
                 let mut screen = bare(&guard, sid, "show");
                 screen.refresh = phase;
-                let generation = plx_data::metadata::detail_generation_for_test(test_store().adapter_ref());
-                let (_, entered) = step(&mut screen, &ScreenEvent::Enter(plx_ui::screen::Enter::Restored), None);
+                let generation = ott_data::metadata::detail_generation_for_test(test_store().adapter_ref());
+                let (_, entered) = step(&mut screen, &ScreenEvent::Enter(ott_ui::screen::Enter::Restored), None);
                 // Both request paths (the direct RequestDetail push and start_reconciliation's
                 // own) only ENQUEUE the command; a real Bridge applies it on its next dispatch
                 // turn. This file drives no dispatcher, so it must apply it itself before reading
@@ -437,7 +437,7 @@ fn detail_enter_preserves_the_refresh_truth_table_without_focus_restoration() {
                     DetailRefreshPhase::Requested => u32::from(status.is_none()),
                     DetailRefreshPhase::None => u32::from(!cached && status != Some(true)),
                 };
-                assert_eq!(plx_data::metadata::detail_generation_for_test(test_store().adapter_ref()), generation + requests,
+                assert_eq!(ott_data::metadata::detail_generation_for_test(test_store().adapter_ref()), generation + requests,
                     "cached={cached} phase={phase:?} status={status:?}");
                 pump_restore(&mut screen);
                 let expected = match (phase, status) {
@@ -452,11 +452,11 @@ fn detail_enter_preserves_the_refresh_truth_table_without_focus_restoration() {
                 // otherwise this matrix exhausts the production reservation budget itself.
                 if let Some(generation) = pending {
                     let (__s, __a) = test_store().split_for_test();
-                    plx_data::metadata::land_detail_for_test(__s, __a, sid, "show", generation, None);
+                    ott_data::metadata::land_detail_for_test(__s, __a, sid, "show", generation, None);
                 }
                 if requests > 0 {
                     let (__s, __a) = test_store().split_for_test();
-                    plx_data::metadata::land_detail_for_test(__s, __a, sid, "show", generation + requests, None);
+                    ott_data::metadata::land_detail_for_test(__s, __a, sid, "show", generation + requests, None);
                 }
                 test_store().pump_detail();
             }
@@ -487,10 +487,10 @@ fn enter_restored_promotion_survives_a_stale_terminal_before_admission_t2() {
     let guard = install(detail(ServerId::UNSET, "show"));
     // Seed a stale, already-completed reconciliation at this exact address so the store answers
     // `Some(false)` (a completed reconciliation to consume) before the NEW request is admitted.
-    let generation = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "show");
+    let generation = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), ServerId::UNSET, "show");
     {
         let (__s, __a) = test_store().split_for_test();
-        plx_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "show", generation, None);
+        ott_data::metadata::land_detail_for_test(__s, __a, ServerId::UNSET, "show", generation, None);
     }
     assert_eq!(test_store().view().detail_request_status(ServerId::UNSET, "show"), Some(false));
 
@@ -499,7 +499,7 @@ fn enter_restored_promotion_survives_a_stale_terminal_before_admission_t2() {
 
     // Enter(Restored) promotes Deferred -> Requested and pushes RequestDetail, synchronously with
     // the phase flip, but the pushed effect is not yet admitted to the store.
-    let (_, entered) = step(&mut screen, &ScreenEvent::Enter(plx_ui::screen::Enter::Restored), None);
+    let (_, entered) = step(&mut screen, &ScreenEvent::Enter(ott_ui::screen::Enter::Restored), None);
     assert_eq!(screen.refresh, DetailRefreshPhase::Requested, "Enter(Restored) must promote the obligation");
     assert!(
         entered.iter().any(|e| matches!(
@@ -557,29 +557,29 @@ fn restore_memory_cannot_rewind_a_newer_refresh_obligation() {
 /// not labelled as the T1 pin the contract calls for until now.
 #[test]
 fn cancelled_focus_restoration_still_terminates_reconciliation_on_success_or_failure() {
-    let guard = plx_base::testlock::serial();
+    let guard = ott_base::testlock::serial();
     let sid = ServerId::UNSET;
     for success in [false, true] {
         test_store().run(MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail(sid, "show")));
-        let generation = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail(sid, "show")));
+        let generation = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
         let mut screen = bare(&guard, sid, "show");
         screen.restore_episode(&Spot::default(), Some("e2"), test_store().view());
         screen.refresh = DetailRefreshPhase::Requested;
-        step(&mut screen, &ScreenEvent::Input(plx_machine::machine::InputEvent {
-            at: Default::default(), source: plx_machine::machine::Source::Script,
+        step(&mut screen, &ScreenEvent::Input(ott_machine::machine::InputEvent {
+            at: Default::default(), source: ott_machine::machine::Source::Script,
             kind: InputKind::Key { key: Key::Down, edge: Edge::Down, sym: 0, wcode: 0, at_edge: false },
         }), None);
         assert!(screen.restore_intent.is_none());
         assert_eq!(screen.refresh, DetailRefreshPhase::Requested);
         let (__s, __a) = test_store().split_for_test();
-        assert_eq!(plx_data::metadata::land_detail_for_test(__s, __a, sid, "show", generation,
+        assert_eq!(ott_data::metadata::land_detail_for_test(__s, __a, sid, "show", generation,
             success.then(|| detail(sid, "show"))), success);
         step(&mut screen, &ScreenEvent::StoreChanged(StoreId::Metadata.ord(), generation), None);
         assert_eq!(screen.refresh, DetailRefreshPhase::None);
         assert!(screen.restore_intent.is_none());
         pump_restore(&mut screen);
-        assert_eq!(plx_data::metadata::detail_generation_for_test(test_store().adapter_ref()), generation);
+        assert_eq!(ott_data::metadata::detail_generation_for_test(test_store().adapter_ref()), generation);
     }
     test_store().run(MetadataCmd::Clear);
     clear();
@@ -592,7 +592,7 @@ fn a_spot_round_trips_through_the_page_it_describes() {
     d.guid = "plex://show/5d776b1d96b655001f2a9c3e".into();
     d.cur_season = 1;
     d.related = (0..6)
-        .map(|i| plx_data::pms::PmsMovie {
+        .map(|i| ott_data::pms::PmsMovie {
             sid,
             rk: format!("r{i}"),
             ..Default::default()
@@ -600,7 +600,7 @@ fn a_spot_round_trips_through_the_page_it_describes() {
         .collect();
     let _guard = install(d);
     let mut screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     for (elem, section, col, text) in [
         (hero::ELEM_PLAY, 0, 0, false),
         (hero::ELEM_MARK_WATCHED, 0, 2, false),
@@ -633,7 +633,7 @@ fn a_spot_round_trips_through_the_page_it_describes() {
         assert_eq!(restored.elem, elem);
         screen.restore_intent = None;
     }
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
         sid,
         rk: "movie".into(),
         kind: "movie".into(),
@@ -652,10 +652,10 @@ fn a_spot_round_trips_through_the_page_it_describes() {
 #[test]
 fn a_restored_spot_clamps_onto_an_item_whose_lists_shrank() {
     let sid = ServerId::UNSET;
-    let _guard = plx_base::testlock::serial();
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    let _guard = ott_base::testlock::serial();
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     let mut screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let want = FocusKey {
         entry: EntryId(7),
         elem: hero::ELEM_PLAY,
@@ -675,7 +675,7 @@ fn a_restored_spot_clamps_onto_an_item_whose_lists_shrank() {
 
     let mut d = detail(sid, "show");
     d.related = vec![Default::default(), Default::default()];
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
     screen.restore(&spot, test_store().view());
     assert_eq!(
         Focusable::<TestHost>::reconcile(&screen, want, &cx(&measure, None)).elem,
@@ -684,7 +684,7 @@ fn a_restored_spot_clamps_onto_an_item_whose_lists_shrank() {
     );
     let mut no_related = detail(sid, "show");
     no_related.related.clear();
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(no_related));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(no_related));
     screen.restore(&spot, test_store().view());
     assert_eq!(
         Focusable::<TestHost>::reconcile(&screen, want, &cx(&measure, None)).elem,
@@ -709,7 +709,7 @@ fn a_movie_spot_does_not_wait_for_a_season_that_will_never_land() {
         season: None,
         ..Default::default()
     }, test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let restored = Focusable::<TestHost>::reconcile(
         &screen,
         FocusKey {
@@ -738,7 +738,7 @@ fn the_filmstrips_text_row_opens_that_episodes_own_page() {
     let mut screen = bare(&_guard, ServerId::UNSET, "show");
     let (_, effects) = step(
         &mut screen,
-        &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)),
+        &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)),
         Some(key),
     );
     assert!(effects.iter().any(|effect| matches!(
@@ -758,7 +758,7 @@ fn the_related_shelf_raises_the_same_open_request() {
         "a row with no ratingKey is not a destination"
     );
     let mut d = detail(ServerId::UNSET, "show");
-    d.related = vec![plx_data::pms::PmsMovie {
+    d.related = vec![ott_data::pms::PmsMovie {
         sid: ServerId::UNSET,
         rk: "related".into(),
         ..Default::default()
@@ -771,7 +771,7 @@ fn the_related_shelf_raises_the_same_open_request() {
     let mut screen = bare(&_guard, ServerId::UNSET, "show");
     let (_, effects) = step(
         &mut screen,
-        &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)),
+        &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)),
         Some(related::elem(0).unwrap()),
     );
     assert!(effects.iter().any(|effect| matches!(
@@ -785,14 +785,14 @@ fn the_related_shelf_raises_the_same_open_request() {
 fn an_open_request_does_not_outlive_its_page() {
     let sid = ServerId::UNSET;
     let mut d = detail(sid, "show");
-    d.related = vec![plx_data::pms::PmsMovie {
+    d.related = vec![ott_data::pms::PmsMovie {
         sid,
         rk: "related".into(),
         ..Default::default()
     }];
     let _guard = install(d);
     let mut screen = bare(&_guard, sid, "show");
-    let press = ScreenEvent::PressCommit(plx_machine::machine::PressId(1));
+    let press = ScreenEvent::PressCommit(ott_machine::machine::PressId(1));
     let (_, first) = step(&mut screen, &press, Some(related::elem(0).unwrap()));
     assert!(first
         .iter()
@@ -821,7 +821,7 @@ fn an_open_request_does_not_outlive_its_page() {
 /// Applies every `AppFx::Store(StoreId::Metadata, ..)` effect in `effects` to `test_store()` —
 /// the store-side half of what a real `Bridge` does on its next dispatch turn, for tests that
 /// drive a screen with no dispatcher around it (see `step`'s own module doc).
-fn apply_metadata_effects(effects: &[plx_machine::machine::Stamped<TestHost>]) {
+fn apply_metadata_effects(effects: &[ott_machine::machine::Stamped<TestHost>]) {
     for effect in effects {
         if let Fx::App(AppFx::Store(StoreId::Metadata, StoreCmd::Metadata(cmd))) = &effect.fx {
             test_store().run(cmd.clone());
@@ -833,8 +833,8 @@ fn apply_metadata_effects(effects: &[plx_machine::machine::Stamped<TestHost>]) {
 fn the_episode_text_highlight_fits_the_block_the_flow_already_reserves() {
     let d = detail(ServerId::UNSET, "show");
     for (i, ep) in d.episodes.iter_loaded() {
-        let r = episodes::meta_rect(ep, i, 0.0, 0.0, &plx_ui::fixture::FixtureMeasure);
-        assert!(r.y + r.h <= episodes::block_h(&d, &plx_ui::fixture::FixtureMeasure) + theme::space::SM);
+        let r = episodes::meta_rect(ep, i, 0.0, 0.0, &ott_ui::fixture::FixtureMeasure);
+        assert!(r.y + r.h <= episodes::block_h(&d, &ott_ui::fixture::FixtureMeasure) + theme::space::SM);
     }
 }
 
@@ -863,7 +863,7 @@ fn tracks_availability_is_detail_state_not_surface_state() {
 
     // This page is standing on a different item and its own fetch has not landed.
     let screen = DetailScreen::new(EntryId(7), ServerId::UNSET, "here".into(),
-        plx_data::pms::HubsSnapshot::empty_for_test().view());
+        ott_data::pms::HubsSnapshot::empty_for_test().view());
     assert!(
         !screen.tracks_available(test_store().view()),
         "the page has no item of its own yet, so there is no file it can describe"
@@ -874,12 +874,12 @@ fn tracks_availability_is_detail_state_not_surface_state() {
     );
 
     // The page's OWN item lands, and it is a show: its streams are episode 1's, so still no file.
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail(ServerId::UNSET, "here")));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail(ServerId::UNSET, "here")));
     assert!(!screen.tracks_available(test_store().view()), "a show has no file of its own");
     assert!(screen.locate(about::LANGUAGES_ELEM, test_store().view()).is_none());
 
     // A leaf with a part, on this page's own key: now the column is pressable.
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
         sid: ServerId::UNSET,
         rk: "here".into(),
         part: "/library/parts/751/1745595530/file.mp4".into(),
@@ -896,14 +896,14 @@ fn tracks_availability_is_detail_state_not_surface_state() {
 
 #[test]
 fn opening_a_catalog_row_mounts_on_it_without_blocking_on_the_fetch() {
-    let _guard = plx_base::testlock::serial();
-    let mut pms_state = plx_data::pms::PmsState::default();
-    let pms_adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut pms_state, &pms_adapter, 3, plx_data::pms::HubState::Ready);
+    let _guard = ott_base::testlock::serial();
+    let mut pms_state = ott_data::pms::PmsState::default();
+    let pms_adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut pms_state, &pms_adapter, 3, ott_data::pms::HubState::Ready);
     test_store().run(MetadataCmd::Clear);
-    let row = plx_data::pms::movie(&pms_state, 1).expect("seeded catalog row");
+    let row = ott_data::pms::movie(&pms_state, 1).expect("seeded catalog row");
     let (sid, rk) = (row.sid, row.rk.clone());
-    let hubs_snap = plx_data::pms::hubs_snapshot(&pms_state);
+    let hubs_snap = ott_data::pms::hubs_snapshot(&pms_state);
     let mut screen = DetailScreen::new(EntryId(7), sid, rk.clone(), hubs_snap.view());
     assert_eq!((screen.sid, screen.rk.as_str()), (sid, rk.as_str()));
     assert!(
@@ -914,12 +914,12 @@ fn opening_a_catalog_row_mounts_on_it_without_blocking_on_the_fetch() {
     // the same step that publishes it), not on construction — a real Bridge delivers Mount then
     // Enter right after the Push this test simulates by driving both directly.
     step(&mut screen, &ScreenEvent::Mount, None);
-    let (_, entered) = step(&mut screen, &ScreenEvent::Enter(plx_ui::screen::Enter::Fresh {
-        focus: plx_ui::screen::FocusTarget::ContainerGroup(plx_machine::machine::GroupId(0)),
+    let (_, entered) = step(&mut screen, &ScreenEvent::Enter(ott_ui::screen::Enter::Fresh {
+        focus: ott_ui::screen::FocusTarget::ContainerGroup(ott_machine::machine::GroupId(0)),
     }), None);
     apply_metadata_effects(&entered);
     assert!(
-        plx_data::metadata::detail_loading(test_store().adapter_ref()),
+        ott_data::metadata::detail_loading(test_store().adapter_ref()),
         "the asynchronous request is in flight"
     );
     test_store().run(MetadataCmd::Clear);
@@ -927,10 +927,10 @@ fn opening_a_catalog_row_mounts_on_it_without_blocking_on_the_fetch() {
 
 #[test]
 fn a_crew_only_item_still_gets_the_cast_and_crew_shelf() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = detail(ServerId::UNSET, "show");
     d.cast.clear();
-    d.crew.push(plx_data::metadata::Cast {
+    d.crew.push(ott_data::metadata::Cast {
         tag: "Writer".into(),
         role: "Writer".into(),
         thumb: String::new(),
@@ -954,11 +954,11 @@ fn shelf_recovery(fill: fn(&mut Detail, &[&str]), elem: fn(usize) -> Option<u32>
     };
     let _guard = install(shelf(&names));
     let mut screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let at = |screen: &DetailScreen, i: usize| screen.engine_key(elem(i).unwrap()).unwrap();
     let want = FocusKey { entry: EntryId(7), elem: at(&screen, 3) };
     let publish = |screen: &mut DetailScreen, d: Detail| {
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
         screen.sync_keys(test_store().view());
     };
     let recovered = |screen: &DetailScreen| Focusable::<TestHost>::reconcile(screen, want, &cx(&measure, None)).elem;
@@ -984,7 +984,7 @@ fn shelf_recovery(fill: fn(&mut Detail, &[&str]), elem: fn(usize) -> Option<u32>
 #[test]
 fn a_vanished_related_card_falls_to_the_same_place_in_the_shelf() {
     shelf_recovery(
-        |d, names| d.related = names.iter().map(|rk| plx_data::metadata::Related { rk: (*rk).into(), ..Default::default() }).collect(),
+        |d, names| d.related = names.iter().map(|rk| ott_data::metadata::Related { rk: (*rk).into(), ..Default::default() }).collect(),
         related::elem,
     );
 }
@@ -992,7 +992,7 @@ fn a_vanished_related_card_falls_to_the_same_place_in_the_shelf() {
 #[test]
 fn a_vanished_extra_falls_to_the_same_place_in_the_shelf() {
     shelf_recovery(
-        |d, names| d.extras = names.iter().map(|rk| plx_data::metadata::Extra { rk: (*rk).into(), ..Default::default() }).collect(),
+        |d, names| d.extras = names.iter().map(|rk| ott_data::metadata::Extra { rk: (*rk).into(), ..Default::default() }).collect(),
         extras::elem,
     );
 }
@@ -1003,7 +1003,7 @@ fn a_vanished_credit_falls_to_the_same_place_in_the_shelf() {
         |d, names| {
             d.cast = names
                 .iter()
-                .map(|key| plx_data::metadata::Cast { tag: (*key).into(), role: String::new(), thumb: String::new(), id: 0, tag_key: (*key).into() })
+                .map(|key| ott_data::metadata::Cast { tag: (*key).into(), role: String::new(), thumb: String::new(), id: 0, tag_key: (*key).into() })
                 .collect()
         },
         cast::elem,
@@ -1024,12 +1024,12 @@ fn a_vanished_episode_falls_to_the_same_place_in_the_strip() {
     };
     let _guard = install(season(&names));
     let mut screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let at = |screen: &DetailScreen, i: usize, row| episode_key(screen, i, row).unwrap();
     for row in [episodes::Row::Still, episodes::Row::Text] {
         let want = FocusKey { entry: EntryId(7), elem: at(&screen, 3, row) };
         let publish = |screen: &mut DetailScreen, d: Detail| {
-            plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
+            ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(d));
             screen.sync_keys(test_store().view());
         };
         let recovered = |screen: &DetailScreen| Focusable::<TestHost>::reconcile(screen, want, &cx(&measure, None)).elem;
@@ -1062,7 +1062,7 @@ fn a_restore_memory_keeps_the_scroll_of_a_live_body_while_the_re_read_is_owed() 
     screen.scroll.pos = 839.0;
     screen.refresh = DetailRefreshPhase::Deferred;
     let memory = crate::registry::DetailMemory {
-        spot: plx_data::metadata::Spot { section: 4, col: 0, ..Default::default() },
+        spot: ott_data::metadata::Spot { section: 4, col: 0, ..Default::default() },
         keys: screen.keys.clone(),
         next_elem: screen.next_elem,
     };
@@ -1079,26 +1079,26 @@ fn a_restore_memory_keeps_the_scroll_of_a_live_body_while_the_re_read_is_owed() 
 /// `HERO_FADE`, so the page must go back to the top where the hero is.
 #[test]
 fn a_return_whose_re_read_fails_puts_the_page_back_at_the_top() {
-    let guard = plx_base::testlock::serial();
+    let guard = ott_base::testlock::serial();
     let sid = ServerId::UNSET;
     test_store().run(MetadataCmd::Clear);
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     let mut screen = bare(&guard, sid, "show");
     screen.sync_keys(test_store().view());
     screen.scroll_target = 839.0;
     screen.scroll.pos = 839.0;
     screen.refresh = DetailRefreshPhase::Requested;
     let memory = crate::registry::DetailMemory {
-        spot: plx_data::metadata::Spot { section: 4, col: 0, ..Default::default() },
+        spot: ott_data::metadata::Spot { section: 4, col: 0, ..Default::default() },
         keys: screen.keys.clone(),
         next_elem: screen.next_elem,
     };
     screen.restore_memory(&memory, test_store().view());
     assert_eq!(screen.scroll_target, 839.0, "the return waits for its re-read where the body was left");
-    let generation = plx_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
+    let generation = ott_data::metadata::begin_detail_for_test(test_store().adapter_ref(), sid, "show");
     {
         let (state, adapter) = test_store().split_for_test();
-        assert!(!plx_data::metadata::land_detail_for_test(state, adapter, sid, "show", generation, None));
+        assert!(!ott_data::metadata::land_detail_for_test(state, adapter, sid, "show", generation, None));
     }
     assert!(screen.detail(test_store().view()).is_none());
     pump_restore(&mut screen);
@@ -1169,7 +1169,7 @@ fn a_six_hundred_credit_item_addresses_every_cast_card_and_right_reaches_the_las
     let sid = ServerId::UNSET;
     let mut d = detail(sid, "show");
     d.cast = (0..600)
-        .map(|i| plx_data::metadata::Cast {
+        .map(|i| ott_data::metadata::Cast {
             tag: format!("person {i}"),
             role: String::new(),
             thumb: String::new(),
@@ -1180,7 +1180,7 @@ fn a_six_hundred_credit_item_addresses_every_cast_card_and_right_reaches_the_las
     let _guard = install(d);
     let mut screen = bare(&_guard, sid, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
     let key_at = |screen: &DetailScreen, i: usize| {
         screen.engine_key(cast::elem(i).expect("a local id per credit")).expect("a key per credit")
@@ -1208,14 +1208,14 @@ fn a_six_hundred_credit_shelf_draws_its_last_card_with_stops_for_the_visible_ran
     let sid = ServerId::UNSET;
     let mut d = detail(sid, "show");
     d.cast = (0..600)
-        .map(|i| plx_data::metadata::Cast {
+        .map(|i| ott_data::metadata::Cast {
             tag: format!("person {i}"), role: String::new(), thumb: String::new(), id: i, tag_key: format!("p{i}"),
         })
         .collect();
     let _guard = install(d);
     let mut screen = bare(&_guard, sid, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let last = screen.engine_key(cast::elem(599).unwrap()).unwrap();
     let top = {
         let d = screen.detail(test_store().view()).unwrap();
@@ -1230,7 +1230,7 @@ fn a_six_hundred_credit_shelf_draws_its_last_card_with_stops_for_the_visible_ran
     }, Some(last));
     let context = cx(&measure, Some(last));
     for n in 1..=240u32 {
-        step(&mut screen, &ScreenEvent::Tick(plx_machine::machine::Tick { ms: 17 * n, dt_us: 16_667 }), Some(last));
+        step(&mut screen, &ScreenEvent::Tick(ott_machine::machine::Tick { ms: 17 * n, dt_us: 16_667 }), Some(last));
         drawn_stops(&mut screen, &context);
     }
     let stops = drawn_stops(&mut screen, &context);
@@ -1250,7 +1250,7 @@ fn a_two_hundred_season_show_focuses_its_last_tab_and_stops_only_on_the_axis() {
     let _guard = install(d);
     let mut screen = bare(&_guard, sid, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
     let key_at = |screen: &DetailScreen, i: usize| {
         screen.engine_key(season::elem(i).expect("a local id per tab")).expect("a key per tab")
@@ -1295,7 +1295,7 @@ fn hero_focus_is_clamped_when_the_control_set_shrinks_under_it() {
         ..Default::default()
     });
     let screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let got = Focusable::<TestHost>::reconcile(
         &screen,
         FocusKey {
@@ -1319,7 +1319,7 @@ fn hero_focus_follows_its_control_when_the_set_grows_under_it() {
         ..Default::default()
     });
     let screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let want = FocusKey {
         entry: EntryId(7),
         elem: hero::ELEM_MARK_WATCHED,
@@ -1387,7 +1387,7 @@ fn a_watched_toggle_holds_the_filmstrips_place_and_a_stale_latch_never_steers_a_
     d.cur_season = 1;
     d.episodes = vec![episode("e1", 1), episode("e2", 2), episode("e3", 3)].into();
     let _guard = install(d);
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let want = FocusKey {
         entry: EntryId(7),
         elem: episodes::elem(0, episodes::Row::Still).unwrap(),
@@ -1406,7 +1406,7 @@ fn a_watched_toggle_holds_the_filmstrips_place_and_a_stale_latch_never_steers_a_
 
     let mut changed_season = detail(sid, "show");
     changed_season.cur_season = 0;
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(changed_season));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(changed_season));
     screen.restore_intent = Some(RestoreIntent {
         spot: Spot {
             season: Some(2),
@@ -1424,7 +1424,7 @@ fn a_watched_toggle_holds_the_filmstrips_place_and_a_stale_latch_never_steers_a_
 
     let mut removed = detail(sid, "show");
     removed.cur_season = 1;
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(removed));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(removed));
     screen.restore_episode(&spot, Some("gone"), test_store().view());
     let fallback = Focusable::<TestHost>::reconcile(&screen, want, &cx(&measure, None));
     assert_eq!(
@@ -1454,7 +1454,7 @@ fn a_landed_view_state_refresh_puts_the_browsed_season_back_and_never_steers_ano
         Some("e2"),
         test_store().view(),
     );
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let got = Focusable::<TestHost>::reconcile(
         &screen,
         FocusKey {
@@ -1465,7 +1465,7 @@ fn a_landed_view_state_refresh_puts_the_browsed_season_back_and_never_steers_ano
     );
     assert_eq!(screen.locate(got.elem, test_store().view()).and_then(Located::local_key).and_then(episodes::locate), Some((1, episodes::Row::Still)));
 
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
         sid,
         rk: "other".into(),
         ..Default::default()
@@ -1528,12 +1528,12 @@ fn a_pointer_lands_on_the_capsule_the_unfurl_drew() {
 
 #[test]
 fn hero_action_row_hit_matches_the_drawn_controls_at_every_set_size() {
-    let _guard = plx_base::testlock::serial();
-    use plx_ui::hit::{HitMap, PointerKind};
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("hero-hit-own", "127.0.0.1", 1, "t", "c1");
-    let other = plx_plex::plex::register_for_test("hero-hit-other", "127.0.0.1", 2, "t", "c2");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let _guard = ott_base::testlock::serial();
+    use ott_ui::hit::{HitMap, PointerKind};
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("hero-hit-own", "127.0.0.1", 1, "t", "c1");
+    let other = ott_plex::plex::register_for_test("hero-hit-other", "127.0.0.1", 2, "t", "c2");
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
     let mut sizes = std::collections::BTreeSet::new();
     let mut cases = 0;
@@ -1541,12 +1541,12 @@ fn hero_action_row_hit_matches_the_drawn_controls_at_every_set_size() {
         for alt in [false, true] {
             for watched in [false, true] {
                 for trailer in [false, true] {
-                    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+                    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
                         sid, rk: "hero-hit".into(), kind: "movie".into(), watched,
                         guid: "plex://movie/5d776b1d96b655001f2a9c3e".into(),
                         resume_ms: if restart { 30_000 } else { 0 }, dur_ms: 120_000,
                         extras: trailer
-                            .then(|| plx_data::metadata::Extra {
+                            .then(|| ott_data::metadata::Extra {
                                 rk: "trailer".into(),
                                 part: "/library/parts/trailer".into(),
                                 subtype: "trailer".into(),
@@ -1560,13 +1560,13 @@ fn hero_action_row_hit_matches_the_drawn_controls_at_every_set_size() {
                     // The *Also available* control's gate is the STORE, addressed by the page's own
                     // pair — seeded here the way a landed cross-source resolve seeds it, never by
                     // opening the panel.
-                    test_store().run(plx_data::stores::metadata::MetadataCmd::AltInstall {
+                    test_store().run(ott_data::stores::metadata::MetadataCmd::AltInstall {
                         sid,
                         rk: "hero-hit".into(),
                         copies: if alt {
                             vec![
-                                plx_data::metadata::AltCopy { sid, rk: "hero-hit".into(), ..Default::default() },
-                                plx_data::metadata::AltCopy { sid: other, rk: "hero-copy".into(), ..Default::default() },
+                                ott_data::metadata::AltCopy { sid, rk: "hero-hit".into(), ..Default::default() },
+                                ott_data::metadata::AltCopy { sid: other, rk: "hero-copy".into(), ..Default::default() },
                             ]
                         } else {
                             Vec::new()
@@ -1601,7 +1601,7 @@ fn hero_action_row_hit_matches_the_drawn_controls_at_every_set_size() {
                                 let placed = Focusable::<TestHost>::place(&screen, &key.elem, &context, At::Drawn).expect("every drawn control places");
                                 // Same primitive geometry used by draw_buttons; its painter scroll
                                 // translation must match the screen-space hit placement exactly.
-                                let mut painted = hero::hero_btn_rect_at(set, i, screen.hero_chain(&plx_ui::fixture::FixtureMeasure, test_store().view()).btn_y, widths);
+                                let mut painted = hero::hero_btn_rect_at(set, i, screen.hero_chain(&ott_ui::fixture::FixtureMeasure, test_store().view()).btn_y, widths);
                                 painted.y -= scroll;
                                 assert_eq!((placed.rect.x, placed.rect.y, placed.rect.w, placed.rect.h),
                                     (painted.x, painted.y, painted.w, painted.h),
@@ -1637,7 +1637,7 @@ fn hero_action_row_hit_matches_the_drawn_controls_at_every_set_size() {
     assert_eq!(sizes.into_iter().collect::<Vec<_>>(), vec![3, 4, 5]);
     assert_eq!(cases, 192);
     clear();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// **A pointer click must not be able to reach the hero row — Play included — while full-trailer
@@ -1653,11 +1653,11 @@ fn full_trailer_mode_registers_no_hero_stops_at_all() {
     let _guard = install(detail(sid, "show"));
     let mut screen = bare(&_guard, sid, "show");
     screen.preview_promoted = true;
-    plx_media::player::preview::force_playing_for_test();
+    ott_media::player::preview::force_playing_for_test();
     assert!(screen.full_trailer(), "the fixture must land in full-trailer mode for this test to mean anything");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, Some(hero::HeroCtl::Play.elem()));
-    let mut draw = DrawFrame::new(&context, plx_ui::Painter::root());
+    let mut draw = DrawFrame::new(&context, ott_ui::Painter::root());
     screen.record_stops(&mut draw);
     let stops = draw.into_stops();
     let set = screen.hero_set(test_store().view());
@@ -1668,7 +1668,7 @@ fn full_trailer_mode_registers_no_hero_stops_at_all() {
             "{ctl:?} must not register a pointer stop while full_trailer() is up"
         );
     }
-    plx_media::player::preview::reset_for_test();
+    ott_media::player::preview::reset_for_test();
     clear();
 }
 
@@ -1684,15 +1684,15 @@ fn preview_chrome_drives_the_below_hero_sections_to_zero_in_full_trailer_mode_an
     let sid = ServerId::UNSET;
     let _guard = install(detail(sid, "show"));
     let mut screen = bare(&_guard, sid, "show");
-    plx_media::player::preview::force_playing_for_test();
+    ott_media::player::preview::force_playing_for_test();
     screen.preview_promoted = true;
     assert!(screen.full_trailer(), "the fixture must land in full-trailer mode for this test to mean anything");
 
     let mut effects = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut sink = Effects::new(
         &mut effects,
-        plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+        ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
         &mut present,
     );
     let hero_focus = Some(Located::Hero(hero::HeroCtl::Play));
@@ -1721,7 +1721,7 @@ fn preview_chrome_drives_the_below_hero_sections_to_zero_in_full_trailer_mode_an
     );
 
     drop(sink);
-    plx_media::player::preview::reset_for_test();
+    ott_media::player::preview::reset_for_test();
     clear();
 }
 
@@ -1740,17 +1740,17 @@ fn background_autoplay_recedes_identity_and_ratings_but_holds_the_facts_row_and_
     let sid = ServerId::UNSET;
     let _guard = install(detail(sid, "show"));
     let mut screen = bare(&_guard, sid, "show");
-    plx_media::player::preview::force_playing_for_test();
+    ott_media::player::preview::force_playing_for_test();
     assert!(
         !screen.full_trailer(),
         "not promoted yet — this must be the background-autoplay case, not full-trailer"
     );
 
     let mut effects = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut sink = Effects::new(
         &mut effects,
-        plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+        ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
         &mut present,
     );
     let hero_focus = Some(Located::Hero(hero::HeroCtl::Play));
@@ -1789,7 +1789,7 @@ fn background_autoplay_recedes_identity_and_ratings_but_holds_the_facts_row_and_
     );
 
     drop(sink);
-    plx_media::player::preview::reset_for_test();
+    ott_media::player::preview::reset_for_test();
     clear();
 }
 
@@ -1819,29 +1819,29 @@ fn preview_tick_does_not_read_the_session_file_every_frame() {
 
     // A readable session, so a `peek()` anywhere on this path has real Ready bytes behind it,
     // rather than the trivially-cheap Missing/default path.
-    let _session = plx_plex::plex::session::TempSession::new("detail-preview-fps");
-    plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+    let _session = ott_plex::plex::session::TempSession::new("detail-preview-fps");
+    ott_plex::plex::session::save(&ott_plex::plex::session::Session {
         client_id: "cid-detail-preview-fps".into(),
-        prefs: plx_plex::plex::session::Preferences { trailer_autoplay: true, ..Default::default() },
+        prefs: ott_plex::plex::session::Preferences { trailer_autoplay: true, ..Default::default() },
         ..Default::default()
     });
 
     let mut effects = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut sink = Effects::new(
         &mut effects,
-        plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+        ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
         &mut present,
     );
     let hero_focus = Some(Located::Hero(hero::HeroCtl::Play));
 
-    plx_plex::plex::session::reset_reads_for_test();
+    ott_plex::plex::session::reset_reads_for_test();
     let mut now = 0u32;
     for _ in 0..30 {
         now += 16;
         screen.preview_tick::<TestHost>(now, 0.016, hero_focus, &mut sink, test_store().view());
     }
-    let reads = plx_plex::plex::session::reads_for_test();
+    let reads = ott_plex::plex::session::reads_for_test();
     assert_eq!(
         reads, 0,
         "preview_tick must not re-read the session file every frame -- {reads} session reads over \
@@ -1850,7 +1850,7 @@ fn preview_tick_does_not_read_the_session_file_every_frame() {
     );
 
     drop(sink);
-    plx_media::player::preview::reset_for_test();
+    ott_media::player::preview::reset_for_test();
     clear();
 }
 
@@ -1895,7 +1895,7 @@ fn a_shows_hero_still_outranks_every_other_art() {
     let mut d = detail(sid, "show");
     d.art = "show-art".into();
     d.seasons[0].viewed_leaf_count = 1;
-    d.on_deck = Some(plx_data::metadata::Episode {
+    d.on_deck = Some(ott_data::metadata::Episode {
         thumb: "next-still".into(),
         resume_ms: 1,
         ..Default::default()
@@ -1911,7 +1911,7 @@ fn a_long_synopsis_keeps_the_first_section_one_region_gap_below_the_buttons() {
     let sid = ServerId::UNSET;
     let mut d = detail(sid, "show");
     d.summary = "A long synopsis whose wrapped lines make the hero taller. ".repeat(20);
-    d.crew.push(plx_data::metadata::Cast {
+    d.crew.push(ott_data::metadata::Cast {
         tag: "Writer".into(),
         role: "Writer".into(),
         thumb: String::new(),
@@ -1921,12 +1921,12 @@ fn a_long_synopsis_keeps_the_first_section_one_region_gap_below_the_buttons() {
     let _guard = install(d);
     let screen = bare(&_guard, sid, "show");
     let detail = screen.detail(test_store().view()).unwrap();
-    let chain = screen.hero_chain(&plx_ui::fixture::FixtureMeasure, test_store().view());
+    let chain = screen.hero_chain(&ott_ui::fixture::FixtureMeasure, test_store().view());
     assert_eq!(
-        screen.section_top(1, detail, &plx_ui::fixture::FixtureMeasure),
+        screen.section_top(1, detail, &ott_ui::fixture::FixtureMeasure),
         chain.btn_y + hero::CD + theme::space::XL
     );
-    assert_eq!(screen.content_top(&plx_ui::fixture::FixtureMeasure, test_store().view()), screen.section_top(1, detail, &plx_ui::fixture::FixtureMeasure));
+    assert_eq!(screen.content_top(&ott_ui::fixture::FixtureMeasure, test_store().view()), screen.section_top(1, detail, &ott_ui::fixture::FixtureMeasure));
     clear();
 }
 
@@ -1944,13 +1944,13 @@ fn the_hero_chain_is_identical_whether_or_not_the_trailer_preview_has_faded_its_
     let _guard = install(d);
     let mut screen = bare(&_guard, sid, "show");
 
-    let rest = screen.compute_hero_chain(screen.detail(test_store().view()), &plx_ui::fixture::FixtureMeasure);
+    let rest = screen.compute_hero_chain(screen.detail(test_store().view()), &ott_ui::fixture::FixtureMeasure);
 
     screen.preview_prose = 0.0;
     screen.preview_synopsis = 0.0;
     screen.preview_chrome = 0.0;
     screen.preview_field = 0.0;
-    let faded = screen.compute_hero_chain(screen.detail(test_store().view()), &plx_ui::fixture::FixtureMeasure);
+    let faded = screen.compute_hero_chain(screen.detail(test_store().view()), &ott_ui::fixture::FixtureMeasure);
 
     assert_eq!(rest.meta_y, faded.meta_y, "meta line must not move when it fades");
     assert_eq!(rest.ratings_y, faded.ratings_y, "ratings row must not move when it fades");
@@ -1965,7 +1965,7 @@ fn only_holdable_media_and_season_cards_request_the_item_menu() {
     let sid = ServerId::UNSET;
     let mut d = detail(sid, "show");
     d.related = vec![Default::default()];
-    d.cast.push(plx_data::metadata::Cast {
+    d.cast.push(ott_data::metadata::Cast {
         tag: "Actor".into(),
         role: "Role".into(),
         thumb: String::new(),
@@ -1973,7 +1973,7 @@ fn only_holdable_media_and_season_cards_request_the_item_menu() {
         tag_key: String::new(),
     });
     let _guard = install(d);
-    let event = ScreenEvent::PressHold(plx_machine::machine::PressId(9));
+    let event = ScreenEvent::PressHold(ott_machine::machine::PressId(9));
     for (elem, expected) in [
         (season::elem(0).unwrap(), true),
         (episodes::elem(0, episodes::Row::Still).unwrap(), true),
@@ -2003,7 +2003,7 @@ fn episode_text_ok_activates_on_down_without_arming_a_holdable_press() {
     let elem = episodes::elem(1, episodes::Row::Text).unwrap();
     let event = ScreenEvent::Input(InputEvent {
         at: Default::default(),
-        source: plx_machine::machine::Source::Script,
+        source: ott_machine::machine::Source::Script,
         kind: InputKind::Key {
             key: Key::Ok,
             sym: 0,
@@ -2038,12 +2038,12 @@ fn a_long_episode_summary_is_readable_to_its_end_through_the_episode_route() {
 
     // 1. the show page: the episode's text block opens the episode's page
     let mut show = detail(sid, "show");
-    show.episodes = vec![episode("e1", 1), plx_data::metadata::Episode { summary: summary.clone(), ..episode("e2", 2) }].into();
+    show.episodes = vec![episode("e1", 1), ott_data::metadata::Episode { summary: summary.clone(), ..episode("e2", 2) }].into();
     let _guard = install(show);
     let mut screen = bare(&_guard, sid, "show");
     let ok = ScreenEvent::Input(InputEvent {
         at: Default::default(),
-        source: plx_machine::machine::Source::Script,
+        source: ott_machine::machine::Source::Script,
         kind: InputKind::Key { key: Key::Ok, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
     });
     let (_, effects) = step(&mut screen, &ok, Some(episodes::elem(1, episodes::Row::Text).unwrap()));
@@ -2053,7 +2053,7 @@ fn a_long_episode_summary_is_readable_to_its_end_through_the_episode_route() {
     )));
 
     // 2. the episode's page (landed with the same summary): the About card asks for the panel
-    plx_data::metadata::set_current_for_test(
+    ott_data::metadata::set_current_for_test(
         test_store().state_mut(),
         Some(Detail { sid, rk: "e2".into(), kind: "episode".into(), summary: summary.clone(), ..Default::default() }),
     );
@@ -2066,23 +2066,23 @@ fn a_long_episode_summary_is_readable_to_its_end_through_the_episode_route() {
 
     // 3. the panel over the same store pages to the last line
     let mut panel = AboutPanelScreen::new(EntryId(8));
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     assert!(!panel.last_line_in_view(&cx(&measure, None)), "the panel opens at the top of a long summary");
     let down = ScreenEvent::Input(InputEvent {
         at: Default::default(),
-        source: plx_machine::machine::Source::Script,
-        kind: InputKind::Key { key: Key::Down, sym: plx_ui::consts::SDLK_DOWN, wcode: 0, edge: Edge::Down, at_edge: false },
+        source: ott_machine::machine::Source::Script,
+        kind: InputKind::Key { key: Key::Down, sym: ott_ui::consts::SDLK_DOWN, wcode: 0, edge: Edge::Down, at_edge: false },
     });
     let run = |panel: &mut AboutPanelScreen, ev: &ScreenEvent<TestHost>| {
         let context = cx(&measure, None);
-        let (mut out, mut present) = (Vec::new(), plx_machine::present::Present::new());
-        let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Nav, &mut present);
-        plx_machine::machine::Machine::step(panel, ev, &context, &mut fx);
+        let (mut out, mut present) = (Vec::new(), ott_machine::present::Present::new());
+        let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Nav, &mut present);
+        ott_machine::machine::Machine::step(panel, ev, &context, &mut fx);
     };
     for _ in 0..40 {
         run(&mut panel, &down);
     }
-    let tick = ScreenEvent::Tick(plx_machine::machine::Tick { ms: 0, dt_us: 16_667 });
+    let tick = ScreenEvent::Tick(ott_machine::machine::Tick { ms: 0, dt_us: 16_667 });
     for _ in 0..600 {
         run(&mut panel, &tick);
     }
@@ -2101,7 +2101,7 @@ fn back_and_down_both_collapse_full_trailer_mode_and_are_a_no_op_otherwise() {
     fn key_event(key: Key) -> ScreenEvent<TestHost> {
         ScreenEvent::Input(InputEvent {
             at: Default::default(),
-            source: plx_machine::machine::Source::Script,
+            source: ott_machine::machine::Source::Script,
             kind: InputKind::Key { key, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
         })
     }
@@ -2138,13 +2138,13 @@ fn full_trailer_mode_swallows_every_edge_of_an_owned_key_but_acts_only_on_the_do
     let _guard = install(detail(sid, "show"));
     let mut screen = bare(&_guard, sid, "show");
     screen.preview_promoted = true;
-    plx_media::player::preview::force_playing_for_test();
+    ott_media::player::preview::force_playing_for_test();
     assert!(screen.full_trailer(), "the fixture must actually be in full-trailer mode");
 
     fn key_event(key: Key, edge: Edge) -> ScreenEvent<TestHost> {
         ScreenEvent::Input(InputEvent {
             at: Default::default(),
-            source: plx_machine::machine::Source::Script,
+            source: ott_machine::machine::Source::Script,
             kind: InputKind::Key { key, sym: 0, wcode: 0, edge, at_edge: false },
         })
     }
@@ -2161,7 +2161,7 @@ fn full_trailer_mode_swallows_every_edge_of_an_owned_key_but_acts_only_on_the_do
         "the down edge must act (Reveal) — proof this ran before ordinary UP handling"
     );
 
-    plx_media::player::preview::reset_for_test();
+    ott_media::player::preview::reset_for_test();
     clear();
 }
 
@@ -2174,7 +2174,7 @@ fn full_trailer_mode_swallows_every_edge_of_an_owned_key_but_acts_only_on_the_do
 fn trailer_act(
     screen: &mut DetailScreen,
     act: trailer::TrailerKey,
-) -> Vec<plx_machine::machine::Stamped<TestHost>> {
+) -> Vec<ott_machine::machine::Stamped<TestHost>> {
     trailer_act_edge(screen, act, Edge::Down, 0)
 }
 
@@ -2185,12 +2185,12 @@ fn trailer_act_edge(
     act: trailer::TrailerKey,
     edge: Edge,
     now: u32,
-) -> Vec<plx_machine::machine::Stamped<TestHost>> {
+) -> Vec<ott_machine::machine::Stamped<TestHost>> {
     let mut effects = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut sink = Effects::new(
         &mut effects,
-        plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+        ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
         &mut present,
     );
     screen.trailer_act::<TestHost>(act, edge, now, &mut sink);
@@ -2199,7 +2199,7 @@ fn trailer_act_edge(
 }
 
 fn transport_reqs(
-    effects: &[plx_machine::machine::Stamped<TestHost>],
+    effects: &[ott_machine::machine::Stamped<TestHost>],
 ) -> Vec<Option<bool>> {
     effects
         .iter()
@@ -2210,7 +2210,7 @@ fn transport_reqs(
         .collect()
 }
 
-fn seek_reqs(effects: &[plx_machine::machine::Stamped<TestHost>]) -> Vec<i64> {
+fn seek_reqs(effects: &[ott_machine::machine::Stamped<TestHost>]) -> Vec<i64> {
     effects
         .iter()
         .filter_map(|effect| match &effect.fx {
@@ -2261,19 +2261,19 @@ impl DurationFixture {
     fn new() -> Self {
         use std::sync::atomic::Ordering::Relaxed;
         let was = DurationFixture(
-            plx_media::player::SHARED.duration_ns.load(Relaxed),
-            plx_media::player::SHARED.playpos_ns.load(Relaxed),
+            ott_media::player::SHARED.duration_ns.load(Relaxed),
+            ott_media::player::SHARED.playpos_ns.load(Relaxed),
         );
-        plx_media::player::SHARED.duration_ns.store(Self::DUR, Relaxed);
-        plx_media::player::SHARED.playpos_ns.store(0, Relaxed);
+        ott_media::player::SHARED.duration_ns.store(Self::DUR, Relaxed);
+        ott_media::player::SHARED.playpos_ns.store(0, Relaxed);
         was
     }
 }
 impl Drop for DurationFixture {
     fn drop(&mut self) {
         use std::sync::atomic::Ordering::Relaxed;
-        plx_media::player::SHARED.duration_ns.store(self.0, Relaxed);
-        plx_media::player::SHARED.playpos_ns.store(self.1, Relaxed);
+        ott_media::player::SHARED.duration_ns.store(self.0, Relaxed);
+        ott_media::player::SHARED.playpos_ns.store(self.1, Relaxed);
     }
 }
 
@@ -2325,7 +2325,7 @@ fn a_held_left_right_scrub_commits_a_preview_seek_on_key_up() {
     assert!(transport_reqs(&effects).is_empty(), "a seek is not a pause/resume");
     assert!(screen.trailer_ctl.scrubbing(), "the preview stays up while it waits");
     let commit = screen.trailer_ctl.step_scrub_hold(
-        plx_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS,
+        ott_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS,
         DurationFixture::DUR,
     );
     assert_eq!(commit, Some(target), "the hold's own preview position, verbatim");
@@ -2378,9 +2378,9 @@ fn the_collapse_key_resumes_the_transport_when_it_was_left_paused() {
     let mut screen = bare(&_guard, sid, "show");
     screen.preview_promoted = true;
     screen.trailer_ctl.reveal();
-    plx_media::player::preview::force_playing_for_test();
-    plx_media::player::TX.commit_paused(true);
-    assert!(plx_media::player::preview::paused(), "the fixture must actually be paused");
+    ott_media::player::preview::force_playing_for_test();
+    ott_media::player::TX.commit_paused(true);
+    assert!(ott_media::player::preview::paused(), "the fixture must actually be paused");
 
     let effects = trailer_act(&mut screen, trailer::TrailerKey::Collapse);
 
@@ -2392,8 +2392,8 @@ fn the_collapse_key_resumes_the_transport_when_it_was_left_paused() {
         "leaving the mode while paused must ask to resume"
     );
 
-    plx_media::player::TX.reset();
-    plx_media::player::preview::reset_for_test();
+    ott_media::player::TX.reset();
+    ott_media::player::preview::reset_for_test();
     clear();
 }
 
@@ -2409,7 +2409,7 @@ fn back_falls_through_to_navigation_when_no_background_preview_is_up() {
     let mut screen = bare(&_guard, sid, "show");
     let event = ScreenEvent::Input(InputEvent {
         at: Default::default(),
-        source: plx_machine::machine::Source::Script,
+        source: ott_machine::machine::Source::Script,
         kind: InputKind::Key { key: Key::Back, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
     });
     let (handled, effects) = step(&mut screen, &event, None);
@@ -2545,10 +2545,10 @@ fn leaving_the_page_resets_play_once_state_alongside_the_existing_preview_fields
 
 #[test]
 fn a_watch_disc_press_emits_an_addressed_viewstate_effect_without_global_apply() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("detail-watch", "127.0.0.1", 1, "t", "c");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("detail-watch", "127.0.0.1", 1, "t", "c");
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
         sid,
         rk: "movie".into(),
         kind: "movie".into(),
@@ -2558,22 +2558,22 @@ fn a_watch_disc_press_emits_an_addressed_viewstate_effect_without_global_apply()
     let mut screen = bare(&_guard, sid, "movie");
     let (_, effects) = step(
         &mut screen,
-        &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)),
+        &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)),
         Some(hero::ELEM_MARK_WATCHED),
     );
     let addressed: Vec<_> = effects.iter().filter_map(|effect| match &effect.fx {
         Fx::App(AppFx::Store(StoreId::ViewState,
-            plx_data::stores::StoreCmd::ViewState(ViewStateCmd::Request {
+            ott_data::stores::StoreCmd::ViewState(ViewStateCmd::Request {
                 sid, rk, write, guid, ..
             }))) => Some((*sid, rk.as_str(), *write, guid.as_str())),
         _ => None,
     }).collect();
-    assert_eq!(addressed, [(sid, "movie", plx_data::viewstate::Write::Watched, "")],
+    assert_eq!(addressed, [(sid, "movie", ott_data::viewstate::Write::Watched, "")],
         "Detail must address the typed ViewState command to its owning Bridge");
     assert!(!test_store().view().current().unwrap().watched,
         "the screen must not call the process-global compatibility facade itself");
     clear();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -2602,7 +2602,7 @@ fn season_focus_debounces_the_load_without_storing_a_focus_cursor() {
     let first_hash = screen.hash();
     step(
         &mut screen,
-        &ScreenEvent::Tick(plx_machine::machine::Tick {
+        &ScreenEvent::Tick(ott_machine::machine::Tick {
             ms: 100,
             dt_us: 100_000,
         }),
@@ -2645,20 +2645,20 @@ fn a_pending_season_settle_reports_motion_from_inside_advance() {
         Some(to.elem),
     );
     assert_eq!(screen.pending_season, Some(1));
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, Some(to.elem));
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let _ = present.take(0);
     let mut effects = Vec::new();
     for ms in [50, 100, 150] {
         let mut sink = Effects::new(
             &mut effects,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
             &mut present,
         );
         Machine::<TestHost>::step(
             &mut screen,
-            &ScreenEvent::Tick(plx_machine::machine::Tick { ms, dt_us: 50_000 }),
+            &ScreenEvent::Tick(ott_machine::machine::Tick { ms, dt_us: 50_000 }),
             &context,
             &mut sink,
         );
@@ -2678,23 +2678,23 @@ fn a_pending_season_settle_reports_motion_from_inside_advance() {
 #[test]
 fn the_loading_spinner_reports_motion_on_every_tick_while_unloaded() {
     let sid = ServerId::UNSET;
-    let guard = plx_base::testlock::serial();
+    let guard = ott_base::testlock::serial();
     let mut screen = bare(&guard, sid, "show");
     assert!(screen.detail(test_store().view()).is_none(), "no metadata installed for this test");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let _ = present.take(0);
     let mut effects = Vec::new();
     for ms in [16, 32, 48] {
         let mut sink = Effects::new(
             &mut effects,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
             &mut present,
         );
         Machine::<TestHost>::step(
             &mut screen,
-            &ScreenEvent::Tick(plx_machine::machine::Tick { ms, dt_us: 16_667 }),
+            &ScreenEvent::Tick(ott_machine::machine::Tick { ms, dt_us: 16_667 }),
             &context,
             &mut sink,
         );
@@ -2705,8 +2705,8 @@ fn the_loading_spinner_reports_motion_on_every_tick_while_unloaded() {
     }
 }
 
-fn trailer_extra() -> plx_data::metadata::Extra {
-    plx_data::metadata::Extra {
+fn trailer_extra() -> ott_data::metadata::Extra {
+    ott_data::metadata::Extra {
         rk: "9".into(),
         part: "/library/parts/trailer".into(),
         vcodec: "h264".into(),
@@ -2720,7 +2720,7 @@ fn trailer_extra() -> plx_data::metadata::Extra {
     }
 }
 
-fn play_item(effects: &[plx_machine::machine::Stamped<TestHost>]) -> Option<(&PlayIntent, i64)> {
+fn play_item(effects: &[ott_machine::machine::Stamped<TestHost>]) -> Option<(&PlayIntent, i64)> {
     effects.iter().find_map(|effect| match &effect.fx {
         Fx::App(AppFx::Content(ContentReq::Play { play, resume_ns })) => Some((play, *resume_ns)),
         _ => None,
@@ -2739,8 +2739,8 @@ fn a_movie_trailer_disc_plays_the_extra_from_the_start() {
         extras: vec![extra.clone()],
         ..Default::default()
     });
-    test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(
-        plx_data::metadata::NowPlaying {
+    test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(
+        ott_data::metadata::NowPlaying {
             ott: None,
             is_episode: true,
             is_real_episode: true,
@@ -2774,7 +2774,7 @@ fn a_movie_trailer_disc_plays_the_extra_from_the_start() {
         } => {
             assert_eq!(rk, "9");
             assert_eq!(part, "/library/parts/trailer");
-            assert_eq!(context, plx_data::metadata::TRAILER_CONTEXT);
+            assert_eq!(context, ott_data::metadata::TRAILER_CONTEXT);
             assert_eq!(title, "Official Trailer");
         }
         _ => panic!("expected PlayIntent::Item for Trailer"),
@@ -2785,7 +2785,7 @@ fn a_movie_trailer_disc_plays_the_extra_from_the_start() {
         test_store().view().now_playing().is_some_and(|n| n.detail_rk == "show"),
         "activate queues Play; NowPlaying is installed only after request_play accepts"
     );
-    test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+    test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
     clear();
 }
 
@@ -2794,7 +2794,7 @@ fn a_show_trailer_disc_plays_the_extra_not_the_on_deck_episode() {
     let extra = trailer_extra();
     let mut d = detail(ServerId::UNSET, "show");
     d.extras = vec![extra];
-    d.on_deck = Some(plx_data::metadata::Episode {
+    d.on_deck = Some(ott_data::metadata::Episode {
         rk: "ep".into(),
         part: "/library/parts/ep".into(),
         vcodec: "hevc".into(),
@@ -2821,7 +2821,7 @@ fn a_show_trailer_disc_plays_the_extra_not_the_on_deck_episode() {
         ) => {
             assert_eq!(rk, "9");
             assert_eq!(part, "/library/parts/trailer");
-            assert_eq!(context, plx_data::metadata::TRAILER_CONTEXT);
+            assert_eq!(context, ott_data::metadata::TRAILER_CONTEXT);
         }
         _ => panic!("show Trailer must play the extra"),
     }
@@ -2834,7 +2834,7 @@ fn a_show_trailer_disc_plays_the_extra_not_the_on_deck_episode() {
         (PlayIntent::Item { rk, part, context, .. }, _) => {
             assert_ne!(rk.as_str(), "9");
             assert_ne!(part.as_str(), "/library/parts/trailer");
-            assert_ne!(context.as_str(), plx_data::metadata::TRAILER_CONTEXT);
+            assert_ne!(context.as_str(), ott_data::metadata::TRAILER_CONTEXT);
         }
         (PlayIntent::Movie { .. }, _) => {}
     }
@@ -2857,21 +2857,21 @@ fn a_movie_without_extras_does_not_offer_a_trailer_disc() {
 
 #[test]
 fn a_trailer_disc_requires_both_rk_and_part() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let cases = [
-        plx_data::metadata::Extra {
+        ott_data::metadata::Extra {
             rk: String::new(),
             part: "/library/parts/trailer".into(),
             ..Default::default()
         },
-        plx_data::metadata::Extra {
+        ott_data::metadata::Extra {
             rk: "9".into(),
             part: String::new(),
             ..Default::default()
         },
     ];
-    test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(
-        plx_data::metadata::NowPlaying {
+    test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(
+        ott_data::metadata::NowPlaying {
             ott: None,
             is_episode: true,
             is_real_episode: true,
@@ -2888,7 +2888,7 @@ fn a_trailer_disc_requires_both_rk_and_part() {
         },
     )));
     for extra in cases {
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
             sid: ServerId::UNSET,
             rk: "movie".into(),
             kind: "movie".into(),
@@ -2916,7 +2916,7 @@ fn a_trailer_disc_requires_both_rk_and_part() {
             "a Trailer no-op must not wipe a leftover episode NowPlaying"
         );
     }
-    test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+    test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
     clear();
 }
 
@@ -2934,7 +2934,7 @@ fn extras_landing_does_not_grow_a_trailer_disc_or_move_play_identity() {
     assert!(!before.trailer);
     assert_eq!(hero::index_of(before, hero::HeroCtl::Play), Some(0));
     let play_elem = hero::HeroCtl::Play.elem();
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
         sid,
         rk: "movie".into(),
         kind: "movie".into(),
@@ -2956,16 +2956,16 @@ fn section_tops_do_not_remeasure_per_credit() {
     struct CountMeasure {
         widths: Cell<u32>,
     }
-    impl plx_machine::machine::Measure for CountMeasure {
+    impl ott_machine::machine::Measure for CountMeasure {
         fn width(&self, s: &CStr, sz: i32, bold: bool) -> f32 {
             self.widths.set(self.widths.get() + 1);
-            plx_ui::fixture::FixtureMeasure.width(s, sz, bold)
+            ott_ui::fixture::FixtureMeasure.width(s, sz, bold)
         }
         fn cap_h(&self, sz: i32) -> f32 {
-            plx_ui::fixture::FixtureMeasure.cap_h(sz)
+            ott_ui::fixture::FixtureMeasure.cap_h(sz)
         }
         fn line_h(&self, sz: i32) -> f32 {
-            plx_ui::fixture::FixtureMeasure.line_h(sz)
+            ott_ui::fixture::FixtureMeasure.line_h(sz)
         }
     }
 
@@ -2974,7 +2974,7 @@ fn section_tops_do_not_remeasure_per_credit() {
     d.summary = "word ".repeat(80);
     d.episodes = (0..16).map(|i| episode(&format!("e{i}"), i as i64)).collect();
     d.cast = (0..77)
-        .map(|i| plx_data::metadata::Cast {
+        .map(|i| ott_data::metadata::Cast {
             tag: format!("Actor {i}"),
             role: "Role".into(),
             thumb: String::new(),
@@ -3033,7 +3033,7 @@ fn cached_section_tops_match_the_stacking_walk() {
             ep
         })
         .collect();
-    d.cast = vec![plx_data::metadata::Cast {
+    d.cast = vec![ott_data::metadata::Cast {
         tag: "Actor".into(),
         role: "Role".into(),
         thumb: String::new(),
@@ -3044,7 +3044,7 @@ fn cached_section_tops_match_the_stacking_walk() {
     let _guard = install(d);
     let screen = bare(&_guard, sid, "show");
     let detail = screen.detail(test_store().view()).expect("installed");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
 
     let cast_first = screen.section_top(4, detail, &measure);
     let seasons = screen.section_top(1, detail, &measure);
@@ -3062,7 +3062,7 @@ fn cached_section_tops_match_the_stacking_walk() {
     // region gap stacked on top of it. Hard-coding `SECTION_GAP` here is what made this test read
     // the layout as 42px out when the shelves stopped double-spacing.
     let gap = |above: i32, below: i32| DetailScreen::section_gap(above, Some(below));
-    assert_eq!(gap(4, 3), plx_ui::consts::UNDER_LABEL_AIR, "a shelf brings its own band");
+    assert_eq!(gap(4, 3), ott_ui::consts::UNDER_LABEL_AIR, "a shelf brings its own band");
     assert_eq!(gap(2, 4), super::SECTION_GAP, "a bare list does not");
 
     assert_eq!(seasons, screen.content_top(&measure, test_store().view()));
@@ -3089,7 +3089,7 @@ fn cached_section_tops_match_the_stacking_walk() {
 /// under every headshot (`cast::block_h`).
 #[test]
 fn a_shelf_is_followed_by_the_shared_air() {
-    use plx_ui::consts::UNDER_LABEL_AIR;
+    use ott_ui::consts::UNDER_LABEL_AIR;
     let air = ui_cards::LABEL_BAND_COLLAPSED + UNDER_LABEL_AIR;
     for above in [3, 4, 6, 7] {
         for below in [3, 4, 5, 6, 7] {
@@ -3107,7 +3107,7 @@ fn a_shelf_is_followed_by_the_shared_air() {
 fn a_replaced_episode_list_moves_the_cast_row() {
     let sid = ServerId::UNSET;
     let mut d = detail(sid, "show");
-    d.cast = vec![plx_data::metadata::Cast {
+    d.cast = vec![ott_data::metadata::Cast {
         tag: "Actor".into(),
         role: "Role".into(),
         thumb: String::new(),
@@ -3116,11 +3116,11 @@ fn a_replaced_episode_list_moves_the_cast_row() {
     }];
     let _guard = install(d);
     let screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let before = screen.section_top(4, screen.detail(test_store().view()).expect("installed"), &measure);
 
     let mut taller = detail(sid, "show");
-    taller.cast = vec![plx_data::metadata::Cast {
+    taller.cast = vec![ott_data::metadata::Cast {
         tag: "Actor".into(),
         role: "Role".into(),
         thumb: String::new(),
@@ -3135,7 +3135,7 @@ fn a_replaced_episode_list_moves_the_cast_row() {
             ep
         })
         .collect();
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(taller));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(taller));
     let after = screen.section_top(4, screen.detail(test_store().view()).expect("replaced"), &measure);
     assert!(
         after > before,
@@ -3152,7 +3152,7 @@ fn a_movie_without_a_filmstrip_sits_its_first_block_on_content_top() {
         rk: "movie".into(),
         kind: "movie".into(),
         summary: "word ".repeat(40),
-        cast: vec![plx_data::metadata::Cast {
+        cast: vec![ott_data::metadata::Cast {
             tag: "Actor".into(),
             role: "Role".into(),
             thumb: String::new(),
@@ -3164,7 +3164,7 @@ fn a_movie_without_a_filmstrip_sits_its_first_block_on_content_top() {
     });
     let screen = bare(&_guard, sid, "movie");
     let detail = screen.detail(test_store().view()).expect("installed");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let top = screen.content_top(&measure, test_store().view());
     assert_eq!(screen.section_top(4, detail, &measure), top);
     assert_eq!(
@@ -3191,16 +3191,16 @@ fn ticking_the_page_allows_layout_to_remeasure() {
     struct CountMeasure {
         widths: Cell<u32>,
     }
-    impl plx_machine::machine::Measure for CountMeasure {
+    impl ott_machine::machine::Measure for CountMeasure {
         fn width(&self, s: &CStr, sz: i32, bold: bool) -> f32 {
             self.widths.set(self.widths.get() + 1);
-            plx_ui::fixture::FixtureMeasure.width(s, sz, bold)
+            ott_ui::fixture::FixtureMeasure.width(s, sz, bold)
         }
         fn cap_h(&self, sz: i32) -> f32 {
-            plx_ui::fixture::FixtureMeasure.cap_h(sz)
+            ott_ui::fixture::FixtureMeasure.cap_h(sz)
         }
         fn line_h(&self, sz: i32) -> f32 {
-            plx_ui::fixture::FixtureMeasure.line_h(sz)
+            ott_ui::fixture::FixtureMeasure.line_h(sz)
         }
     }
 
@@ -3220,7 +3220,7 @@ fn ticking_the_page_allows_layout_to_remeasure() {
     assert_eq!(measure.widths.get(), after_first, "still cached before tick");
     step(
         &mut screen,
-        &ScreenEvent::Tick(plx_machine::machine::Tick {
+        &ScreenEvent::Tick(ott_machine::machine::Tick {
             ms: 16,
             dt_us: 16_667,
         }),
@@ -3236,7 +3236,7 @@ fn ticking_the_page_allows_layout_to_remeasure() {
 
 #[test]
 fn extras_sit_after_cast_and_crew_and_do_not_move_the_compact_title() {
-    let extra = plx_data::metadata::Extra {
+    let extra = ott_data::metadata::Extra {
         rk: "9".into(),
         part: "/p".into(),
         title: "Clip".into(),
@@ -3245,7 +3245,7 @@ fn extras_sit_after_cast_and_crew_and_do_not_move_the_compact_title() {
         ..Default::default()
     };
     let mut show = detail(ServerId::UNSET, "show");
-    show.cast.push(plx_data::metadata::Cast {
+    show.cast.push(ott_data::metadata::Cast {
         tag: "Actor".into(),
         role: "Lead".into(),
         thumb: String::new(),
@@ -3265,12 +3265,12 @@ fn extras_sit_after_cast_and_crew_and_do_not_move_the_compact_title() {
     );
     // The pinned title is no longer anchored to a NAMED section: it leaves as soon as the first
     // block below the hero starts to travel, whichever section that is.
-    let first_top = screen.section_top_settled(sections[1], loaded, &plx_ui::fixture::FixtureMeasure);
-    let hide_at = first_top - plx_ui::detail_layout::TOP_MARGIN;
+    let first_top = screen.section_top_settled(sections[1], loaded, &ott_ui::fixture::FixtureMeasure);
+    let hide_at = first_top - ott_ui::detail_layout::TOP_MARGIN;
     assert_eq!(super::compact_title_alpha(hide_at, first_top, 0.0), 1.0);
     assert_eq!(super::compact_title_alpha(hide_at + 400.0, first_top, 0.0), 0.0);
 
-    let mut spot = plx_data::metadata::Spot::default();
+    let mut spot = ott_data::metadata::Spot::default();
     spot.section = 6;
     spot.col = 1;
     screen.restore(&spot, test_store().view());
@@ -3282,7 +3282,7 @@ fn extras_sit_after_cast_and_crew_and_do_not_move_the_compact_title() {
         rk: "movie".into(),
         kind: "movie".into(),
         extras: vec![
-            plx_data::metadata::Extra {
+            ott_data::metadata::Extra {
                 rk: "9".into(),
                 part: "/p".into(),
                 title: "Clip".into(),
@@ -3290,7 +3290,7 @@ fn extras_sit_after_cast_and_crew_and_do_not_move_the_compact_title() {
                 extra_type: 5,
                 ..Default::default()
             },
-            plx_data::metadata::Extra {
+            ott_data::metadata::Extra {
                 rk: "8".into(),
                 part: "/q".into(),
                 title: "Trailer".into(),
@@ -3299,7 +3299,7 @@ fn extras_sit_after_cast_and_crew_and_do_not_move_the_compact_title() {
                 ..Default::default()
             },
         ],
-        cast: vec![plx_data::metadata::Cast {
+        cast: vec![ott_data::metadata::Cast {
             tag: "Actor".into(),
             role: "Lead".into(),
             thumb: String::new(),
@@ -3313,8 +3313,8 @@ fn extras_sit_after_cast_and_crew_and_do_not_move_the_compact_title() {
     assert_eq!(&sections[..n], &[0, 4, 6, 3, 5]);
     // Same rule on a movie, whose first below-hero section is Cast rather than the season strip:
     // the title is out by the time that block has moved a fraction of its own height.
-    let first_top = screen.section_top_settled(sections[1], &movie, &plx_ui::fixture::FixtureMeasure);
-    let hide_at = first_top - plx_ui::detail_layout::TOP_MARGIN;
+    let first_top = screen.section_top_settled(sections[1], &movie, &ott_ui::fixture::FixtureMeasure);
+    let hide_at = first_top - ott_ui::detail_layout::TOP_MARGIN;
     assert!(super::compact_title_alpha(hide_at - 1.0, first_top, 0.0) > 0.99);
     assert!(super::compact_title_alpha(hide_at + 400.0, first_top, 0.0) < 0.01);
     clear();
@@ -3328,13 +3328,13 @@ fn focusing_an_episode_rests_the_season_strip_under_the_logo_and_keeps_the_logo(
     let _guard = install(deck_show(3, 0, 8, None));
     let screen = bare(&_guard, ServerId::UNSET, "show");
     let d = screen.detail(test_store().view()).expect("installed");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let (sections, n) = screen.sections(Some(d));
     assert_eq!(&sections[..3.min(n)], &[0, 1, 2], "a show with seasons: hero, strip, episodes");
     let strip_top = screen.section_top_settled(1, d, &measure);
     for focused in [1, 2] {
         let target = screen.reveal_target(focused, d, &measure);
-        assert_eq!(target, strip_top - plx_ui::detail_layout::TOP_MARGIN, "section {focused} rests with the strip under the logo");
+        assert_eq!(target, strip_top - ott_ui::detail_layout::TOP_MARGIN, "section {focused} rests with the strip under the logo");
         assert_eq!(super::compact_title_alpha(target, strip_top, 0.0), 1.0, "the logo is fully shown at rest on section {focused}");
     }
     clear();
@@ -3355,7 +3355,7 @@ fn cast_section_top_is_keyed_by_identity_not_array_position() {
         sid: ServerId::UNSET,
         rk: "movie-cast-pos".into(),
         kind: "movie".into(),
-        cast: vec![plx_data::metadata::Cast {
+        cast: vec![ott_data::metadata::Cast {
             tag: "Actor".into(),
             role: "Lead".into(),
             thumb: String::new(),
@@ -3374,7 +3374,7 @@ fn cast_section_top_is_keyed_by_identity_not_array_position() {
         &[0, 4, 3, 5],
         "Cast sits at array position 1, three away from its own SectionId discriminant (4)"
     );
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let cast_top = screen.section_top(section::SectionId::Cast.raw(), loaded, &measure);
     let content_top = screen.content_top(&measure, test_store().view());
     let layout_end = screen.ensure_layout(loaded, &measure).end;
@@ -3698,8 +3698,8 @@ fn legacy_detail_inventory_has_73_unique_source_names() {
 
 // ---- The collection shelf (a member movie's collection, split out of Related) ----
 
-fn collection_member(sid: ServerId, rk: &str) -> plx_data::pms::PmsMovie {
-    plx_data::pms::PmsMovie { sid, rk: rk.into(), title: format!("Film {rk}"), sec: 1, ..Default::default() }
+fn collection_member(sid: ServerId, rk: &str) -> ott_data::pms::PmsMovie {
+    ott_data::pms::PmsMovie { sid, rk: rk.into(), title: format!("Film {rk}"), sec: 1, ..Default::default() }
 }
 
 fn collection_movie(sid: ServerId) -> Detail {
@@ -3708,7 +3708,7 @@ fn collection_movie(sid: ServerId) -> Detail {
         rk: "m1".into(),
         kind: "movie".into(),
         part: "/library/parts/1".into(),
-        collection: Some(plx_data::metadata::CollectionShelf {
+        collection: Some(ott_data::metadata::CollectionShelf {
             title: "Example Trilogy".into(),
             section: 1,
             tag: 812,
@@ -3722,20 +3722,20 @@ fn collection_movie(sid: ServerId) -> Detail {
 
 fn collection_move(
     screen: &DetailScreen,
-    engine: &mut plx_ui::focus::FocusEngine<u32>,
+    engine: &mut ott_ui::focus::FocusEngine<u32>,
     dir: Dir,
-) -> plx_ui::focus::Outcome<u32> {
-    let owner = plx_machine::machine::InputOwner::Entry(EntryId(7));
-    let measure = plx_ui::fixture::FixtureMeasure;
+) -> ott_ui::focus::Outcome<u32> {
+    let owner = ott_machine::machine::InputOwner::Entry(EntryId(7));
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = Cx { focus: engine.read(owner), ..cx(&measure, None) };
     let mut links = Vec::new();
     Screen::<TestHost>::links(screen, &mut links);
     engine.move_dir(owner, screen, &links, dir, &context)
 }
 
-fn moved_to(outcome: plx_ui::focus::Outcome<u32>, why: &str) -> u32 {
+fn moved_to(outcome: ott_ui::focus::Outcome<u32>, why: &str) -> u32 {
     match outcome {
-        plx_ui::focus::Outcome::Moved { to, .. } => to.elem,
+        ott_ui::focus::Outcome::Moved { to, .. } => to.elem,
         other => panic!("{why}: expected a move, got {other:?}"),
     }
 }
@@ -3749,7 +3749,7 @@ fn the_collection_shelf_sits_above_related_under_a_linked_heading() {
     let d = screen.detail(meta).unwrap();
     let (sections, n) = screen.sections(Some(d));
     assert_eq!(&sections[..n], &[0, 7, 3, 5], "collection, then Related, then About");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     assert!(screen.section_top(7, d, &measure) < screen.section_top(3, d, &measure));
 
     assert_eq!(screen.engine_key(collection::HEADING_ELEM), Some(collection::HEADING_ELEM),
@@ -3782,7 +3782,7 @@ fn a_page_without_a_collection_declares_no_collection_stops() {
     let meta = test_store().view();
     let (sections, n) = screen.sections(screen.detail(meta));
     assert!(!sections[..n].contains(&7));
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut groups = Vec::new();
     Focusable::<TestHost>::groups(&screen, &cx(&measure, None), &mut groups);
     assert!(groups.iter().all(|g| g.id != collection::HEADING_GROUP && g.id != collection::COLLECTION_GROUP));
@@ -3797,13 +3797,13 @@ fn a_page_without_a_collection_declares_no_collection_stops() {
 fn the_pages_focus_group_ids_and_order_and_its_first_focus_are_frozen() {
     let sid = ServerId::UNSET;
     let mut d = collection_movie(sid);
-    d.cast = vec![plx_data::metadata::Cast {
+    d.cast = vec![ott_data::metadata::Cast {
         tag: "Person".into(), role: String::new(), thumb: String::new(), id: 5, tag_key: String::new(),
     }];
-    d.extras = vec![plx_data::metadata::Extra { rk: "x1".into(), ..Default::default() }];
+    d.extras = vec![ott_data::metadata::Extra { rk: "x1".into(), ..Default::default() }];
     let _guard = install(d);
     let screen = bare(&_guard, sid, "m1");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
     let mut groups = Vec::new();
     Focusable::<TestHost>::groups(&screen, &context, &mut groups);
@@ -3820,11 +3820,11 @@ fn the_pages_focus_group_ids_and_order_and_its_first_focus_are_frozen() {
 
 #[test]
 fn up_from_a_member_reaches_the_heading_and_down_returns_to_that_member() {
-    use plx_ui::focus::{FocusEngine, Outcome};
+    use ott_ui::focus::{FocusEngine, Outcome};
     let sid = ServerId::UNSET;
     let _guard = install(collection_movie(sid));
     let screen = bare(&_guard, sid, "m1");
-    let owner = plx_machine::machine::InputOwner::Entry(EntryId(7));
+    let owner = ott_machine::machine::InputOwner::Entry(EntryId(7));
     let mut engine = FocusEngine::new();
     let member = |i| screen.engine_key(collection::elem(i).unwrap()).unwrap();
     let key = |elem| FocusKey { entry: EntryId(7), elem };
@@ -3863,7 +3863,7 @@ fn the_focused_card_is_the_related_item_and_the_rect_the_opener_measured_before(
     let _guard = install(collection_movie(sid));
     let screen = bare(&_guard, sid, "m1");
     let meta = test_store().view();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let key = |elem| FocusKey { entry: EntryId(7), elem };
     for (elem, rk) in [
         (screen.engine_key(related::elem(1).unwrap()).unwrap(), "r2"),
@@ -3872,7 +3872,7 @@ fn the_focused_card_is_the_related_item_and_the_rect_the_opener_measured_before(
         let context = cx(&measure, Some(elem));
         let card = Screen::<TestHost>::focused_card(&screen, &context, Some(key(elem)), Some(At::Drawn))
             .expect("a related card is a focused card");
-        let item = card.item.downcast_ref::<plx_data::pms::PmsMovie>().unwrap();
+        let item = card.item.downcast_ref::<ott_data::pms::PmsMovie>().unwrap();
         assert_eq!(item.rk, rk);
         assert_eq!(item.rk, screen.focused_related(Some(key(elem)), meta).unwrap().rk);
         assert!(card.rect.is_some());
@@ -3894,7 +3894,7 @@ fn the_focused_card_is_none_for_season_episode_extras_and_cast() {
     let mut d = detail(sid, "show");
     d.related = vec![Default::default()];
     d.extras = vec![Default::default()];
-    d.cast.push(plx_data::metadata::Cast {
+    d.cast.push(ott_data::metadata::Cast {
         tag: "Actor".into(),
         role: "Role".into(),
         thumb: String::new(),
@@ -3903,7 +3903,7 @@ fn the_focused_card_is_none_for_season_episode_extras_and_cast() {
     });
     let _guard = install(d);
     let screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let key = |elem| FocusKey { entry: EntryId(7), elem };
     let related = screen.engine_key(related::elem(0).unwrap()).unwrap();
     let context = cx(&measure, Some(related));
@@ -3950,11 +3950,11 @@ fn a_collection_past_the_preview_is_reached_through_its_heading() {
     let sid = ServerId::UNSET;
     let mut d = collection_movie(sid);
     let c = d.collection.as_mut().unwrap();
-    c.members = (1..=plx_data::metadata::COLLECTION_PREVIEW).map(|i| collection_member(sid, &format!("m{i}"))).collect();
+    c.members = (1..=ott_data::metadata::COLLECTION_PREVIEW).map(|i| collection_member(sid, &format!("m{i}"))).collect();
     c.count = 45;
     let _guard = install(d);
     let mut screen = bare(&_guard, sid, "m1");
-    assert_eq!(collection::len(screen.detail(test_store().view()).unwrap()), plx_data::metadata::COLLECTION_PREVIEW);
+    assert_eq!(collection::len(screen.detail(test_store().view()).unwrap()), ott_data::metadata::COLLECTION_PREVIEW);
     assert_eq!(screen.detail(test_store().view()).unwrap().collection.as_ref().unwrap().count, 45,
         "the heading counts the whole collection");
     let (_, effects) = step(&mut screen, &ScreenEvent::Activate(collection::HEADING_ELEM),
@@ -3968,14 +3968,14 @@ fn a_collection_past_the_preview_is_reached_through_its_heading() {
 
 #[test]
 fn the_heading_is_a_hover_focus_stop_that_wins_over_the_member_cards() {
-    use plx_ui::hit::{HitMap, PointerKind};
+    use ott_ui::hit::{HitMap, PointerKind};
     let sid = ServerId::UNSET;
     let _guard = install(collection_movie(sid));
     let mut screen = bare(&_guard, sid, "m1");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let top = {
         let d = screen.detail(test_store().view()).unwrap();
-        screen.section_top(7, d, &measure) - plx_ui::detail_layout::TOP_MARGIN
+        screen.section_top(7, d, &measure) - ott_ui::detail_layout::TOP_MARGIN
     };
     screen.scroll.jump(top);
     screen.scroll_target = top;
@@ -4012,7 +4012,7 @@ fn no_shelf_card_stop_overlaps_the_hero_season_episode_or_about_stops() {
     let mut page = detail(sid, "show");
     page.episodes = (1..=6).map(|i| episode(&format!("e{i}"), i)).collect();
     page.related = (1..=12).map(|i| collection_member(sid, &format!("r{i}"))).collect();
-    page.collection = Some(plx_data::metadata::CollectionShelf {
+    page.collection = Some(ott_data::metadata::CollectionShelf {
         title: "Example Trilogy".into(),
         section: 1,
         tag: 812,
@@ -4020,10 +4020,10 @@ fn no_shelf_card_stop_overlaps_the_hero_season_episode_or_about_stops() {
         count: 12,
     });
     page.extras = (1..=12)
-        .map(|i| plx_data::metadata::Extra { rk: format!("x{i}"), ..Default::default() })
+        .map(|i| ott_data::metadata::Extra { rk: format!("x{i}"), ..Default::default() })
         .collect();
     page.cast = (1..=12)
-        .map(|i| plx_data::metadata::Cast {
+        .map(|i| ott_data::metadata::Cast {
             tag: format!("c{i}"),
             id: 100 + i,
             role: String::new(),
@@ -4033,7 +4033,7 @@ fn no_shelf_card_stop_overlaps_the_hero_season_episode_or_about_stops() {
         .collect();
     let _guard = install(page);
     let mut screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let shelves: [Vec<u32>; 4] = [
         (0..12).filter_map(|i| related::elem(i)).collect(),
         (0..12).filter_map(|i| collection::elem(i)).collect(),
@@ -4054,7 +4054,7 @@ fn no_shelf_card_stop_overlaps_the_hero_season_episode_or_about_stops() {
     focuses.extend(keyed.iter().map(|s| Some(s[0])));
     focuses.push(season::elem(0).and_then(|e| screen.engine_key(e)));
     focuses.push(Some(hero::ELEM_PLAY));
-    let screen_rect = plx_ui::Rect::FULL;
+    let screen_rect = ott_ui::Rect::FULL;
     let (mut cards_seen, mut others_seen) = ([0usize; 4], 0usize);
     for step_at in 0..=((last / 120.0).ceil() as i32) {
         let scroll = (step_at as f32 * 120.0).min(last);
@@ -4110,14 +4110,14 @@ fn a_draw_before_the_landing_is_synced_keeps_the_keyed_prefix_of_the_shelf() {
     grown.related = ["r1", "r2", "r3", "r4", "r5"].iter().map(|rk| collection_member(sid, rk)).collect();
     let _guard = install(page);
     let mut screen = bare(&_guard, sid, "m1");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
     let keys: Vec<u32> = (0..2).map(|i| screen.engine_key(related::elem(i).unwrap()).unwrap()).collect();
     let shown = |stops: &[Stop<u32>]| stops.iter().filter(|s| keys.contains(&s.key.elem)).count();
     assert_eq!(shown(&drawn_stops(&mut screen, &context)), 2, "the synced shelf shows its cards");
 
     // the landing publishes five cards; `StoreChanged` has not reached the screen yet
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(grown));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(grown));
     assert_eq!(shown(&drawn_stops(&mut screen, &context)), 2,
         "the cards that have keys keep drawing while the rest wait for their keys");
     screen.sync_keys(test_store().view());
@@ -4135,7 +4135,7 @@ fn member_keys_follow_the_member_and_the_heading_spot_restores_the_heading() {
     let m3 = screen.engine_key(collection::elem(2).unwrap()).unwrap();
     let mut reordered = collection_movie(sid);
     reordered.collection.as_mut().unwrap().members.reverse();
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(reordered));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(reordered));
     screen.sync_keys(test_store().view());
     assert_eq!(screen.engine_key(collection::elem(1).unwrap()), Some(m3),
         "a refetch that reorders the collection keeps each member's key");
@@ -4144,7 +4144,7 @@ fn member_keys_follow_the_member_and_the_heading_spot_restores_the_heading() {
         SpotFacts::of(&screen, test_store().view()));
     assert_eq!((spot.section, spot.col), (7, -1));
     screen.restore(&spot, test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let restored = Focusable::<TestHost>::reconcile(&screen,
         FocusKey { entry: EntryId(7), elem: hero::ELEM_PLAY }, &cx(&measure, None));
     assert_eq!(restored.elem, collection::HEADING_ELEM, "Back from the collection page lands on the heading");
@@ -4165,7 +4165,7 @@ fn a_show_walk_derives_the_layout_identity_once_not_once_per_stop() {
     let sid = ServerId::UNSET;
     let mut show = detail(sid, "show");
     show.episodes = (1..=EPISODES as i64)
-        .map(|i| plx_data::metadata::Episode {
+        .map(|i| ott_data::metadata::Episode {
             summary: "A synopsis long enough to wrap onto every line the strip allows. ".repeat(4),
             aired: "2024-03-14".into(),
             ..episode(&format!("e{i}"), i)
@@ -4173,7 +4173,7 @@ fn a_show_walk_derives_the_layout_identity_once_not_once_per_stop() {
         .collect();
     let _guard = install(show);
     let mut screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
     let stamped = |walk: &mut dyn FnMut()| {
         STAMPED_EPISODES.with(|n| n.set(0));
@@ -4182,15 +4182,15 @@ fn a_show_walk_derives_the_layout_identity_once_not_once_per_stop() {
     };
 
     let bare_walk = stamped(&mut || {
-        let mut f = DrawFrame::new(&context, plx_ui::Painter::root());
+        let mut f = DrawFrame::new(&context, ott_ui::Painter::root());
         screen.record_stops(&mut f);
         assert!(f.stops().len() >= 4, "the fixture must register a stop per visible episode row");
     });
     assert!(bare_walk <= EPISODES, "record_stops hashed {bare_walk} episodes for a {EPISODES}-episode season");
 
     let full_walk = stamped(&mut || {
-        let mut f = DrawFrame::new(&context, plx_ui::Painter::recording());
-        plx_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(&mut screen, &mut f));
+        let mut f = DrawFrame::new(&context, ott_ui::Painter::recording());
+        ott_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(&mut screen, &mut f));
     });
     assert!(full_walk <= EPISODES, "one draw hashed {full_walk} episodes for a {EPISODES}-episode season");
     clear();
@@ -4204,33 +4204,33 @@ fn a_show_walk_derives_the_layout_identity_once_not_once_per_stop() {
 /// no layout identity and register nothing.
 #[test]
 fn record_stops_places_nothing_outside_the_visible_walk() {
-    use plx_ui::frame::backdrop::{self, Z};
+    use ott_ui::frame::backdrop::{self, Z};
     const EPISODES: usize = 24;
     let sid = ServerId::UNSET;
     let mut show = detail(sid, "show");
     show.episodes = (1..=EPISODES as i64).map(|i| episode(&format!("e{i}"), i)).collect();
     let _guard = install(show);
     let screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
-    let walk = |painter: plx_ui::Painter| {
+    let walk = |painter: ott_ui::Painter| {
         STAMPED_EPISODES.with(|n| n.set(0));
         let mut f = DrawFrame::new(&context, painter);
         screen.record_stops(&mut f);
         (f.stops().len(), STAMPED_EPISODES.with(|n| n.get()))
     };
-    let (visible, _) = walk(plx_ui::Painter::root());
+    let (visible, _) = walk(ott_ui::Painter::root());
     assert!(visible >= 4, "the visible walk registers the episode rows on the axis ({visible})");
     let sources = std::rc::Rc::new(std::cell::RefCell::new(backdrop::Sources::default()));
     {
         let _discovery = backdrop::discover(sources.clone());
-        assert_eq!(walk(plx_ui::Painter::root()), (0, 0), "backdrop discovery placed stops");
+        assert_eq!(walk(ott_ui::Painter::root()), (0, 0), "backdrop discovery placed stops");
     }
     {
         let _source = backdrop::enter(sources, Z::OPENER);
-        assert_eq!(walk(plx_ui::Painter::root()), (0, 0), "a blur source walk placed stops");
+        assert_eq!(walk(ott_ui::Painter::root()), (0, 0), "a blur source walk placed stops");
     }
-    assert_eq!(walk(plx_ui::Painter::recording()), (0, 0), "the text prewarm walk placed stops");
+    assert_eq!(walk(ott_ui::Painter::recording()), (0, 0), "the text prewarm walk placed stops");
     clear();
 }
 
@@ -4241,23 +4241,23 @@ fn record_stops_places_nothing_outside_the_visible_walk() {
 fn the_hold_hint_stands_on_a_resting_related_card_once_per_install() {
     let sid = ServerId::UNSET;
     let _guard = install(collection_movie(sid));
-    plx_ui::hold_hint::reset_learned_for_test();
-    plx_ui::hold_hint::reset_shown_for_test();
+    ott_ui::hold_hint::reset_learned_for_test();
+    ott_ui::hold_hint::reset_shown_for_test();
     let mut screen = bare(&_guard, sid, "m1");
     screen.sync_keys(test_store().view());
     let card = screen.engine_key(related::elem(1).unwrap()).unwrap();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut ms = 100;
     let mut rest = |screen: &mut DetailScreen, focus: Option<FocusKey<u32>>, secs: f32| {
         for _ in 0..(secs * 60.0) as u32 {
             ms += 17;
             let mut context = cx(&measure, None);
             context.focus.current = focus;
-            context.tick = plx_machine::machine::Tick { ms, dt_us: 16_667 };
+            context.tick = ott_machine::machine::Tick { ms, dt_us: 16_667 };
             let mut effects = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             let mut sink = Effects::new(&mut effects,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)), &mut present);
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)), &mut present);
             Machine::<TestHost>::step(screen, &ScreenEvent::Tick(context.tick), &context, &mut sink);
         }
     };
@@ -4266,9 +4266,9 @@ fn the_hold_hint_stands_on_a_resting_related_card_once_per_install() {
     assert!(!screen.hold_hint.visible(), "not before the dwell");
     // negatives first: a stand spends the run's latch and would make them vacuous
     rest(&mut screen, Some(FocusKey { entry: EntryId(900), elem: 0 }), 4.0);
-    assert!(!screen.hold_hint.visible() && !plx_ui::hold_hint::shown_this_run(), "never while a menu owns focus");
+    assert!(!screen.hold_hint.visible() && !ott_ui::hold_hint::shown_this_run(), "never while a menu owns focus");
     rest(&mut screen, on(hero::ELEM_PLAY), 4.0);
-    assert!(!screen.hold_hint.visible() && !plx_ui::hold_hint::shown_this_run(), "never on a hero control");
+    assert!(!screen.hold_hint.visible() && !ott_ui::hold_hint::shown_this_run(), "never on a hero control");
     rest(&mut screen, on(card), 3.6);
     assert!(screen.hold_hint.visible(), "after the dwell, on a settled Related card");
     rest(&mut screen, Some(FocusKey { entry: EntryId(900), elem: 0 }), 1.0);
@@ -4285,22 +4285,22 @@ fn the_hold_hint_stands_on_a_resting_related_card_once_per_install() {
 fn the_hold_hint_stands_on_a_resting_season_pill_after_its_shorter_dwell() {
     let sid = ServerId::UNSET;
     let _guard = install(detail(sid, "show"));
-    plx_ui::hold_hint::reset_learned_for_test();
-    plx_ui::hold_hint::reset_shown_for_test();
+    ott_ui::hold_hint::reset_learned_for_test();
+    ott_ui::hold_hint::reset_shown_for_test();
     let mut screen = bare(&_guard, sid, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut ms = 100;
     let mut rest = |screen: &mut DetailScreen, focus: Option<FocusKey<u32>>, secs: f32| {
         for _ in 0..(secs * 60.0) as u32 {
             ms += 17;
             let mut context = cx(&measure, None);
             context.focus.current = focus;
-            context.tick = plx_machine::machine::Tick { ms, dt_us: 16_667 };
+            context.tick = ott_machine::machine::Tick { ms, dt_us: 16_667 };
             let mut effects = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             let mut sink = Effects::new(&mut effects,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)), &mut present);
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)), &mut present);
             Machine::<TestHost>::step(screen, &ScreenEvent::Tick(context.tick), &context, &mut sink);
         }
     };
@@ -4309,12 +4309,12 @@ fn the_hold_hint_stands_on_a_resting_season_pill_after_its_shorter_dwell() {
     rest(&mut screen, pill, 0.3);
     assert!(!screen.hold_hint.visible(), "not before the pill dwell");
     rest(&mut screen, Some(FocusKey { entry: EntryId(900), elem: 0 }), 3.0);
-    assert!(!screen.hold_hint.visible() && !plx_ui::hold_hint::shown_this_run(), "never while a menu owns focus");
+    assert!(!screen.hold_hint.visible() && !ott_ui::hold_hint::shown_this_run(), "never while a menu owns focus");
     rest(&mut screen, pill, 1.4);
     assert!(screen.hold_hint.visible(), "1.4 s on the pill is past its dwell and the tab capsule's arrival, short of the card's");
     rest(&mut screen, pill, 2.0);
-    assert!(plx_ui::hold_hint::shown(plx_ui::hold_hint::Surface::SeasonPill), "a read showing taught the pill");
-    assert!(!plx_ui::hold_hint::shown(plx_ui::hold_hint::Surface::Card), "and left the card hint unspent");
+    assert!(ott_ui::hold_hint::shown(ott_ui::hold_hint::Surface::SeasonPill), "a read showing taught the pill");
+    assert!(!ott_ui::hold_hint::shown(ott_ui::hold_hint::Surface::Card), "and left the card hint unspent");
     clear();
 }
 
@@ -4326,11 +4326,11 @@ fn the_hold_hint_stands_on_a_resting_season_pill_after_its_shorter_dwell() {
 fn the_pill_dwell_counts_from_focus_landing_not_from_the_motion_ending() {
     let sid = ServerId::UNSET;
     let _guard = install(detail(sid, "show"));
-    plx_ui::hold_hint::reset_learned_for_test();
-    plx_ui::hold_hint::reset_shown_for_test();
+    ott_ui::hold_hint::reset_learned_for_test();
+    ott_ui::hold_hint::reset_shown_for_test();
     let mut screen = bare(&_guard, sid, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut ms = 100;
     let tab = screen.engine_key(season::elem(0).unwrap()).unwrap();
     let pill = Some(FocusKey { entry: EntryId(7), elem: tab });
@@ -4342,11 +4342,11 @@ fn the_pill_dwell_counts_from_focus_landing_not_from_the_motion_ending() {
         ms += 17;
         let mut context = cx(&measure, None);
         context.focus.current = pill;
-        context.tick = plx_machine::machine::Tick { ms, dt_us: 16_667 };
+        context.tick = ott_machine::machine::Tick { ms, dt_us: 16_667 };
         let mut effects = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut sink = Effects::new(&mut effects,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)), &mut present);
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)), &mut present);
         Machine::<TestHost>::step(&mut screen, &ScreenEvent::Tick(context.tick), &context, &mut sink);
         if frame == 20 {
             assert!(!screen.hold_hint.visible(), "not before the pill dwell (0.34 s in)");
@@ -4366,22 +4366,22 @@ fn the_hold_hint_waits_for_a_season_whose_hold_opens_a_menu() {
     let mut unresolved = detail(sid, "show");
     unresolved.seasons[0].rk.clear();
     let _guard = install(unresolved);
-    plx_ui::hold_hint::reset_learned_for_test();
-    plx_ui::hold_hint::reset_shown_for_test();
+    ott_ui::hold_hint::reset_learned_for_test();
+    ott_ui::hold_hint::reset_shown_for_test();
     let mut screen = bare(&_guard, sid, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut ms = 100;
     let mut rest = |screen: &mut DetailScreen, focus: Option<FocusKey<u32>>, secs: f32| {
         for _ in 0..(secs * 60.0) as u32 {
             ms += 17;
             let mut context = cx(&measure, None);
             context.focus.current = focus;
-            context.tick = plx_machine::machine::Tick { ms, dt_us: 16_667 };
+            context.tick = ott_machine::machine::Tick { ms, dt_us: 16_667 };
             let mut effects = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             let mut sink = Effects::new(&mut effects,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)), &mut present);
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)), &mut present);
             Machine::<TestHost>::step(screen, &ScreenEvent::Tick(context.tick), &context, &mut sink);
         }
     };
@@ -4389,8 +4389,8 @@ fn the_hold_hint_waits_for_a_season_whose_hold_opens_a_menu() {
     let pill = Some(FocusKey { entry: EntryId(7), elem: tab });
     rest(&mut screen, pill, 4.0);
     assert!(!screen.hold_hint.visible(), "a season with no rk has no menu to hold for");
-    assert!(!plx_ui::hold_hint::shown(plx_ui::hold_hint::Surface::SeasonPill), "so reading nothing taught nothing");
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail(sid, "show")));
+    assert!(!ott_ui::hold_hint::shown(ott_ui::hold_hint::Surface::SeasonPill), "so reading nothing taught nothing");
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(detail(sid, "show")));
     screen.sync_keys(test_store().view());
     let tab = screen.engine_key(season::elem(0).unwrap()).unwrap();
     let pill = Some(FocusKey { entry: EntryId(7), elem: tab });
@@ -4424,7 +4424,7 @@ fn the_key_table_stays_bounded_over_a_hundred_season_switches_and_focus_never_mo
     let mut widest = 0;
     for n in 1..=100 {
         d.episodes = season_eps(n).into();
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(d.clone()));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(d.clone()));
         screen.sync_keys(test_store().view());
         screen.prune_keys(&[focus]);
         let pass = screen.local_by_key.len();
@@ -4440,13 +4440,13 @@ fn the_key_table_stays_bounded_over_a_hundred_season_switches_and_focus_never_mo
 
     // Inside the bound the same season returns to the same key.
     d.episodes = season_eps(101).into();
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(d.clone()));
+    ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(d.clone()));
     screen.sync_keys(test_store().view());
     screen.prune_keys(&[focus]);
     let a = ep_key(&screen, 101).unwrap();
     for n in [102, 101] {
         d.episodes = season_eps(n).into();
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(d.clone()));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(d.clone()));
         screen.sync_keys(test_store().view());
         screen.prune_keys(&[focus]);
     }
@@ -4461,7 +4461,7 @@ fn a_shed_detail_memory_holds_one_identity_and_the_reloaded_page_seats_the_same_
     use crate::registry::{DetailMemory, PageMemory};
     let sid = ServerId::UNSET;
     let mut d = detail(sid, "show");
-    d.related = (0..5).map(|i| plx_data::metadata::Related { rk: format!("rel-{i}"), ..Default::default() }).collect();
+    d.related = (0..5).map(|i| ott_data::metadata::Related { rk: format!("rel-{i}"), ..Default::default() }).collect();
     let _guard = install(d);
     for n in 0..40usize {
         let mut screen = bare(&_guard, sid, "show");
@@ -4486,19 +4486,19 @@ fn a_shed_detail_memory_holds_one_identity_and_the_reloaded_page_seats_the_same_
 /// A season of `total` episodes of which only the listed 60-episode pages have landed.
 fn long_season(total: usize, pages: &[usize]) -> Detail {
     let mut d = detail(ServerId::UNSET, "show");
-    d.episodes = plx_data::metadata::EpisodeList::with_total(total);
+    d.episodes = ott_data::metadata::EpisodeList::with_total(total);
     for &p in pages {
         d.episodes.set_page(p, episode_rows(total, p));
     }
     d
 }
 
-fn episode_rows(total: usize, page: usize) -> Vec<plx_data::metadata::Episode> {
+fn episode_rows(total: usize, page: usize) -> Vec<ott_data::metadata::Episode> {
     (page * 60..((page + 1) * 60).min(total)).map(|i| episode(&format!("e{i}"), i as i64 + 1)).collect()
 }
 
 fn land_page(total: usize, page: usize) {
-    plx_data::metadata::edit_current_for_test(test_store().state_mut(), |d| d.episodes.set_page(page, episode_rows(total, page)));
+    ott_data::metadata::edit_current_for_test(test_store().state_mut(), |d| d.episodes.set_page(page, episode_rows(total, page)));
 }
 
 fn episode_key(screen: &DetailScreen, i: usize, row: episodes::Row) -> Option<u32> {
@@ -4514,7 +4514,7 @@ fn a_thousand_episode_season_is_walked_to_its_last_episode_with_right() {
     let _guard = install(long_season(total, &[0]));
     let mut screen = bare(&_guard, ServerId::UNSET, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut at = episode_key(&screen, 0, episodes::Row::Still).expect("page 0 is keyed");
     let mut reached = 0;
     while reached + 1 < total {
@@ -4545,14 +4545,14 @@ fn a_long_season_registers_stops_for_the_visible_cells_only() {
     let _guard = install(long_season(1000, &all));
     let mut screen = bare(&_guard, ServerId::UNSET, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let top = {
         let d = screen.detail(test_store().view()).unwrap();
         screen.section_top(2, d, &measure)
     };
     screen.scroll.jump(top);
     screen.scroll_target = top;
-    screen.episode_scroll.jump(episodes::strip_x(700) - plx_ui::consts::MARGIN_X);
+    screen.episode_scroll.jump(episodes::strip_x(700) - ott_ui::consts::MARGIN_X);
     let stops = drawn_stops(&mut screen, &cx(&measure, None));
     let eps: Vec<usize> = stops
         .iter()
@@ -4572,7 +4572,7 @@ fn a_hole_in_view_draws_a_skeleton_and_fills_on_landing_without_moving_the_focus
     let _guard = install(long_season(200, &[0]));
     let mut screen = bare(&_guard, ServerId::UNSET, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let focus = episode_key(&screen, 59, episodes::Row::Still).unwrap();
     let top = {
         let d = screen.detail(test_store().view()).unwrap();
@@ -4582,15 +4582,15 @@ fn a_hole_in_view_draws_a_skeleton_and_fills_on_landing_without_moving_the_focus
     screen.scroll_target = top;
     // Scrolled so every cell on the axis is past the landed page: drawing a loaded cell needs the
     // GL text path the host does not have, a hole's skeleton does not.
-    screen.episode_scroll.jump(episodes::strip_x(75) - plx_ui::consts::MARGIN_X);
+    screen.episode_scroll.jump(episodes::strip_x(75) - ott_ui::consts::MARGIN_X);
     let context = cx(&measure, Some(focus));
     let skeletons = |screen: &mut DetailScreen| {
-        let (_, frame) = plx_ui::placeholder::capture_declared(|| {
+        let (_, frame) = ott_ui::placeholder::capture_declared(|| {
             let meta = test_store().view();
             let d = screen.detail(meta).unwrap();
-            episodes::draw(plx_ui::Painter::root(), d, 0.0, screen.episode_scroll.pos, None, |_| 1.0, |_| 1.0, |_| false, |_| Default::default(), &measure, meta);
+            episodes::draw(ott_ui::Painter::root(), d, 0.0, screen.episode_scroll.pos, None, |_| 1.0, |_| 1.0, |_| false, |_| Default::default(), &measure, meta);
         });
-        frame.of(plx_ui::placeholder::Reason::CardSkeleton)
+        frame.of(ott_ui::placeholder::Reason::CardSkeleton)
     };
     let before_rect = Focusable::<TestHost>::place(&screen, &focus, &context, At::SpringTarget).unwrap().rect;
     assert!(skeletons(&mut screen) >= 2, "the cells past the landed page are skeletons");
@@ -4612,7 +4612,7 @@ fn left_and_right_stop_at_a_hole() {
     let _guard = install(long_season(300, &[0, 2]));
     let mut screen = bare(&_guard, ServerId::UNSET, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
     let step_from = |i: usize, dir: Dir| {
         let at = episode_key(&screen, i, episodes::Row::Still).unwrap();
@@ -4651,21 +4651,21 @@ fn a_long_season_asks_for_the_pages_the_strip_reaches_only_when_the_range_change
     let _guard = install(long_season(1000, &[0]));
     let mut screen = bare(&_guard, ServerId::UNSET, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, None);
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut effects = Vec::new();
-    let mut tick = |screen: &mut DetailScreen, ms: u32, effects: &mut Vec<plx_machine::machine::Stamped<TestHost>>| {
+    let mut tick = |screen: &mut DetailScreen, ms: u32, effects: &mut Vec<ott_machine::machine::Stamped<TestHost>>| {
         let before = effects.len();
         let mut sink = Effects::new(
             effects,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
             &mut present,
         );
-        Machine::<TestHost>::step(screen, &ScreenEvent::Tick(plx_machine::machine::Tick { ms, dt_us: 16_667 }), &context, &mut sink);
+        Machine::<TestHost>::step(screen, &ScreenEvent::Tick(ott_machine::machine::Tick { ms, dt_us: 16_667 }), &context, &mut sink);
         effects.len() - before
     };
-    let wants = |effects: &[plx_machine::machine::Stamped<TestHost>]| {
+    let wants = |effects: &[ott_machine::machine::Stamped<TestHost>]| {
         effects
             .iter()
             .filter(|s| matches!(&s.fx, Fx::App(AppFx::Store(StoreId::Metadata, StoreCmd::Metadata(MetadataCmd::WantEpisodes { .. })))))
@@ -4675,7 +4675,7 @@ fn a_long_season_asks_for_the_pages_the_strip_reaches_only_when_the_range_change
     assert_eq!(wants(&effects), 1, "the first tick says what the strip needs");
     tick(&mut screen, 16, &mut effects);
     assert_eq!(wants(&effects), 1, "the same range is not said again at once");
-    screen.episode_scroll.jump(episodes::strip_x(500) - plx_ui::consts::MARGIN_X);
+    screen.episode_scroll.jump(episodes::strip_x(500) - ott_ui::consts::MARGIN_X);
     tick(&mut screen, 32, &mut effects);
     assert_eq!(wants(&effects), 2, "a strip somewhere else is a new range");
     tick(&mut screen, 2_000, &mut effects);
@@ -4692,9 +4692,9 @@ fn deck_show(season_count: i64, cur: usize, total: usize, deck: Option<(&str, i6
     let mut d = detail(ServerId::UNSET, "show");
     d.seasons = (1..=season_count).map(season).collect();
     d.cur_season = cur;
-    d.episodes = plx_data::metadata::EpisodeList::with_total(total);
+    d.episodes = ott_data::metadata::EpisodeList::with_total(total);
     d.episodes.set_page(0, episode_rows(total, 0));
-    d.on_deck = deck.map(|(rk, index)| plx_data::metadata::Episode {
+    d.on_deck = deck.map(|(rk, index)| ott_data::metadata::Episode {
         rk: rk.into(),
         index,
         season: cur as i64 + 1,
@@ -4704,22 +4704,22 @@ fn deck_show(season_count: i64, cur: usize, total: usize, deck: Option<(&str, i6
 }
 
 /// One real `Tick` of `screen` with `focus` (a LOCAL element) held, and the effects it pushed.
-fn tick_page(screen: &mut DetailScreen, focus: Option<u32>, ms: u32) -> Vec<plx_machine::machine::Stamped<TestHost>> {
+fn tick_page(screen: &mut DetailScreen, focus: Option<u32>, ms: u32) -> Vec<ott_machine::machine::Stamped<TestHost>> {
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let context = cx(&measure, focus.and_then(|local| screen.engine_key(local)));
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut effects = Vec::new();
     let mut sink = Effects::new(
         &mut effects,
-        plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(1)),
+        ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(1)),
         &mut present,
     );
-    Machine::<TestHost>::step(screen, &ScreenEvent::Tick(plx_machine::machine::Tick { ms, dt_us: 16_667 }), &context, &mut sink);
+    Machine::<TestHost>::step(screen, &ScreenEvent::Tick(ott_machine::machine::Tick { ms, dt_us: 16_667 }), &context, &mut sink);
     effects
 }
 
-fn wanted_episodes(effects: &[plx_machine::machine::Stamped<TestHost>]) -> Vec<(usize, usize)> {
+fn wanted_episodes(effects: &[ott_machine::machine::Stamped<TestHost>]) -> Vec<(usize, usize)> {
     effects
         .iter()
         .filter_map(|s| match &s.fx {
@@ -4800,7 +4800,7 @@ fn switching_season_seats_the_filmstrip_at_the_new_seasons_start() {
     tick_page(&mut screen, Some(hero::ELEM_PLAY), 0);
     screen.episode_scroll.jump(3_000.0); // the viewer scrolled season 1's strip
     let tab = season::elem(1).unwrap();
-    plx_data::metadata::edit_current_for_test(test_store().state_mut(), |d| {
+    ott_data::metadata::edit_current_for_test(test_store().state_mut(), |d| {
         d.cur_season = 1;
         d.episodes.set_page(0, episode_rows(30, 0));
     });
@@ -4808,9 +4808,9 @@ fn switching_season_seats_the_filmstrip_at_the_new_seasons_start() {
     assert_eq!(screen.episode_scroll.pos, 0.0, "season 2 starts at its first episode");
 
     // …and the on-deck season, switched to, starts at the on-deck episode.
-    plx_data::metadata::edit_current_for_test(test_store().state_mut(), |d| {
+    ott_data::metadata::edit_current_for_test(test_store().state_mut(), |d| {
         d.cur_season = 2;
-        d.episodes = plx_data::metadata::EpisodeList::with_total(30);
+        d.episodes = ott_data::metadata::EpisodeList::with_total(30);
         d.episodes.set_page(0, (0..30).map(|i| episode(&format!("s3e{}", i + 1), i as i64 + 1)).collect());
     });
     tick_page(&mut screen, Some(season::elem(2).unwrap()), 32);
@@ -4879,8 +4879,8 @@ fn a_viewer_who_took_the_filmstrip_is_not_seated_over() {
     tick_page(&mut screen, Some(episodes::elem(0, episodes::Row::Still).unwrap()), 0);
     assert_eq!(screen.episode_scroll.pos, 0.0, "focus was on the strip before the page seated it");
     // a re-read lands a fresh list for the same season
-    plx_data::metadata::edit_current_for_test(test_store().state_mut(), |d| {
-        d.episodes = plx_data::metadata::EpisodeList::with_total(30);
+    ott_data::metadata::edit_current_for_test(test_store().state_mut(), |d| {
+        d.episodes = ott_data::metadata::EpisodeList::with_total(30);
         d.episodes.set_page(0, episode_rows(30, 0));
     });
     tick_page(&mut screen, Some(hero::ELEM_PLAY), 16);
@@ -4945,13 +4945,13 @@ fn a_long_seasons_on_deck_episode_is_seated_by_hint_then_corrected_when_its_page
 // ---- A short Related head: the row that paints pending cells asks for them -------------------
 
 /// A member movie whose `/related` previews were mostly its own collection: the members go to the
-/// collection shelf (`plx_data::metadata::CollectionShelf`), so the Related head that is left is
+/// collection shelf (`ott_data::metadata::CollectionShelf`), so the Related head that is left is
 /// ONE card, and the similar hub still has more behind its preview (`related_tail.more`).
 fn short_related_head(sid: ServerId) -> Detail {
     let mut d = collection_movie(sid);
-    d.related = vec![plx_data::pms::PmsMovie { thumb: "/t/r1".into(), ..collection_member(sid, "r1") }];
-    d.related_tail = plx_data::metadata::RelatedTail {
-        hubs: vec![plx_data::metadata::TailHub { key: "/library/metadata/1/similar".into(), preview: 8, len: None }],
+    d.related = vec![ott_data::pms::PmsMovie { thumb: "/t/r1".into(), ..collection_member(sid, "r1") }];
+    d.related_tail = ott_data::metadata::RelatedTail {
+        hubs: vec![ott_data::metadata::TailHub { key: "/library/metadata/1/similar".into(), preview: 8, len: None }],
         exclude: ["m1", "m2", "m3", "m4"].iter().map(|rk| rk.to_string()).collect(),
         head: 1,
         more: true,
@@ -4962,17 +4962,17 @@ fn short_related_head(sid: ServerId) -> Detail {
 
 /// The cells the Related row paints past its last loaded card (`Shelf::paint_pending`): skeletons
 /// that stand in for no card (an empty key); the loaded card's own skeleton names its thumb.
-fn related_pending_cells(screen: &DetailScreen, measure: &plx_ui::fixture::FixtureMeasure) -> usize {
+fn related_pending_cells(screen: &DetailScreen, measure: &ott_ui::fixture::FixtureMeasure) -> usize {
     let context = cx(measure, None);
     let meta = test_store().view();
     let d = screen.detail(meta).unwrap();
-    let (_, frame) = plx_ui::placeholder::capture_declared(|| {
-        let mut f = DrawFrame::new(&context, plx_ui::Painter::root());
+    let (_, frame) = ott_ui::placeholder::capture_declared(|| {
+        let mut f = DrawFrame::new(&context, ott_ui::Painter::root());
         let p = f.painter;
         let at = SectionFrame::new(600.0, Rect::FULL);
         screen.related.draw(&mut f, p, &screen.cards(cards::Which::Related, d), at);
     });
-    frame.entries.iter().filter(|e| e.reason == plx_ui::placeholder::Reason::CardSkeleton && e.key.is_empty()).count()
+    frame.entries.iter().filter(|e| e.reason == ott_ui::placeholder::Reason::CardSkeleton && e.key.is_empty()).count()
 }
 
 /// **Regression (the site-video frame dump's `card-skeleton:<empty>` on Tears of Steel).** A Related
@@ -4986,11 +4986,11 @@ fn an_unfocused_related_row_that_paints_pending_cells_asks_for_the_tail() {
     let sid = ServerId::UNSET;
     let _guard = install(short_related_head(sid));
     let mut screen = bare(&_guard, sid, "m1");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     assert!(related_pending_cells(&screen, &measure) > 0, "the row paints the cells past its one card");
     let mut asks = Vec::new();
     for n in 0..60 {
-        let tick = ScreenEvent::Tick(plx_machine::machine::Tick { ms: 17 * n, dt_us: 16_667 });
+        let tick = ScreenEvent::Tick(ott_machine::machine::Tick { ms: 17 * n, dt_us: 16_667 });
         // focus stands on the hero's Play, not on the Related row
         let (_, effects) = step(&mut screen, &tick, Some(hero::ELEM_PLAY));
         asks.extend(effects.into_iter().filter_map(|e| match e.fx {
@@ -5002,11 +5002,11 @@ fn an_unfocused_related_row_that_paints_pending_cells_asks_for_the_tail() {
         "the unfocused row asks for the tail its skeletons stand in for: {asks:?}");
     // The tail lands (24 cards from position 0, more behind them) and takes the cells over.
     let mut window = short_related_head(sid);
-    window.related.extend((0..24).map(|n| plx_data::pms::PmsMovie { thumb: format!("/t/t{n}"), ..collection_member(sid, &format!("t{n}")) }));
-    window.related_tail = plx_data::metadata::RelatedTail { positions: (0..24).collect(), end: 24, total: 0, ..window.related_tail };
+    window.related.extend((0..24).map(|n| ott_data::pms::PmsMovie { thumb: format!("/t/t{n}"), ..collection_member(sid, &format!("t{n}")) }));
+    window.related_tail = ott_data::metadata::RelatedTail { positions: (0..24).collect(), end: 24, total: 0, ..window.related_tail };
     let (state, adapter) = test_store().split_for_test();
-    plx_data::metadata::land_related_for_test(adapter, (0, 0), &window);
-    assert!(plx_data::metadata::pump_related_pages(state, adapter), "the window installs");
+    ott_data::metadata::land_related_for_test(adapter, (0, 0), &window);
+    assert!(ott_data::metadata::pump_related_pages(state, adapter), "the window installs");
     screen.sync_keys(test_store().view());
     assert_eq!(related_pending_cells(&screen, &measure), 0, "no skeleton is left in view");
     clear();
@@ -5018,14 +5018,14 @@ fn an_unfocused_related_row_that_paints_pending_cells_asks_for_the_tail() {
 fn an_unfocused_related_row_that_fills_the_screen_does_not_ask() {
     let sid = ServerId::UNSET;
     let mut d = short_related_head(sid);
-    d.related = (0..12).map(|i| plx_data::pms::PmsMovie { thumb: format!("/t/r{i}"), ..collection_member(sid, &format!("r{i}")) }).collect();
+    d.related = (0..12).map(|i| ott_data::pms::PmsMovie { thumb: format!("/t/r{i}"), ..collection_member(sid, &format!("r{i}")) }).collect();
     d.related_tail.head = 12;
     let _guard = install(d);
     let mut screen = bare(&_guard, sid, "m1");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     assert_eq!(related_pending_cells(&screen, &measure), 0, "no pending cell is on screen");
     for n in 0..60 {
-        let tick = ScreenEvent::Tick(plx_machine::machine::Tick { ms: 17 * n, dt_us: 16_667 });
+        let tick = ScreenEvent::Tick(ott_machine::machine::Tick { ms: 17 * n, dt_us: 16_667 });
         let (_, effects) = step(&mut screen, &tick, Some(hero::ELEM_PLAY));
         assert!(!effects.iter().any(|e| matches!(&e.fx,
             Fx::App(AppFx::Store(StoreId::Metadata, StoreCmd::Metadata(MetadataCmd::WantRelated { .. }))))),
@@ -5051,7 +5051,7 @@ fn movie_with_guid(guid: &str) -> Detail {
     }
 }
 
-fn item_menu_acts(effects: &[plx_machine::machine::Stamped<TestHost>]) -> Vec<crate::registry::ItemMenuAction> {
+fn item_menu_acts(effects: &[ott_machine::machine::Stamped<TestHost>]) -> Vec<crate::registry::ItemMenuAction> {
     effects
         .iter()
         .filter_map(|e| match &e.fx {
@@ -5089,7 +5089,7 @@ fn the_bookmark_disc_press_emits_the_item_menu_write() {
     assert_eq!(screen.watchlist_hex(), Some(WL_HEX));
     let (_, fx) = step(&mut screen, &ScreenEvent::Activate(hero::ELEM_WATCHLIST), Some(hero::ELEM_WATCHLIST));
     assert_eq!(item_menu_acts(&fx), vec![crate::registry::ItemMenuAction::WatchlistAdd { hex: WL_HEX }]);
-    screen.set_watchlist(plx_data::catalog::Membership::On);
+    screen.set_watchlist(ott_data::catalog::Membership::On);
     let (_, fx) = step(&mut screen, &ScreenEvent::Activate(hero::ELEM_WATCHLIST), Some(hero::ELEM_WATCHLIST));
     assert_eq!(item_menu_acts(&fx), vec![crate::registry::ItemMenuAction::WatchlistRemove(WL_GUID.into())]);
 }
@@ -5100,10 +5100,10 @@ fn the_bookmark_disc_press_emits_the_item_menu_write() {
 fn the_first_membership_answer_snaps_and_a_later_change_animates() {
     let _guard = install(movie_with_guid(WL_GUID));
     let mut screen = bare(&_guard, ServerId::UNSET, "movie");
-    screen.set_watchlist(plx_data::catalog::Membership::On);
+    screen.set_watchlist(ott_data::catalog::Membership::On);
     tick_page(&mut screen, None, 16);
     assert_eq!(screen.watchlist.pos(), 1.0, "open on an on-list title draws the filled face at rest");
-    screen.set_watchlist(plx_data::catalog::Membership::Off);
+    screen.set_watchlist(ott_data::catalog::Membership::Off);
     tick_page(&mut screen, None, 16);
     assert!(
         (0.0..1.0).contains(&screen.watchlist.pos()) && screen.watchlist.pos() > 0.0,
@@ -5119,7 +5119,7 @@ fn an_add_pressed_from_an_unknown_membership_unfurls() {
     let mut screen = bare(&_guard, ServerId::UNSET, "movie");
     tick_page(&mut screen, None, 16);
     step(&mut screen, &ScreenEvent::Activate(hero::ELEM_WATCHLIST), Some(hero::ELEM_WATCHLIST));
-    screen.set_watchlist(plx_data::catalog::Membership::On);
+    screen.set_watchlist(ott_data::catalog::Membership::On);
     let mut trace = Vec::new();
     for n in 0..8 {
         tick_page(&mut screen, None, 16 * n);
@@ -5128,7 +5128,7 @@ fn an_add_pressed_from_an_unknown_membership_unfurls() {
     assert!(trace.iter().filter(|p| **p > 0.0 && **p < 1.0).count() >= 5, "the add unfurls over frames: {trace:?}");
 
     let mut unpressed = bare(&_guard, ServerId::UNSET, "movie");
-    unpressed.set_watchlist(plx_data::catalog::Membership::On);
+    unpressed.set_watchlist(ott_data::catalog::Membership::On);
     assert_eq!(unpressed.watchlist.pos(), 1.0, "an unpressed first answer snaps");
 }
 
@@ -5137,14 +5137,14 @@ fn an_add_pressed_from_an_unknown_membership_unfurls() {
 fn the_bookmark_flip_snaps_to_its_target_at_rest() {
     let _guard = install(movie_with_guid(WL_GUID));
     let mut screen = bare(&_guard, ServerId::UNSET, "movie");
-    screen.set_watchlist(plx_data::catalog::Membership::Off);
+    screen.set_watchlist(ott_data::catalog::Membership::Off);
     tick_page(&mut screen, None, 16);
-    screen.set_watchlist(plx_data::catalog::Membership::On);
+    screen.set_watchlist(ott_data::catalog::Membership::On);
     for n in 0..600 {
         tick_page(&mut screen, None, 16 * n);
     }
     assert_eq!(screen.watchlist.pos(), 1.0);
-    screen.set_watchlist(plx_data::catalog::Membership::Off);
+    screen.set_watchlist(ott_data::catalog::Membership::Off);
     for n in 0..600 {
         tick_page(&mut screen, None, 16 * n);
     }
@@ -5155,20 +5155,20 @@ fn the_bookmark_flip_snaps_to_its_target_at_rest() {
 
 /// Shipped advances scaled by `.0`: a way to make a ratings row overflow by a chosen amount.
 struct ScaledMeasure(f32);
-impl plx_machine::machine::Measure for ScaledMeasure {
+impl ott_machine::machine::Measure for ScaledMeasure {
     fn width(&self, s: &std::ffi::CStr, sz: i32, bold: bool) -> f32 {
-        plx_base::fontcov::advances::ShippedMeasure.width(s, sz, bold) * self.0
+        ott_base::fontcov::advances::ShippedMeasure.width(s, sz, bold) * self.0
     }
     fn cap_h(&self, sz: i32) -> f32 {
-        plx_base::fontcov::advances::ShippedMeasure.cap_h(sz)
+        ott_base::fontcov::advances::ShippedMeasure.cap_h(sz)
     }
     fn line_h(&self, sz: i32) -> f32 {
-        plx_base::fontcov::advances::ShippedMeasure.line_h(sz)
+        ott_base::fontcov::advances::ShippedMeasure.line_h(sz)
     }
 }
 
 fn two_provider_ratings() -> Detail {
-    use plx_data::metadata::{Rating, RatingArt};
+    use ott_data::metadata::{Rating, RatingArt};
     Detail {
         ratings: vec![
             Rating { art: RatingArt::Imdb, value: 8.1, critic: false },
@@ -5179,34 +5179,34 @@ fn two_provider_ratings() -> Detail {
 }
 
 /// The group a provider's rating row stands: width as `draw_ratings` measures it.
-fn group_w(art: plx_data::metadata::RatingArt, value: f64, m: &dyn plx_machine::machine::Measure) -> f32 {
-    let score = plx_ui::fmt::rating_score(rating_scale(art), value);
-    let cells = [plx_ui::widgets::RatingCell {
+fn group_w(art: ott_data::metadata::RatingArt, value: f64, m: &dyn ott_machine::machine::Measure) -> f32 {
+    let score = ott_ui::fmt::rating_score(rating_scale(art), value);
+    let cells = [ott_ui::widgets::RatingCell {
         mark: rating_mark(art),
         value: &score,
-        suffix: plx_ui::fmt::rating_suffix(rating_scale(art)),
+        suffix: ott_ui::fmt::rating_suffix(rating_scale(art)),
     }];
-    plx_ui::widgets::rating_group_w(art.provider(), &cells, m)
+    ott_ui::widgets::rating_group_w(art.provider(), &cells, m)
 }
 
-fn painted_x(runs: &[plx_ui::draw_census::Run], text: &str) -> Option<f32> {
+fn painted_x(runs: &[ott_ui::draw_census::Run], text: &str) -> Option<f32> {
     runs.iter().find(|r| r.text == text).map(|r| r.at.x)
 }
 
 /// **Two rating groups stand `RATING_GROUP_GAP` apart, read off the painted captions.**
 #[test]
 fn the_ratings_row_paints_its_groups_one_gap_apart() {
-    use plx_data::metadata::RatingArt;
-    let _guard = plx_base::testlock::serial();
+    use ott_data::metadata::RatingArt;
+    let _guard = ott_base::testlock::serial();
     let screen = bare_held(ServerId::UNSET, "rk");
     let d = two_provider_ratings();
-    let m = &plx_base::fontcov::advances::ShippedMeasure;
-    let runs = plx_ui::draw_census::capture_runs(|| screen.draw_ratings(plx_ui::Painter::recording(), &d, 600.0, m));
+    let m = &ott_base::fontcov::advances::ShippedMeasure;
+    let runs = ott_ui::draw_census::capture_runs(|| screen.draw_ratings(ott_ui::Painter::recording(), &d, 600.0, m));
     let first = painted_x(&runs, "IMDb").expect("first caption painted");
     let second = painted_x(&runs, "TMDB").expect("second caption painted");
-    assert!((first - plx_ui::consts::MARGIN_X).abs() < 0.5, "the row starts at the margin: {first}");
+    assert!((first - ott_ui::consts::MARGIN_X).abs() < 0.5, "the row starts at the margin: {first}");
     let gap = second - (first + group_w(RatingArt::Imdb, 8.1, m));
-    assert!((gap - plx_ui::widgets::RATING_GROUP_GAP).abs() < 0.5, "groups a gap apart, got {gap}");
+    assert!((gap - ott_ui::widgets::RATING_GROUP_GAP).abs() < 0.5, "groups a gap apart, got {gap}");
 }
 
 /// **A group that would overflow the right margin is not drawn.** The scale is bisected until the
@@ -5214,14 +5214,14 @@ fn the_ratings_row_paints_its_groups_one_gap_apart() {
 /// against `end()` (the last group's edge, without the gap it owes) would still draw it.
 #[test]
 fn a_ratings_group_that_would_overflow_the_margin_is_not_drawn() {
-    use plx_data::metadata::RatingArt;
-    let _guard = plx_base::testlock::serial();
+    use ott_data::metadata::RatingArt;
+    let _guard = ott_base::testlock::serial();
     let screen = bare_held(ServerId::UNSET, "rk");
     let d = two_provider_ratings();
-    let limit = plx_ui::consts::SCR_W - plx_ui::consts::MARGIN_X;
+    let limit = ott_ui::consts::SCR_W - ott_ui::consts::MARGIN_X;
     let overshoot = |k: f32| {
         let m = ScaledMeasure(k);
-        plx_ui::consts::MARGIN_X + group_w(RatingArt::Imdb, 8.1, &m) + plx_ui::widgets::RATING_GROUP_GAP + group_w(RatingArt::Tmdb, 7.5, &m) - limit
+        ott_ui::consts::MARGIN_X + group_w(RatingArt::Imdb, 8.1, &m) + ott_ui::widgets::RATING_GROUP_GAP + group_w(RatingArt::Tmdb, 7.5, &m) - limit
     };
     let (mut lo, mut hi) = (1.0f32, 12.0f32);
     assert!(overshoot(lo) < 0.0 && overshoot(hi) > 0.0, "the bracket straddles the margin");
@@ -5231,18 +5231,18 @@ fn a_ratings_group_that_would_overflow_the_margin_is_not_drawn() {
     }
     let m = ScaledMeasure(hi);
     let over = overshoot(hi);
-    assert!(over > 0.0 && over < plx_ui::widgets::RATING_GROUP_GAP, "just past the margin, by less than a gap: {over}");
-    let runs = plx_ui::draw_census::capture_runs(|| screen.draw_ratings(plx_ui::Painter::recording(), &d, 600.0, &m));
+    assert!(over > 0.0 && over < ott_ui::widgets::RATING_GROUP_GAP, "just past the margin, by less than a gap: {over}");
+    let runs = ott_ui::draw_census::capture_runs(|| screen.draw_ratings(ott_ui::Painter::recording(), &d, 600.0, &m));
     assert!(painted_x(&runs, "IMDb").is_some(), "the group that fits is drawn");
     assert!(painted_x(&runs, "TMDB").is_none(), "the group past the margin is not: {runs:?}");
     // and just inside, both are
     let m = ScaledMeasure(lo);
-    let runs = plx_ui::draw_census::capture_runs(|| screen.draw_ratings(plx_ui::Painter::recording(), &d, 600.0, &m));
+    let runs = ott_ui::draw_census::capture_runs(|| screen.draw_ratings(ott_ui::Painter::recording(), &d, 600.0, &m));
     assert!(painted_x(&runs, "TMDB").is_some(), "a group that fits is drawn");
 }
 
 fn identity_detail(parts_empty: bool) -> Detail {
-    use plx_data::metadata::Stream;
+    use ott_data::metadata::Stream;
     let mut d = Detail {
         kind: if parts_empty { "episode".into() } else { "movie".into() },
         video_resolution: "1080".into(),
@@ -5255,31 +5255,31 @@ fn identity_detail(parts_empty: bool) -> Detail {
 
 /// The left edge of the chip whose label was painted at `label_x`: a filled badge centres its
 /// label in the chip, a keyline chip pads it by a fixed 7px.
-fn filled_left(label_x: f32, text: &str, m: &dyn plx_machine::machine::Measure) -> (f32, f32) {
-    let w = plx_ui::widgets::badge_w(text, None, m);
+fn filled_left(label_x: f32, text: &str, m: &dyn ott_machine::machine::Measure) -> (f32, f32) {
+    let w = ott_ui::widgets::badge_w(text, None, m);
     let tw = m.width_str(text, theme::size::CAPTION, true);
     let left = label_x - (w - tw) * 0.5;
     (left, left + w)
 }
-fn keyline_left(label_x: f32, text: &str, m: &dyn plx_machine::machine::Measure) -> (f32, f32) {
+fn keyline_left(label_x: f32, text: &str, m: &dyn ott_machine::machine::Measure) -> (f32, f32) {
     let left = label_x - 7.0;
-    (left, left + plx_ui::widgets::keyline_chip_w(text, m))
+    (left, left + ott_ui::widgets::keyline_chip_w(text, m))
 }
 
 /// **The identity line: the chips stand `SM` after the dotted run and `XS` apart.**
 #[test]
 fn the_identity_line_paints_sm_after_the_run_and_xs_between_chips() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let screen = bare_held(ServerId::UNSET, "rk");
     let d = identity_detail(false);
-    let m = &plx_base::fontcov::advances::ShippedMeasure;
-    let runs = plx_ui::draw_census::capture_runs(|| screen.draw_identity_line(plx_ui::Painter::recording(), &d, 300.0, m));
-    let kind = plx_platform::i18n::msg::browse_kind_movie();
+    let m = &ott_base::fontcov::advances::ShippedMeasure;
+    let runs = ott_ui::draw_census::capture_runs(|| screen.draw_identity_line(ott_ui::Painter::recording(), &d, 300.0, m));
+    let kind = ott_platform::i18n::msg::browse_kind_movie();
     let kind_run = runs.iter().find(|r| r.text == kind).expect("the kind label is painted");
     let run_right = kind_run.at.x + kind_run.at.w;
     let res = filled_left(painted_x(&runs, "1080p").expect("resolution chip"), "1080p", m);
-    let cc_label = plx_platform::i18n::msg::widgets_badge_cc();
-    let sdh_label = plx_platform::i18n::msg::widgets_badge_sdh();
+    let cc_label = ott_platform::i18n::msg::widgets_badge_cc();
+    let sdh_label = ott_platform::i18n::msg::widgets_badge_sdh();
     let cc = keyline_left(painted_x(&runs, cc_label).expect("CC chip"), cc_label, m);
     let sdh = keyline_left(painted_x(&runs, sdh_label).expect("SDH chip"), sdh_label, m);
     assert!((res.0 - run_right - theme::space::SM).abs() < 0.5, "SM after the dotted run: {} vs {run_right}", res.0);
@@ -5290,13 +5290,13 @@ fn the_identity_line_paints_sm_after_the_run_and_xs_between_chips() {
 /// **An empty dotted run owes no gap**: the first chip stands on the margin itself.
 #[test]
 fn an_empty_identity_run_leaves_no_gap_before_the_first_chip() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let screen = bare_held(ServerId::UNSET, "rk");
     let d = identity_detail(true);
-    let m = &plx_base::fontcov::advances::ShippedMeasure;
-    let runs = plx_ui::draw_census::capture_runs(|| screen.draw_identity_line(plx_ui::Painter::recording(), &d, 300.0, m));
+    let m = &ott_base::fontcov::advances::ShippedMeasure;
+    let runs = ott_ui::draw_census::capture_runs(|| screen.draw_identity_line(ott_ui::Painter::recording(), &d, 300.0, m));
     let res = filled_left(painted_x(&runs, "1080p").expect("resolution chip"), "1080p", m);
-    assert!((res.0 - plx_ui::consts::MARGIN_X).abs() < 0.5, "no run, no gap: chip at {}", res.0);
+    assert!((res.0 - ott_ui::consts::MARGIN_X).abs() < 0.5, "no run, no gap: chip at {}", res.0);
 }
 
 /// **The held episode still is drawn ONCE while its hold menu is up.** The page pass (a frame
@@ -5312,7 +5312,7 @@ fn the_held_episode_still_is_left_out_of_the_page_pass_and_drawn_once_by_the_lif
     show.episodes = (1..=3).map(|i| episode(&format!("e{i}"), i)).collect();
     let _guard = install(show);
     let mut screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let key = FocusKey { entry: EntryId(7), elem: episode_key(&screen, 0, episodes::Row::Still).unwrap() };
     for _ in 0..120 {
         screen.episode_cells.step(Some(0), None, 1.0 / 60.0);
@@ -5322,29 +5322,29 @@ fn the_held_episode_still_is_left_out_of_the_page_pass_and_drawn_once_by_the_lif
     context.press = PressRead { scale: DIP, is_long: true, held_ms: Some(400), owner: Some(key) };
 
     let mut census = |lifted: Option<FocusKey<u32>>, lift: bool| {
-        plx_ui::popover::set_lift_owns(false);
-        plx_ui::draw_census::capture(|| {
-            let mut f = DrawFrame::new(&context, plx_ui::Painter::recording());
+        ott_ui::popover::set_lift_owns(false);
+        ott_ui::draw_census::capture(|| {
+            let mut f = DrawFrame::new(&context, ott_ui::Painter::recording());
             f.lifted = lifted;
             if lift {
                 screen.redraw_focused::<TestHost>(&mut f, Some(key));
             } else {
-                plx_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(&mut screen, &mut f));
+                ott_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(&mut screen, &mut f));
             }
         })
     };
     // The first cell, as a census reads it: its still is the one tag-21 art quad over the strip, its
     // label plate the one tag-2 rounded rect as wide as a cell.
-    let stills = |v: &[(u64, plx_ui::Rect)]| -> Vec<plx_ui::Rect> {
+    let stills = |v: &[(u64, ott_ui::Rect)]| -> Vec<ott_ui::Rect> {
         v.iter().filter(|(t, r)| *t == 21 && r.x < 540.0 && r.y > 900.0).map(|(_, r)| *r).collect()
     };
-    let plates = |v: &[(u64, plx_ui::Rect)]| -> Vec<plx_ui::Rect> {
+    let plates = |v: &[(u64, ott_ui::Rect)]| -> Vec<ott_ui::Rect> {
         v.iter().filter(|(t, r)| *t == 2 && (r.w - episodes::W).abs() < 8.0 && r.x < 540.0 && r.y > 900.0 && r.h < 200.0).map(|(_, r)| *r).collect()
     };
 
     // the menu is up: the page pass leaves the whole cell out and says so...
     let page_lifted = census(Some(key), false);
-    assert!(plx_ui::popover::lift_owns(), "the page pass said the lift owns the cell");
+    assert!(ott_ui::popover::lift_owns(), "the page pass said the lift owns the cell");
     assert_eq!((stills(&page_lifted).len(), plates(&page_lifted).len()), (0, 0), "the page pass drew {page_lifted:?}");
     // ...and the lift (a frame with no `lifted`) is its only copy: one still, one plate.
     let lift = census(None, true);
@@ -5379,11 +5379,11 @@ fn the_hold_hint_over_an_episode_still_waits_while_the_season_loads() {
     let mut show = detail(sid, "show");
     show.episodes = (1..=3).map(|i| episode(&format!("e{i}"), i)).collect();
     let _guard = install(show);
-    plx_ui::hold_hint::reset_learned_for_test();
-    plx_ui::hold_hint::reset_shown_for_test();
+    ott_ui::hold_hint::reset_learned_for_test();
+    ott_ui::hold_hint::reset_shown_for_test();
     let mut screen = bare(&_guard, sid, "show");
     screen.sync_keys(test_store().view());
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let elem = episode_key(&screen, 0, episodes::Row::Still).unwrap();
     let mut context = cx(&measure, Some(elem));
     context.press = PressRead { scale: 1.0, is_long: false, held_ms: Some(200), owner: None };
@@ -5391,9 +5391,9 @@ fn the_hold_hint_over_an_episode_still_waits_while_the_season_loads() {
     let hinted = |screen: &DetailScreen| screen.hint_input(&context, located).focus.is_some();
 
     assert!(hinted(&screen), "a loaded season's still has a menu to hold for");
-    plx_data::metadata::set_season_loading_for_test(test_store().adapter_ref(), true);
+    ott_data::metadata::set_season_loading_for_test(test_store().adapter_ref(), true);
     assert!(!hinted(&screen), "no hint while the season loads: the hold would open nothing");
-    plx_data::metadata::set_season_loading_for_test(test_store().adapter_ref(), false);
+    ott_data::metadata::set_season_loading_for_test(test_store().adapter_ref(), false);
     assert!(hinted(&screen), "the hint is back once the season has landed");
     clear();
 }
@@ -5410,11 +5410,11 @@ fn a_wheel_glides_the_detail_page_within_its_range() {
     let mut screen = bare(&_guard, sid, "show");
     let wheel = |dy: f32| ScreenEvent::Input(InputEvent {
         at: Default::default(),
-        source: plx_machine::machine::Source::Script,
+        source: ott_machine::machine::Source::Script,
         kind: InputKind::Wheel { dy },
     });
     let max = {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let d = screen.detail(test_store().view()).unwrap();
         let (sections, n) = screen.sections(Some(d));
         screen.reveal_target(sections[n - 1], d, &measure)
@@ -5428,7 +5428,7 @@ fn a_wheel_glides_the_detail_page_within_its_range() {
         assert!(screen.scroll_target < last, "every frame of the glide moves the page up");
         last = screen.scroll_target;
     }
-    assert!((max - last - 0.5 * plx_ui::consts::ROW_PITCH).abs() < 0.5, "half a row: {max} -> {last}");
+    assert!((max - last - 0.5 * ott_ui::consts::ROW_PITCH).abs() < 0.5, "half a row: {max} -> {last}");
     for _ in 0..200 { step(&mut screen, &wheel(0.1), None); }
     assert_eq!(screen.scroll_target, 0.0, "never past the top");
     for _ in 0..400 { step(&mut screen, &wheel(-0.1), None); }
@@ -5444,7 +5444,7 @@ fn a_hover_moves_no_detail_page_and_a_click_brings_it_to_its_element() {
     let sid = ServerId::UNSET;
     let mut page = detail(sid, "show");
     page.related = (1..=12).map(|i| collection_member(sid, &format!("r{i}"))).collect();
-    page.extras = (1..=12).map(|i| plx_data::metadata::Extra { rk: format!("x{i}"), ..Default::default() }).collect();
+    page.extras = (1..=12).map(|i| ott_data::metadata::Extra { rk: format!("x{i}"), ..Default::default() }).collect();
     let _guard = install(page);
     let mut screen = bare(&_guard, sid, "show");
     let related = screen.engine_key(related::elem(0).unwrap()).unwrap();
@@ -5462,7 +5462,7 @@ fn a_hover_moves_no_detail_page_and_a_click_brings_it_to_its_element() {
     screen.scroll.jump(0.0);
     moved(&mut screen, hero::ELEM_PLAY, related, By::Pointer);
     assert_eq!(screen.scroll_target, 0.0, "nor after a glide");
-    let click = ScreenEvent::Input(InputEvent { at: Default::default(), source: plx_machine::machine::Source::Script,
+    let click = ScreenEvent::Input(InputEvent { at: Default::default(), source: ott_machine::machine::Source::Script,
         kind: InputKind::Click { x: 0.0, y: 0.0, hit: Some(related) } });
     step(&mut screen, &click, Some(related));
     assert_eq!(screen.scroll_target, seated, "a click brings the page to what it clicked");
@@ -5479,11 +5479,11 @@ fn a_landing_does_not_pull_a_glided_detail_page_back() {
     let sid = ServerId::UNSET;
     let mut page = detail(sid, "show");
     page.related = (1..=12).map(|i| collection_member(sid, &format!("r{i}"))).collect();
-    page.extras = (1..=12).map(|i| plx_data::metadata::Extra { rk: format!("x{i}"), ..Default::default() }).collect();
+    page.extras = (1..=12).map(|i| ott_data::metadata::Extra { rk: format!("x{i}"), ..Default::default() }).collect();
     let _guard = install(page);
     let mut screen = bare(&_guard, sid, "show");
     let wheel = |dy: f32| ScreenEvent::Input(InputEvent { at: Default::default(),
-        source: plx_machine::machine::Source::Script, kind: InputKind::Wheel { dy } });
+        source: ott_machine::machine::Source::Script, kind: InputKind::Wheel { dy } });
     let landing = ScreenEvent::StoreChanged(StoreId::Metadata.ord(), 1);
     let play = hero::ELEM_PLAY;
     // focus on the hero, glided well down the page
@@ -5515,13 +5515,13 @@ fn the_sideways_glide_moves_the_related_shelf_and_the_episode_strip() {
     page.related = (1..=12).map(|i| collection_member(sid, &format!("r{i}"))).collect();
     let _guard = install(page);
     let mut screen = bare(&_guard, sid, "show");
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let row_y = |screen: &DetailScreen, sec: section::SectionId| {
         let d = screen.detail(test_store().view()).unwrap();
         screen.section_top(sec.raw(), d, &measure) - screen.scroll.pos + screen.block_h(sec.raw(), d, &measure) / 2.0
     };
     let pan = |y: f32| ScreenEvent::Input(InputEvent { at: Default::default(),
-        source: plx_machine::machine::Source::Script, kind: InputKind::Pan { dx: 20.0, x: 1900.0, y } });
+        source: ott_machine::machine::Source::Script, kind: InputKind::Pan { dx: 20.0, x: 1900.0, y } });
     let y = row_y(&screen, section::SectionId::Related);
     for _ in 0..10 { step(&mut screen, &pan(y), None); }
     assert_eq!(screen.related.scroll(), 200.0, "the Related shelf glides");
@@ -5550,7 +5550,7 @@ fn versioned(kind: &str, versions: usize) -> Detail {
         part: "/library/parts/leaf".into(),
         resume_ms: 600_000,
         dur_ms: 6_000_000,
-        versions: plx_appkit::version_list::sample().into_iter().take(versions).collect(),
+        versions: ott_appkit::version_list::sample().into_iter().take(versions).collect(),
         ..Default::default()
     }
 }
@@ -5562,7 +5562,7 @@ fn a_picked_version_plays_it_resuming_like_play() {
     for kind in ["movie", "episode"] {
         let _guard = install(versioned(kind, 2));
         let mut screen = bare(&_guard, ServerId::UNSET, "leaf");
-        let pick = plx_appkit::version_list::sample()[1].id;
+        let pick = ott_appkit::version_list::sample()[1].id;
         let (_, effects) = step(&mut screen, &ScreenEvent::App(AppMsg::PlayVersion(pick)), None);
         let (play, resume_ns) = play_item(&effects).expect("a pick plays");
         match play {
@@ -5572,7 +5572,7 @@ fn a_picked_version_plays_it_resuming_like_play() {
             }
             PlayIntent::Movie { .. } => panic!("{kind}: the loaded item, not a hub row"),
         }
-        assert_eq!(resume_ns, plx_data::metadata::resume_ns(600_000, 6_000_000), "{kind} resumes");
+        assert_eq!(resume_ns, ott_data::metadata::resume_ns(600_000, 6_000_000), "{kind} resumes");
         let (_, effects) = step(&mut screen, &ScreenEvent::Activate(hero::ELEM_PLAY), Some(hero::ELEM_PLAY));
         assert!(
             matches!(play_item(&effects), Some((PlayIntent::Item { version: None, .. }, _))),
@@ -5586,15 +5586,15 @@ fn a_picked_version_plays_it_resuming_like_play() {
 /// one once the show is started), and a pick plays THAT episode in that version.
 #[test]
 fn a_show_page_offers_and_plays_its_hero_episodes_versions() {
-    let two = || plx_appkit::version_list::sample().into_iter().take(2).collect::<Vec<_>>();
-    let on_deck = plx_data::metadata::Episode { resume_ms: 30_000, versions: two(), ..episode("e2", 2) };
+    let two = || ott_appkit::version_list::sample().into_iter().take(2).collect::<Vec<_>>();
+    let on_deck = ott_data::metadata::Episode { resume_ms: 30_000, versions: two(), ..episode("e2", 2) };
     let mut d = detail(ServerId::UNSET, "show");
     d.episodes = vec![episode("e1", 1), on_deck.clone()].into();
     d.on_deck = Some(on_deck);
     let _guard = install(d);
     let mut screen = bare(&_guard, ServerId::UNSET, "show");
     assert!(screen.hero_set(test_store().view()).version, "the on-deck episode has two versions");
-    let pick = plx_appkit::version_list::sample()[1].id;
+    let pick = ott_appkit::version_list::sample()[1].id;
     let (_, effects) = step(&mut screen, &ScreenEvent::App(AppMsg::PlayVersion(pick)), None);
     match play_item(&effects).map(|(play, _)| play) {
         Some(PlayIntent::Item { rk, version, .. }) => {

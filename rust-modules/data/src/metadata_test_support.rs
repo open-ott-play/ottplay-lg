@@ -32,30 +32,30 @@ pub(super) fn test_adapter() -> &'static std::sync::Arc<MetadataAdapter> {
 /// chain's fetches are handed a client (`finish_detail_fetch`), and these tests pin inputs that
 /// return before any GET (empty extras rows, an empty `primaryExtraKey`, trailers that already
 /// carry a Part), so the server behind it is a closed port that is never dialled. The registry is
-/// process-global: hold `plx_base::testlock::serial()`. Dropping the guard empties the registry
+/// process-global: hold `ott_base::testlock::serial()`. Dropping the guard empties the registry
 /// again; the client itself is leaked by the registry and stays valid.
-pub(super) struct OfflineClient(pub &'static plx_plex::plex::Client);
+pub(super) struct OfflineClient(pub &'static ott_plex::plex::Client);
 
 pub(super) fn offline_client() -> OfflineClient {
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("metadata-offline", "127.0.0.1", 9, "synthetic", "cid");
-    OfflineClient(plx_plex::plex::client_for(sid).expect("the server just registered"))
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("metadata-offline", "127.0.0.1", 9, "synthetic", "cid");
+    OfflineClient(ott_plex::plex::client_for(sid).expect("the server just registered"))
 }
 
 impl Drop for OfflineClient {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 // ---- convert_streams: the Dolby Vision record's survival ------------------------------
 
-pub(super) fn video_stream(dovi: Option<(i64, i64, i64)>) -> plx_plex::plex::Stream {
+pub(super) fn video_stream(dovi: Option<(i64, i64, i64)>) -> ott_plex::plex::Stream {
     let (present, profile, compat, el) = match dovi {
         Some((profile, compat, el)) => (1, profile, compat, el),
         None => (0, 0, 0, 0),
     };
-    plx_plex::plex::Stream {
+    ott_plex::plex::Stream {
         stream_type: 1,
         codec: "hevc".into(),
         dovi_present: present,
@@ -71,7 +71,7 @@ pub(super) fn video_stream(dovi: Option<(i64, i64, i64)>) -> plx_plex::plex::Str
 pub(super) fn landing(gen: u32, rk: &str) {
     land_detail(
         test_adapter(),
-        plx_plex::plex::ServerId::UNSET,
+        ott_plex::plex::ServerId::UNSET,
         rk,
         gen,
         Some(Detail {
@@ -92,15 +92,15 @@ pub(super) fn cur_rk() -> Option<String> {
 /// subject, and routing through it would couple the two.
 /// Two registry slots — plain values, so the identity rules are gradeable without a registry.
 /// `SRV_A` stands in for the signed-in user's own server, `SRV_B` for a share.
-pub(super) const SRV_A: plx_plex::plex::ServerId = plx_plex::plex::ServerId::from_raw(0);
+pub(super) const SRV_A: ott_plex::plex::ServerId = ott_plex::plex::ServerId::from_raw(0);
 
-pub(super) const SRV_B: plx_plex::plex::ServerId = plx_plex::plex::ServerId::from_raw(1);
+pub(super) const SRV_B: ott_plex::plex::ServerId = ott_plex::plex::ServerId::from_raw(1);
 
 pub(super) fn install_show(rk: &str, cur: usize, eps: &[&str]) {
     install_show_on(SRV_A, rk, cur, eps);
 }
 
-pub(super) fn install_show_on(sid: plx_plex::plex::ServerId, rk: &str, cur: usize, eps: &[&str]) {
+pub(super) fn install_show_on(sid: ott_plex::plex::ServerId, rk: &str, cur: usize, eps: &[&str]) {
     test_state().current = Some(Detail {
         sid,
         rk: rk.to_string(),
@@ -164,12 +164,12 @@ pub(super) fn start_season_jobs() {
     for job in std::mem::take(&mut test_state().jobs) {
         match job {
             StoreJob::MetaSeason(job, port) => {
-                let client = plx_plex::plex::client_for(job.req.sid);
-                assert!(plx_base::task::spawn_small("season", move || finish_season_job(&port, job.addr, client, job.req)));
+                let client = ott_plex::plex::client_for(job.req.sid);
+                assert!(ott_base::task::spawn_small("season", move || finish_season_job(&port, job.addr, client, job.req)));
             }
             StoreJob::MetaEpisodes(job, port) => {
-                let client = plx_plex::plex::client_for(job.req.sid);
-                assert!(plx_base::task::spawn_small("episode-pages", move || finish_episodes_job(&port, job.addr, client, job.req)));
+                let client = ott_plex::plex::client_for(job.req.sid);
+                assert!(ott_base::task::spawn_small("episode-pages", move || finish_episodes_job(&port, job.addr, client, job.req)));
             }
             other => test_state().jobs.push(other),
         }
@@ -184,8 +184,8 @@ pub(super) fn start_related_jobs() {
     for job in std::mem::take(&mut test_state().jobs) {
         match job {
             StoreJob::MetaRelated(job, port) => {
-                let client = plx_plex::plex::client_for(job.req.sid);
-                assert!(plx_base::task::spawn_small("related-tail", move || finish_related_job(&port, job.addr, client, job.req)));
+                let client = ott_plex::plex::client_for(job.req.sid);
+                assert!(ott_base::task::spawn_small("related-tail", move || finish_related_job(&port, job.addr, client, job.req)));
             }
             other => test_state().jobs.push(other),
         }

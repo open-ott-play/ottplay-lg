@@ -6,7 +6,7 @@
 use super::*;
 use crate::stores::collection::{CollectionCmd, CollectionStore};
 use crate::stores::StoreJob;
-use plx_machine::landgate::fixture_gate;
+use ott_machine::landgate::fixture_gate;
 
 const KEY: ClientKey = ClientKey { instance: 7, token: 3 };
 
@@ -58,7 +58,7 @@ fn members(n: usize) -> Vec<PmsMovie> {
 /// the first is answered.
 #[test]
 fn an_open_page_emits_one_request_naming_the_client_it_decided_on() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = CollectionStore::default();
     assert!(!store.has_jobs());
 
@@ -67,52 +67,52 @@ fn an_open_page_emits_one_request_naming_the_client_it_decided_on() {
 
     store.pump(fixture_gate(), &holding());
     assert!(store.has_jobs());
-    plx_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1, header_work("50001"))]);
+    ott_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1, header_work("50001"))]);
     assert!(!store.has_jobs(), "taking the jobs empties the outbox");
     assert!(store.adapter_for_test().busy_for_test(), "the request holds the claim while it is out");
 
     store.pump(fixture_gate(), &holding());
-    plx_machine::assert_fx!(store.take_jobs(), []);
+    ott_machine::assert_fx!(store.take_jobs(), []);
 }
 
 /// The request is a pure function of the page, the window and the registry's answer: a tag route
 /// resolves first, then the header, then pages in order, each as the answer to the one before.
 #[test]
 fn each_answer_makes_the_next_pump_emit_the_next_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = CollectionStore::default();
     assert!(store.run(CollectionCmd::Open { target: target("", 7, "Set", PAGE_SIZE) }, &holding()));
 
     store.pump(fixture_gate(), &holding());
-    plx_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1,
+    ott_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1,
         Work::Resolve { sec: 1, tag: 7, name: "Set".into() })]);
     // the resolution's row IS the header: no second request for it
     store.adapter_for_test().land_resolved_for_test(1, "50007");
     store.pump(fixture_gate(), &holding());
-    plx_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1, children_work("50007", 0))]);
+    ott_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1, children_work("50007", 0))]);
 
     store.adapter_for_test().land(1, Landing::Page {
         start: 0, got: PAGE_SIZE, pages: vec![members(PAGE_SIZE)], total: 3 * PAGE_SIZE });
     store.pump(fixture_gate(), &holding());
     // the window is full: nothing more is asked for
-    plx_machine::assert_fx!(store.take_jobs(), []);
+    ott_machine::assert_fx!(store.take_jobs(), []);
 
     assert!(store.run(CollectionCmd::Open { target: target("50007", 7, "Set", 2 * PAGE_SIZE) }, &holding()));
     store.pump(fixture_gate(), &holding());
-    plx_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1, children_work("50007", PAGE_SIZE))]);
+    ott_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1, children_work("50007", PAGE_SIZE))]);
 }
 
 /// A server that holds no client has nothing to ask: no job, the page reads Failed when it shows
 /// nothing, and the next attempt is held off for a stretch of frames.
 #[test]
 fn a_server_without_a_client_emits_nothing_reads_failed_and_holds_off() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = CollectionStore::default();
     let none = ClientKeys::default();
     open(&mut store, "50001", &none);
 
     store.pump(fixture_gate(), &none);
-    plx_machine::assert_fx!(store.take_jobs(), []);
+    ott_machine::assert_fx!(store.take_jobs(), []);
     assert_eq!(store.view().current().expect("open").status, CollectionStatus::Failed);
     assert!(!store.adapter_for_test().busy_for_test(), "no claim was made");
 
@@ -123,18 +123,18 @@ fn a_server_without_a_client_emits_nothing_reads_failed_and_holds_off() {
     let held_at = store.view().revision();
     for _ in 1..RETRY_FRAMES {
         store.pump(fixture_gate(), &none);
-        plx_machine::assert_fx!(store.take_jobs(), []);
+        ott_machine::assert_fx!(store.take_jobs(), []);
         assert_eq!(store.view().revision(), held_at, "held off: the page is not marked Failed again");
     }
     // The hold-off ends: the ask is made again, finds no client again, and holds off again.
     store.pump(fixture_gate(), &none);
-    plx_machine::assert_fx!(store.take_jobs(), []);
+    ott_machine::assert_fx!(store.take_jobs(), []);
     assert_ne!(store.view().revision(), held_at, "the hold-off ended and the step asked again");
 
     // The server comes up: the listing was read through no client, so it is rebuilt against the
     // one the registry now holds and asks at once, as a new listing.
     store.pump(fixture_gate(), &holding());
-    plx_machine::assert_fx!(store.take_jobs(), [job_of(&store, 2, header_work("50001"))]);
+    ott_machine::assert_fx!(store.take_jobs(), [job_of(&store, 2, header_work("50001"))]);
 }
 
 /// A listing opened against one client is rebuilt when the registry answers with another (a
@@ -142,7 +142,7 @@ fn a_server_without_a_client_emits_nothing_reads_failed_and_holds_off() {
 /// listing was read through, and reads nothing from the registry itself.
 #[test]
 fn a_different_client_answer_rebuilds_the_page_and_asks_again() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = CollectionStore::default();
     open(&mut store, "50001", &holding());
     store.pump(fixture_gate(), &holding());
@@ -164,7 +164,7 @@ fn a_different_client_answer_rebuilds_the_page_and_asks_again() {
 /// refuses a job whose admission the tape declined or whose client the registry no longer holds.
 #[test]
 fn a_refused_request_releases_its_claim_and_is_asked_again() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = CollectionStore::default();
     open(&mut store, "50001", &holding());
     store.pump(fixture_gate(), &holding());
@@ -176,14 +176,14 @@ fn a_refused_request_releases_its_claim_and_is_asked_again() {
     assert!(!store.adapter_for_test().has_mail_for_test(), "a refusal answers nothing");
 
     store.pump(fixture_gate(), &holding());
-    plx_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1, header_work("50001"))]);
+    ott_machine::assert_fx!(store.take_jobs(), [job_of(&store, 1, header_work("50001"))]);
 }
 
 /// A refusal that arrives after a newer request has claimed leaves the newer claim alone: the
 /// runner refuses a job on its own thread, and by then the page may have moved on.
 #[test]
 fn a_refusal_for_a_superseded_request_leaves_the_newer_claim() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = CollectionStore::default();
     open(&mut store, "50001", &holding());
     store.pump(fixture_gate(), &holding());
@@ -203,7 +203,7 @@ fn a_refusal_for_a_superseded_request_leaves_the_newer_claim() {
 /// answer and discards one for a listing it has since superseded.
 #[test]
 fn an_answer_applies_to_its_own_listing_and_a_superseded_one_is_dropped() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = CollectionStore::default();
     open(&mut store, "50001", &holding());
     store.pump(fixture_gate(), &holding());
@@ -229,7 +229,7 @@ fn an_answer_applies_to_its_own_listing_and_a_superseded_one_is_dropped() {
 /// nothing is pumped, never into the replacement's landing.
 #[test]
 fn a_job_emitted_before_a_reset_answers_into_the_retired_adapter() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut store = CollectionStore::default();
     open(&mut store, "50001", &holding());
     store.pump(fixture_gate(), &holding());
@@ -268,7 +268,7 @@ fn the_admission_record_names_the_request_in_the_recorded_shape() {
 #[test]
 fn a_members_page_in_flight_across_a_watched_edit_lands_watched() {
     use crate::viewstate::{ViewAt, ViewEdit};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let adapter = Arc::new(CollectionAdapter::default());
     let mut state = CollectionState::default();
     let keys = holding();

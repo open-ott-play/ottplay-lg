@@ -13,8 +13,8 @@ pub enum HubsCmd {
     /// landings are delivered, so a tick can ask from a window the store has already moved, and
     /// such an ask is refused. The publication it missed re-arms the row, which asks again from
     /// the window that stands if the ask is still due.
-    Page { sid: plx_plex::plex::ServerId, id: String, key: String, before: bool, seen: u32 },
-    CancelPage { sid: plx_plex::plex::ServerId, id: String, key: String },
+    Page { sid: ott_plex::plex::ServerId, id: String, key: String, before: bool, seen: u32 },
+    CancelPage { sid: ott_plex::plex::ServerId, id: String, key: String },
     /// The screen holds cards for rows `lo..=hi` (catalog order); every other row keeps only its
     /// descriptor. Sent when the range changes, from the tick that knows which rows are on screen.
     Hold { lo: usize, hi: usize },
@@ -33,7 +33,7 @@ pub enum HubsCmd {
     /// be made yet (the source has a page read out, or the spacing after its last quiet read has
     /// not run out) is kept and made by a later tick; a failed quiet read backs off and asks no
     /// rediscovery. A sender need not gate it.
-    RefetchSourceQuiet { sid: plx_plex::plex::ServerId },
+    RefetchSourceQuiet { sid: ott_plex::plex::ServerId },
     /// Sent every frame by the application: may what is staged land now? Nothing staged does
     /// nothing. `home_top_visible` is "Home is the page the person is looking at"; `focused_hub`
     /// is the catalog row (the index `HubsView::hub` takes) the focus is in, if it is in a row;
@@ -149,7 +149,7 @@ impl HubsStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn seed_for_directory_test(
         &mut self,
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         items: usize,
         hub_state: crate::pms::HubState,
         directory: crate::stores::browse::DirectoryView<'_>,
@@ -162,7 +162,7 @@ impl HubsStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn seed_two_library_home_for_test(
         &mut self,
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         directory: crate::stores::browse::DirectoryView<'_>,
     ) {
         crate::pms::seed_two_library_home_for_test(&mut self.state, sid, directory);
@@ -179,7 +179,7 @@ impl HubsStore {
     /// Test hook: Home as one server's `/hubs` answer makes it, projected as the refresh projects it
     /// — see `crate::pms::seed_hubs_response_for_test`.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn seed_hubs_response_for_test(&mut self, mc: &plx_plex::plex::MediaContainer) {
+    pub fn seed_hubs_response_for_test(&mut self, mc: &ott_plex::plex::MediaContainer) {
         let adapter = self.adapter_for_test();
         crate::pms::seed_hubs_response_for_test(&mut self.state, &adapter, mc);
     }
@@ -247,7 +247,7 @@ impl HubsStore {
     /// (`Port::refused`), once each.
     #[cfg(any(test, feature = "test-support"))]
     pub fn refuse_jobs_for_test(&mut self) {
-        use plx_machine::job::Port;
+        use ott_machine::job::Port;
         for job in self.take_jobs() {
             let crate::stores::StoreJob::Hubs(job, port) = job else { panic!("another store's job on the Hubs outbox") };
             port.refused(job.addr);
@@ -270,13 +270,13 @@ impl HubsStore {
 
     /// Every source Home reads, in display order: what a re-read of the whole page asks one by one
     /// ([`HubsCmd::RefetchSourceQuiet`]).
-    pub fn source_ids(&self) -> Vec<plx_plex::plex::ServerId> { crate::pms::source_ids(&self.state) }
+    pub fn source_ids(&self) -> Vec<ott_plex::plex::ServerId> { crate::pms::source_ids(&self.state) }
 
     /// Is a quiet read's answer waiting for [`HubsCmd::Publish`]?
     pub fn has_staged(&self) -> bool { crate::pms::has_staged(&self.state) }
 
     /// Has source `sid`'s read landed (or failed)? See [`crate::pms::source_settled`].
-    pub fn source_settled(&self, sid: plx_plex::plex::ServerId) -> bool {
+    pub fn source_settled(&self, sid: ott_plex::plex::ServerId) -> bool {
         crate::pms::source_settled(&self.state, sid)
     }
 
@@ -296,7 +296,7 @@ impl HubsStore {
         &mut self,
         result: &HubsResult,
         directory: crate::stores::browse::DirectoryView<'_>,
-        clients: &plx_plex::plex::ClientKeys,
+        clients: &ott_plex::plex::ClientKeys,
     ) -> super::StoreOutcome {
         let outcome = crate::pms::land_with_directory(&mut self.state, &self.adapter, result, directory, clients);
         if outcome.changed { self.bump(); }
@@ -307,7 +307,7 @@ impl HubsStore {
         &mut self,
         dt: f32,
         directory: crate::stores::browse::DirectoryView<'_>,
-        clients: &plx_plex::plex::ClientKeys,
+        clients: &ott_plex::plex::ClientKeys,
     ) -> super::StoreOutcome {
         let before = self.state.catalog_gen;
         let endpoints = crate::pms::tick_with_directory(&mut self.state, &self.adapter, dt, directory, clients);
@@ -334,7 +334,7 @@ impl HubsStore {
         &mut self,
         cmd: HubsCmd,
         directory: crate::stores::browse::DirectoryView<'_>,
-        clients: &plx_plex::plex::ClientKeys,
+        clients: &ott_plex::plex::ClientKeys,
     ) -> super::StoreOutcome {
         self.prepare_command(Some(&cmd));
         let notice = cmd.always_notifies();
@@ -350,7 +350,7 @@ mod contract_tests {
 
     #[test]
     fn every_reset_entry_point_retires_workers_and_accepts_new_landings() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let directory = crate::stores::browse::DirectorySnapshot::fixture(0, 0, vec![]);
         let keys = crate::pms::registry_keys_for_test();
         for path in ["run", "run_with_directory"] {
@@ -380,7 +380,7 @@ mod contract_tests {
     /// through what they changed, so a Home with nothing staged is not repainted every frame.
     #[test]
     fn background_commands_raise_the_notice_only_when_they_change_something() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let directory = crate::stores::browse::DirectorySnapshot::fixture(0, 0, vec![]);
         let keys = crate::pms::registry_keys_for_test();
         let mut store = HubsStore::default();
@@ -397,7 +397,7 @@ mod contract_tests {
         assert!(!HubsCmd::RefetchHubs.is_background());
     }
 
-    fn section(sid: plx_plex::plex::ServerId, section: usize, pinned: bool)
+    fn section(sid: ott_plex::plex::ServerId, section: usize, pinned: bool)
         -> crate::stores::browse::SectionView {
         crate::stores::browse::SectionView {
             sid: Some(sid),
@@ -415,11 +415,11 @@ mod contract_tests {
 
     #[test]
     fn a_hubs_step_asks_only_for_the_sources_the_supplied_directory_pins() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let own = plx_plex::plex::register_for_test(
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let own = ott_plex::plex::register_for_test(
             "hubs-owned", "127.0.0.1", 9, "synthetic", "fixture");
-        let hidden = plx_plex::plex::register_for_test(
+        let hidden = ott_plex::plex::register_for_test(
             "hubs-hidden", "127.0.0.1", 10, "synthetic", "fixture");
         let directory = crate::stores::browse::DirectorySnapshot::fixture(
             7, 0, vec![section(own, 0, true), section(hidden, 1, false)]);
@@ -436,7 +436,7 @@ mod contract_tests {
         assert_eq!(asked, [own.raw()], "the retained pin table excludes the unpinned source");
         assert!(!store.has_jobs(), "taking the jobs empties the outbox");
         let _ = store.run_with_directory(HubsCmd::Reset, directory.view(), &keys);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// **The two-owner regression.** A job's port holds a clone of its owner's `Arc<PmsAdapter>`
@@ -447,7 +447,7 @@ mod contract_tests {
     /// mailbox nobody reads any more.
     #[test]
     fn a_landing_reaches_only_the_owner_whose_adapter_it_was_minted_from() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut a = HubsStore::default();
         let b = HubsStore::default();
         let a_adapter = a.adapter();

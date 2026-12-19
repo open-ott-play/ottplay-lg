@@ -10,7 +10,7 @@
 //! runs only on a miss, and drawing already only touches the lines the clip rect can see.
 
 use crate::consts::K_SCROLL;
-use plx_machine::machine::Measure;
+use ott_machine::machine::Measure;
 use crate::hstack::Item;
 use crate::text_view::TextView;
 use crate::vstack::VFlow;
@@ -144,7 +144,7 @@ impl DocumentReader {
     }
     fn move_scaled(&mut self, delta: i32, scale: crate::typography::FontScale) {
         self.target = (self.target + delta as f32 * scale.points(self.body_leading()) * 6.0).clamp(0.0, self.max_scroll);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     pub fn update(&mut self, dt: f32) {
@@ -268,7 +268,7 @@ mod typography_tests {
     fn changed_typography_invalidates_persisted_document_geometry() {
         let old = crate::typography::current();
         struct Restore(crate::typography::FontScale);
-        impl Drop for Restore { fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); } }
+        impl Drop for Restore { fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); } }
         let _restore = Restore(old);
         let mut measure = crate::typography::TypographyMeasure::new(crate::fixture::FixtureMeasure);
         let mut reader = DocumentReader::new();
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn event_measurement_preserves_blank_lines_indentation_and_long_tokens() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let _no_live = crate::text_view::ForbidLive::enter();
         let measure = crate::fixture::FixtureMeasure;
         let mut reader = DocumentReader::new().with_size(theme::size::BODY);
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn document_scroll_moves_on_a_spring_and_reaches_rest() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut reader = DocumentReader::new();
         reader.max_scroll = 1000.0;
         reader.move_by(1);
@@ -326,7 +326,7 @@ mod tests {
 
     #[test]
     fn reset_clears_position_velocity_and_document_bounds() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut reader = DocumentReader::new();
         reader.max_scroll = 600.0;
         reader.move_by(1);

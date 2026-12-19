@@ -355,7 +355,7 @@ pub fn is_household(g: Grant<'_>, household: &[i64]) -> bool {
 /// their library, and one rule that says "inside the house, nobody is a guest" is worth more than
 /// a second rule for a case nobody here can measure. Change it here, not per screen.
 ///
-/// Every "Shared by …" in the app is `plx_ui::fmt::shared_by` applied to
+/// Every "Shared by …" in the app is `ott_ui::fmt::shared_by` applied to
 /// [`ServerFacts::handle`], and this is the only function that decides what goes into that field —
 /// see `docs/shared-servers.md` §13.
 pub fn owner_credit<'a>(g: Grant<'a>, household: &[i64]) -> &'a str {
@@ -569,10 +569,10 @@ pub fn current() -> ServerId {
 /// no client or only recovery metadata whose origin cannot carry a credential in this build —
 /// retargeting to either would make the hot-path `client()` answer unusable connection state.
 pub fn set_current(id: ServerId) -> bool {
-    // `CURRENT` is a crate global; a test that flips it outside `plx_base::testlock::serial()` lands
+    // `CURRENT` is a crate global; a test that flips it outside `ott_base::testlock::serial()` lands
     // in the middle of some other module's test — see `lib.rs::testlock`.
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the plex server registry (set_current)");
+    ott_base::testlock::assert_held("the plex server registry (set_current)");
     let ok = client_for(id).is_some() && may_carry_credential(id);
     if ok {
         // Release, pairing with `current()`'s Acquire: publishes the slot store that
@@ -678,7 +678,7 @@ pub fn publish_probe_result(id: ServerId, outcome: Outcome) {
     s.probe.store(probe_code(outcome), Ordering::Release);
     // The Sources list follows this atomic from `browse::sync_roster`; wake an idle frame so the
     // new word/tier is visible immediately rather than at the two-second keepalive.
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// Publish what a generic PMS request proved, but only if the slot still names the exact client
@@ -735,7 +735,7 @@ pub fn commit_reachability_if_current<R>(
     // registry; callers keep it to their own main-thread stores.
     let committed = commit(outcome);
     drop(w);
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     Some(committed)
 }
 
@@ -838,10 +838,10 @@ fn describe_locked(id: ServerId, name: &str, credit: Option<&str>, grant: GrantE
     FACTS_GEN.fetch_add(1, Ordering::AcqRel);
     // A server learning its own name CHANGES PIXELS — the Search screen's scope line and the
     // Library's Source chip both read it — and it lands asynchronously, well after the first frame.
-    // `plx_machine::idle` gates the whole present on detected motion and cannot see a `static` being
+    // `ott_machine::idle` gates the whole present on detected motion and cannot see a `static` being
     // written, so without this the new name sat invisible until the 2 s keepalive or the next
     // keypress: a screen showing "your server and your server" for two seconds after it knew better.
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// Record a server's MACHINE NAME and nothing else — for a describer that learned it from the
@@ -994,9 +994,9 @@ pub fn register(machine_id: &str, host: &str, port: i32, token: &str) -> ServerI
 ///
 /// `pin` is the origin's [`ResolvePin`] when the caller holds the address plex.tv advertised
 /// beside it (`ResolvePin::for_origin`), `None` otherwise. The registry records it on the
-/// published `Client` for the control plane and in `plx_net::net::resolve` for the media plane;
+/// published `Client` for the control plane and in `ott_net::net::resolve` for the media plane;
 /// that table is append-only, so a pin is never retracted — see its doc for why that is sound. The
-/// same registration binds the server's machine to that `host:port` in `plx_net::net::keypin`, which
+/// same registration binds the server's machine to that `host:port` in `ott_net::net::keypin`, which
 /// is how the key the session remembers for the machine reaches the host (issue #378).
 /// Captured bootstrap identity: same registry/refresh path, without a lazy session-file read.
 ///
@@ -1071,7 +1071,7 @@ pub fn register_with_client_id(
     // `register_pinned_with_client_id`) — named directly here too, since this is the entry point
     // D5 names and `register_lazy`'s own assertion is one call away rather than at this frame.
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the plex server registry (register_with_client_id)");
+    ott_base::testlock::assert_held("the plex server registry (register_with_client_id)");
     register_pinned_with_client_id(machine_id, &Origin::http(host, port), token, None, client_id,
         ConnectionFacts::default())
 }
@@ -1125,10 +1125,10 @@ fn register_lazy(
 ) -> ServerId {
     // The registry's segments/COUNT/CURRENT tables are crate globals — a test reaching this
     // through `register_with_client_id`/`register_pinned_with_client_id` without
-    // `plx_base::testlock::serial()` writes them outside the lock, exactly what `lib.rs::testlock`
+    // `ott_base::testlock::serial()` writes them outside the lock, exactly what `lib.rs::testlock`
     // exists to catch.
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the plex server registry (register)");
+    ott_base::testlock::assert_held("the plex server registry (register)");
     let client_id = client_id();
     // A transient/revoked session has no install identity. Never publish a malformed client.
     if client_id.is_empty() { return ServerId::UNSET; }
@@ -1136,9 +1136,9 @@ fn register_lazy(
     // reach `curlio` ahead of the table entry it will look for. Once per (host, port); the
     // log line below names the pin only when it is new, so a token-only re-registration of the
     // same server (every profile switch) stays byte-identical to what it always logged.
-    let pinned = pin.is_some_and(plx_net::net::resolve::add);
+    let pinned = pin.is_some_and(ott_net::net::resolve::add);
     // The NOTE names the family and nothing else. The pin's host is a dashed LAN address and its
-    // `addr` is that address again: `plx_base::eventlog::log`'s scrubber rewrites a bare address but has no
+    // `addr` is that address again: `ott_base::eventlog::log`'s scrubber rewrites a bare address but has no
     // rule for a `192-168-0-10.<hash>.plex.direct` label, so printing either would put the
     // household's LAN layout into the file users paste into issues.
     let pin_note = match pin {
@@ -1167,7 +1167,7 @@ fn register_lazy(
     // table just recorded; a registration with no machine id yet (the boot primary) is covered by
     // the stored-session projection instead.
     if let Some(p) = pin {
-        plx_net::net::keypin::bind(grant_machine, p.host(), p.port());
+        ott_net::net::keypin::bind(grant_machine, p.host(), p.port());
     }
     let credential_eligible = super::grant::allowed_for(policy, grant_machine, origin);
     let on_grant = super::grant::rests_on_grant(policy, grant_machine, origin);
@@ -1199,7 +1199,7 @@ fn register_lazy(
             // still comparable with a current one — and the whole URL the moment the scheme is
             // worth saying, which is the only way a headless run armed with `{"scheme":"https"}`
             // can be told from an http one at all. See `Origin::log_form`.
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "plex: server slot {} re-pointed to {}{pin_note}",
                 id.0,
                 origin.log_form()
@@ -1263,7 +1263,7 @@ impl ImportedLease { pub fn server_id(&self) -> ServerId { self.id } }
 pub fn imported_lease_matches(lease: &ImportedLease, machine: &str, origin: &Origin, token: &str) -> bool {
     if !lease.scope.same_identity(super::grant::scope())
         || lease.consent != super::grant::consent_generation()
-        || lease.token_hash != plx_base::sha256::sha256(token.as_bytes()) { return false; }
+        || lease.token_hash != ott_base::sha256::sha256(token.as_bytes()) { return false; }
     client_for(lease.id).is_some_and(|c| c.instance_gen() == lease.instance
         && c.machine_id() == machine && c.origin() == origin && c.import_matches(lease.owner, token))
 }
@@ -1279,8 +1279,8 @@ fn import_pin_matches(client: &Client, pin: Option<&ResolvePin>) -> bool {
 }
 fn record_import_pin(machine: &str, pin: Option<&ResolvePin>) {
     if let Some(pin) = pin {
-        plx_net::net::resolve::add(pin);
-        plx_net::net::keypin::bind(machine, pin.host(), pin.port());
+        ott_net::net::resolve::add(pin);
+        ott_net::net::keypin::bind(machine, pin.host(), pin.port());
     }
 }
 fn fill_import_pin(client: &Client, pin: Option<ResolvePin>) {
@@ -1297,7 +1297,7 @@ fn fill_import_pin(client: &Client, pin: Option<ResolvePin>) {
 /// reactivates or replaces the account's client or an imported lease.
 pub fn borrow_verified_import(proof: &super::grant::ImportProof, token: &str) -> Option<ServerId> {
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the plex server registry (verified import borrow)");
+    ott_base::testlock::assert_held("the plex server registry (verified import borrow)");
     let _w = WRITE.lock().unwrap_or_else(|e| e.into_inner());
     if !proof.current() || token.is_empty() { return None; }
     let origin = proof.origin();
@@ -1318,7 +1318,7 @@ pub fn borrow_verified_import(proof: &super::grant::ImportProof, token: &str) ->
 pub fn register_imported(proof: &super::grant::ImportProof, token: &str,
     client_id: &str, connection: ConnectionFacts, prior: Option<&ImportedLease>) -> Option<ImportedLease> {
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the plex server registry (import)");
+    ott_base::testlock::assert_held("the plex server registry (import)");
     if client_id.is_empty() || token.is_empty() { return None; }
     let _w = WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let machine = proof.machine_id();
@@ -1350,7 +1350,7 @@ pub fn register_imported(proof: &super::grant::ImportProof, token: &str,
     let id = create_slot(n, machine, origin, token, pin.as_ref(), client_id, connection, true, !origin.is_tls(), "");
     let c = client_for(id)?;
     let lease = ImportedLease { id, instance: c.instance_gen(), owner: c.claim_import()?,
-        token_hash: plx_base::sha256::sha256(token.as_bytes()), scope: proof.captured_scope(),
+        token_hash: ott_base::sha256::sha256(token.as_bytes()), scope: proof.captured_scope(),
         consent: super::grant::consent_generation() };
     Some(lease)
 }
@@ -1379,7 +1379,7 @@ fn create_slot(n: usize, machine_id: &str, origin: &Origin, admitted_token: &str
         // Home-launcher one (`platform::webos::launch_home`), and its device note says launching the
         // app's own id FOREGROUNDS the running process rather than restarting it. Until that is
         // proven on the set this records the need and does not pretend to meet it.
-        plx_base::eventlog::log(
+        ott_base::eventlog::log(
             "plex: server registry full — this server was NOT registered; the app must be restarted \
              (id space exhausted, relaunch not yet implemented)");
         return ServerId::UNSET;
@@ -1404,7 +1404,7 @@ fn create_slot(n: usize, machine_id: &str, origin: &Origin, admitted_token: &str
     // Address only — the machineIdentifier is a permanent household fingerprint (see `app::diagnostics`)
     // and the event log is what users send us. `log_form` rather than `base`, for the reason the
     // re-point line above gives.
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "plex: server slot {} registered at {}{pin_note}",
         id.0,
         origin.log_form()
@@ -1462,12 +1462,12 @@ pub fn revoke_for_profile_switch() {
         CURRENT.store(ServerId::UNSET.0 as u32, Ordering::Release);
     }
     if !live.is_empty() {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "plex: {} server(s) revoked — profile changed",
             live.len()
         ));
     }
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// Finish a profile/roster replacement with exactly the slots the caller just installed.
@@ -1506,7 +1506,7 @@ pub fn finish_roster_refresh(installed: &[ServerId]) {
     }
     commit_installed_roster(installed);
     if !dropped.is_empty() {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "plex: {} server(s) retired — no longer granted",
             dropped.len()
         ));
@@ -1528,7 +1528,7 @@ pub fn revoke_before_foreign_retoken(machine_id: &str, token: &str) {
         if let Some(s) = slot_of(id) {
             s.probe.store(PROBE_UNKNOWN, Ordering::Release);
         }
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 }
 
@@ -1560,7 +1560,7 @@ fn commit_installed_roster(installed: &[ServerId]) {
     CURRENT.store(next.0 as u32, Ordering::Release);
     if set_active_only(&exact) {
         ROSTER_GEN.fetch_add(1, Ordering::AcqRel);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 }
 
@@ -1579,7 +1579,7 @@ fn commit_installed_roster(installed: &[ServerId]) {
 pub fn revoke_all() {
     // Same crate-global registry `register_lazy`/`set_current` guard — see `lib.rs::testlock`.
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the plex server registry (revoke_all)");
+    ott_base::testlock::assert_held("the plex server registry (revoke_all)");
     // Every plaintext grant dies with the identity that consented. First, and outside WRITE: its
     // re-grade takes the same lock.
     super::grant::identity_changed();
@@ -1608,15 +1608,15 @@ pub fn revoke_all() {
     super::serverinfo::forget_below(n);
     ROSTER_GEN.fetch_add(1, Ordering::AcqRel);
     if n > floor {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "plex: {} server(s) revoked — signed out",
             n - floor
         ));
     }
     // The Sources list, the Search scope line and every shelf heading are drawn from this table,
-    // and `plx_machine::idle` gates the whole present on detected motion — it cannot see a `static` being
+    // and `ott_machine::idle` gates the whole present on detected motion — it cannot see a `static` being
     // written. Same reason `describe` invalidates.
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// **Re-ask the grant table for every client a grant was carrying** ([`Slot::on_grant`]), after a plaintext grant was
@@ -1647,10 +1647,10 @@ pub fn regrade_credentials() {
         regraded += 1;
     }
     if regraded > 0 {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "plex: {regraded} server(s) lost their plaintext credential — the grant ended"
         ));
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 }
 
@@ -1663,14 +1663,14 @@ pub fn id_space_exhausted() -> bool {
 
 /// Empty the table so each test starts from "nothing installed". Leaks whatever was registered
 /// (that is the ordinary lifecycle here, not a test-only wart) and must be called under
-/// [`plx_base::testlock::serial`] — the registry is a crate global.
+/// [`ott_base::testlock::serial`] — the registry is a crate global.
 ///
 /// `pub` for the same reason as [`register_with_client_id`]: a test outside `plex/` that
 /// registers a server owes the rest of the suite an empty table on the way out, or the next test
 /// to ask `client_opt()` gets `Some(a client whose port closed when that test returned)`.
 #[cfg(any(test, feature = "test-support"))]
 pub fn reset_for_test() {
-    plx_base::testlock::assert_held("the plex server registry (reset)");
+    ott_base::testlock::assert_held("the plex server registry (reset)");
     let _w = WRITE.lock().unwrap_or_else(|e| e.into_inner());
     // The segments themselves stay allocated and leaked, like every client: only their contents
     // are emptied, so a `Slot` address handed out before the reset is still a valid slot.
@@ -1711,14 +1711,14 @@ mod tests {
     /// a source and then spawns a discovery worker for it, so servers left behind here would have another
     /// module's tests dialling `10.0.0.1` on a background thread. The reset happens while the lock
     /// is still held (a struct's own `Drop` runs before its fields').
-    struct Fresh(#[allow(dead_code)] plx_base::testlock::Serial);
+    struct Fresh(#[allow(dead_code)] ott_base::testlock::Serial);
     impl Drop for Fresh {
         fn drop(&mut self) {
             reset_for_test();
         }
     }
     fn fresh() -> Fresh {
-        let g = plx_base::testlock::serial();
+        let g = ott_base::testlock::serial();
         reset_for_test();
         Fresh(g)
     }
@@ -1823,7 +1823,7 @@ mod tests {
     #[test]
     fn installing_a_pinned_origin_appends_to_the_resolve_table_and_a_repoint_appends_not_replaces() {
         let _g = fresh();
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
         let ip = |s: &str| s.parse::<std::net::IpAddr>().unwrap();
         let o1 = Origin::parse("https://192-168-0-10.h4sh.plex.direct:32400").unwrap();
         let p1 = ResolvePin::for_origin(&o1, "192.168.0.10").expect("a valid pin");
@@ -1831,7 +1831,7 @@ mod tests {
         assert!(id.is_set());
         assert_eq!(client_for(id).unwrap().resolve_pin(), Some(&p1), "the client carries it");
         assert_eq!(
-            plx_net::net::resolve::lookup("192-168-0-10.h4sh.plex.direct", 32400).map(|p| p.addr()),
+            ott_net::net::resolve::lookup("192-168-0-10.h4sh.plex.direct", 32400).map(|p| p.addr()),
             Some(ip("192.168.0.10")),
             "the media plane can find it by host and port"
         );
@@ -1846,20 +1846,20 @@ mod tests {
         assert_eq!(moved, id, "re-pointed in place");
         assert_eq!(client_for(id).unwrap().resolve_pin(), Some(&p2));
         assert_eq!(
-            plx_net::net::resolve::lookup("192-168-0-10.h4sh.plex.direct", 32400).map(|p| p.addr()),
+            ott_net::net::resolve::lookup("192-168-0-10.h4sh.plex.direct", 32400).map(|p| p.addr()),
             Some(ip("192.168.0.10")),
             "append-only: the route an old worker captured still resolves"
         );
         assert_eq!(
-            plx_net::net::resolve::lookup("192-168-0-20.h4sh.plex.direct", 32400).map(|p| p.addr()),
+            ott_net::net::resolve::lookup("192-168-0-20.h4sh.plex.direct", 32400).map(|p| p.addr()),
             Some(ip("192.168.0.20"))
         );
         // an unpinned registration carries nothing and records nothing
         let plain = Origin::http("10.0.0.7", 32400);
         let pid = register_pinned_with_client_id("m2", &plain, "t", None, "cid", ConnectionFacts::default());
         assert_eq!(client_for(pid).unwrap().resolve_pin(), None);
-        assert_eq!(plx_net::net::resolve::lookup("10.0.0.7", 32400), None);
-        plx_net::net::resolve::clear();
+        assert_eq!(ott_net::net::resolve::lookup("10.0.0.7", 32400), None);
+        ott_net::net::resolve::clear();
     }
 
     /// **Issue #378, the registry's half of the key table.** A registration that installs a server's
@@ -1870,24 +1870,24 @@ mod tests {
     #[test]
     fn registering_a_pinned_server_gives_its_host_the_key_remembered_for_its_machine() {
         let _g = fresh();
-        let key_pin = plx_base::spki::pin_from_spki_der(&[7; 8]);
+        let key_pin = ott_base::spki::pin_from_spki_der(&[7; 8]);
         let origin = Origin::parse("https://127-0-0-1.h4sh.plex.direct:41004").unwrap();
-        let key = plx_net::net::keypin::key_of(origin.host(), origin.port());
-        let _scoped = plx_net::net::keypin::Scoped::new(key.clone(), "sha256//unused");
-        plx_net::net::keypin::forget_for_test(&key);
-        plx_net::net::keypin::project(vec![("m-keys-bind".into(), key_pin.clone())], &[], false);
-        assert_eq!(plx_net::net::keypin::pin_for_test(&key), None, "no host bound yet");
+        let key = ott_net::net::keypin::key_of(origin.host(), origin.port());
+        let _scoped = ott_net::net::keypin::Scoped::new(key.clone(), "sha256//unused");
+        ott_net::net::keypin::forget_for_test(&key);
+        ott_net::net::keypin::project(vec![("m-keys-bind".into(), key_pin.clone())], &[], false);
+        assert_eq!(ott_net::net::keypin::pin_for_test(&key), None, "no host bound yet");
 
         let pin = ResolvePin::for_origin(&origin, "127.0.0.1").unwrap();
         register_pinned_with_client_id("m-keys-bind", &origin, "tok", Some(&pin), "cid", ConnectionFacts::default());
-        assert_eq!(plx_net::net::keypin::pin_for_test(&key), Some(key_pin));
+        assert_eq!(ott_net::net::keypin::pin_for_test(&key), Some(key_pin));
 
         let plain = Origin::parse("https://127-0-0-1.h4sh.plex.direct:41005").unwrap();
         register_pinned_with_client_id("m-keys-bind-2", &plain, "tok", None, "cid", ConnectionFacts::default());
-        let other = plx_net::net::keypin::key_of(plain.host(), plain.port());
-        assert_eq!(plx_net::net::keypin::pin_for_test(&other), None, "no ResolvePin, no binding");
-        plx_net::net::resolve::clear();
-        plx_net::net::keypin::project(Vec::new(), &[], true);
+        let other = ott_net::net::keypin::key_of(plain.host(), plain.port());
+        assert_eq!(ott_net::net::keypin::pin_for_test(&other), None, "no ResolvePin, no binding");
+        ott_net::net::resolve::clear();
+        ott_net::net::keypin::project(Vec::new(), &[], true);
     }
 
     /// A pin that arrives on an ALREADY registered origin (a legacy session file re-saved with its
@@ -1896,7 +1896,7 @@ mod tests {
     #[test]
     fn a_pin_arriving_on_a_registered_origin_republishes_the_same_slot() {
         let _g = fresh();
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
         let o = Origin::parse("https://192-168-0-10.h4sh.plex.direct:32400").unwrap();
         let id = register_pinned_with_client_id("m1", &o, "tok", None, "cid", ConnectionFacts::default());
         assert_eq!(client_for(id).unwrap().resolve_pin(), None);
@@ -1905,7 +1905,7 @@ mod tests {
         assert_eq!(again, id, "same slot");
         assert_eq!(client_for(id).unwrap().resolve_pin(), Some(&p), "…now pinned");
         assert_eq!(count(), 1);
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
     }
 
     /// #95 step 8 / A1: `ConnectionFacts::default()` (both fields `None`) on a same-origin
@@ -1967,7 +1967,7 @@ mod tests {
         let primary = register_pinned_with_client_id("", &o, "tok", Some(&p), "cid", ConnectionFacts::default());
         assert_eq!(primary, roster);
         assert_eq!(count(), 1);
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
     }
 
     /// The table's basic contract: a registration round trips through its id, the reserved UNSET
@@ -2861,7 +2861,7 @@ mod tests {
     fn manual_import_pins_new_client_and_retains_identity_on_reverification() {
         let _g = fresh();
         crate::plex::grant::reset_for_test();
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
         let origin = Origin::parse("https://127-0-0-1.manual.plex.direct:31234").unwrap();
         let proof = crate::plex::grant::prove_import(crate::plex::grant::scope(),
             &origin, "manual", "manual", false).unwrap();
@@ -2869,7 +2869,7 @@ mod tests {
         let client = client_for(lease.server_id()).unwrap();
         let pin = ResolvePin::for_origin(&origin, "127.0.0.1").unwrap();
         assert_eq!(client.resolve_pin(), Some(&pin));
-        assert_eq!(plx_net::net::resolve::lookup(origin.host(), origin.port()), Some(pin));
+        assert_eq!(ott_net::net::resolve::lookup(origin.host(), origin.port()), Some(pin));
         let identity = (client.instance_gen(), client.grant_epoch());
         let again = register_imported(&proof, "token", "cid", ConnectionFacts::default(), Some(&lease)).unwrap();
         assert_eq!(again.server_id(), lease.server_id());
@@ -2879,7 +2879,7 @@ mod tests {
         crate::plex::grant::network_changed();
         assert!(!proof.current());
         assert!(register_imported(&proof, "token", "cid", ConnectionFacts::default(), Some(&lease)).is_none());
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
     }
 
 
@@ -2887,7 +2887,7 @@ mod tests {
     fn manual_pin_late_fill_preserves_prior_import_lease_and_account_ownership() {
         let _g = fresh();
         crate::plex::grant::reset_for_test();
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
         let origin = Origin::parse("https://127-0-0-1.late-manual.plex.direct:32400").unwrap();
         let proof = crate::plex::grant::prove_import(crate::plex::grant::scope(),
             &origin, "late-manual", "late-manual", false).unwrap();
@@ -2897,16 +2897,16 @@ mod tests {
         let client = client_for(id).unwrap();
         assert!(client.resolve_pin().is_none());
         let lease = ImportedLease { id, instance:client.instance_gen(), owner:client.claim_import().unwrap(),
-            token_hash:plx_base::sha256::sha256(b"token"), scope:proof.captured_scope(),
+            token_hash:ott_base::sha256::sha256(b"token"), scope:proof.captured_scope(),
             consent:super::super::grant::consent_generation() };
         let restored = register_imported(&proof,"token","cid",ConnectionFacts::default(),Some(&lease)).unwrap();
         assert_eq!(restored.owner,lease.owner);
         assert_eq!(restored.instance,lease.instance);
         let pin = ResolvePin::for_origin(&origin,"127.0.0.1").unwrap();
         assert_eq!(client.resolve_pin(),Some(&pin));
-        assert_eq!(plx_net::net::resolve::lookup(origin.host(),origin.port()),Some(pin));
+        assert_eq!(ott_net::net::resolve::lookup(origin.host(),origin.port()),Some(pin));
         assert!(imported_lease_matches(&restored,"late-manual",&origin,"token"));
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
         crate::plex::grant::reset_for_test();
     }
 
@@ -2914,7 +2914,7 @@ mod tests {
     fn manual_borrow_fills_account_pin_without_changing_or_claiming_its_authority() {
         let _g = fresh();
         crate::plex::grant::reset_for_test();
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
         let origin = Origin::parse("https://127-0-0-1.borrowed-manual.plex.direct:32400").unwrap();
         let id = register_pinned_with_client_id("borrowed-manual", &origin,"token",None,"cid",ConnectionFacts::default());
         let client = client_for(id).unwrap();
@@ -2923,17 +2923,17 @@ mod tests {
             "borrowed-manual","borrowed-manual",false).unwrap();
         assert!(borrow_verified_import(&proof,"wrong-token").is_none());
         assert!(client.resolve_pin().is_none());
-        assert!(plx_net::net::resolve::lookup(origin.host(),origin.port()).is_none());
+        assert!(ott_net::net::resolve::lookup(origin.host(),origin.port()).is_none());
         assert_eq!(borrow_verified_import(&proof,"token"),Some(id));
         let pin = ResolvePin::for_origin(&origin,"127.0.0.1").unwrap();
         assert_eq!(client.resolve_pin(),Some(&pin));
-        assert_eq!(plx_net::net::resolve::lookup(origin.host(),origin.port()),Some(pin));
+        assert_eq!(ott_net::net::resolve::lookup(origin.host(),origin.port()),Some(pin));
         assert_eq!((client.instance_gen(),client.token_gen(),client.grant_epoch()),state);
         crate::plex::grant::network_changed();
         assert!(!proof.current());
         assert!(borrow_verified_import(&proof,"token").is_none());
         assert!(client.uses_token("token"));
-        plx_net::net::resolve::clear();
+        ott_net::net::resolve::clear();
     }
 
 }

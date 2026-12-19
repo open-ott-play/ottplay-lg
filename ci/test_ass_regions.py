@@ -86,7 +86,7 @@ static PlxAss *context(void) {
 enum { WIDTH = 96, HEIGHT = 48, CANVAS = WIDTH * HEIGHT * 4 };
 static void render(PlxAss *ctx, int width, uint8_t *canvas) {
     PlxAssFrame f;
-    int result = plx_ass_render(ctx, 0, width, HEIGHT, width, HEIGHT, &f);
+    int result = ott_ass_render(ctx, 0, width, HEIGHT, width, HEIGHT, &f);
     assert(result == 1);
     memset(canvas, 0, CANVAS);
     for (size_t i = 0; i < f.count; ++i) {
@@ -105,7 +105,7 @@ static unsigned check(PlxAss *ctx, int width) {
     blends = 0;
     render(fresh, width, expected);
     assert(memcmp(actual, expected, CANVAS) == 0);
-    plx_ass_destroy(fresh);
+    ott_ass_destroy(fresh);
     return cached;
 }
 int main(void) {
@@ -151,10 +151,10 @@ int main(void) {
      * libass call may reuse an address whose old image is no longer retained. */
     sign.bitmap = NULL;
     PlxAssFrame failed;
-    assert(plx_ass_render(ctx, 0, WIDTH, HEIGHT, WIDTH, HEIGHT, &failed) == -1);
+    assert(ott_ass_render(ctx, 0, WIDTH, HEIGHT, WIDTH, HEIGHT, &failed) == -1);
     sign.bitmap = masks[0]; masks[0][0] ^= 15;
     check(ctx, WIDTH);
-    plx_ass_destroy(ctx);
+    ott_ass_destroy(ctx);
     puts("PASS: unchanged regions skip blending; 253 frames match fresh composition");
     return 0;
 }

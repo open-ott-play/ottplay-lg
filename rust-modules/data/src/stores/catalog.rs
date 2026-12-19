@@ -18,10 +18,10 @@ use super::watchlist::{Status, WatchlistStore};
 use super::{StoreId, StoreJob};
 use crate::catalog::{record_of, CatalogIo, LiveCatalogIo, Load, Membership};
 use crate::watchlist::{encode_hex, WatchlistAuth, WatchlistInput};
-use plx_plex::plex::session::CurrentProfile;
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::watchlist::WatchlistError;
+use ott_plex::plex::session::CurrentProfile;
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::watchlist::WatchlistError;
 use std::collections::VecDeque;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -53,7 +53,7 @@ struct Mailbox {
 impl Mailbox {
     fn post(&self, landing: Landing) {
         self.mail.lock().unwrap_or_else(|e| e.into_inner()).push_back(landing);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     fn take_all(&self) -> Vec<Landing> {
@@ -149,7 +149,7 @@ pub fn finish_catalog_job(port: &CatalogPort, addr: Addr, req: CatalogReq) {
         Err(_) => Load::Unreachable,
     }))
     .unwrap_or_else(|_| {
-        plx_base::eventlog::log("catalog: the read panicked; the page reads unreachable");
+        ott_base::eventlog::log("catalog: the read panicked; the page reads unreachable");
         Load::Unreachable
     });
     port.done(addr, CatalogAnswer(load));

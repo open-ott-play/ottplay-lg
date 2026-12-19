@@ -264,7 +264,7 @@ class SharedSlotTests(LockTestCase):
         err = self.assert_blocked({"slots": "1"}, holder)
         self.assertEqual(err.count("pid "), 1, err)
 
-    def test_the_slot_cap_follows_plx_check_slots(self):
+    def test_the_slot_cap_follows_ott_check_slots(self):
         held = [self.hold(slots="3") for _ in range(3)]
         err = self.assert_blocked({"slots": "3"}, *held)
         self.assertEqual(err.count("pid "), 3, err)
@@ -311,7 +311,7 @@ class SingleLockBehaviourTests(LockTestCase):
         err = self.assert_blocked({"slots": "1"}, holder)
         self.assertIn("timed out", err)
 
-    def test_plx_check_lock_off_bypasses_locking(self):
+    def test_ott_check_lock_off_bypasses_locking(self):
         # Two invocations with PLX_CHECK_LOCK=off must not serialize on the SAME lock
         # path even though one is still "holding" it, and not even with one slot.
         holder = self.start(["python3", "-c", SLEEP, "1.5"], slots="1", env={"PLX_CHECK_LOCK": "off"})
@@ -572,7 +572,7 @@ class SameWorktreeTests(LockTestCase):
         self.assertEqual(rc, 0, "a different worktree must not wait: " + err)
         self.assertIsNone(holder.proc.poll())
 
-    def test_plx_check_lock_off_bypasses_the_worktree_lock_too(self):
+    def test_ott_check_lock_off_bypasses_the_worktree_lock_too(self):
         tree = self.tree("one")
         holder = self.start(["python3", "-c", SLEEP, "1.5"], slots="1", env={"PLX_CHECK_LOCK": "off"}, cwd=tree)
         time.sleep(0.3)

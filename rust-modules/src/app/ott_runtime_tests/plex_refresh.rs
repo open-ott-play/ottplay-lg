@@ -20,24 +20,24 @@ enum Intent {
 }
 
 fn plex_refresh_after_intent(intent: Intent) {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct ResetPlex;
     impl Drop for ResetPlex {
         fn drop(&mut self) {
             let _ = ott_import::set_authorized_sources(&[]);
-            plx_plex::plex::reset_servers_for_test();
-            plx_plex::plex::grant::reset_for_test();
+            ott_plex::plex::reset_servers_for_test();
+            ott_plex::plex::grant::reset_for_test();
         }
     }
     let _plex = ResetPlex;
     let _media = ResetMedia;
-    plx_plex::plex::grant::reset_for_test();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
     ott_import::set_authorized_sources(&[]).unwrap();
     // Complete the empty Saved load before minting the import proof: that load
     // installs its own authorized source list and would revoke an earlier proof.
     let mut app = ready_app_fixture();
-    let source = plx_plex::plex::session::SourceRef {
+    let source = ott_plex::plex::session::SourceRef {
         machine_id: "refresh-fixture".into(),
         address: "127.0.0.1".into(),
         port: 1,
@@ -45,14 +45,14 @@ fn plex_refresh_after_intent(intent: Intent) {
         token: "fixture-token".into(),
         ..Default::default()
     };
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         &source.machine_id,
         &source.address,
         1,
         &source.token,
         "fixture-client",
     );
-    plx_plex::plex::client_for(sid).unwrap().disable_data_io();
+    ott_plex::plex::client_for(sid).unwrap().disable_data_io();
     // Use the real authority check and matching synthetic registered server.
     // The test proof only replaces the successful network-verification result.
     ott_import::set_authorized_sources(std::slice::from_ref(&source)).unwrap();
@@ -93,7 +93,7 @@ fn plex_refresh_after_intent(intent: Intent) {
         archive: None,
         transient_owner: None,
         local_selection: None,
-            identity: plx_media::route::playback_identity(&app.player.session),
+            identity: ott_media::route::playback_identity(&app.player.session),
             profile,
             entry: plex_row("first"),
             selection_id: "first".into(),
@@ -107,8 +107,8 @@ fn plex_refresh_after_intent(intent: Intent) {
         runtime.plex_refresh_pending = true;
     }
     let restore_cancel = app.ott.as_mut().unwrap().begin_plex_restore();
-    plx_media::route::install_plex_identity_for_test(&mut app.player.session, sid, "first");
-    plx_media::route::install_plex_request_for_test(&mut app.player.session, sid, "first");
+    ott_media::route::install_plex_identity_for_test(&mut app.player.session, sid, "first");
+    ott_media::route::install_plex_request_for_test(&mut app.player.session, sid, "first");
     match intent {
         Intent::Exit | Intent::ExitWithFailedStartupCatalog => {
             exit_through_content(&mut app);
@@ -131,7 +131,7 @@ fn plex_refresh_after_intent(intent: Intent) {
                 &mut app.pages,
                 &mut app.bridge,
                 tick,
-                bridge::script_key(plx_machine::machine::Key::Back, tick),
+                bridge::script_key(ott_machine::machine::Key::Back, tick),
             );
             runtime_tick(&mut app);
             settle_pages(&mut app);

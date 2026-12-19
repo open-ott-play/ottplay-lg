@@ -2,23 +2,23 @@
 //! the flip plays only on a real membership change of the shown title (docs/watchlist.md).
 
 use super::*;
-use plx_data::catalog::Membership;
+use ott_data::catalog::Membership;
 
 const HEX_A: [u8; 12] = [0xa1; 12];
 const HEX_B: [u8; 12] = [0xb2; 12];
 const HEX_SHOW: [u8; 12] = [0x5c; 12];
 
 /// Three heroes: rk 1 a movie (HEX_A), rk 2 a movie (HEX_B), rk 3 an episode of a show (HEX_SHOW).
-fn seeded(guids: bool) -> plx_data::pms::HubsSnapshot {
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
+fn seeded(guids: bool) -> ott_data::pms::HubsSnapshot {
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
     if guids {
-        plx_data::pms::edit_test_item(&mut state, "1", &|m| { m.kind = 0; m.guid = Some(HEX_A); });
-        plx_data::pms::edit_test_item(&mut state, "2", &|m| { m.kind = 0; m.guid = Some(HEX_B); });
-        plx_data::pms::edit_test_item(&mut state, "3", &|m| { m.kind = 3; m.show_guid = Some(HEX_SHOW); });
+        ott_data::pms::edit_test_item(&mut state, "1", &|m| { m.kind = 0; m.guid = Some(HEX_A); });
+        ott_data::pms::edit_test_item(&mut state, "2", &|m| { m.kind = 0; m.guid = Some(HEX_B); });
+        ott_data::pms::edit_test_item(&mut state, "3", &|m| { m.kind = 3; m.show_guid = Some(HEX_SHOW); });
     }
-    plx_data::pms::hubs_snapshot(&state)
+    ott_data::pms::hubs_snapshot(&state)
 }
 
 fn key(s: &HomeScreen, elem: u32) -> FocusKey<u32> {
@@ -26,7 +26,7 @@ fn key(s: &HomeScreen, elem: u32) -> FocusKey<u32> {
 }
 
 fn disc_rect(s: &HomeScreen, view: HubsView<'_>) -> Option<Rect> {
-    s.hero_button_rect(view, 2, &plx_ui::fixture::FixtureMeasure)
+    s.hero_button_rect(view, 2, &ott_ui::fixture::FixtureMeasure)
 }
 
 fn tick(s: &mut HomeScreen, view: HubsView<'_>, frames: u32) {
@@ -38,11 +38,11 @@ fn tick(s: &mut HomeScreen, view: HubsView<'_>, frames: u32) {
 /// Play, the disc, Info: the disc is second, a circle one gap after Play, and Info one gap after it.
 #[test]
 fn the_disc_is_second_in_the_row_when_the_hero_has_a_title() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(true);
     let view = snapshot.view();
     let s = screen(view);
-    let m = &plx_ui::fixture::FixtureMeasure;
+    let m = &ott_ui::fixture::FixtureMeasure;
     let play = s.hero_button_rect(view, 0, m).unwrap();
     let disc = disc_rect(&s, view).expect("a movie hero with a guid draws the disc");
     let info = s.hero_button_rect(view, 1, m).unwrap();
@@ -60,7 +60,7 @@ fn the_disc_is_second_in_the_row_when_the_hero_has_a_title() {
 /// An item with no portable id has no disc: the row is the shipped Play and Info.
 #[test]
 fn a_hero_without_a_catalog_id_has_no_disc() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(false);
     let view = snapshot.view();
     let s = screen(view);
@@ -71,7 +71,7 @@ fn a_hero_without_a_catalog_id_has_no_disc() {
 
 #[test]
 fn left_and_right_walk_the_row_in_drawn_order() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(true);
     let view = snapshot.view();
     let s = screen(view);
@@ -98,7 +98,7 @@ fn item_menu_act(out: &[Stamped<TestHost>]) -> Option<crate::registry::ItemMenuA
 #[test]
 fn a_press_asks_for_add_or_remove() {
     use crate::registry::ItemMenuAction as Action;
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(true);
     let view = snapshot.view();
     let mut s = screen(view);
@@ -117,7 +117,7 @@ fn a_press_asks_for_add_or_remove() {
 #[test]
 fn an_episode_hero_adds_its_show() {
     use crate::registry::ItemMenuAction as Action;
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(true);
     let view = snapshot.view();
     let mut s = screen(view);
@@ -131,7 +131,7 @@ fn an_episode_hero_adds_its_show() {
 /// The first answer for an already-listed title snaps the fill: nothing flips on open.
 #[test]
 fn an_already_listed_title_does_not_flip_on_open() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(true);
     let view = snapshot.view();
     let mut s = screen(view);
@@ -151,7 +151,7 @@ fn an_already_listed_title_does_not_flip_on_open() {
 /// Rotating to another title swaps the face with no animation; the title that left keeps its face.
 #[test]
 fn rotating_the_hero_does_not_flip() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(true);
     let view = snapshot.view();
     let mut s = screen(view);
@@ -173,7 +173,7 @@ fn rotating_the_hero_does_not_flip() {
 /// A real change on the shown title plays the flip, and settles exactly on the new face.
 #[test]
 fn a_membership_change_of_the_shown_title_flips() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(true);
     let view = snapshot.view();
     let mut s = screen(view);
@@ -184,7 +184,7 @@ fn a_membership_change_of_the_shown_title_flips() {
     assert_eq!(s.disc.flip.pos(), 0.0, "the flip starts at the old face");
     tick(&mut s, view, 4);
     assert!(s.disc.flip.pos() > 0.0 && s.disc.flip.pos() < 1.0, "mid-flip after a few frames: {}", s.disc.flip.pos());
-    let (_, mid) = plx_appkit::watchlist_disc::paint(s.disc.progress(HEX_A));
+    let (_, mid) = ott_appkit::watchlist_disc::paint(s.disc.progress(HEX_A));
     assert!(mid.is_some(), "a flip in flight layers the fill");
     tick(&mut s, view, 120);
     assert_eq!((s.disc.flip.pos(), s.disc.flip.animating()), (1.0, false));
@@ -196,7 +196,7 @@ fn a_membership_change_of_the_shown_title_flips() {
 /// `On` with no press (the list landing under an already-listed title) still snaps.
 #[test]
 fn an_add_pressed_from_an_unread_list_unfurls_like_a_remove() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(true);
     let view = snapshot.view();
     let mut s = screen(view);
@@ -232,13 +232,13 @@ fn an_add_pressed_from_an_unread_list_unfurls_like_a_remove() {
 /// A focus resting on the disc when the hero rotates to a title without one returns to Play.
 #[test]
 fn a_vanished_disc_returns_focus_to_play() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // Only rk 1 carries an id; the hero rotates onto rk 2 with focus on the disc.
-    let mut state = plx_data::pms::PmsState::default();
-    let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-    plx_data::pms::seed_for_test(&mut state, &adapter, 3, plx_data::pms::HubState::Ready);
-    plx_data::pms::edit_test_item(&mut state, "1", &|m| { m.kind = 0; m.guid = Some(HEX_A); });
-    let mixed = plx_data::pms::hubs_snapshot(&state);
+    let mut state = ott_data::pms::PmsState::default();
+    let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+    ott_data::pms::seed_for_test(&mut state, &adapter, 3, ott_data::pms::HubState::Ready);
+    ott_data::pms::edit_test_item(&mut state, "1", &|m| { m.kind = 0; m.guid = Some(HEX_A); });
+    let mixed = ott_data::pms::hubs_snapshot(&state);
     let mview = mixed.view();
     let mut m = screen(mview);
     assert!(m.flip(mview, 1));
@@ -253,9 +253,9 @@ fn hero_runs(s: &mut HomeScreen, view: HubsView<'_>, slot: Option<usize>) -> Vec
     }
     let hero = s.selected_hero(view).expect("a hero").item;
     let env = s.env(0.0);
-    plx_gfx::text::capture_text_runs_for_test(|| {
+    ott_gfx::text::capture_text_runs_for_test(|| {
         let focus = slot.map(Located::Hero);
-        s.draw_hero_actions(hero, &env, Painter::recording(), 0.0, true, 0.5, focus, &plx_ui::fixture::FixtureMeasure, 1.0);
+        s.draw_hero_actions(hero, &env, Painter::recording(), 0.0, true, 0.5, focus, &ott_ui::fixture::FixtureMeasure, 1.0);
     })
 }
 
@@ -265,12 +265,12 @@ fn hero_runs(s: &mut HomeScreen, view: HubsView<'_>, slot: Option<usize>) -> Vec
 /// no control is ever named, and nothing stands in the place a name stood.
 #[test]
 fn a_focused_icon_only_control_draws_no_name() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = seeded(true);
     let view = snapshot.view();
     let mut s = screen(view);
     let rest = hero_runs(&mut s, view, None);
-    assert_eq!(rest, [plx_appkit::hero_layout::play_text(false)], "premise: with no focus the row says the Play pill's label and nothing else");
+    assert_eq!(rest, [ott_appkit::hero_layout::play_text(false)], "premise: with no focus the row says the Play pill's label and nothing else");
     for face in [Membership::Off, Membership::On] {
         s.set_watchlist(HEX_A, face);
         tick(&mut s, view, 90);

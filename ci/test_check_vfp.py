@@ -17,16 +17,16 @@ spec = importlib.util.spec_from_file_location("check_vfp", ROOT / "ci" / "check-
 vfp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vfp)
 
-VFP_ASM = """plx_vfp_probe_f32:
+VFP_ASM = """ott_vfp_probe_f32:
 \tvmov\ts0, r1
 \tvmla.f32\ts4, s2, s0
-plx_vfp_probe_f64:
+ott_vfp_probe_f64:
 \tvmla.f64\td16, d18, d17
 """
-SOFT_ASM = """plx_vfp_probe_f32:
+SOFT_ASM = """ott_vfp_probe_f32:
 \tbl\t__aeabi_fmul
 \tbl\t__aeabi_fadd
-plx_vfp_probe_f64:
+ott_vfp_probe_f64:
 \tbl\t__aeabi_dmul
 \tbl\t__aeabi_dadd
 """

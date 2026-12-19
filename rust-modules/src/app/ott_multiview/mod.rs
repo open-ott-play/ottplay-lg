@@ -8,7 +8,7 @@ use super::multiview_sources::{
     SourceWork, Support,
 };
 use super::{App, Runtime};
-use plx_data::ott::multiview::{
+use ott_data::ott::multiview::{
     AdmissionOutcome, AudioPolicy, Error as SceneError, Layout, PipelineStoppedPreview,
     ResolveOutcome, ResolveTicket, Scene, SceneId, SlotFailure, SlotId, SlotStatus,
 };
@@ -132,7 +132,7 @@ pub(super) enum SceneEffect {
 }
 
 pub(super) struct Transition {
-    pub revision: plx_data::ott::multiview::Revisions,
+    pub revision: ott_data::ott::multiview::Revisions,
     pub effects: Vec<SceneEffect>,
     pub issues: Vec<SlotIssue>,
 }
@@ -555,17 +555,17 @@ impl Coordinator {
         &mut self,
         runtime: &Runtime,
         app: &App,
-        event: plx_appkit::multiview_chrome::Event,
+        event: ott_appkit::multiview_chrome::Event,
     ) -> Result<Transition, Error> {
         self.ensure_active()?;
         self.validate_active_owner(runtime, app)?;
         let context = self.published_ui.as_ref().ok_or(Error::StaleCompletion)?;
         let scene = self.scene.as_ref().ok_or(Error::SceneInactive)?;
         let (event_revision, slot) = match event {
-            plx_appkit::multiview_chrome::Event::FocusSlot { revision, slot }
-            | plx_appkit::multiview_chrome::Event::ActivateSlot { revision, slot }
-            | plx_appkit::multiview_chrome::Event::OpenWindowChannels { revision, slot }
-            | plx_appkit::multiview_chrome::Event::OpenWindowMenu { revision, slot } => {
+            ott_appkit::multiview_chrome::Event::FocusSlot { revision, slot }
+            | ott_appkit::multiview_chrome::Event::ActivateSlot { revision, slot }
+            | ott_appkit::multiview_chrome::Event::OpenWindowChannels { revision, slot }
+            | ott_appkit::multiview_chrome::Event::OpenWindowMenu { revision, slot } => {
                 (revision, slot)
             }
         };
@@ -584,18 +584,18 @@ impl Coordinator {
         }
         self.published_ui = None; // one-shot offer serial: duplicate events cannot race focus/audio
         match event {
-            plx_appkit::multiview_chrome::Event::FocusSlot { .. } => {
+            ott_appkit::multiview_chrome::Event::FocusSlot { .. } => {
                 self.ui_focused = slot;
                 Ok(Transition::new(
                     self.scene.as_ref().ok_or(Error::SceneInactive)?,
                 ))
             }
-            plx_appkit::multiview_chrome::Event::ActivateSlot { .. } => {
+            ott_appkit::multiview_chrome::Event::ActivateSlot { .. } => {
                 self.ui_focused = slot;
                 self.focus(slot)
             }
-            plx_appkit::multiview_chrome::Event::OpenWindowChannels { .. }
-            | plx_appkit::multiview_chrome::Event::OpenWindowMenu { .. } => {
+            ott_appkit::multiview_chrome::Event::OpenWindowChannels { .. }
+            | ott_appkit::multiview_chrome::Event::OpenWindowMenu { .. } => {
                 self.ui_focused = slot;
                 if scene.active_slot() == slot {
                     Ok(Transition::new(scene))

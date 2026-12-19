@@ -1,6 +1,6 @@
 //! Exercise the actual Runtime-to-fullscreen sink with the existing host fixture.
 use super::*;
-use plx_data::ott::reminders::{Context, Fx as ReminderFx, PromptToken, Record};
+use ott_data::ott::reminders::{Context, Fx as ReminderFx, PromptToken, Record};
 
 fn configured() -> (App, Box<Runtime>) {
     let mut app = app_fixture();
@@ -31,7 +31,7 @@ fn configured() -> (App, Box<Runtime>) {
 
 fn record(runtime: &Runtime, start: i64) -> Record {
     Record {
-        key: plx_data::ott::reminders::Key {
+        key: ott_data::ott::reminders::Key {
             source_id: runtime.reminder_source_id().unwrap(),
             channel_id: "channel".into(),
             programme_id: format!("programme-{start}"),
@@ -79,7 +79,7 @@ fn show_prompt(app: &mut App, runtime: &mut Runtime) -> PromptToken {
 
 #[test]
 fn fullscreen_prompt_is_withdrawn_when_a_real_player_overlay_takes_input() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut app, mut runtime) = configured();
     let token = show_prompt(&mut app, &mut runtime);
     assert!(runtime.reminders_active(&app));
@@ -88,7 +88,7 @@ fn fullscreen_prompt_is_withdrawn_when_a_real_player_overlay_takes_input() {
         &app.player.session,
         app.bridge.metadata_view(),
         &mut app.pages,
-        plx_screens::player::overlay::OverlayKind::Info,
+        ott_screens::player::overlay::OverlayKind::Info,
     );
     settle_pages(&mut app);
     assert!(app.pages.surface_up());
@@ -100,7 +100,7 @@ fn fullscreen_prompt_is_withdrawn_when_a_real_player_overlay_takes_input() {
 
 #[test]
 fn strict_policy_transition_withdraws_an_open_prompt_and_rejects_acceptance() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut app, mut runtime) = configured();
     let token = show_prompt(&mut app, &mut runtime);
     let origin =
@@ -120,7 +120,7 @@ fn strict_policy_transition_withdraws_an_open_prompt_and_rejects_acceptance() {
 
 #[test]
 fn authoritative_load_without_the_owner_clock_remains_unavailable() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut app, mut runtime) = configured();
     show_prompt(&mut app, &mut runtime);
     runtime.clock_sample = None;
@@ -131,7 +131,7 @@ fn authoritative_load_without_the_owner_clock_remains_unavailable() {
 
 #[test]
 fn failed_and_uncertain_writer_results_follow_the_actual_runtime_hook() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut app, mut runtime) = configured();
     let prompt = show_prompt(&mut app, &mut runtime);
     let item = record(&runtime, 300);
@@ -166,7 +166,7 @@ fn failed_and_uncertain_writer_results_follow_the_actual_runtime_hook() {
 
 #[test]
 fn worker_retirement_refuses_answer_without_consuming_the_prompt() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut app, mut runtime) = configured();
     let token = show_prompt(&mut app, &mut runtime);
     runtime.catalog_done.store(false, Ordering::Release);

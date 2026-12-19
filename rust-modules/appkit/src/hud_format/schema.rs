@@ -114,8 +114,8 @@
 //! * `rewind` and `fast-forward` are not [`BUILTIN_ICONS`] (see there).
 //! * `inset`, `x_inset`, the scrim and similar layout-level keys are keyable like any gap or number.
 
-use plx_ui::icons::Icon;
-use plx_ui::theme;
+use ott_ui::icons::Icon;
+use ott_ui::theme;
 
 use crate::player_hud::classic::{HUD_TITLE_SZ, SCRIM_H};
 
@@ -1694,7 +1694,7 @@ mod freeze_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_ui::rec::strict_json::{decode_ordered, Ordered};
+    use ott_ui::rec::strict_json::{decode_ordered, Ordered};
     use std::collections::{BTreeSet, HashSet};
 
     /// Every type reachable through `ty`: itself, a list's element, both sides of an `Either`.

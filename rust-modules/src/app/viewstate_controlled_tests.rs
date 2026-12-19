@@ -14,16 +14,16 @@
 //! No server is contacted: a controlled Bridge holds no client, and nothing here registers one.
 
 use super::*;
-use plx_data::stores::viewstate::ViewStateCmd;
-use plx_data::stores::{StoreCmd, StoreId};
-use plx_data::viewstate::{Scope, Write};
-use plx_plex::plex::ServerId;
-use plx_screens::item_menu::Action;
-use plx_screens::registry::ItemMenuReq;
+use ott_data::stores::viewstate::ViewStateCmd;
+use ott_data::stores::{StoreCmd, StoreId};
+use ott_data::viewstate::{Scope, Write};
+use ott_plex::plex::ServerId;
+use ott_screens::item_menu::Action;
+use ott_screens::registry::ItemMenuReq;
 
 /// Send `fx` to a fresh controlled Bridge and say what that Bridge did with it.
 fn refused(replay: bool, fx: AppFx) -> (Option<&'static str>, Bridge, usize) {
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = super::super::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     let mut bridge = Bridge::controlled_home(|| 0, &initial, &mt, replay);
     let mut emitted = Vec::new();
@@ -35,7 +35,7 @@ fn refused(replay: bool, fx: AppFx) -> (Option<&'static str>, Bridge, usize) {
 
 #[test]
 fn controlled_view_state_writes_fail_closed_before_any_io() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let sid = ServerId::from_raw(1);
     for replay in [false, true] {
         for write in [Write::Watched, Write::Unwatched, Write::RemoveFromDeck] {

@@ -3,7 +3,7 @@
 
 The property that silently breaks is the feature set. The application crate's default features turn
 on the dev surface in every layer crate, and cargo unifies features only across the packages it is
-asked to build, so a bare `-p plx_plex` compiles a different crate (458 tests instead of 466) that
+asked to build, so a bare `-p ott_plex` compiles a different crate (458 tests instead of 466) that
 shares no artifact with `make test-fast`. These tests pin that the command carries the full
 suite's per-crate features, that `DEPS=1` and the name aliases resolve from `cargo metadata`
 rather than a list, and that the Makefile's recipe is wired to `test-fast`'s tree and refusals.
@@ -22,23 +22,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "tools" / "test-crate.py"
-SUITE = "plxnative-modules plx_base plx_machine plx_ui plx_screens"
+SUITE = "plxnative-modules ott_base ott_machine ott_ui ott_screens"
 
-# plx_base <- plx_machine <- plx_ui <- plx_screens <- app; plx_ui also names a third-party crate.
+# ott_base <- ott_machine <- ott_ui <- ott_screens <- app; ott_ui also names a third-party crate.
 WORKSPACE = {
-    "plxnative-modules": ["plx_base", "plx_machine", "plx_ui", "plx_screens"],
-    "plx_base": [],
-    "plx_machine": ["plx_base"],
-    "plx_ui": ["plx_base", "plx_machine", "image"],
-    "plx_screens": ["plx_base", "plx_ui"],
+    "plxnative-modules": ["ott_base", "ott_machine", "ott_ui", "ott_screens"],
+    "ott_base": [],
+    "ott_machine": ["ott_base"],
+    "ott_ui": ["ott_base", "ott_machine", "image"],
+    "ott_screens": ["ott_base", "ott_ui"],
 }
 # What the FULL build enabled, per package (a union over its units).
 FULL_FEATURES = {
     "plxnative-modules": ["default", "devtriggers"],
-    "plx_base": ["devtriggers", "test-support", "threadcheck"],
-    "plx_machine": ["devtriggers", "test-support"],
-    "plx_ui": ["devtriggers", "threadcheck"],
-    "plx_screens": ["devtriggers"],
+    "ott_base": ["devtriggers", "test-support", "threadcheck"],
+    "ott_machine": ["devtriggers", "test-support"],
+    "ott_ui": ["devtriggers", "threadcheck"],
+    "ott_screens": ["devtriggers"],
     "image": ["png"],
     "serde": ["derive"],
 }
@@ -113,13 +113,13 @@ class CommandShape(unittest.TestCase):
     def test_the_crate_alone_with_the_full_builds_features(self):
         with World() as w:
             cmd = w.command("ui")
-            self.assertEqual(packages_of(cmd), ["plx_ui"])
+            self.assertEqual(packages_of(cmd), ["ott_ui"])
             self.assertIn("test --lib", cmd)
             feats = features_of(cmd)
             # Its own, its direct dependencies' (workspace and third party), and nothing else.
-            self.assertEqual(feats, {"plx_ui/devtriggers", "plx_ui/threadcheck", "plx_base/devtriggers",
-                                     "plx_base/test-support", "plx_base/threadcheck", "plx_machine/devtriggers",
-                                     "plx_machine/test-support", "image/png"})
+            self.assertEqual(feats, {"ott_ui/devtriggers", "ott_ui/threadcheck", "ott_base/devtriggers",
+                                     "ott_base/test-support", "ott_base/threadcheck", "ott_machine/devtriggers",
+                                     "ott_machine/test-support", "image/png"})
             self.assertNotIn("serde/derive", feats)
 
     def test_unit_graph_query_works_on_stable_and_the_bootstrap_does_not_leak(self):
@@ -133,8 +133,8 @@ class CommandShape(unittest.TestCase):
 
     def test_names_resolve_with_or_without_the_prefix_and_the_app_crate_is_app(self):
         with World() as w:
-            for name in ("ui", "plx_ui"):
-                self.assertEqual(packages_of(w.command(name)), ["plx_ui"])
+            for name in ("ui", "ott_ui"):
+                self.assertEqual(packages_of(w.command(name)), ["ott_ui"])
             for name in ("app", "plxnative-modules", "plxnative_modules"):
                 cmd = w.command(name)
                 self.assertEqual(packages_of(cmd), ["plxnative-modules"])
@@ -144,14 +144,14 @@ class CommandShape(unittest.TestCase):
         with World() as w:
             out = w.dry("nope")
             self.assertNotEqual(out.returncode, 0)
-            self.assertIn("plx_base", out.stderr)
+            self.assertIn("ott_base", out.stderr)
 
     def test_deps_adds_the_direct_dependents_from_cargo_metadata(self):
         with World() as w:
             self.assertEqual(sorted(packages_of(w.command("--deps", "machine"))),
-                             ["plx_machine", "plx_ui", "plxnative-modules"])
+                             ["ott_machine", "ott_ui", "plxnative-modules"])
             self.assertEqual(sorted(packages_of(w.command("--deps", "screens"))),
-                             ["plx_screens", "plxnative-modules"])
+                             ["ott_screens", "plxnative-modules"])
 
     def test_the_filter_goes_to_the_runner(self):
         with World() as w:
@@ -160,7 +160,7 @@ class CommandShape(unittest.TestCase):
 
     def test_several_crates_in_one_call(self):
         with World() as w:
-            self.assertEqual(packages_of(w.command("base", "machine")), ["plx_base", "plx_machine"])
+            self.assertEqual(packages_of(w.command("base", "machine")), ["ott_base", "ott_machine"])
 
 
 class MakeWiring(unittest.TestCase):

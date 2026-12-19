@@ -57,7 +57,7 @@ pub enum DiagEvent {
     },
     /// **A screen visit ended, and how the app felt on it** — performance data about the app, no
     /// content. `screen` is the same table `RouteEntered` prints. The four fields are BUCKETS of
-    /// counts the frame loop keeps in every build (`plx_base::diag::heartbeat::health` has the
+    /// counts the frame loop keeps in every build (`ott_base::diag::heartbeat::health` has the
     /// definitions and the edges): the share of presented frames that were slow, the number that
     /// were frozen, the main-loop stall seconds per hour, and the repeated-key bursts (one key
     /// pressed four times in a second with nothing taking it). Never the counts, a duration, a
@@ -196,11 +196,11 @@ pub enum Feature {
     /// **A viewer set the Next episode preference** (Settings → Video & playback) to one of its
     /// three modes. The mode is the whole payload: a closed set of three codes, fired once per
     /// change, never per playback and never with anything about what was playing.
-    NextEpisode(plx_plex::plex::session::NextEpisodeMode),
+    NextEpisode(ott_plex::plex::session::NextEpisodeMode),
     /// **A viewer set the Skip interval preference** (Settings → Video & playback) to one of its
     /// five lengths. The length is the whole payload: a closed set of five codes, fired once per
     /// durable change, never per press and never with anything about what was playing.
-    SkipInterval(plx_plex::plex::session::SkipInterval),
+    SkipInterval(ott_plex::plex::session::SkipInterval),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -234,16 +234,16 @@ impl Feature {
             Self::LibrarySwitch => "library_switch",
             Self::AudioEnhancement => "audio_enhancement",
             Self::NextEpisode(mode) => match mode {
-                plx_plex::plex::session::NextEpisodeMode::Countdown => "next_episode_countdown",
-                plx_plex::plex::session::NextEpisodeMode::AfterCredits => "next_episode_after_credits",
-                plx_plex::plex::session::NextEpisodeMode::Off => "next_episode_off",
+                ott_plex::plex::session::NextEpisodeMode::Countdown => "next_episode_countdown",
+                ott_plex::plex::session::NextEpisodeMode::AfterCredits => "next_episode_after_credits",
+                ott_plex::plex::session::NextEpisodeMode::Off => "next_episode_off",
             },
             Self::SkipInterval(interval) => match interval {
-                plx_plex::plex::session::SkipInterval::Seconds5 => "skip_interval_5s",
-                plx_plex::plex::session::SkipInterval::Seconds10 => "skip_interval_10s",
-                plx_plex::plex::session::SkipInterval::Seconds15 => "skip_interval_15s",
-                plx_plex::plex::session::SkipInterval::Seconds30 => "skip_interval_30s",
-                plx_plex::plex::session::SkipInterval::Seconds60 => "skip_interval_60s",
+                ott_plex::plex::session::SkipInterval::Seconds5 => "skip_interval_5s",
+                ott_plex::plex::session::SkipInterval::Seconds10 => "skip_interval_10s",
+                ott_plex::plex::session::SkipInterval::Seconds15 => "skip_interval_15s",
+                ott_plex::plex::session::SkipInterval::Seconds30 => "skip_interval_30s",
+                ott_plex::plex::session::SkipInterval::Seconds60 => "skip_interval_60s",
             },
         }
     }
@@ -316,13 +316,13 @@ pub struct UsageContext {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ip_version: Option<String>,
     /// issue #74: the k5lp/k3lp `/dev/rtkmem` sandbox pre-flight — `ok` / `missing` / `n/a` — the
-    /// SAME closed enum [`plx_platform::tv::sandbox::context`] reports, never a free-text probe result.
+    /// SAME closed enum [`ott_platform::tv::sandbox::context`] reports, never a free-text probe result.
     /// Present on every event so a chassis's crash-at-start rate is queryable by sandbox rather
     /// than only discoverable from a single reported issue.
     #[serde(default = "rtkmem_default")]
     pub rtkmem: String,
     /// issue #74: which of the two webOS install prefixes this process runs from — `devmode` /
-    /// `homebrew` / `unknown` — from [`plx_base::paths::install_kind`]. Never the path itself.
+    /// `homebrew` / `unknown` — from [`ott_base::paths::install_kind`]. Never the path itself.
     #[serde(default = "install_default")]
     pub install: String,
 }
@@ -370,26 +370,26 @@ impl UsageContext {
     /// so gets fields at all, possibly `unknown`); `server.is_none()` omits both regardless of
     /// `link`/`ip`, matching [`Self::current`]'s server-less behaviour exactly.
     pub fn for_snapshot(
-        server: Option<plx_plex::plex::ServerId>,
-        link: Option<plx_plex::plex::probe::Location>,
-        ip: Option<plx_plex::plex::IpVersion>,
+        server: Option<ott_plex::plex::ServerId>,
+        link: Option<ott_plex::plex::probe::Location>,
+        ip: Option<ott_plex::plex::IpVersion>,
     ) -> Self {
         Self::build(server.map(|_| (link, ip)))
     }
 
-    fn build(connection: Option<(Option<plx_plex::plex::probe::Location>, Option<plx_plex::plex::IpVersion>)>) -> Self {
-        let os = plx_platform::tv::device::info();
-        let hw = plx_platform::tv::device::device();
+    fn build(connection: Option<(Option<ott_plex::plex::probe::Location>, Option<ott_plex::plex::IpVersion>)>) -> Self {
+        let os = ott_platform::tv::device::info();
+        let hw = ott_platform::tv::device::device();
         let connection = connection.map(|(link, ip)| {
             let connection = match link {
-                Some(plx_plex::plex::probe::Location::Local) => "local",
-                Some(plx_plex::plex::probe::Location::Remote) => "remote",
-                Some(plx_plex::plex::probe::Location::Relay) => "relay",
+                Some(ott_plex::plex::probe::Location::Local) => "local",
+                Some(ott_plex::plex::probe::Location::Remote) => "remote",
+                Some(ott_plex::plex::probe::Location::Relay) => "relay",
                 None => "unknown",
             };
             let ip = match ip {
-                Some(plx_plex::plex::IpVersion::V4) => "v4",
-                Some(plx_plex::plex::IpVersion::V6) => "v6",
+                Some(ott_plex::plex::IpVersion::V4) => "v4",
+                Some(ott_plex::plex::IpVersion::V6) => "v6",
                 None => "unknown",
             };
             (connection, ip)
@@ -404,8 +404,8 @@ impl UsageContext {
             hardware_revision: dimension(&hw.hw_revision),
             server_connection: connection.map(|(c, _)| c.to_string()),
             ip_version: connection.map(|(_, ip)| ip.to_string()),
-            rtkmem: plx_platform::tv::sandbox::context().into(),
-            install: plx_base::paths::install_kind().into(),
+            rtkmem: ott_platform::tv::sandbox::context().into(),
+            install: ott_base::paths::install_kind().into(),
         }
     }
 
@@ -472,9 +472,9 @@ impl UsageEnvelope {
         event: DiagEvent,
         occurred_at_ms: u64,
         session_id: &str,
-        server: plx_plex::plex::ServerId,
-        link: Option<plx_plex::plex::probe::Location>,
-        ip: Option<plx_plex::plex::IpVersion>,
+        server: ott_plex::plex::ServerId,
+        link: Option<ott_plex::plex::probe::Location>,
+        ip: Option<ott_plex::plex::IpVersion>,
     ) -> Self {
         Self::capture_with_context(
             event,
@@ -963,7 +963,7 @@ mod tests {
     /// fixed codes — the mode and nothing else, with no free-text field to put anything in.
     #[test]
     fn the_next_episode_setting_reports_only_its_mode() {
-        use plx_plex::plex::session::NextEpisodeMode;
+        use ott_plex::plex::session::NextEpisodeMode;
         let sent: Vec<_> = NextEpisodeMode::LADDER
             .iter()
             .map(|&mode| serialize(DiagEvent::FeatureUsed { feature: Feature::NextEpisode(mode) }))
@@ -983,7 +983,7 @@ mod tests {
     /// fixed codes — the length and nothing else, with no free-text field to put anything in.
     #[test]
     fn the_skip_interval_setting_reports_only_its_length() {
-        use plx_plex::plex::session::SkipInterval;
+        use ott_plex::plex::session::SkipInterval;
         let sent: Vec<_> = SkipInterval::LADDER
             .iter()
             .map(|&interval| serialize(DiagEvent::FeatureUsed { feature: Feature::SkipInterval(interval) }))

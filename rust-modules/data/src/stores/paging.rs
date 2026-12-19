@@ -10,7 +10,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use plx_plex::plex::{MediaContainer, Metadata, PageReq, ServerId};
+use ott_plex::plex::{MediaContainer, Metadata, PageReq, ServerId};
 
 use crate::pms::{clean, shelf_card, PmsMovie, HUB_FETCH_COUNT, MAX_SHELF_ITEMS};
 
@@ -694,7 +694,7 @@ impl RowState {
 /// compare the preview with its listing; every other row is its preview, and Recently Added rows
 /// are the head of their listing by definition.
 pub fn preview_state(id: &str, key: &str) -> RowState {
-    if plx_plex::plex::is_pageable_hub_key(key) && !plx_plex::plex::hub_title::is_recently_added_hub(id) {
+    if ott_plex::plex::is_pageable_hub_key(key) && !ott_plex::plex::hub_title::is_recently_added_hub(id) {
         RowState { mode: RowMode::Unprobed, ..Default::default() }
     } else {
         RowState::default()
@@ -814,7 +814,7 @@ fn sample_listing<'a>(preview: &'a [String], total: usize, ignored: &'a std::cel
     list: &'a mut dyn FnMut(usize, usize) -> Option<MediaContainer>,
     many: &'a mut dyn FnMut(&[String]) -> Option<MediaContainer>,
 ) -> impl FnMut(usize, usize) -> Option<MediaContainer> + 'a {
-    use plx_plex::plex::{MediaContainer, Metadata};
+    use ott_plex::plex::{MediaContainer, Metadata};
     let blank = |key: &str| Metadata { rating_key: key.into(), ..Metadata::default() };
     move |start, size| {
         let length = preview.len();
@@ -877,7 +877,7 @@ enum HubListRead<S> {
 pub fn read_hub_list<S>(
     mut read: impl FnMut(Option<PageReq>) -> Option<MediaContainer>,
     mut fresh: impl FnMut() -> S,
-    mut take: impl FnMut(&mut S, &[plx_plex::plex::Hub]),
+    mut take: impl FnMut(&mut S, &[ott_plex::plex::Hub]),
 ) -> Option<S> {
     for _ in 0..2 {
         match read_hub_windows(&mut read, &mut fresh, &mut take) {
@@ -895,7 +895,7 @@ pub fn read_hub_list<S>(
 fn read_hub_windows<S>(
     read: &mut impl FnMut(Option<PageReq>) -> Option<MediaContainer>,
     fresh: &mut impl FnMut() -> S,
-    take: &mut impl FnMut(&mut S, &[plx_plex::plex::Hub]),
+    take: &mut impl FnMut(&mut S, &[ott_plex::plex::Hub]),
 ) -> HubListRead<S> {
     let mut state = fresh();
     let mut seen: HashSet<(String, String)> = HashSet::new();

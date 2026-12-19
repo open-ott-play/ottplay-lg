@@ -1,5 +1,5 @@
 //! Watchlist rows, the guid-to-server match table and the six tile states (plan §1.5, §1.9).
-use plx_plex::plex::{ListingFacts, ServerId};
+use ott_plex::plex::{ListingFacts, ServerId};
 use std::collections::HashMap;
 
 /// A watchlist title's kind. Collections and other kinds never become rows.

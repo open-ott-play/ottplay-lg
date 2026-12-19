@@ -2,7 +2,7 @@
 //! a Runtime child: it owns no source registry, persistence worker or player.
 use super::*;
 use crate::app::ott_kiosk_stored::{self as stored, BorrowedTarget, Stored, TargetRef};
-use plx_data::ott::favorites::{Locator, Origin};
+use ott_data::ott::favorites::{Locator, Origin};
 #[path = "ott_kiosk_pinned.rs"]
 mod pinned;
 pub(super) use pinned::{
@@ -45,7 +45,7 @@ pub(super) struct QueuePin {
     pub entries: Vec<Favorite>,
     pub index: usize,
     pub profile_fingerprint: String,
-    pub current_identity: plx_media::route::PlaybackIdentity,
+    pub current_identity: ott_media::route::PlaybackIdentity,
 }
 
 #[derive(Clone, PartialEq)]
@@ -341,7 +341,7 @@ pub(super) fn prepare(
         });
     };
     if let Some(name) = query.strip_prefix("folder:") {
-        let key = plx_base::unicode::caseless_key(name.trim());
+        let key = ott_base::unicode::caseless_key(name.trim());
         if key.is_empty() {
             return Err(SourceError::NotFound);
         }
@@ -350,7 +350,7 @@ pub(super) fn prepare(
             .sources
             .iter()
             .map(|source| source.descriptor())
-            .filter(|root| plx_base::unicode::caseless_key(&root.name) == key);
+            .filter(|root| ott_base::unicode::caseless_key(&root.name) == key);
         let root = roots.next().ok_or(SourceError::NotFound)?;
         if roots.next().is_some() {
             return Err(SourceError::Ambiguous);
@@ -422,14 +422,14 @@ pub(super) fn prepare(
             .iter()
             .map(|entry| (entry.identity(), entry.title.as_str()))
             .collect();
-        let key = plx_base::unicode::caseless_key(query);
+        let key = ott_base::unicode::caseless_key(query);
         ids.iter().find(|id| {
             let title = if let Some(identity) = id.strip_prefix("favorite:") {
                 favorites.get(identity).copied()
             } else {
                 titles.get(id.as_str()).copied()
             };
-            title.is_some_and(|title| plx_base::unicode::caseless_key(title).contains(&key))
+            title.is_some_and(|title| ott_base::unicode::caseless_key(title).contains(&key))
         })
     }
     .ok_or(SourceError::NotFound)?;
@@ -763,7 +763,7 @@ pub(super) fn admit_bound(
 pub(super) struct AdmittedAttempt {
     pub play_generation: u64,
     playback_epoch: u64,
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
     prepared: Prepared,
 }
 impl AdmittedAttempt {
@@ -791,7 +791,7 @@ pub(super) fn admitted_attempt(runtime: &Runtime, prepared: &Prepared) -> Option
     let target = runtime.play_target.as_ref()?;
     if target.archive.is_some() { return None; }
     let ticket = runtime.play_ticket?;
-    if target.id != *id || !plx_media::route::play_request_is_current(ticket) {
+    if target.id != *id || !ott_media::route::play_request_is_current(ticket) {
         return None;
     }
     Some(AdmittedAttempt {
@@ -807,7 +807,7 @@ pub(super) fn attempt_current(runtime: &Runtime, app: &App, attempt: &AdmittedAt
         && !lifecycle::viewer_paused()
         && runtime.play_generation == attempt.play_generation
         && runtime.playback_epoch == attempt.playback_epoch
-        && plx_media::route::play_request_is_current(attempt.ticket)
+        && ott_media::route::play_request_is_current(attempt.ticket)
         && runtime.playing.is_none()
         && app.player.pending_exit.is_none()
         && stored::read(&runtime.saved.settings)
@@ -824,13 +824,13 @@ impl Runtime {
             && !self.persistence_uncertain
             && self.navigation_epoch == 0
             && self.playback_epoch == 0
-            && plx_media::route::play_request_is_current(self.initial_native_ticket)
+            && ott_media::route::play_request_is_current(self.initial_native_ticket)
             && self.playing.is_none()
             && self.play_target.is_none()
             && self.resume_pending.is_none()
             && self.transient.candidate.is_none()
             && app.player.pending_exit.is_none()
-            && !plx_media::route::play_pending()
+            && !ott_media::route::play_pending()
             && !app.adapters.player.is_live()
             && !lifecycle::viewer_paused()
     }
@@ -913,7 +913,7 @@ pub(super) fn admitted_resume_request(
         || app.player.pending_exit.is_some()
         || runtime.play_generation != attempt.play_generation
         || runtime.playback_epoch != attempt.playback_epoch
-        || !plx_media::route::play_request_is_current(attempt.ticket)
+        || !ott_media::route::play_request_is_current(attempt.ticket)
         || !stored::read(&runtime.saved.settings)
             .ok()
             .flatten()
@@ -929,7 +929,7 @@ pub(super) fn admitted_resume_request(
 pub(super) struct NativeAdmissionFence {
     generation: u64,
     playback_epoch: u64,
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
 }
 pub(super) fn begin_native_admission(
     runtime: &Runtime,
@@ -982,7 +982,7 @@ pub(super) fn finish_native_admission(
     {
         return false;
     }
-    attempt.ticket = plx_media::route::play_request_ticket();
+    attempt.ticket = ott_media::route::play_request_ticket();
     true
 }
 pub(super) fn retry_attempt(
@@ -1083,7 +1083,7 @@ pub(super) fn observe(runtime: &Runtime, app: &App) -> Result<Option<OwnedItem>,
     if let Some(read) = &local_read {
         read.verify_file(&playing.profile, &favorite)?;
         if read.0.source.descriptor().kind == crate::app::ott_local_session::SourceKind::File {
-            let (Some(plx_media::ff::ExternalSource::HeldLocal(held)), MediaLocator::Local { relative_path }) =
+            let (Some(ott_media::ff::ExternalSource::HeldLocal(held)), MediaLocator::Local { relative_path }) =
                 (playing.source.as_ref(), &playing.entry.media) else { return Err(SourceError::Changed); };
             if !held.is_live() || read.0.source.single_file(relative_path).as_ref() != Some(held) {
                 return Err(SourceError::Changed);
@@ -1243,7 +1243,7 @@ fn status_channel(runtime: &Runtime, favorite: &Favorite) -> Result<Value, Sourc
     let input = json!([
         "ott-kiosk-status-id-v1", entropy, runtime.remote.runtime(), favorite.identity()
     ]);
-    let id = format!("kiosk:{}", plx_data::ott::favorites_wire::hash(input.to_string().as_bytes()));
+    let id = format!("kiosk:{}", ott_data::ott::favorites_wire::hash(input.to_string().as_bytes()));
     Ok(json!({"id":id,"name":favorite.title}))
 }
 

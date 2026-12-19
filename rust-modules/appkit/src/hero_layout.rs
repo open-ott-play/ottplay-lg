@@ -14,11 +14,11 @@
 //! (`hero_layout_tests.rs` pins the arithmetic on its own).
 use std::ffi::CStr;
 
-use plx_data::metadata::{Detail, Episode};
-use plx_machine::machine::Measure;
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::widgets::CircleButton;
-use plx_ui::{theme, Rect};
+use ott_data::metadata::{Detail, Episode};
+use ott_machine::machine::Measure;
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::widgets::CircleButton;
+use ott_ui::{theme, Rect};
 
 /// How many controls the hero row can hold at most: Play + bookmark + Play Version + Restart +
 /// Trailer + Alt + one watch face. [`row_rect`] sizes its stack storage by it.
@@ -33,14 +33,14 @@ pub const PW: f32 = 168.0;
 
 /// The row's inter-control air and its disc diameter: the SHARED control-family numbers
 /// (`ui::widgets::CONTROL_GAP` / `StatusOverlay::CTRL_H`), not a second copy of them.
-pub const CGAP: f32 = plx_ui::widgets::CONTROL_GAP;
-pub const CD: f32 = plx_ui::widgets::StatusOverlay::CTRL_H;
+pub const CGAP: f32 = ott_ui::widgets::CONTROL_GAP;
+pub const CD: f32 = ott_ui::widgets::StatusOverlay::CTRL_H;
 
 /// The right edge the hero's controls and facts line may reach: the People column's left edge less
 /// one small gap.
-pub const FACTS_R: f32 = plx_ui::consts::SCR_W
-    - plx_ui::consts::MARGIN_X
-    - plx_ui::detail_layout::PEOPLE_W
+pub const FACTS_R: f32 = ott_ui::consts::SCR_W
+    - ott_ui::consts::MARGIN_X
+    - ott_ui::detail_layout::PEOPLE_W
     - theme::space::SM;
 
 /// Duplicated from `widgets::Button`'s own PRIVATE `BTN_ICON_RATIO`/`BTN_ICON_GAP` (1.15, 12.0):
@@ -53,9 +53,9 @@ pub const FACTS_R: f32 = plx_ui::consts::SCR_W
 const HERO_ICON_RATIO: f32 = 1.15;
 const HERO_ICON_GAP: f32 = 12.0;
 
-/// `widgets::Button::pill_w_full`, reproduced over [`Measure`] rather than `plx_gfx::text`
+/// `widgets::Button::pill_w_full`, reproduced over [`Measure`] rather than `ott_gfx::text`
 /// directly (host-test-safe geometry shared by `place` and `draw`).
-pub fn pill_w(measure: &dyn Measure, label: &CStr, sz: i32, icon: bool, trailing: Option<plx_ui::icons::Icon>) -> f32 {
+pub fn pill_w(measure: &dyn Measure, label: &CStr, sz: i32, icon: bool, trailing: Option<ott_ui::icons::Icon>) -> f32 {
     // One run: the leading icon box, the label, the trailing icon's INK (its bearing is not air), `HERO_ICON_GAP` apart. An
     // icon the pill does not carry is ABSENT, so it leaves neither its width nor its gap.
     let box_w = sz as f32 * HERO_ICON_RATIO;
@@ -64,7 +64,7 @@ pub fn pill_w(measure: &dyn Measure, label: &CStr, sz: i32, icon: bool, trailing
         Item::new(measure.width(label, sz, true)),
         trailing.map_or_else(Item::absent, |acc| Item::glyph(acc, box_w)),
     ];
-    HStack::new(&run, HERO_ICON_GAP, Align::Leading(0.0)).width() + plx_ui::widgets::BTN_PILL_AIR
+    HStack::new(&run, HERO_ICON_GAP, Align::Leading(0.0)).width() + ott_ui::widgets::BTN_PILL_AIR
 }
 
 /// **The one verb for the Play control: "Resume" when the title has a resume point, else "Play".**
@@ -73,18 +73,18 @@ pub fn pill_w(measure: &dyn Measure, label: &CStr, sz: i32, icon: bool, trailing
 /// page and "Resume" on the next.
 pub fn play_label(resumes: bool) -> &'static CStr {
     if resumes {
-        plx_platform::i18n::msg::browse_detail_resume_c()
+        ott_platform::i18n::msg::browse_detail_resume_c()
     } else {
-        plx_platform::i18n::msg::browse_detail_play_c()
+        ott_platform::i18n::msg::browse_detail_play_c()
     }
 }
 
 /// [`play_label`] as text, for the rows that take a `&str`.
 pub fn play_text(resumes: bool) -> &'static str {
     if resumes {
-        plx_platform::i18n::msg::browse_detail_resume()
+        ott_platform::i18n::msg::browse_detail_resume()
     } else {
-        plx_platform::i18n::msg::browse_detail_play()
+        ott_platform::i18n::msg::browse_detail_play()
     }
 }
 
@@ -117,9 +117,9 @@ pub fn row_rect(widths: &[f32], i: usize, y: f32) -> Rect {
         *slot = Item::new(*w);
     }
     items[n] = Item::new(0.0);
-    let stack = HStack::new(&items[..=n], CGAP, Align::Leading(plx_ui::consts::MARGIN_X));
+    let stack = HStack::new(&items[..=n], CGAP, Align::Leading(ott_ui::consts::MARGIN_X));
     let at = i.min(n);
-    let (x, _) = stack.span(at).unwrap_or((plx_ui::consts::MARGIN_X, 0.0));
+    let (x, _) = stack.span(at).unwrap_or((ott_ui::consts::MARGIN_X, 0.0));
     let w = widths.get(i).or(widths.last()).copied().unwrap_or(0.0);
     Rect::new(x, y, w, CD)
 }
@@ -154,20 +154,20 @@ pub fn disc_caps_with<const N: usize>(
 /// own date, and a show's seasons/episodes extent or a title's runtime.
 pub fn meta_facts(d: &Detail, episode: Option<&Episode>) -> (String, Option<String>) {
     if let Some(ep) = episode {
-        let runtime = (ep.dur_ms >= 60_000).then(|| plx_ui::fmt::duration(ep.dur_ms));
-        return (plx_ui::fmt::pretty_date(&ep.aired, 0), runtime);
+        let runtime = (ep.dur_ms >= 60_000).then(|| ott_ui::fmt::duration(ep.dur_ms));
+        return (ott_ui::fmt::pretty_date(&ep.aired, 0), runtime);
     }
-    let date = plx_ui::fmt::pretty_date(&d.aired, d.year);
+    let date = ott_ui::fmt::pretty_date(&d.aired, d.year);
     if d.is_show {
         let seasons = d.seasons.len();
         if seasons == 0 {
             return (date, None);
         }
         let episodes: i64 = d.seasons.iter().map(|season| season.leaf_count).sum();
-        let seasons = plx_platform::i18n::msg::browse_detail_seasons(seasons as i64);
+        let seasons = ott_platform::i18n::msg::browse_detail_seasons(seasons as i64);
         let extent = if episodes > 0 {
-            plx_platform::i18n::msg::browse_detail_extent(
-                &plx_platform::i18n::msg::browse_detail_episodes(episodes),
+            ott_platform::i18n::msg::browse_detail_extent(
+                &ott_platform::i18n::msg::browse_detail_episodes(episodes),
                 &seasons,
             )
         } else {
@@ -177,7 +177,7 @@ pub fn meta_facts(d: &Detail, episode: Option<&Episode>) -> (String, Option<Stri
     }
     (
         date,
-        (d.dur_ms >= 60_000).then(|| plx_ui::fmt::duration(d.dur_ms)),
+        (d.dur_ms >= 60_000).then(|| ott_ui::fmt::duration(d.dur_ms)),
     )
 }
 

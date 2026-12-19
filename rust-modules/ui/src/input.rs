@@ -29,7 +29,7 @@ use std::hash::Hash;
 
 use super::focus::FocusEngine;
 use super::hit::HitMap;
-use plx_machine::machine::{Canon, FocusKey, LogicalState, MachineId, PressArm, PressFrom, PressId};
+use ott_machine::machine::{Canon, FocusKey, LogicalState, MachineId, PressArm, PressFrom, PressId};
 
 /// One armed press (§7.4).
 #[derive(Clone, Copy, Debug)]
@@ -68,7 +68,7 @@ pub struct InputMachine<K> {
     pub keyboard: bool,
     /// Who may release the accepted keyboard request, even after that instance is covered.
     /// This is an input binding, not a second focus cursor or adapter-owned decision.
-    pub keyboard_owner: Option<plx_machine::machine::InstanceId>,
+    pub keyboard_owner: Option<ott_machine::machine::InstanceId>,
 }
 
 pub const STATE_SHAPE: &str = "InputMachine{press:Press,engine:FocusEngine{scopes:[(InputOwner{Entry(u32),System},FocusKey{entry:u32,elem:ElemIndex},Option<GroupId>)],remembered:[(EntryId,GroupId,ElemIndex)]},keyboard:bool,keyboard_owner:Option<InstanceId(u32)>,next_press:u32,arm:Option<Arm{id:u32,key:{entry:u32,elem:ElemIndex},from:PressFrom{Key,Pointer},holdable:bool,owner:MachineId{Session,Consent,Input,Present,Nav,Player,Store(u32),Instance(u32),Cache},held_delivered:bool}>};DispatcherQueue:[{press:Option<{from:MachineId,to:MachineId,id:u32,key:{entry:u32,elem:ElemIndex},held:bool}>,input:Option<{from:MachineId,to:MachineId,event:{tick:{ms:u32,dt_us:u32},source:{Sdl,RemoteFifo,Script,Replay},kind:{Key{key:{Up,Down,Left,Right,Ok,Back,Other},sym:u32,wcode:u32,edge:{Down,Repeat,Up},at_edge:bool},Pointer{x:f32,y:f32,hit:Option<ElemIndex>},Click{x:f32,y:f32,hit:Option<ElemIndex>},Drag{x:f32,y:f32,hit:Option<ElemIndex>},Wheel{dy:f32},Text{Commit(str),Backspace,Clear,Left,Right},PointerHidden,SystemKeyboard(bool)}}}>,keyboard_request:Option<{from:MachineId,to:MachineId,up:bool}>}]";
@@ -126,7 +126,7 @@ impl<K: Copy + Eq + Hash> InputMachine<K> {
     /// Abandon the press if focus has moved off the element it was armed on (`now` is where focus
     /// is). The ONE rule shared by a direction key that moves focus and by a reconciliation that
     /// replaces the cursor: the gesture belonged to the armed element, so it never activates `now`.
-    pub fn abandon_if_off(&mut self, entry: plx_machine::machine::EntryId, now: FocusKey<K>) -> bool
+    pub fn abandon_if_off(&mut self, entry: ott_machine::machine::EntryId, now: FocusKey<K>) -> bool
     where
         K: PartialEq,
     {

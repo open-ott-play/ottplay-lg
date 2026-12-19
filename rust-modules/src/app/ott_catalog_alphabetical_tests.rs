@@ -1,5 +1,5 @@
 use super::*;
-use plx_data::ott::CatalogEntry;
+use ott_data::ott::CatalogEntry;
 use serde_json::json;
 
 fn fixture(kind: ProviderKind, titles: &[&str]) -> (ProviderProfile, Catalog) {

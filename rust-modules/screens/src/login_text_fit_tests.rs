@@ -5,12 +5,12 @@
 //! not the rest of the sentence. The Spanish and Belarusian "found your server, but not over HTTPS"
 //! and "none of your servers answered" reasons lost their remedy — the half of the read-out that
 //! says what to do — to that ellipsis while the English fitted. Measured with
-//! [`plx_base::fontcov::advances::ShippedMeasure`], the device's own whole-pixel advances.
+//! [`ott_base::fontcov::advances::ShippedMeasure`], the device's own whole-pixel advances.
 
-use plx_base::fontcov::advances::ShippedMeasure;
-use plx_ui::fit::HEADROOM;
-use plx_platform::i18n::{language_on_this_thread_for_test, msg, Preference};
-use plx_ui::widgets::StatusOverlay;
+use ott_base::fontcov::advances::ShippedMeasure;
+use ott_ui::fit::HEADROOM;
+use ott_platform::i18n::{language_on_this_thread_for_test, msg, Preference};
+use ott_ui::widgets::StatusOverlay;
 use std::ffi::CString;
 
 /// Every `browse.auth.*` message: each is a sign-in or profile-switch failure's reason, drawn in
@@ -67,7 +67,7 @@ fn reasons() -> Vec<(&'static str, String)> {
 #[test]
 fn every_sign_in_reason_fits_the_read_out_slot_in_every_language() {
     let mut out = Vec::new();
-    for language in plx_platform::i18n::SHIPPED {
+    for language in ott_platform::i18n::SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
         for (key, text) in reasons() {
             let c = CString::new(text.as_str()).unwrap();
@@ -88,17 +88,17 @@ fn every_sign_in_reason_fits_the_read_out_slot_in_every_language() {
 /// shipped language and with a long profile name.
 #[test]
 fn the_server_failure_reasons_fit_the_pickers_one_line_in_every_language() {
-    use plx_machine::machine::Measure;
-    let column = plx_ui::consts::SAFE.w;
+    use ott_machine::machine::Measure;
+    let column = ott_ui::consts::SAFE.w;
     let mut over = Vec::new();
-    for language in plx_platform::i18n::SHIPPED {
+    for language in ott_platform::i18n::SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
         for (key, text) in [
             ("no_source_access", msg::browse_auth_no_source_access("Alexandra Konstantinopolskaya")),
             ("servers_unreachable", msg::browse_auth_servers_unreachable().into()),
             ("tls_untrusted", msg::browse_auth_tls_untrusted().into()),
         ] {
-            let width = ShippedMeasure.width_str(&text, plx_ui::theme::size::BODY, false);
+            let width = ShippedMeasure.width_str(&text, ott_ui::theme::size::BODY, false);
             if width > column {
                 over.push(format!("{} browse.auth.{key}: {width}px of {column}px: {text:?}", language.tag()));
             }
@@ -127,9 +127,9 @@ fn the_failed_reason_names_the_account_or_keeps_the_caption() {
 /// `browse.auth.no_servers` instead. Graded in every shipped language with the device's advances.
 #[test]
 fn the_signed_in_reason_names_the_account_on_one_line_for_every_name_length() {
-    use plx_machine::machine::Measure;
+    use ott_machine::machine::Measure;
     let column = StatusOverlay::REASON_W * HEADROOM;
-    for language in plx_platform::i18n::SHIPPED {
+    for language in ott_platform::i18n::SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
         let second = msg::browse_auth_no_servers();
         for name in ["alexandra", "alexandra.konstantinopolskaya",
@@ -139,7 +139,7 @@ fn the_signed_in_reason_names_the_account_on_one_line_for_every_name_length() {
             let (first, rest) = reason.split_once('\n').unwrap_or_else(|| panic!("{language:?} {name}: no break"));
             assert_eq!(rest, second, "{language:?} {name}: line 2 is the plain sentence");
             assert!(!rest.contains('\n') && !first.contains('\n'), "{language:?} {name}");
-            let width = ShippedMeasure.width_str(first, plx_ui::theme::size::BODY, false);
+            let width = ShippedMeasure.width_str(first, ott_ui::theme::size::BODY, false);
             assert!(width <= column, "{language:?} {name}: line 1 is {width}px of {column}px: {first:?}");
             assert!(first.ends_with('.'), "{language:?} {name}: the sentence keeps its period: {first:?}");
             if name == "alexandra" {
@@ -177,7 +177,7 @@ fn the_signed_in_reason_names_the_account_on_one_line_for_every_name_length() {
 #[test]
 fn the_signed_in_reason_is_none_when_the_sentence_leaves_the_name_no_room() {
     struct Wide;
-    impl plx_machine::machine::Measure for Wide {
+    impl ott_machine::machine::Measure for Wide {
         fn width(&self, text: &std::ffi::CStr, _size: i32, _bold: bool) -> f32 { text.to_bytes().len() as f32 * 100.0 }
         fn cap_h(&self, size: i32) -> f32 { size as f32 * 0.7 }
         fn line_h(&self, size: i32) -> f32 { size as f32 * 1.2 }
@@ -201,15 +201,15 @@ fn the_signed_in_reason_is_none_when_the_sentence_leaves_the_name_no_room() {
 /// the measured wrap only.
 #[test]
 fn every_insecure_only_reason_fits_two_lines_and_names_its_action() {
-    use plx_session::auth::{discovery_insecure_only_message, plaintext_copy, ReadoutSurface};
-    use plx_plex::plex::grant::PlaintextVerdict;
-    use plx_plex::plex::probe::PlaintextEligibility;
-    use plx_plex::plex::session::PlaintextChoice;
-    use plx_ui::text_view::TextView;
+    use ott_session::auth::{discovery_insecure_only_message, plaintext_copy, ReadoutSurface};
+    use ott_plex::plex::grant::PlaintextVerdict;
+    use ott_plex::plex::probe::PlaintextEligibility;
+    use ott_plex::plex::session::PlaintextChoice;
+    use ott_ui::text_view::TextView;
     const READOUT_REASON_BUDGET: usize = 125;
-    let fits = |text: &str| !TextView::new(text, plx_ui::theme::size::BODY, plx_ui::theme::TEXT_SECONDARY)
+    let fits = |text: &str| !TextView::new(text, ott_ui::theme::size::BODY, ott_ui::theme::TEXT_SECONDARY)
         .max_lines(2)
-        .with_measure(&plx_ui::fixture::FixtureMeasure)
+        .with_measure(&ott_ui::fixture::FixtureMeasure)
         .truncates(StatusOverlay::REASON_W);
     assert!(fits(discovery_insecure_only_message()));
     let mut seen = 0;
@@ -248,18 +248,18 @@ fn every_insecure_only_reason_fits_two_lines_and_names_its_action() {
 
 #[test]
 fn localized_plaintext_copy_preserves_owner_names_and_the_complete_named_action() {
-    use plx_session::auth::{plaintext_copy_in, ReadoutSurface};
-    use plx_platform::i18n::LocaleContext;
-    use plx_plex::plex::grant::PlaintextVerdict;
-    use plx_plex::plex::probe::PlaintextEligibility;
-    use plx_plex::plex::session::PlaintextChoice;
-    use plx_ui::text_view::TextView;
+    use ott_session::auth::{plaintext_copy_in, ReadoutSurface};
+    use ott_platform::i18n::LocaleContext;
+    use ott_plex::plex::grant::PlaintextVerdict;
+    use ott_plex::plex::probe::PlaintextEligibility;
+    use ott_plex::plex::session::PlaintextChoice;
+    use ott_ui::text_view::TextView;
     use std::ffi::CStr;
     /// `FixtureMeasure`'s half-em advance per UNICODE SCALAR rather than per UTF-8 byte. Its byte
     /// count doubles every Cyrillic letter, so it would grade Belarusian against a font no device
     /// has; this grades every locale on exactly the advance the English copy is held to.
     struct ScalarMeasure;
-    impl plx_machine::machine::Measure for ScalarMeasure {
+    impl ott_machine::machine::Measure for ScalarMeasure {
         fn width(&self, text: &CStr, size: i32, _bold: bool) -> f32 {
             text.to_string_lossy().chars().count() as f32 * size as f32 * 0.5
         }
@@ -296,7 +296,7 @@ fn localized_plaintext_copy_preserves_owner_names_and_the_complete_named_action(
                         }
                     }
                     assert!(text.chars().count() <= 125, "reason budget: {preference:?}: {text}");
-                    assert!(!TextView::new(&text, plx_ui::theme::size::BODY, plx_ui::theme::TEXT_SECONDARY)
+                    assert!(!TextView::new(&text, ott_ui::theme::size::BODY, ott_ui::theme::TEXT_SECONDARY)
                         .max_lines(2).with_measure(&ScalarMeasure)
                         .truncates(StatusOverlay::REASON_W), "complete action must fit: {text}");
                 }

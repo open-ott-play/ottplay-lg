@@ -1,11 +1,11 @@
 //! Real settings admission/editor dispatch with synthetic Saved completion.
 //! The existing revoked writer permit prevents access to protected storage.
 use super::*;
-use plx_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit, UiMode};
+use ott_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit, UiMode};
 
-struct Reset(plx_machine::machine::FontScale);
+struct Reset(ott_machine::machine::FontScale);
 impl Drop for Reset {
-    fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); }
+    fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); }
 }
 fn mounted() -> App {
     let mut app = app_fixture();
@@ -36,7 +36,7 @@ fn open(app: &mut App) -> EditorSession {
 }
 fn visible(app: &App) -> bool {
     app.pages.nav.top_page().unwrap().inst.as_ref().unwrap().screen
-        .as_any().unwrap().downcast_ref::<plx_screens::ott::OttScreen>()
+        .as_any().unwrap().downcast_ref::<ott_screens::ott::OttScreen>()
         .unwrap().handles_private_text()
 }
 fn stage_editor_save(app: &mut App, editor: &EditorSession, value: &str) -> OttAction {
@@ -92,8 +92,8 @@ fn settle_saved(app: &mut App, job: Job) {
 
 #[test]
 fn volume_step_default_row_and_cancel_preserve_state_in_both_modes() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = mounted();
         let runtime = app.ott.as_mut().unwrap();
@@ -134,8 +134,8 @@ fn volume_step_default_row_and_cancel_preserve_state_in_both_modes() {
 
 #[test]
 fn volume_step_local_save_waits_for_saved_failure_keeps_old_value_success_reopens() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     for success in [false, true] {
         let mut app = mounted();
         let editor = open(&mut app);
@@ -182,8 +182,8 @@ fn volume_step_local_save_waits_for_saved_failure_keeps_old_value_success_reopen
 
 #[test]
 fn volume_step_remote_validation_cas_saved_success_and_readback_use_existing_protocol() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = mounted();
     let token = app.ott.as_ref().unwrap().remote.runtime().to_owned();
     let before = query(&mut app, 1, json!({"op":"get","runtime":token,"id":"volumeStep"})).unwrap();
@@ -217,7 +217,7 @@ fn volume_step_remote_validation_cas_saved_success_and_readback_use_existing_pro
     // The only real writer in this test had a revoked permit and already drained.
     let mut candidate = app.ott.as_ref().unwrap().saved.clone();
     candidate.settings.insert("volumeStep".into(), json!(7));
-    let digest = plx_base::sha256::sha256(json!(id).to_string().as_bytes());
+    let digest = ott_base::sha256::sha256(json!(id).to_string().as_bytes());
     let revision: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
     candidate.settings.insert("settingRevision:volumeStep".into(), json!(revision));
     settle_saved(&mut app, Job::Saved(Ok(candidate), Some(invocation), false, response));
@@ -235,8 +235,8 @@ fn volume_step_remote_validation_cas_saved_success_and_readback_use_existing_pro
 
 #[test]
 fn volume_step_local_aba_invalidates_a_remote_revision() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = mounted();
     let token = app.ott.as_ref().unwrap().remote.runtime().to_owned();
     let before = query(&mut app, 41, json!({"op":"get","runtime":token,"id":"volumeStep"})).unwrap();
@@ -252,8 +252,8 @@ fn volume_step_local_aba_invalidates_a_remote_revision() {
 
 #[test]
 fn volume_step_editor_rejects_invalid_envelopes_without_starting_a_save() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = mounted();
     let editor = open(&mut app);
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();

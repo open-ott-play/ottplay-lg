@@ -1,14 +1,14 @@
 //! The Sort & Filter value (plan §1.3, §1.10): what the pill summarises and the popover edits.
 //! Filtering and ordering are client-side over the stored rows, so a change makes no request.
 use super::page::WatchTile;
-use plx_data::watchlist::model::{Kind, TileState};
-pub use plx_data::watchlist::order::SortKey;
-use plx_data::watchlist::order::{sorted_filtered, FilterSpec, Show, SortSpec};
-use plx_platform::i18n::msg;
-use plx_ui::popover::Popover;
-use plx_ui::table::{Row, Section, TableView};
-use plx_ui::widgets::Ground;
-use plx_ui::{theme, Painter, Rect};
+use ott_data::watchlist::model::{Kind, TileState};
+pub use ott_data::watchlist::order::SortKey;
+use ott_data::watchlist::order::{sorted_filtered, FilterSpec, Show, SortSpec};
+use ott_platform::i18n::msg;
+use ott_ui::popover::Popover;
+use ott_ui::table::{Row, Section, TableView};
+use ott_ui::widgets::Ground;
+use ott_ui::{theme, Painter, Rect};
 
 /// The Type section: `Movies & Shows` / `Movies` / `TV Shows`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -71,7 +71,7 @@ impl WatchlistOptionsState {
     }
 
     /// The canonical bytes of this value (the menu argument's and the menu screen's state hash).
-    pub fn write_canon(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn write_canon(&self, c: &mut ott_machine::machine::Canon) {
         c.u32(match self.type_ {
             TypeFilter::All => 0,
             TypeFilter::Movies => 1,
@@ -311,10 +311,10 @@ impl OptionsMenu {
     /// The settled panel: hung under the pill, right edges aligned, as wide as its longest label and
     /// never narrower than the pill ([`TableView::menu_panel_width_from`], the Library's rule too)
     /// and as tall as its rows, held inside the safe frame.
-    pub fn panel_rect(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
-        let safe = plx_ui::consts::SAFE;
+    pub fn panel_rect(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
+        let safe = ott_ui::consts::SAFE;
         let w = self.table.menu_panel_width_from(measure, self.pill);
-        let x = plx_ui::popover::hang_x(self.pill, w, safe);
+        let x = ott_ui::popover::hang_x(self.pill, w, safe);
         let h = self.table.measured_height().min(safe.h);
         // Hung under the pill; a menu taller than the room below it slides up rather than cutting
         // its last rows off (the ten-row menu fits under the header on a 1080 frame in every
@@ -326,7 +326,7 @@ impl OptionsMenu {
 
     /// The `row`-th row's drawn frame inside the settled panel (`OptionsRow::ALL` order), for the
     /// focus engine's placement and the hit stops.
-    pub fn row_frame(&self, row: usize, measure: &dyn plx_machine::machine::Measure) -> Option<Rect> {
+    pub fn row_frame(&self, row: usize, measure: &dyn ott_machine::machine::Measure) -> Option<Rect> {
         self.table.row_frame(self.panel_rect(measure), i32::try_from(row).ok()?)
     }
 
@@ -336,12 +336,12 @@ impl OptionsMenu {
     }
 
     /// The table's motion state, for the screen's canonical hash.
-    pub fn write_motion(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn write_motion(&self, c: &mut ott_machine::machine::Canon) {
         self.table.write_motion(c);
     }
 
     /// Step the morph and the table.
-    pub fn update(&mut self, dt: f32, measure: &dyn plx_machine::machine::Measure) {
+    pub fn update(&mut self, dt: f32, measure: &dyn ott_machine::machine::Measure) {
         self.popover.update(dt);
         self.table.update(dt, self.panel_rect(measure).h);
     }
@@ -352,8 +352,8 @@ impl OptionsMenu {
     pub fn draw(
         &self,
         base: Painter,
-        field: Option<&plx_ui::underlay::UnderlayField>,
-        measure: &dyn plx_machine::machine::Measure,
+        field: Option<&ott_ui::underlay::UnderlayField>,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
         let panel = self.panel_rect(measure);
         let p = self.popover.content_painter_on(base, 0.0);

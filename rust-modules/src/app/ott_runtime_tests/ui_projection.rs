@@ -1,6 +1,6 @@
 //! Read the real immutable Runtime view: no provider, renderer or worker runs.
 use super::*;
-use plx_screens::ott::{OttMediaKind, OttMediaProgress};
+use ott_screens::ott::{OttMediaKind, OttMediaProgress};
 
 fn listed(entries: Vec<CatalogEntry>) -> Runtime {
     let mut runtime = runtime_fixture();
@@ -34,7 +34,7 @@ fn assert_neutral(kind: OttMediaKind) {
 
 #[test]
 fn admitted_local_rows_expose_only_available_facts_and_keep_identity_order() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = listed(vec![local("one", Some(12_345)), local("two", None), local("zero", Some(0))]);
     runtime.selected = Some("two".into());
     let view = runtime.view();
@@ -54,7 +54,7 @@ fn admitted_local_rows_expose_only_available_facts_and_keep_identity_order() {
 
 #[test]
 fn plex_portal_and_m3u_do_not_guess_live_or_episode_from_titles_or_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let rows = vec![
         leaf("plex", MediaLocator::Plex { server_id: "fixture".into(), rating_key: "42".into() }, Some(10_000)),
         leaf("portal", MediaLocator::VPortal { request: json!({"id":"42"}) }, None),
@@ -66,7 +66,7 @@ fn plex_portal_and_m3u_do_not_guess_live_or_episode_from_titles_or_provider() {
 
 #[test]
 fn explicit_provider_kinds_are_preserved_and_unknown_values_are_not_invented() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rows = vec![xtream("live", "live", None), xtream("movie", "movie", None),
         xtream("episode", "series", Some("show")), xtream("unknown", "future-kind", None)];
     rows.push(leaf("itv", MediaLocator::Stalker { cmd: "fixture".into(), stream_kind: "itv".into(), series: "0".into() }, Some(10_000)));
@@ -86,7 +86,7 @@ fn explicit_provider_kinds_are_preserved_and_unknown_values_are_not_invented() {
 
 #[test]
 fn checkpoint_progress_requires_same_row_current_source_and_usable_duration() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = listed(vec![local("one", Some(10_000)), local("two", Some(10_000))]);
     let fingerprint = profile_fingerprint(runtime.active().unwrap());
     runtime.saved.resume.insert("local-fixture".into(), SavedResume {
@@ -107,7 +107,7 @@ fn checkpoint_progress_requires_same_row_current_source_and_usable_duration() {
 
 #[test]
 fn partial_failed_and_complete_catalogues_report_the_actual_visible_count() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut other = local("other", None); other.category = "Other".into();
     let mut runtime = listed(vec![local("one", None), other]);
     runtime.saved.category = "Folder".into();
@@ -138,8 +138,8 @@ fn partial_failed_and_complete_catalogues_report_the_actual_visible_count() {
 
 #[test]
 fn mixed_favorites_are_complete_and_metadata_belongs_only_to_its_exact_row() {
-    use plx_data::ott::favorites::{Locator, Origin};
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::favorites::{Locator, Origin};
+    let _serial = ott_base::testlock::serial();
     let mut runtime = listed(Vec::new());
     let local = Favorite { title: "Local".into(), origin: Origin { provider: "local".into(), profile: "Fixture".into(),
         subprofile: None, source_alias: "Fixture".into() }, locator: Locator::Local { root_alias: "Fixture".into(), relative_path: "Folder/one.mkv".into() } };
@@ -166,7 +166,7 @@ fn mixed_favorites_are_complete_and_metadata_belongs_only_to_its_exact_row() {
 
 #[test]
 fn navigation_rows_never_turn_into_media_or_catalogue_progress() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = listed(vec![local("one", Some(10_000))]);
     for page in ["providers", "profiles", "categories", "settings"] {
         runtime.page = page;
@@ -180,7 +180,7 @@ fn navigation_rows_never_turn_into_media_or_catalogue_progress() {
 
 #[test]
 fn content_title_preserves_real_leading_digits_and_the_numbered_catalog_label() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let titles = ["2001: A Space Odyssey", "007 — A title", "42 кота"];
     let entries = titles.iter().enumerate().map(|(index, title)| {
         let mut entry = local(&format!("file-{index}"), Some(12_345));
@@ -202,13 +202,13 @@ fn content_title_preserves_real_leading_digits_and_the_numbered_catalog_label() 
 
 #[test]
 fn portal_content_title_preserves_full_description_and_typed_artwork() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut entry = leaf("portal-film", MediaLocator::VPortal {
         request: json!({"id":"film-1984"}),
     }, Some(9_000));
     entry.title = "1984 — Film".into();
     entry.description = "2026\n00:00:09\n12+\nFIRST sentence. SECOND sentence.\n\nFINAL paragraph.".into();
-    entry.synopsis = plx_data::ott::SynopsisSpan::new(&entry.description, entry.description.find("FIRST").unwrap());
+    entry.synopsis = ott_data::ott::SynopsisSpan::new(&entry.description, entry.description.find("FIRST").unwrap());
     entry.poster = "https://fixture.invalid:443/fixed-film.png".into();
     let mut runtime = listed(vec![entry.clone()]);
     let profile = &mut runtime.saved.profiles.profiles[0];
@@ -219,7 +219,7 @@ fn portal_content_title_preserves_full_description_and_typed_artwork() {
     assert_eq!(row.content_title.as_deref(), Some(entry.title.as_str()));
     assert_eq!(row.title, "1  1984 — Film");
     assert_eq!(row.description, entry.description);
-    assert!(matches!(row.poster.as_ref(), Some(plx_screens::ott::OttPoster::Http { url })
+    assert!(matches!(row.poster.as_ref(), Some(ott_screens::ott::OttPoster::Http { url })
         if url == &entry.poster));
     assert_eq!(row.media.as_ref().unwrap().kind, OttMediaKind::Video);
     assert_eq!(row.media.as_ref().unwrap().duration_ms, Some(9_000));
@@ -233,8 +233,8 @@ fn portal_content_title_preserves_full_description_and_typed_artwork() {
 
 #[test]
 fn favorite_content_title_keeps_its_own_label_and_exact_preview_metadata() {
-    use plx_data::ott::favorites::{Locator, Origin};
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::favorites::{Locator, Origin};
+    let _serial = ott_base::testlock::serial();
     let mut runtime = listed(Vec::new());
     let favorite = Favorite {
         title: "007 — My saved title".into(),
@@ -252,7 +252,7 @@ fn favorite_content_title_keeps_its_own_label_and_exact_preview_metadata() {
     }, Some(12_000));
     preview.title = "Different server title".into();
     preview.description = "2026\nFIRST sentence. SECOND sentence.\n\nFINAL paragraph.".into();
-    preview.synopsis = plx_data::ott::SynopsisSpan::new(&preview.description, "2026\n".len());
+    preview.synopsis = ott_data::ott::SynopsisSpan::new(&preview.description, "2026\n".len());
     preview.poster = "https://fixture.invalid:443/fixed-film.png".into();
     runtime.favorite_preview = Some((id.clone(), preview.clone()));
     runtime.page = "favorites";
@@ -265,7 +265,7 @@ fn favorite_content_title_keeps_its_own_label_and_exact_preview_metadata() {
     assert_eq!(row.description, preview.description);
     assert_eq!(row.media.as_ref().unwrap().synopsis.as_ref().unwrap().get(&row.description),
         Some("FIRST sentence. SECOND sentence.\n\nFINAL paragraph."));
-    assert!(matches!(row.poster.as_ref(), Some(plx_screens::ott::OttPoster::Http { url })
+    assert!(matches!(row.poster.as_ref(), Some(ott_screens::ott::OttPoster::Http { url })
         if url == &preview.poster));
     assert_eq!(row.action, OttAction::Play(id.clone()));
     let other_id = format!("favorite:{}", other.identity());
@@ -314,7 +314,7 @@ fn previous_catalog_row(runtime: &Runtime, profile: Option<&ProviderProfile>, in
 
 #[test]
 fn catalog_context_twenty_thousand_vportal_rows_do_not_query_records() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let runtime = Box::new(listed(Vec::new()));
     let profile = projection_profile(ProviderKind::VPortal);
     let context = super::super::ui_projection::CatalogContext::new(Some(&profile));
@@ -337,11 +337,11 @@ fn catalog_context_twenty_thousand_vportal_rows_do_not_query_records() {
 
 #[test]
 fn catalog_context_m3u_uses_real_records_query_and_keeps_all_rejections() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = Box::new(listed(Vec::new()));
     runtime.wall_clock_ms = 2_000_000_000_000;
     let profile = projection_profile(ProviderKind::M3u);
-    let catalog = plx_data::ott::parse_m3u(
+    let catalog = ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1 catchup=\"shift\" catchup-days=\"7\",Archive\nhttps://fixture.invalid/archive\n\
          #EXTINF:-1,Live only\nhttps://fixture.invalid/live", &profile).unwrap();
     let mut finite = catalog.entries[0].clone();
@@ -373,7 +373,7 @@ fn catalog_context_m3u_uses_real_records_query_and_keeps_all_rejections() {
 
 #[test]
 fn catalog_context_matches_previous_rows_for_every_provider_and_missing_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = Box::new(listed(Vec::new()));
     runtime.wall_clock_ms = 2_000_000_000_000;
     let entries = [
@@ -421,7 +421,7 @@ fn catalog_context_matches_previous_rows_for_every_provider_and_missing_profile(
 
 #[test]
 fn catalog_runtime_context_preserves_filtered_ordinals_metadata_and_favorite_stars() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = Box::new(listed(Vec::new()));
     let profile = projection_profile(ProviderKind::M3u);
     let mut inactive = projection_profile(ProviderKind::VPortal);
@@ -430,7 +430,7 @@ fn catalog_runtime_context_preserves_filtered_ordinals_metadata_and_favorite_sta
     runtime.saved.profiles.active_profile = Some(profile.id.clone());
     runtime.saved.profiles.profiles = vec![inactive, profile.clone()];
     runtime.wall_clock_ms = 2_000_000_000_000;
-    runtime.catalog = plx_data::ott::parse_m3u(
+    runtime.catalog = ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1 group-title=\"Other\",Hidden\nhttps://fixture.invalid/hidden\n\
          #EXTINF:-1 tvg-id=\"archive\" group-title=\"Selected\" catchup=\"shift\" catchup-days=\"7\",Archive\nhttps://fixture.invalid/archive\n\
          #EXTINF:-1 tvg-id=\"video\" group-title=\"Selected\",Video\nhttps://fixture.invalid/video.mp4", &profile).unwrap();
@@ -465,8 +465,8 @@ fn catalog_runtime_context_preserves_filtered_ordinals_metadata_and_favorite_sta
 
 #[test]
 fn mixed_favorite_origin_labels_keep_subprofile_and_alias_without_changing_identity() {
-    use plx_data::ott::favorites::{Locator, Origin};
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::favorites::{Locator, Origin};
+    let _serial = ott_base::testlock::serial();
     let mut runtime = listed(Vec::new());
     let favorite = Favorite { title: "Same title".into(), origin: Origin {
         provider: "m3u".into(), profile: "Home".into(), subprofile: Some("Slot B".into()),

@@ -130,7 +130,7 @@ fn assert_ass_caption(source: &Arc<ass::Source>, now_ms: i64) -> Arc<ass::Frame>
 #[test]
 #[ignore = "requires the bundled host FFmpeg, native libass and packaged fonts"]
 fn terminated_ass_header_and_packets_render_through_main_subtitle_ingestion() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _reset = AssReset;
     let _ffmpeg = bind_host_ffmpeg();
     ass_source::reset();
@@ -194,7 +194,7 @@ fn terminated_ass_header_and_packets_render_through_main_subtitle_ingestion() {
 #[ignore = "requires the bundled host FFmpeg, native libass and packaged fonts"]
 fn terminated_ass_header_and_packets_render_through_http_side_reader() {
     use super::subside::{Anchor, ReadCfg, RunEnd, SideStop};
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _reset = AssReset;
     let _ffmpeg = bind_host_ffmpeg();
     static STOP_SERVER: AtomicBool = AtomicBool::new(false);
@@ -254,7 +254,7 @@ fn terminated_ass_header_and_packets_render_through_http_side_reader() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg, native libass and packaged fonts"]
 fn ass_packet_terminators_do_not_weaken_validation() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _reset = AssReset;
     let _ffmpeg = bind_host_ffmpeg();
     crate::player::request_subtitle(0);
@@ -329,7 +329,7 @@ fn ass_packet_terminators_do_not_weaken_validation() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg, native libass and packaged fonts"]
 fn ass_header_terminators_do_not_weaken_validation() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _reset = AssReset;
     let _ffmpeg = bind_host_ffmpeg();
     ass_source::reset();
@@ -391,7 +391,7 @@ pub(super) fn host_ffmpeg_dir() -> std::path::PathBuf {
 #[test]
 #[ignore = "requires the bundled host FFmpeg; run make check-ffmpeg"]
 fn host_ffmpeg_binding_restores_the_abi_gate() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     assert!(!abi_ok(), "host tests must leave the ABI gate closed");
     {
         let _ffmpeg = bind_host_ffmpeg();
@@ -419,7 +419,7 @@ impl Drop for HostFfmpeg {
 /// Keep the guard until all readers stop so the next test gets the previous ABI state.
 #[must_use]
 pub(super) fn bind_host_ffmpeg() -> HostFfmpeg {
-    plx_base::testlock::assert_held("bind_host_ffmpeg");
+    ott_base::testlock::assert_held("bind_host_ffmpeg");
     let dir = host_ffmpeg_dir();
     for (what, verdict) in [
         ("avutil", avutil::load(Some(&dir))),
@@ -427,7 +427,7 @@ pub(super) fn bind_host_ffmpeg() -> HostFfmpeg {
         ("avformat", avformat::load(Some(&dir))),
     ] {
         assert!(
-            matches!(verdict, plx_base::dynlib::Loaded::Ok(_)),
+            matches!(verdict, ott_base::dynlib::Loaded::Ok(_)),
             "{what}: no host FFmpeg in {} — run `make check-ffmpeg`",
             dir.display()
         );
@@ -482,7 +482,7 @@ pub(super) fn bind_host_ffmpeg() -> HostFfmpeg {
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg — run by `make check-ffmpeg`"]
 fn mkvmerge_zlib_subtitle_tracks_decode_like_uncompressed_ones() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _ffmpeg = bind_host_ffmpeg();
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/fixtures/mkv_zlib_subs.mkv")

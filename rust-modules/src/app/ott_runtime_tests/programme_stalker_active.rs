@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn active_stalker_primary_row_edits_and_inactive_row_still_loads() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(0);
     for active in [Some("a"), Some("b"), None] {
@@ -33,7 +33,7 @@ fn active_stalker_primary_row_edits_and_inactive_row_still_loads() {
 
 #[test]
 fn active_stalker_primary_ok_opens_setup_without_save_or_catalog_restart() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(0);
     let runtime = app.ott.as_ref().unwrap();
@@ -56,7 +56,7 @@ fn active_stalker_primary_ok_opens_setup_without_save_or_catalog_restart() {
 
 #[test]
 fn modern_stalker_primary_row_keeps_load_and_explicit_edit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let app = mounted(1);
     let view = app.ott.as_ref().unwrap().view();
@@ -70,7 +70,7 @@ fn modern_stalker_primary_row_keeps_load_and_explicit_edit() {
 
 #[test]
 fn active_xtream_primary_row_keeps_its_existing_load_action() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted(0);
     let runtime = app.ott.as_mut().unwrap();

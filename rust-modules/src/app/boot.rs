@@ -149,7 +149,7 @@ fn desktop_window_ask() -> WindowAsk {
 /// drawable. Called before `surface::probe`, which reads the drawable once and for good.
 #[cfg(feature = "hostsim")]
 unsafe fn fit_window_to_density(win: *mut c_void, ask: WindowAsk) {
-    let ((ww, wh), (dw, dh)) = plx_base::surface::window_and_drawable_size(win);
+    let ((ww, wh), (dw, dh)) = ott_base::surface::window_and_drawable_size(win);
     let density = Density::measured(ww, dw);
     if density == Density::UNIT {
         return;
@@ -160,7 +160,7 @@ unsafe fn fit_window_to_density(win: *mut c_void, ask: WindowAsk) {
     }
     SDL_SetWindowSize(win, pw, ph);
     SDL_SetWindowPosition(win, WINDOWPOS_CENTERED, WINDOWPOS_CENTERED);
-    let ((nw, nh), (gw, gh)) = plx_base::surface::window_and_drawable_size(win);
+    let ((nw, nh), (gw, gh)) = ott_base::surface::window_and_drawable_size(win);
     log(&format!(
         "surface: {:.3} pixels per point (a {ww}x{wh} point window read back a {dw}x{dh} drawable); \
          resized to {pw}x{ph} points, which now reads {nw}x{nh} points / {gw}x{gh} drawable",
@@ -307,9 +307,9 @@ pub(crate) fn install_panic_logger() {
         let line = format!("*** RUST PANIC [{thread}] at {loc}: {msg}");
         log(&line);
         let _ = record_panic_in_crash_log(
-            &plx_base::paths::in_runtime_dir(plx_base::paths::runtime_file::CRASH),
+            &ott_base::paths::in_runtime_dir(ott_base::paths::runtime_file::CRASH),
             &line,
-            plx_telemetry::telemetry::crashreport::now_secs(),
+            ott_telemetry::telemetry::crashreport::now_secs(),
         );
         default(info); // preserve default behaviour (stderr -> plxnative-stderr.log)
     }));
@@ -319,26 +319,26 @@ pub(crate) fn install_panic_logger() {
 /// opens and the signal tracer appends to).
 ///
 /// **Two disciplines, both the event log's** (the crash log is group-readable for the same Dev Mode
-/// reason, `eventlog::LOG_MODE`). The text passes [`plx_base::eventlog::scrub::scrub_local`]: a panic
+/// reason, `eventlog::LOG_MODE`). The text passes [`ott_base::eventlog::scrub::scrub_local`]: a panic
 /// message is whatever the failing call was formatting, and the raw line used to go to this file
 /// while only the event-log copy ([`log`]) was redacted. And the open is
-/// [`plx_base::eventlog::open_log_append`]'s (`O_NOFOLLOW`, a regular file this uid owns with ONE
+/// [`ott_base::eventlog::open_log_append`]'s (`O_NOFOLLOW`, a regular file this uid owns with ONE
 /// link, 0640, never truncated) rather than a bare `OpenOptions` at the umask's mode, so a name
 /// planted in the shared `/tmp` is refused instead of written through. `Err` is for the hook to
 /// ignore: a panic hook has nowhere to report a failure to.
 ///
 /// **The record is two lines in ONE write:** the panic line and the `time: <unix seconds>` line the
-/// C tracer also writes under a signal record ([`plx_telemetry::telemetry::crashreport::crash_time_record`]
+/// C tracer also writes under a signal record ([`ott_telemetry::telemetry::crashreport::crash_time_record`]
 /// is the one spelling). The crash importer sends it as the event's `timestamp`, so the report says
 /// when the panic happened rather than when the next launch found it. `0` (a clock that reads
 /// nothing) writes no time line.
 fn record_panic_in_crash_log(path: &std::path::Path, line: &str, unix_secs: u64) -> std::io::Result<()> {
-    let mut record = plx_base::eventlog::scrub::scrub_local(line);
+    let mut record = ott_base::eventlog::scrub::scrub_local(line);
     if unix_secs > 0 {
         record.push('\n');
-        record.push_str(&plx_telemetry::telemetry::crashreport::crash_time_record(unix_secs));
+        record.push_str(&ott_telemetry::telemetry::crashreport::crash_time_record(unix_secs));
     }
-    plx_base::eventlog::append_record(path, &record)
+    ott_base::eventlog::append_record(path, &record)
 }
 
 #[cfg(test)]
@@ -372,16 +372,16 @@ mod panic_log_tests {
             "the panic line, then its time line, newline-terminated: {written}"
         );
         // And the crash report parser still reads the scrubbed record, with the time it was given.
-        let reports = plx_telemetry::telemetry::crashreport::parse(&written);
+        let reports = ott_telemetry::telemetry::crashreport::parse(&written);
         assert_eq!(reports.len(), 1, "{written}");
         assert!(
-            matches!(&reports[0], plx_telemetry::telemetry::crashreport::Report::Panic(p) if p.crash_time == Some(1_750_000_000)),
+            matches!(&reports[0], ott_telemetry::telemetry::crashreport::Report::Panic(p) if p.crash_time == Some(1_750_000_000)),
             "{reports:?}"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The same open discipline as the event log's sink ([`plx_base::eventlog::open_log_append`]):
+    /// The same open discipline as the event log's sink ([`ott_base::eventlog::open_log_append`]):
     /// 0640 even under a restrictive umask, appended to, never truncated.
     #[test]
     fn the_crash_log_is_0640_and_appended_to() {
@@ -436,9 +436,9 @@ mod panic_log_tests {
 ///   telemetry/consent legacy-file sweep a durable sign-out runs. It exists only where the sweep does
 ///   (ARM, not the simulator, not a test build); unset, `plex` reads it as already retired.
 pub(crate) fn install_plex_seams() {
-    plx_plex::plex::session::install_auto_quality_ready(plx_media::route::auto_quality_ready);
+    ott_plex::plex::session::install_auto_quality_ready(ott_media::route::auto_quality_ready);
     #[cfg(all(target_os = "linux", target_arch = "arm", not(feature = "hostsim"), not(test)))]
-    plx_plex::plex::session::install_account_clear_cleanup(plx_telemetry::telemetry::cleanup_after_account_clear);
+    ott_plex::plex::session::install_account_clear_cleanup(ott_telemetry::telemetry::cleanup_after_account_clear);
 }
 
 #[cfg(test)]
@@ -464,7 +464,7 @@ mod relaunch_tap_tests {
 
 #[cfg(test)]
 mod seam_order_tests {
-    /// `plx_plex` reports the version it is handed (`plex::identity::set_version`) and, in a
+    /// `ott_plex` reports the version it is handed (`plex::identity::set_version`) and, in a
     /// shipping build, panics when asked for it earlier, so the hand-in has to be the first thing
     /// the one entry point does: nothing before it can build a header or a `User-Agent`. It also
     /// has to hand in `PLX_VERSION` itself, the string `ci/check-package.py` grades in the binary
@@ -473,7 +473,7 @@ mod seam_order_tests {
     /// below, because no host test can run `enter_application`.
     #[test]
     fn the_plex_version_is_handed_in_first_and_only_there() {
-        let hand_in = concat!("plx_plex::plex::identity::", "set_version(env!(\"PLX_VERSION\"));");
+        let hand_in = concat!("ott_plex::plex::identity::", "set_version(env!(\"PLX_VERSION\"));");
         let source = include_str!("mod.rs");
         let body = source
             .split_once("fn enter_application(")
@@ -488,10 +488,10 @@ mod seam_order_tests {
             .find(|line| !line.is_empty() && !line.starts_with("//"))
             .expect("a first statement");
         assert_eq!(first, hand_in, "set_version must be enter_application's first statement");
-        // `plx_telemetry` reports the release it is handed the same way (and also panics when asked
+        // `ott_telemetry` reports the release it is handed the same way (and also panics when asked
         // earlier in a shipping build). It is composed here with `concat!`, not by the telemetry
         // crate, because `ci/check-package.py` greps the packaged binary for that exact string.
-        let release = concat!("plx_telemetry::telemetry::", "set_release(concat!(\"plxnative@\", env!(\"PLX_VERSION\")));");
+        let release = concat!("ott_telemetry::telemetry::", "set_release(concat!(\"plxnative@\", env!(\"PLX_VERSION\")));");
         let second = body
             .lines()
             .map(str::trim)
@@ -501,7 +501,7 @@ mod seam_order_tests {
         assert_eq!(second, release, "set_release must be enter_application's second statement");
         // The screens crate cannot see `PLX_BUILD_SHA` either (About and Source print it), and in a
         // shipping build panics when asked before it is handed in: third, one site.
-        let sha = concat!("plx_screens::legal::", "set_build_sha(env!(\"PLX_BUILD_SHA\"));");
+        let sha = concat!("ott_screens::legal::", "set_build_sha(env!(\"PLX_BUILD_SHA\"));");
         let third = body
             .lines()
             .map(str::trim)
@@ -536,7 +536,7 @@ mod seam_order_tests {
     /// still run (#1115). The run-and-shutdown sequence and the entry point are typed `-> !` (a
     /// path that returns does not compile): these consts are the compile-time proof, and the
     /// source scan below finds any other `exit` call, which would sidestep
-    /// `plx_base::process::exit_now`.
+    /// `ott_base::process::exit_now`.
     const _: unsafe fn(&mut super::super::App) -> ! = super::super::run_and_shutdown;
     const _: fn(*const std::os::raw::c_char, std::os::raw::c_int) -> ! =
         super::super::run_application;
@@ -583,7 +583,7 @@ mod seam_order_tests {
         }
         assert!(
             hits.is_empty(),
-            "exit through plx_base::process::exit_now, never libc exit (#1115): {hits:?}"
+            "exit through ott_base::process::exit_now, never libc exit (#1115): {hits:?}"
         );
     }
 
@@ -616,7 +616,7 @@ mod seam_order_tests {
             .expect("end of enter_application")
             .0;
         let eraser = body
-            .find("plx_media::player::report::install_trace_eraser();")
+            .find("ott_media::player::report::install_trace_eraser();")
             .expect("enter_application must install telemetry's error-trace eraser");
         let telemetry = body
             .find(".then(pre_boot_diagnostics)")
@@ -631,13 +631,13 @@ mod seam_order_tests {
     /// The storage diagnostics worker probes `app_dir()` on its own thread, so it starts only after the
     /// live identity preamble has written the first two event-log lines. Reads the source like the
     /// test above, for the same reason: no host test can run `enter_application`. It lived in
-    /// `plx_platform::storage::diagnostics` until that crate stopped being able to see this file.
+    /// `ott_platform::storage::diagnostics` until that crate stopped being able to see this file.
     #[test]
     fn worker_start_follows_the_live_boot_identity_preamble() {
         let source = include_str!("mod.rs");
         assert_eq!(
             source
-                .matches("plx_platform::storage::diagnostics::start(")
+                .matches("ott_platform::storage::diagnostics::start(")
                 .count(),
             1,
             "every start site must stay behind the identity preamble"
@@ -651,7 +651,7 @@ mod seam_order_tests {
             .0;
         let install = pre_boot.find("\"install: id=").expect("install line");
         let app_dir = pre_boot
-            .find("plx_base::paths::app_dir_line()")
+            .find("ott_base::paths::app_dir_line()")
             .expect("appdir line");
         assert!(install < app_dir);
         let body = source
@@ -665,7 +665,7 @@ mod seam_order_tests {
             .find(".then(pre_boot_diagnostics)")
             .expect("identity preamble");
         let diagnostics = body
-            .find("plx_platform::storage::diagnostics::start(")
+            .find("ott_platform::storage::diagnostics::start(")
             .expect("diagnostics start");
         let boot = body.find("boot(pms_host").expect("application boot");
         assert!(identity < diagnostics && diagnostics < boot);
@@ -684,9 +684,9 @@ mod seam_order_tests {
             .expect("construct")
             .1;
         let user_agent = body
-            .find(concat!("plx_net::net::", "set_user_agent("))
+            .find(concat!("ott_net::net::", "set_user_agent("))
             .expect("construct must install the User-Agent");
-        let init = body.find(concat!("plx_net::net::", "global_init()")).expect("construct's libcurl init");
+        let init = body.find(concat!("ott_net::net::", "global_init()")).expect("construct's libcurl init");
         assert!(user_agent < init, "set_user_agent must come before net::global_init");
     }
 
@@ -717,7 +717,7 @@ mod seam_order_tests {
             .expect("construct")
             .1;
         let load = body
-            .find(concat!("plx_plex::plex::session::", "load()"))
+            .find(concat!("ott_plex::plex::session::", "load()"))
             .expect("construct reads the stored session");
         let request = body
             .find(concat!("requested_drawable(", "&session)"))
@@ -730,7 +730,7 @@ mod seam_order_tests {
     /// options ask for exactly their size.
     #[test]
     fn the_setting_maps_to_the_requested_window() {
-        use plx_plex::plex::session::UiResolution as R;
+        use ott_plex::plex::session::UiResolution as R;
         for major in [1, 2, 3] {
             assert_eq!(super::drawable_for_setting(major, R::Auto), None);
             assert_eq!(super::drawable_for_setting(major, R::Hd900), Some((1600, 900)));
@@ -744,13 +744,13 @@ mod seam_order_tests {
             }
         }
         // a record that predates the setting, or holds a spelling this build does not know, is Automatic
-        let old: plx_plex::plex::session::Session = serde_json::from_str(r#"{"client_id":"c"}"#).unwrap();
+        let old: ott_plex::plex::session::Session = serde_json::from_str(r#"{"client_id":"c"}"#).unwrap();
         assert_eq!(super::drawable_for_setting(3, old.ui_resolution()), None);
-        let unknown: plx_plex::plex::session::Session =
+        let unknown: ott_plex::plex::session::Session =
             serde_json::from_str(r#"{"client_id":"c","ui_resolution":"4320p"}"#).unwrap();
         assert_eq!(super::drawable_for_setting(3, unknown.ui_resolution()), None);
         // the retired explicit 1080p reads as Automatic
-        let retired: plx_plex::plex::session::Session =
+        let retired: ott_plex::plex::session::Session =
             serde_json::from_str(r#"{"client_id":"c","ui_resolution":"1080p"}"#).unwrap();
         assert_eq!(super::drawable_for_setting(3, retired.ui_resolution()), None);
     }
@@ -896,8 +896,8 @@ unsafe fn show_through(door: CursorDoor, shown: &std::sync::atomic::AtomicUsize)
 /// "disturbingly soft" on the C7V, which is why this is opt-in rather than a webOS-release rule.
 /// `surface::probe` reads back what webOS granted and `scale`/`viewport` fit the canvas into it.
 #[cfg(not(feature = "hostsim"))]
-fn requested_drawable(session: &plx_plex::plex::session::Session) -> Option<(c_int, c_int)> {
-    if let Some(v) = plx_base::devtrig::read("drawable") {
+fn requested_drawable(session: &ott_plex::plex::session::Session) -> Option<(c_int, c_int)> {
+    if let Some(v) = ott_base::devtrig::read("drawable") {
         let parsed = v.trim().split_once('x').and_then(|(w, h)| {
             Some((w.trim().parse::<c_int>().ok()?, h.trim().parse::<c_int>().ok()?))
         });
@@ -908,7 +908,7 @@ fn requested_drawable(session: &plx_plex::plex::session::Session) -> Option<(c_i
         }
     }
     let chosen = session.ui_resolution();
-    let major = plx_platform::tv::device::info().major;
+    let major = ott_platform::tv::device::info().major;
     let size = drawable_for_setting(major, chosen);
     log(&format!("surface: webOS major {major}, Interface resolution {chosen:?} -> {size:?}"));
     size
@@ -923,11 +923,11 @@ fn window_fallback(asked: (c_int, c_int)) -> Option<(c_int, c_int)> {
 
 /// The window an Interface resolution choice asks for on firmware `major`: `None` for Automatic,
 /// the native canvas, and `None` on every set the setting is not offered on (webOS 4+ or unknown,
-/// [`plx_platform::tv::device::offers_ui_resolution`]) whatever is stored, so a record carried over
+/// [`ott_platform::tv::device::offers_ui_resolution`]) whatever is stored, so a record carried over
 /// from another set cannot shrink the interface where the owner has no way to change it back.
 #[cfg(any(not(feature = "hostsim"), test))]
-fn drawable_for_setting(major: u32, chosen: plx_plex::plex::session::UiResolution) -> Option<(c_int, c_int)> {
-    if plx_platform::tv::device::offers_ui_resolution(major) { chosen.size() } else { None }
+fn drawable_for_setting(major: u32, chosen: ott_plex::plex::session::UiResolution) -> Option<(c_int, c_int)> {
+    if ott_platform::tv::device::offers_ui_resolution(major) { chosen.size() } else { None }
 }
 
 
@@ -958,7 +958,7 @@ fn cursor_sleep_hint(has_lg_extension: bool) -> Option<&'static std::ffi::CStr> 
 /// A symbol of the running process (the system SDL), resolved at runtime; `None` if absent or NULL.
 #[cfg(not(feature = "hostsim"))]
 fn self_sym(name: &str) -> Option<*mut std::ffi::c_void> {
-    plx_base::dynlib::Handle::self_handle().sym(name).filter(|p| !p.is_null())
+    ott_base::dynlib::Handle::self_handle().sym(name).filter(|p| !p.is_null())
 }
 
 /// **A warm launch's parameters, read where LG's SDL reads its `registerApp` replies.** SAM sends a
@@ -998,7 +998,7 @@ unsafe fn tap_relaunch_payloads() {
     // The slot is only ours to wrap while it holds libhelpers' own `HLunaServiceMessage`: another
     // value (a different SDL build, a slot of some other type) would be called as a function
     // pointer it is not.
-    let expected = plx_base::dynlib::Handle::open_loaded(&["libhelpers.so.2"])
+    let expected = ott_base::dynlib::Handle::open_loaded(&["libhelpers.so.2"])
         .and_then(|(h, _)| h.sym("HLunaServiceMessage"))
         .filter(|p| !p.is_null())
         .map(|p| p as usize);
@@ -1051,7 +1051,7 @@ unsafe extern "C" fn wrapped_message(msg: *mut std::ffi::c_void) -> *const std::
             let main = libc::pthread_self() as usize == MAIN_THREAD.load(std::sync::atomic::Ordering::Relaxed);
             log(&format!("relaunch tap: {} bytes on the {} thread, parameters={}",
                 payload.len(), if main { "main" } else { "other" }, payload.contains("\"parameters\"")));
-            plx_platform::tv::launch::offer(&payload);
+            ott_platform::tv::launch::offer(&payload);
         }
     }
     p
@@ -1241,10 +1241,10 @@ mod cursor_door_tests {
 /// elapsed, recompute `loop_shown`, reset the window, and return `true` so the caller logs the
 /// heartbeat with its own route/overlay tag. Shared by the player and home/detail draw paths.
 ///
-/// This counts **loop iterations, not frames**. Since the present gate (`plx_machine::idle`) landed the two
+/// This counts **loop iterations, not frames**. Since the present gate (`ott_machine::idle`) landed the two
 /// are different numbers, and conflating them is the single most reliable way to misread this app:
 /// a settled screen runs the loop at the `IDLE_POLL_MS` rate while swapping nothing. The frame
-/// count lives beside it in the heartbeat as `fps=`, from `plx_machine::idle::take_presents`.
+/// count lives beside it in the heartbeat as `fps=`, from `ott_machine::idle::take_presents`.
 pub(crate) fn loop_tick(iters_ct: &mut i32, loop_t: &mut u32, loop_shown: &mut i32, now: u32) -> bool {
     *iters_ct += 1;
     if now.wrapping_sub(*loop_t) < 1000 {
@@ -1319,14 +1319,14 @@ mod replay_budget_tests {
 /// to one PMS, so falling back could open a different item on another server.
 pub(crate) fn resolve_direct_server(
     requested: Option<Result<u16, String>>,
-    current: plx_plex::plex::ServerId,
-    registered: impl Fn(plx_plex::plex::ServerId) -> bool,
-) -> Result<plx_plex::plex::ServerId, String> {
+    current: ott_plex::plex::ServerId,
+    registered: impl Fn(ott_plex::plex::ServerId) -> bool,
+) -> Result<ott_plex::plex::ServerId, String> {
     let Some(slot) = requested else {
         return Ok(current);
     };
     let raw = slot?;
-    let sid = plx_plex::plex::ServerId::from_raw(raw);
+    let sid = ott_plex::plex::ServerId::from_raw(raw);
     registered(sid)
         .then_some(sid)
         .ok_or_else(|| format!("server slot {raw} is not registered"))
@@ -1341,8 +1341,8 @@ mod direct_server_tests {
 
     #[test]
     fn an_explicit_direct_screen_server_never_falls_back_to_current() {
-        let current = plx_plex::plex::ServerId::from_raw(0);
-        let secondary = plx_plex::plex::ServerId::from_raw(1);
+        let current = ott_plex::plex::ServerId::from_raw(0);
+        let secondary = ott_plex::plex::ServerId::from_raw(1);
         assert_eq!(
             resolve_direct_server(None, current, |_| false),
             Ok(current),
@@ -1362,11 +1362,11 @@ mod direct_server_tests {
     }
 }
 
-pub(crate) fn direct_trigger_server() -> Result<plx_plex::plex::ServerId, String> {
+pub(crate) fn direct_trigger_server() -> Result<ott_plex::plex::ServerId, String> {
     resolve_direct_server(
         crate::dev::server_slot(),
-        plx_plex::plex::current_server(),
-        |sid| plx_plex::plex::client_for(sid).is_some(),
+        ott_plex::plex::current_server(),
+        |sid| ott_plex::plex::client_for(sid).is_some(),
     )
 }
 
@@ -1450,16 +1450,16 @@ mod initial_boot_route_tests {
 }
 
 /// Pure capture boundary shared by actual boot and owner bootstrap regression fixtures.
-pub(crate) fn captured_session_for_boot(saved: plx_plex::plex::session::Session,
-    dev_primary: Option<plx_plex::plex::session::ServerRef>,
-    extras: Vec<plx_plex::plex::session::SourceRef>) -> plx_session::auth::SessionInit {
-    plx_session::auth::SessionInit::captured_boot(saved, dev_primary, extras)
+pub(crate) fn captured_session_for_boot(saved: ott_plex::plex::session::Session,
+    dev_primary: Option<ott_plex::plex::session::ServerRef>,
+    extras: Vec<ott_plex::plex::session::SourceRef>) -> ott_session::auth::SessionInit {
+    ott_session::auth::SessionInit::captured_boot(saved, dev_primary, extras)
 }
 
-fn captured_dev_sources(servers: &[crate::dev::DevServer]) -> Vec<plx_plex::plex::session::SourceRef> {
+fn captured_dev_sources(servers: &[crate::dev::DevServer]) -> Vec<ott_plex::plex::session::SourceRef> {
     servers.iter().filter(|s| s.usable()).filter_map(|s| {
         let origin = s.origin()?;
-        Some(plx_plex::plex::session::SourceRef { machine_id: s.machine_id.clone(), name: s.name.clone(),
+        Some(ott_plex::plex::session::SourceRef { machine_id: s.machine_id.clone(), name: s.name.clone(),
             address: s.resolve_pin().map_or_else(|| s.host.clone(), |pin| pin.addr().to_string()),
             port: s.port, origin_url: origin.base(), token: s.token.clone(),
             shared_by: s.handle.clone(), owned: s.handle.is_empty(), tier: s.tier, ..Default::default() })
@@ -1473,18 +1473,18 @@ fn captured_dev_sources(servers: &[crate::dev::DevServer]) -> Vec<plx_plex::plex
     // being fetched from server B: the same catalog index opening a different film.
 pub(super) fn activate_server_owned(
     bridge: &mut super::bridge::Bridge,
-) -> plx_data::stores::EndpointRefreshSet {
-    bridge.browse_run(plx_data::stores::browse::BrowseCmd::Reset);
+) -> ott_data::stores::EndpointRefreshSet {
+    bridge.browse_run(ott_data::stores::browse::BrowseCmd::Reset);
     bridge.refresh_browse_directory();
-    bridge.search_run(plx_data::stores::search::SearchCmd::Reset);
-    let _ = bridge.hubs_run(plx_data::stores::hubs::HubsCmd::Reset).changed;
-    bridge.person_run(plx_data::stores::person::PersonCmd::Reset);
-    bridge.collection_run(plx_data::stores::collection::CollectionCmd::Reset);
+    bridge.search_run(ott_data::stores::search::SearchCmd::Reset);
+    let _ = bridge.hubs_run(ott_data::stores::hubs::HubsCmd::Reset).changed;
+    bridge.person_run(ott_data::stores::person::PersonCmd::Reset);
+    bridge.collection_run(ott_data::stores::collection::CollectionCmd::Reset);
     // before the stores reset: a stop the previous identity left in flight must not land on this one
-    plx_media::route::retire_pending_stops();
-    let mut endpoints = bridge.viewstate_run(plx_data::stores::viewstate::ViewStateCmd::Reset).endpoints;
-    bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::Reset);
-    endpoints.merge(bridge.hubs_run(plx_data::stores::hubs::HubsCmd::RefetchHubs).endpoints);
+    ott_media::route::retire_pending_stops();
+    let mut endpoints = bridge.viewstate_run(ott_data::stores::viewstate::ViewStateCmd::Reset).endpoints;
+    bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::Reset);
+    endpoints.merge(bridge.hubs_run(ott_data::stores::hubs::HubsCmd::RefetchHubs).endpoints);
     endpoints.merge(bridge.browse_discover_pump().endpoints);
     log("pms: catalog activation queued");
     endpoints
@@ -1499,24 +1499,24 @@ pub(super) fn activate_server_owned(
     // routes control and media requests through the matching transport.
 pub(super) fn install_pms_owned(
     bridge: &mut super::bridge::Bridge,
-    origin: &plx_plex::plex::Origin,
+    origin: &ott_plex::plex::Origin,
     address: &str,
     token: &str,
-    tier: Option<plx_plex::plex::probe::Location>,
-    pin: Option<&plx_plex::plex::ResolvePin>,
-    install: &plx_session::auth::owner::ReadyInstall,
-) -> plx_data::stores::EndpointRefreshSet {
-    if let plx_session::auth::owner::ReadyInstall::PrimaryAndExtras(extras) = install {
-        plx_session::auth::install_captured_registry(origin, address, token, tier, pin, extras, None);
+    tier: Option<ott_plex::plex::probe::Location>,
+    pin: Option<&ott_plex::plex::ResolvePin>,
+    install: &ott_session::auth::owner::ReadyInstall,
+) -> ott_data::stores::EndpointRefreshSet {
+    if let ott_session::auth::owner::ReadyInstall::PrimaryAndExtras(extras) = install {
+        ott_session::auth::install_captured_registry(origin, address, token, tier, pin, extras, None);
     }
     activate_server_owned(bridge)
 }
 /// Everything before the loop: SDL and the window, GL, text, the poster workers, the boot gate
 /// (login / token / session / picker), every dev trigger read once, and the `App` literal —
 /// `plex_run`'s former body up to `while app.running`, moved verbatim in phase 1b-ii. An early
-/// exit ends the process through `plx_base::process::exit_now` (the caller maps `Err(code)` to it).
+/// exit ends the process through `ott_base::process::exit_now` (the caller maps `Err(code)` to it).
 ///
-/// `mt`, THE main-thread token, is minted once by `plex_run` itself (`plx_base::task::MainThread::
+/// `mt`, THE main-thread token, is minted once by `plex_run` itself (`ott_base::task::MainThread::
 /// assume()` — that function IS the SDL main thread) and MOVES into `App.adapters.player` here,
 /// from where a `&mut PlayerAdapter` is the proof it is still held: the ACB/Starfish seam takes
 /// `&MainThread` (which is `!Send`, so `task::spawn` rejects any closure that captured one), and
@@ -1524,16 +1524,16 @@ pub(super) fn install_pms_owned(
 pub(crate) unsafe fn boot(
     pms_host: *const c_char,
     pms_port: c_int,
-    mt: plx_base::task::MainThread,
+    mt: ott_base::task::MainThread,
     preflight: super::bootstrap::Preflight,
 ) -> Result<App, c_int> {
     // The Up Next still prefetch `route::pump_play` asks for is `ui`'s, which `route` may not name,
     // so it is handed over here, before any playback can land. Replay boots take it too.
-    plx_media::route::install_up_next_still_warm(super::playback::warm_up_next_still);
+    ott_media::route::install_up_next_still_warm(super::playback::warm_up_next_still);
     // The dev frame probe's clock is `platform`'s, which `gfx` does not depend on.
-    plx_gfx::gfx::install_clear_probe(
-        plx_platform::tv::window::frame_probe_waiting,
-        plx_platform::tv::window::frame_probe_acquired,
+    ott_gfx::gfx::install_clear_probe(
+        ott_platform::tv::window::frame_probe_waiting,
+        ott_platform::tv::window::frame_probe_acquired,
     );
     let initial = match &preflight {
         super::bootstrap::Preflight::Live => None,
@@ -1553,8 +1553,8 @@ pub(crate) unsafe fn boot(
 }
 
 pub(super) fn apply_deferred_capture(rec: &mut super::recorder::Recplay,
-    gate: &plx_machine::landgate::Gate,
-    deferred: plx_plex::plex::session::DeferredLoad) -> Result<(), &'static str> {
+    gate: &ott_machine::landgate::Gate,
+    deferred: ott_plex::plex::session::DeferredLoad) -> Result<(), &'static str> {
     if let Err(reason) = deferred.apply() {
         rec.abort_startup(gate)?;
         return Err(reason);
@@ -1573,10 +1573,10 @@ pub(super) fn apply_deferred_capture(rec: &mut super::recorder::Recplay,
 /// Original; a new file can choose Auto only through route's explicit readiness gate
 /// (session::load records that decision once). The dev quality override is honoured unless the
 /// harness is `controlled`.
-pub(super) fn restore_player_preferences(session: &plx_plex::plex::session::Session, controlled: bool) {
-    plx_media::route::restore_install_rows(session);
-    plx_media::route::restore_profile_rows(session, &plx_plex::plex::session::Seat::Unseated,
-        plx_media::route::Overrides {
+pub(super) fn restore_player_preferences(session: &ott_plex::plex::session::Session, controlled: bool) {
+    ott_media::route::restore_install_rows(session);
+    ott_media::route::restore_profile_rows(session, &ott_plex::plex::session::Seat::Unseated,
+        ott_media::route::Overrides {
             quality: if controlled { None } else { crate::dev::playback_quality_override() },
         });
 }
@@ -1585,24 +1585,24 @@ pub(super) fn restore_player_preferences(session: &plx_plex::plex::session::Sess
 /// profile (`release_held_handoff` publishes it, which is what the seat trigger sees) and emit
 /// `Ready`; the handoff is returned for the caller to install. The same function the stored boot
 /// runs, so a host test grades the boot and not a copy of it.
-pub(super) fn resume_stored(pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
-    bridge: &mut super::bridge::Bridge, tap: &mut dyn plx_ui::dispatch::Tap<super::bridge::AppHost>)
-    -> Option<plx_session::auth::ReadyCreds> {
-    super::bridge::execute_session_command(pages, plx_session::auth::SessionCmd::ResumeStored);
-    pages.frame_with(bridge, plx_machine::machine::Tick::default(), Vec::new(), Vec::new(), tap, false);
+pub(super) fn resume_stored(pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    bridge: &mut super::bridge::Bridge, tap: &mut dyn ott_ui::dispatch::Tap<super::bridge::AppHost>)
+    -> Option<ott_session::auth::ReadyCreds> {
+    super::bridge::execute_session_command(pages, ott_session::auth::SessionCmd::ResumeStored);
+    pages.frame_with(bridge, ott_machine::machine::Tick::default(), Vec::new(), Vec::new(), tap, false);
     bridge.take_session_ready()
 }
 
 pub(crate) unsafe fn construct(
-    pms_host: *const c_char, pms_port: c_int, mt: plx_base::task::MainThread,
+    pms_host: *const c_char, pms_port: c_int, mt: ott_base::task::MainThread,
     preflight: super::bootstrap::Preflight, initial: Option<super::bootstrap::Initial>,
-    deferred: Option<plx_plex::plex::session::DeferredLoad>,
+    deferred: Option<ott_plex::plex::session::DeferredLoad>,
 ) -> Result<App, c_int> {
     let controlled = preflight.controlled();
     if let Some(initial) = &initial {
-        plx_data::stores::tape::init(initial.person_credits(), preflight.replay());
+        ott_data::stores::tape::init(initial.person_credits(), preflight.replay());
         initial.home.restore(&mt).map_err(|_| 1)?;
-        plx_plex::plex::Client::restore_generation_seed(initial.primary_client).map_err(|_| 1)?;
+        ott_plex::plex::Client::restore_generation_seed(initial.primary_client).map_err(|_| 1)?;
     }
     SDL_SetMainReady();
     // DEAD END, measured 2026-07-31 — do not re-try this. The obvious answer to "a parked TV
@@ -1676,7 +1676,7 @@ pub(crate) unsafe fn construct(
     // `enter_application`, before `boot`. A replay or captured boot brings its own session.
     let session = match &initial {
         Some(initial) => initial.session.persisted.clone(),
-        None => plx_plex::plex::session::load(),
+        None => ott_plex::plex::session::load(),
     };
     // The television is placed at 0,0 at exactly canvas size (unless a webOS 1-3 owner picked a smaller
     // Interface resolution, `requested_drawable`) and takes the panel. A desktop
@@ -1733,7 +1733,7 @@ pub(crate) unsafe fn construct(
     // Correct the size for the display's density now: `surface::probe` below reads the drawable once.
     #[cfg(feature = "hostsim")]
     fit_window_to_density(win, desktop_ask);
-    plx_base::surface::probe(win);
+    ott_base::surface::probe(win);
     // vsync on → the frame rate locks to the panel refresh. `/tmp/plxnative-novsync` uncaps it so
     // `fps=` reports the true GPU render rate. WSLg's X11/GLX swap accepts interval 1 without
     // blocking, so the software budget in `run` follows the same switch.
@@ -1758,7 +1758,7 @@ pub(crate) unsafe fn construct(
         }
         // A CPU rasterizer's frame time is not a main-thread hang (`task::runtime_check`).
         #[cfg(feature = "threadcheck")]
-        plx_base::task::runtime_check::note_renderer(renderer.as_deref());
+        ott_base::task::runtime_check::note_renderer(renderer.as_deref());
     }
     // The system on-screen keyboard, PROBED — see `crate::textinput`'s module doc. Both facts
     // on this line are preconditions that fail in complete silence, and nothing in this tree
@@ -1779,11 +1779,11 @@ pub(crate) unsafe fn construct(
     // `-lEGL` would kill the process at exec() on the very firmwares this app runs on.
     // No platform carve-out: the probe asks EGL nothing unless an EGL context is current on this
     // thread (`egl::current_with`), which is what makes it safe on a GLX-backed Linux simulator.
-    plx_gfx::egl::probe();
+    ott_gfx::egl::probe();
     crate::textinput::bind(win);
     // …and the same handshake for the ROOT press: `tv::home::go_home`'s fallback leg minimizes
     // this window, and the window is created here, a long way from where BACK is decided.
-    plx_platform::tv::window::bind_window(win);
+    ott_platform::tv::window::bind_window(win);
     let wflags = SDL_GetWindowFlags(win);
     log(&format!(
         "keyboard: support={} active={} focus={} winflags=0x{wflags:x}",
@@ -1792,27 +1792,27 @@ pub(crate) unsafe fn construct(
         i32::from(wflags & SDL_WINDOW_INPUT_FOCUS != 0)
     ));
 
-    plx_platform::tv::window::grab(win);
+    ott_platform::tv::window::grab(win);
     // EXPERIMENT (`/tmp/plxnative-opaque`), no-op without the trigger: build the full-surface
     // wl_region once, so `opaque_route` below can declare the UI plane opaque on every screen
     // that has nothing behind it. See `system.rs`'s section on it.
-    plx_platform::tv::window::arm_opaque_region();
-    plx_gfx::gfx::init_gl();
-    plx_gfx::text::init_text();
-    plx_gfx::gfx::init_image();
-    plx_gfx::gfx::init_blur();
+    ott_platform::tv::window::arm_opaque_region();
+    ott_gfx::gfx::init_gl();
+    ott_gfx::text::init_text();
+    ott_gfx::gfx::init_image();
+    ott_gfx::gfx::init_blur();
     // The transport takes the client's `User-Agent` as a value (it names no Plex layer): hand it
     // over before any request can be made, so the first one already carries it.
-    if plx_net::net::set_user_agent(plx_plex::plex::identity::user_agent()).is_err() {
-        plx_base::eventlog::log("net: the client's User-Agent holds a control character; none is sent");
+    if ott_net::net::set_user_agent(ott_plex::plex::identity::user_agent()).is_err() {
+        ott_base::eventlog::log("net: the client's User-Agent holds a control character; none is sent");
     }
     // One-time libcurl bind + init (main thread) before any threaded HTTPS call. A false here
     // means this device has no libcurl we can bind, so plex.tv sign-in will not work — the app
     // still runs, and `net::global_init` has already said so in the event log.
-    let _ = plx_net::net::global_init();
+    let _ = ott_net::net::global_init();
     // A managed profile is runtime configuration, not a replacement of the stored
     // account. Keep the actual disk identity for future conditional session writes.
-    let stored_identity = plx_session::auth::owner::Identity::of(&session);
+    let stored_identity = ott_session::auth::owner::Identity::of(&session);
     // Managed verification starts off-frame after the real owner is constructed.
     // Keep the physical Session untouched during saved OTT startup.
     // Drain whatever the LAST session left behind, on a worker — and **after `global_init`,
@@ -1830,14 +1830,14 @@ pub(crate) unsafe fn construct(
     // process that no longer exists and this is the first moment anything can send it. A record
     // queued during THIS session goes out at the next launch, or sooner if a consent change
     // flushes.
-    if !preflight.controlled() { plx_telemetry::telemetry::flush_soon(); }
+    if !preflight.controlled() { ott_telemetry::telemetry::flush_soon(); }
 
     // NO token is compiled into this binary. PMS access comes from the signed-in session,
     // or — for automated runs only (the regression harness, headless captures) — from the
     // /tmp/plxnative-token dev trigger. The value is NEVER logged (only that one is in effect).
     let dev_token = match &initial {
         Some(initial) => {
-            let plx_session::auth::owner::BootstrapAuthority::DevPms { primary, .. } = &initial.session.authority
+            let ott_session::auth::owner::BootstrapAuthority::DevPms { primary, .. } = &initial.session.authority
                 else { unreachable!("preflight validated authority") };
             primary.token.clone()
         }
@@ -1936,7 +1936,7 @@ pub(crate) unsafe fn construct(
     let pick_user: Option<usize> = if controlled { None } else { crate::dev::scenarios::pickuser_index() };
     // The remembered server keys of the session this boot runs on, handed over before any request
     // can leave: a captured session was never READ through the cache that projects them.
-    plx_plex::plex::session::project_server_keys(&session, false);
+    ott_plex::plex::session::project_server_keys(&session, false);
     // dev: /tmp/plxnative-tls-selftest — exercises the wrong-clock TLS fallback on both planes with
     // no account (a no-op without the trigger; absent in shipping builds). Armed HERE, after the
     // projection above, and not beside `global_init`: the projection replaces the key table
@@ -1957,30 +1957,30 @@ pub(crate) unsafe fn construct(
     // once here on the frame thread (the hint's latches are thread-local). The site demo film is
     // shot with it: the capsule is a one-time teaching overlay, and a film has no viewer to teach.
     #[cfg(feature = "devtriggers")]
-    if plx_base::devtrig::flag("hintoff") {
-        plx_ui::hold_hint::teach_all_for_dev();
+    if ott_base::devtrig::flag("hintoff") {
+        ott_ui::hold_hint::teach_all_for_dev();
     }
     // dev: /tmp/plxnative-hintfresh — this run starts with the hold hint untaught, though the install
     // was taught: the seed below is skipped, so the hint can be looked at again. Nothing on disk is
     // un-written; a read showing then writes taught again (an idempotent write).
     // The hold hint offers itself once per INSTALL: seed what an earlier run taught, before frame one.
     #[cfg(feature = "devtriggers")]
-    let hint_fresh = plx_base::devtrig::flag("hintfresh");
+    let hint_fresh = ott_base::devtrig::flag("hintfresh");
     #[cfg(not(feature = "devtriggers"))]
     let hint_fresh = false;
     if !hint_fresh {
         super::hint_taught::seed(session.hold_hint_taught());
     }
     #[cfg(not(test))]
-    plx_platform::i18n::initialize(session.language, controlled);
+    ott_platform::i18n::initialize(session.language, controlled);
     let forced_login = !controlled && crate::dev::scenarios::login_forced();
     let dev_primary = (!forced_login && !dev_token.is_empty()).then(|| {
         let origin = crate::dev::scenarios::pms_origin()
-            .unwrap_or_else(|| plx_plex::plex::Origin::http(&host_s, pms_port));
-        plx_plex::plex::session::ServerRef {
+            .unwrap_or_else(|| ott_plex::plex::Origin::http(&host_s, pms_port));
+        ott_plex::plex::session::ServerRef {
             address: origin.host().to_owned(), port: i64::from(origin.port()),
             origin_url: origin.base(), token: dev_token.clone(),
-            tier: Some(plx_plex::plex::probe::configured_tier(origin.host())), ..Default::default()
+            tier: Some(ott_plex::plex::probe::configured_tier(origin.host())), ..Default::default()
         }
     });
     let mut session_init = match &initial {
@@ -1990,15 +1990,15 @@ pub(crate) unsafe fn construct(
     };
     if initial.is_none() { session_init.disk_identity = stored_identity; }
     let mut bridge = if controlled {
-        super::bridge::Bridge::controlled_home(plx_base::diag::heartbeat::now_us,
+        super::bridge::Bridge::controlled_home(ott_base::diag::heartbeat::now_us,
             initial.as_ref().expect("controlled initialization"), &mt, preflight.replay())
     } else {
-        super::bridge::Bridge::new(plx_base::diag::heartbeat::now_us, session_init,
-            plx_telemetry::telemetry::consent::current().unwrap_or_default(), &mt)
+        super::bridge::Bridge::new(ott_base::diag::heartbeat::now_us, session_init,
+            ott_telemetry::telemetry::consent::current().unwrap_or_default(), &mt)
     };
     // Construct the one dispatcher before bootstrap commands; move this same queue into App.
-    let mut pages = plx_ui::dispatch::Dispatcher::with_transition(Box::new(
-        plx_ui::containers::transition::PageDip::new(),
+    let mut pages = ott_ui::dispatch::Dispatcher::with_transition(Box::new(
+        ott_ui::containers::transition::PageDip::new(),
     ));
     restore_player_preferences(&session, controlled);
     // dev: /tmp/plxnative-audioenh=off|boost|loudness — force the enhancement preference right after
@@ -2009,11 +2009,11 @@ pub(crate) unsafe fn construct(
     if !controlled { crate::dev::scenarios::arm_audio_enhancements(); }
     let primary_binding = initial.as_ref().map(|initial| initial.primary_client);
     let activate_session = |bridge: &mut super::bridge::Bridge,
-        pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+        pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
         rec: &mut super::recorder::Recplay| {
         if forced_login {
-        super::bridge::execute_session_command(pages, plx_session::auth::SessionCmd::StartLogin);
-        pages.frame_with(bridge, plx_machine::machine::Tick::default(), Vec::new(), Vec::new(),
+        super::bridge::execute_session_command(pages, ott_session::auth::SessionCmd::StartLogin);
+        pages.frame_with(bridge, ott_machine::machine::Tick::default(), Vec::new(), Vec::new(),
             rec, false);
         #[cfg(feature = "devtriggers")]
         log("boot: /tmp/plxnative-login — starting QR login");
@@ -2027,12 +2027,12 @@ pub(crate) unsafe fn construct(
         // "nothing has said" — which left every automated run unable to reach Auto's Original
         // bootstrap, since `abr::bootstrap` is only consulted once a tier exists. See
         // `probe::configured_tier` for why address shape is honest enough here.
-        let tier = plx_plex::plex::probe::configured_tier(&host_s);
+        let tier = ott_plex::plex::probe::configured_tier(&host_s);
         log(&format!(
             "boot: dev token — link={tier:?} (classified from the configured address)"
         ));
-        super::bridge::execute_session_command(pages, plx_session::auth::SessionCmd::ActivateDevBootstrap);
-        pages.frame_with(bridge, plx_machine::machine::Tick::default(), Vec::new(), Vec::new(),
+        super::bridge::execute_session_command(pages, ott_session::auth::SessionCmd::ActivateDevBootstrap);
+        pages.frame_with(bridge, ott_machine::machine::Tick::default(), Vec::new(), Vec::new(),
             rec, false);
         if let Some(ready) = bridge.take_session_ready() {
             if controlled {
@@ -2040,16 +2040,16 @@ pub(crate) unsafe fn construct(
                     log("bootstrap: primary resource binding refused");
                     return BootTo::Login;
                 }
-                use plx_data::stores::{StoreCmd, StoreWork};
-                use plx_machine::machine::{Fx, MachineId};
-                use plx_screens::registry::AppFx;
+                use ott_data::stores::{StoreCmd, StoreWork};
+                use ott_machine::machine::{Fx, MachineId};
+                use ott_screens::registry::AppFx;
                 for cmd in [
-                    StoreCmd::Browse(plx_data::stores::browse::BrowseCmd::Reset),
-                    StoreCmd::Hubs(plx_data::stores::hubs::HubsCmd::Reset),
-                    StoreCmd::Hubs(plx_data::stores::hubs::HubsCmd::RefetchHubs),
+                    StoreCmd::Browse(ott_data::stores::browse::BrowseCmd::Reset),
+                    StoreCmd::Hubs(ott_data::stores::hubs::HubsCmd::Reset),
+                    StoreCmd::Hubs(ott_data::stores::hubs::HubsCmd::RefetchHubs),
                 ] { pages.emit(MachineId::Nav, Fx::App(AppFx::Store(cmd.store(), cmd))); }
                 pages.emit(MachineId::Nav, Fx::App(AppFx::StoreWork(StoreWork::BrowseDiscovery)));
-                pages.frame_with(bridge, plx_machine::machine::Tick::default(), Vec::new(), Vec::new(), rec, false);
+                pages.frame_with(bridge, ott_machine::machine::Tick::default(), Vec::new(), Vec::new(), rec, false);
             } else {
                 let endpoints = install_pms_owned(bridge, &ready.origin, &ready.address,
                     &ready.token, ready.tier, ready.pin.as_ref(), &ready.install);
@@ -2064,8 +2064,8 @@ pub(crate) unsafe fn construct(
             // Ready handoff before a viewer is selected. Boot BACK therefore retains its
             // protected/unknown-profile refusal policy rather than silently entering Home.
             super::bridge::execute_session_command(pages,
-                plx_session::auth::SessionCmd::StartSwitch(plx_session::auth::Picker::Boot));
-            pages.frame_with(bridge, plx_machine::machine::Tick::default(), Vec::new(), Vec::new(),
+                ott_session::auth::SessionCmd::StartSwitch(ott_session::auth::Picker::Boot));
+            pages.frame_with(bridge, ott_machine::machine::Tick::default(), Vec::new(), Vec::new(),
                 rec, false);
             log("boot: stored session — who's watching");
             BootTo::Profiles
@@ -2080,8 +2080,8 @@ pub(crate) unsafe fn construct(
                 super::bridge::execute_endpoint_outcomes(pages, endpoints);
                 // Refresh only AFTER installing the captured primary, so a fast accepted
                 // endpoint observation cannot be overwritten by that older boot snapshot.
-                super::bridge::execute_session_command(pages, plx_session::auth::SessionCmd::RefreshRoster);
-                pages.frame_with(bridge, plx_machine::machine::Tick::default(), Vec::new(), Vec::new(),
+                super::bridge::execute_session_command(pages, ott_session::auth::SessionCmd::RefreshRoster);
+                pages.frame_with(bridge, ott_machine::machine::Tick::default(), Vec::new(), Vec::new(),
                     rec, false);
                 if session.auto_sign_in()
                     && session.home_users.len() > 1
@@ -2095,7 +2095,7 @@ pub(crate) unsafe fn construct(
                 }
                 BootTo::Home
             } else {
-                super::bridge::execute_session_command(pages, plx_session::auth::SessionCmd::StartLogin);
+                super::bridge::execute_session_command(pages, ott_session::auth::SessionCmd::StartLogin);
                 log("boot: stored session could not be activated — opening OTT catalogue");
                 unsigned_boot_target(controlled)
             }
@@ -2113,8 +2113,8 @@ pub(crate) unsafe fn construct(
         activate_session(&mut bridge, &mut pages, &mut super::recorder::Recplay::Off)
     };
     if !controlled {
-        plx_media::player::acb_init(&mt);
-        plx_media::ff::boot(); // Live playback resource boot; controlled Home cannot invoke ABI probes.
+        ott_media::player::acb_init(&mt);
+        ott_media::ff::boot(); // Live playback resource boot; controlled Home cannot invoke ABI probes.
     }
                        // dev: /tmp/plxnative-logintest validates the plex.tv account path end-to-end on the device — a
                        // real typed create_pin() through the libcurl transport + DTO deserialize. Logs only the
@@ -2136,7 +2136,7 @@ pub(crate) unsafe fn construct(
     // The plan is built HERE rather than in the `App` literal below so the dial is armed at the
     // point in boot it always was: `configure` logs what it will run, and that line's position in
     // the event log is what a sweep is read against.
-    let mut glass = plx_ui::frame::glass::GlassPlan::new();
+    let mut glass = ott_ui::frame::glass::GlassPlan::new();
     if !controlled {
         crate::dev::scenarios::arm_glassload(&mut glass);
         crate::dev::scenarios::arm_navblur(&mut glass);
@@ -2166,17 +2166,17 @@ pub(crate) unsafe fn construct(
     // once, no glFinish. The one mode that can see a frame the frame-drop detector reports as
     // all `draw=` and no `swap=`; the two GPU modes above are blind to it by construction.
     if !controlled { crate::dev::scenarios::arm_cpuprof(); }
-    // dev: /tmp/plxnative-noidle turns the whole-frame present gate (plx_machine::idle) OFF, so a still
+    // dev: /tmp/plxnative-noidle turns the whole-frame present gate (ott_machine::idle) OFF, so a still
     // screen goes back to repainting at panel rate. It is a DIAG trigger (see the list above)
     // precisely so an A/B costs one file and does not also change which screen you boot to —
     // and so that if a frame ever looks wrong on the panel, ruling this feature out is one
     // `rm` rather than a redeploy.
     if !controlled {
-        plx_ui::testpat::boot();
-        plx_media::player::seed_dev_track_names();
+        ott_ui::testpat::boot();
+        ott_media::player::seed_dev_track_names();
     }
     if let Some(initial) = &initial {
-        plx_machine::idle::set_enabled(!plx_base::devtrig::listed(&initial.triggers, "noidle"));
+        ott_machine::idle::set_enabled(!ott_base::devtrig::listed(&initial.triggers, "noidle"));
     } else { crate::dev::scenarios::arm_noidle(); }
     // dev: /tmp/plxnative-detailosc (read once at boot, like the other triggers) makes the detail scroll
     // perpetually swing hero<->bottom so the FPS heartbeat samples the transition, not the ends.
@@ -2342,12 +2342,12 @@ pub(crate) unsafe fn construct(
         .and_then(|s| s.parse().ok())
         .filter(|v: &f64| *v > 0.0)
         .unwrap_or(22.0);
-    let mut instr = plx_base::diag::heartbeat::Instruments::new(framedrop_on, framedrop_thresh);
+    let mut instr = ott_base::diag::heartbeat::Instruments::new(framedrop_on, framedrop_thresh);
     if let Some(slow_ms) = crate::dev::scenarios::framering_ms().filter(|_| !controlled) {
         instr.arm_ring(slow_ms);
     }
     if framedrop_on {
-        plx_base::diag::spans::arm();
+        ott_base::diag::spans::arm();
     }
 
     let last_input = initial.as_ref().map_or_else(clock::now, |initial| initial.clock_start);
@@ -2383,12 +2383,12 @@ pub(crate) unsafe fn construct(
     // deferred press's liveness beat, and nothing else since phase 12).
     let modal_repeat = RepeatGate::IDLE;
     let marker_tried = false; // dev: the /tmp/plxnative-marker jump has been resolved
-    let player = plx_media::player::machine::Player::new();
+    let player = ott_media::player::machine::Player::new();
     // The token stops being an argument here and becomes a field. `PlayerAdapter::new` CONSUMES
     // it, so the adapter is the only thing in the process that holds one, and a `&mut` to it is
     // what every native-session call now asks for. See `player::adapter`.
     let adapters = super::Adapters {
-        player: plx_media::player::adapter::PlayerAdapter::new(mt),
+        player: ott_media::player::adapter::PlayerAdapter::new(mt),
     };
     let repause_at = 0i64;
     // ui::press click state: a grid-card OK is deferred (press-in on down, activate on the
@@ -2426,8 +2426,8 @@ pub(crate) unsafe fn construct(
     bridge.refresh_browse_directory();
     let ask_first_run = || !controlled && (crate::dev::scenarios::firstrun_armed()
         || (!automated_boot()
-            && plx_data::stores::browse::onboard::asks(
-                bridge.browse_directory(), &plx_plex::plex::session::peek())));
+            && ott_data::stores::browse::onboard::asks(
+                bridge.browse_directory(), &ott_plex::plex::session::peek())));
     // The sign-in's telemetry question is PRESENTED on the container tree, and the tree lives on
     // the `App` this function is still assembling — so this boot arm records that it owes the
     // question and `maybe_ask_consent` is called once the struct exists, a few dozen lines down.
@@ -2481,7 +2481,7 @@ pub(crate) unsafe fn construct(
     // /tmp/plxnative-qualityswitch: the rungs still to switch to, the tick of the last one
     // fired, and the gap between them. Same shape as the seek script above, for the same
     // reason — a person changing quality mid-playback does it more than once.
-    let quality_script: Vec<plx_plex::plex::session::PlaybackQuality> = Vec::new();
+    let quality_script: Vec<ott_plex::plex::session::PlaybackQuality> = Vec::new();
     let quality_script_at = 0u32;
     let quality_gap_ms = 0u32;
     let quality_tried = false;
@@ -2559,11 +2559,11 @@ pub(crate) unsafe fn construct(
         t0,
         instr,
         measure_fault_logged: false,
-        input: plx_ui::input::Input::new(),
+        input: ott_ui::input::Input::new(),
         rec: super::recorder::Recplay::Off,
         boot_initial: initial,
         telemetry_guard: None,
-        present: plx_machine::present::Present::new(),
+        present: ott_machine::present::Present::new(),
         glass,
         // **The application's page stack runs the route DIP** (§6.2). It ran `Immediate` until
         // phase 12 while `ui::nav` held a second fader and the loop applied its own route change
@@ -2667,17 +2667,17 @@ pub(crate) unsafe fn construct(
     // optimizer does not always prove that field `false` in a release build, so the literal
     // shipped (`ci/check-package.py` failed on it). See `dev.rs`'s module doc.
     if app.scenarios.dev.nobudget {
-        app.pages.budget = plx_ui::frame::Budget::pre_phase_11();
+        app.pages.budget = ott_ui::frame::Budget::pre_phase_11();
         #[cfg(feature = "devtriggers")]
-        plx_base::eventlog::log("budget: pre-phase-11 admission (quota only) by /tmp/plxnative-nobudget");
+        ott_base::eventlog::log("budget: pre-phase-11 admission (quota only) by /tmp/plxnative-nobudget");
     }
     // dev: /tmp/plxnative-watchlist-live — the owner's switch that lets a debug build write to the
     // real plex.tv Watchlist; latched here, and logged once when it is on.
-    plx_plex::plex::watchlist::announce_live_writes();
+    ott_plex::plex::watchlist::announce_live_writes();
     // dev: /tmp/plxnative-discover (or the plextv redirect) — resolve where Discover lives NOW, so
     // the event log says whether this boot's person and Watchlist reads reach a stand-in, the real
     // provider, or nothing, before any request is made.
-    plx_plex::plex::account::announce_discover();
+    ott_plex::plex::account::announce_discover();
     if controlled {
         let initial = app.snapshot_init().expect("controlled constructor retains initial inputs");
         initial.validate().map_err(|reason| { log(&format!("rec: REFUSED — {reason}")); 1 })?;
@@ -2692,7 +2692,7 @@ pub(crate) unsafe fn construct(
             log("bootstrap: captured session persistence applied");
         }
         if !replay {
-            app.telemetry_guard = Some(plx_telemetry::telemetry::activate_initial(initial.consent.clone()));
+            app.telemetry_guard = Some(ott_telemetry::telemetry::activate_initial(initial.consent.clone()));
         }
         if !replay { super::adapters::poster::init(); }
         app.rec.tick(initial.clock_start, 0.0);
@@ -2722,8 +2722,8 @@ pub(crate) unsafe fn construct(
     // an empty stack mints the first entry, which is what makes this a hard CUT — there is no
     // outgoing screen to dip.
     if controlled {
-        app.pages.emit(plx_machine::machine::MachineId::Nav,
-            plx_machine::machine::Fx::Nav(plx_machine::machine::NavOp::Root(route)));
+        app.pages.emit(ott_machine::machine::MachineId::Nav,
+            ott_machine::machine::Fx::Nav(ott_machine::machine::NavOp::Root(route)));
     } else {
         super::bridge::nav_root(&mut app.pages, route);
     }
@@ -2736,7 +2736,7 @@ pub(crate) unsafe fn construct(
             // The same policy, evaluated over captured consent and automation inputs. A
             // recplay trigger alone intentionally does not grant live automation authority.
             // Preflight refuses the still-unsupported first-run surface before resource boot.
-            if plx_screens::consent::should_show(&initial.consent, initial.automated) {
+            if ott_screens::consent::should_show(&initial.consent, initial.automated) {
                 log("bootstrap: REFUSED — unsupported initial consent route");
                 return Err(1);
             }

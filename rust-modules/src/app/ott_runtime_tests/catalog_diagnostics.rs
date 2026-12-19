@@ -35,7 +35,7 @@ fn read(app: &mut App, action: &str, serial: u64) -> Value {
 
 #[test]
 fn catalogue_failure_is_closed_and_distinct_from_empty_success() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let generation = app.ott.as_ref().unwrap().generation;
     finish(&mut app, generation, Err(PRIVATE_ERROR));
@@ -63,7 +63,7 @@ fn catalogue_failure_is_closed_and_distinct_from_empty_success() {
 
 #[test]
 fn catalogue_failure_keeps_partial_source_count_and_ignores_ui_status() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     runtime.catalog.entries.push(synthetic_entry());
@@ -83,7 +83,7 @@ fn catalogue_failure_keeps_partial_source_count_and_ignores_ui_status() {
 
 #[test]
 fn cancel_and_new_load_retire_failure_and_stale_completion_cannot_restore_it() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let old = app.ott.as_ref().unwrap().generation;
     finish(&mut app, old, Err(PRIVATE_ERROR));
@@ -113,8 +113,8 @@ fn cancel_and_new_load_retire_failure_and_stale_completion_cannot_restore_it() {
 
 #[test]
 fn malformed_merge_is_attributed_to_new_generation_and_is_not_a_limit() {
-    use plx_data::ott::{CatalogError, CategoryHierarchy, CategoryMembership};
-    let _lock = plx_base::testlock::serial();
+    use ott_data::ott::{CatalogError, CategoryHierarchy, CategoryMembership};
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let old = app.ott.as_ref().unwrap().generation;
     let malformed = Catalog { entries: Vec::new(), hierarchy: Some(CategoryHierarchy {
@@ -137,8 +137,8 @@ fn malformed_merge_is_attributed_to_new_generation_and_is_not_a_limit() {
 
 #[test]
 fn typed_merge_limit_reports_on_current_generation() {
-    use plx_data::ott::{CatalogError, CategoryHierarchy, CategoryNode};
-    let _lock = plx_base::testlock::serial();
+    use ott_data::ott::{CatalogError, CategoryHierarchy, CategoryNode};
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let old = app.ott.as_ref().unwrap().generation;
     // Each label is valid; the child's fully projected path exceeds 4096 bytes.

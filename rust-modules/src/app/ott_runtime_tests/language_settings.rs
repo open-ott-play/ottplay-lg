@@ -42,24 +42,24 @@ fn open_interface(app: &mut App) {
     assert_eq!(app.ott.as_ref().unwrap().view().title, "Interface");
 }
 
-fn open_language(app: &mut App) -> plx_machine::machine::EntryId {
+fn open_language(app: &mut App) -> ott_machine::machine::EntryId {
     let action = command(app, ":language");
     ui(app, action);
     runtime_tick(app);
     app.pages.nav.modals.surfaces.iter().find(|surface|
-        matches!(surface.entry.arg, AppArg::Settings(plx_screens::family::SettingsPage::Language)))
+        matches!(surface.entry.arg, AppArg::Settings(ott_screens::family::SettingsPage::Language)))
         .expect("ordinary native Language surface").entry.id
 }
 
-fn dismiss(app: &mut App, id: plx_machine::machine::EntryId) {
-    app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(id));
+fn dismiss(app: &mut App, id: ott_machine::machine::EntryId) {
+    app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(id));
     settle_pages(app);
     runtime_tick(app);
 }
 
 #[test]
 fn classic_language_modal_returns_to_same_group_and_preserves_its_unsaved_draft() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -92,7 +92,7 @@ fn classic_language_modal_returns_to_same_group_and_preserves_its_unsaved_draft(
 
 #[test]
 fn language_modal_does_not_preserve_a_group_after_its_source_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
     open_interface(app);
@@ -108,7 +108,7 @@ fn language_modal_does_not_preserve_a_group_after_its_source_changes() {
 
 #[test]
 fn unrelated_modal_cannot_borrow_the_language_draft_handoff() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
     open_interface(app);
@@ -123,7 +123,7 @@ fn unrelated_modal_cannot_borrow_the_language_draft_handoff() {
 
 #[test]
 fn queued_language_present_and_dismiss_preserve_the_owned_group() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
     open_interface(app);
@@ -136,9 +136,9 @@ fn queued_language_present_and_dismiss_preserve_the_owned_group() {
     settle_pages(app);
     runtime_tick(app);
     let surface = app.pages.nav.modals.surfaces.iter().find(|surface|
-        matches!(surface.entry.arg, AppArg::Settings(plx_screens::family::SettingsPage::Language)))
+        matches!(surface.entry.arg, AppArg::Settings(ott_screens::family::SettingsPage::Language)))
         .expect("Language mounted").entry.id;
-    app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(surface));
+    app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(surface));
     assert!(app.pages.has_pending_surface_navigation());
     assert!(!app.pages.has_pending_navigation(), "Dismiss is not page navigation");
     runtime_tick(app);
@@ -152,7 +152,7 @@ fn queued_language_present_and_dismiss_preserve_the_owned_group() {
 
 #[test]
 fn retained_language_draft_does_not_admit_a_covered_ott_command() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(mounted());
     let app = app.as_mut();
     open_interface(app);

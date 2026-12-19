@@ -1,7 +1,7 @@
 //! Explicit, bounded DNS-SD discovery for native command-server selection.
 //! Only the existing off-frame control worker calls this module. No listener,
 //! multicast responder, credential, persisted endpoint, or automatic pairing.
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use std::{collections::{BTreeMap, BTreeSet}, time::{Duration, Instant}};
 mod wire;
 mod system;

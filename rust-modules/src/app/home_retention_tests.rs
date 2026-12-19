@@ -2,27 +2,27 @@
 //! worker-result addressing and directory-discovery landing order.
 
 use super::*;
-use plx_ui::screen::DrawFrame;
+use ott_ui::screen::DrawFrame;
 #[allow(unused_imports)]
 use super::test_support::*;
 use super::test_support::{frame, frame_with_tap, frame_with_results};
 
 #[test]
 fn pending_home_grid_focus_wins_when_the_first_catalog_arrives() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for on_strip in [false, true] {
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
-        rig.stores.hubs.seed_for_test(0, plx_data::pms::HubState::Loading);
+        rig.stores.hubs.seed_for_test(0, ott_data::pms::HubState::Loading);
         frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
         let entry = d.nav.top_page().unwrap().id;
         d.set_focus_in(
-            on_strip.then_some(FocusKey { entry, elem: plx_screens::home::STRIP_HOME_ELEM }),
-            on_strip.then_some(plx_ui::containers::tabs::STRIP),
+            on_strip.then_some(FocusKey { entry, elem: ott_screens::home::STRIP_HOME_ELEM }),
+            on_strip.then_some(ott_ui::containers::tabs::STRIP),
         );
         assert!(rig.home_command(HomeCmd::FocusGrid { row: 0, col: 2 }));
         frame(&mut d, &mut rig, AppArg::Home, tick(1), vec![]);
-        assert_eq!(rig.with_home(&d, |_, cx, _| cx.views.hubs.state), Some(plx_data::pms::HubState::Loading));
+        assert_eq!(rig.with_home(&d, |_, cx, _| cx.views.hubs.state), Some(ott_data::pms::HubState::Loading));
         assert_eq!(rig.with_home(&d, |home, cx, _| home.hero_item::<AppHost>(cx).is_none()), Some(true));
 
         // The real bridge releases the retained command before this frame's Tick. Its nested
@@ -45,7 +45,7 @@ fn pending_home_grid_focus_wins_when_the_first_catalog_arrives() {
 
 #[test]
 fn first_home_catalog_preserves_default_and_explicit_hero_seating() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for commands in [
         vec![],
         vec![HomeCmd::FocusGrid { row: usize::MAX, col: 0 }],
@@ -54,9 +54,9 @@ fn first_home_catalog_preserves_default_and_explicit_hero_seating() {
     ] {
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
-        rig.stores.hubs.seed_for_test(0, plx_data::pms::HubState::Loading);
+        rig.stores.hubs.seed_for_test(0, ott_data::pms::HubState::Loading);
         frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
-        assert_eq!(rig.with_home(&d, |_, cx, _| cx.views.hubs.state), Some(plx_data::pms::HubState::Loading));
+        assert_eq!(rig.with_home(&d, |_, cx, _| cx.views.hubs.state), Some(ott_data::pms::HubState::Loading));
         let entry = d.nav.top_page().unwrap().id;
         d.set_focus_in(None, None);
         for command in &commands { assert!(rig.home_command(*command)); }
@@ -69,10 +69,10 @@ fn first_home_catalog_preserves_default_and_explicit_hero_seating() {
 
 #[test]
 fn home_requests_keep_the_emitting_instance_and_captured_return_memory() {
-    use plx_screens::registry::{HomeGroupKey, HomeHubIdentity, HomeItemIdentity, HomeItemKey, HomeMemory, HomeTab};
-    let _guard = plx_base::testlock::serial();
+    use ott_screens::registry::{HomeGroupKey, HomeHubIdentity, HomeItemIdentity, HomeItemKey, HomeMemory, HomeTab};
+    let _guard = ott_base::testlock::serial();
     let mut rig = Bridge::for_test(|| 0);
-    let sid = plx_plex::plex::ServerId::UNSET;
+    let sid = ott_plex::plex::ServerId::UNSET;
     let groups = vec![HomeHubIdentity::ContinueWatching,
         HomeHubIdentity::Identifier { sid, id: "recent".into(), key: "/hubs/recent".into() },
         HomeHubIdentity::Key { sid, key: "/library/collections/7/children".into() },
@@ -107,12 +107,12 @@ fn home_requests_keep_the_emitting_instance_and_captured_return_memory() {
     let split = rig.split();
     let cx = parts.cx::<AppHost>(split.views, split.measure);
     assert_eq!(<AppHost as HomeLike>::hubs(&cx).generation, split.views.hubs.generation);
-    assert_eq!(plx_screens::registry::word::HOME, "home");
+    assert_eq!(ott_screens::registry::word::HOME, "home");
 }
 
 #[test]
 fn removed_home_items_recover_near_their_old_slot_after_live_or_evicted_return() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for evict in [false, true] {
         for (row, col, removed_hub, reordered, expected_row, expected_col, expected_rk) in [
             (1, 2, false, false, 1, 2, "4"),
@@ -133,8 +133,8 @@ fn removed_home_items_recover_near_their_old_slot_after_live_or_evicted_return()
             for i in 2..40 { frame(&mut d, &mut rig, AppArg::Home, tick(i), vec![]); }
             let removed_rk = rig.with_home(&d, |home, cx, focus|
                 home.focused_item::<AppHost>(focus, cx).unwrap().rk.clone()).unwrap();
-            d.nav.tabs.stack.transition = Box::new(plx_ui::containers::transition::Immediate);
-            let count = if evict { plx_ui::containers::stack::CAP + 1 } else { 1 };
+            d.nav.tabs.stack.transition = Box::new(ott_ui::containers::transition::Immediate);
+            let count = if evict { ott_ui::containers::stack::CAP + 1 } else { 1 };
             for i in 0..count {
                 d.request(MachineId::Nav, NavOp::Push(AppArg::Library));
                 let report = d.frame_with(&mut rig, tick(40 + i as u32), vec![], vec![], &mut NoTap, false);
@@ -158,7 +158,7 @@ fn removed_home_items_recover_near_their_old_slot_after_live_or_evicted_return()
 
 #[test]
 fn mounted_home_navigation_stays_inside_a_full_or_oversized_catalog() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for offered in [16, 21] {
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
@@ -191,7 +191,7 @@ fn mounted_home_navigation_stays_inside_a_full_or_oversized_catalog() {
 
 #[test]
 fn mounted_home_walks_to_the_twentieth_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     rig.stores.hubs.seed_grid_for_test(20, 3);
@@ -210,10 +210,10 @@ fn mounted_home_walks_to_the_twentieth_row() {
 
 #[test]
 fn hero_edge_keys_page_without_seating_a_pager_or_leaving_the_control() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.stores.hubs.seed_for_test(3, plx_data::pms::HubState::Ready);
+    rig.stores.hubs.seed_for_test(3, ott_data::pms::HubState::Ready);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     frame(&mut d, &mut rig, AppArg::Home, tick(1), vec![]);
     let selected = |rig: &Bridge, d: &Dispatcher<AppHost>| rig.with_home(d,
@@ -230,7 +230,7 @@ fn hero_edge_keys_page_without_seating_a_pager_or_leaving_the_control() {
         assert_eq!(d.focus().unwrap().elem, control);
         assert_ne!(selected(&rig, &d), before, "the delivered edge must page, not just report an edge");
         rig.with_home(&d, |home, cx, _| {
-            let mut draw = DrawFrame::new(cx, plx_ui::Painter::root());
+            let mut draw = DrawFrame::new(cx, ott_ui::Painter::root());
             home.record_stops(&mut draw, cx.views.hubs);
             // the first shelf peeking under the hero has its cards' stops (a click there brings
             // the page down to it); what is asked here is the hero's own row
@@ -249,32 +249,32 @@ fn hero_edge_keys_page_without_seating_a_pager_or_leaving_the_control() {
 
 #[test]
 fn a_removed_home_type_tab_recovers_to_home_not_the_profile_chip() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.stores.hubs.seed_for_test(3, plx_data::pms::HubState::Ready);
+    rig.stores.hubs.seed_for_test(3, ott_data::pms::HubState::Ready);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     frame(&mut d, &mut rig, AppArg::Home, tick(1), vec![]);
     let entry = d.nav.top_page().unwrap().id;
-    let movies = plx_screens::home::STRIP_MOVIES_ELEM;
-    d.nav.tabs.strip.push(plx_ui::containers::tabs::StripMember::new(movies,
-        plx_ui::Rect::new(800.0, 50.0, 160.0, 60.0)));
-    d.set_focus_in(Some(FocusKey { entry, elem: movies }), Some(plx_ui::containers::tabs::STRIP));
+    let movies = ott_screens::home::STRIP_MOVIES_ELEM;
+    d.nav.tabs.strip.push(ott_ui::containers::tabs::StripMember::new(movies,
+        ott_ui::Rect::new(800.0, 50.0, 160.0, 60.0)));
+    d.set_focus_in(Some(FocusKey { entry, elem: movies }), Some(ott_ui::containers::tabs::STRIP));
     // Republish the current empty-library strip: the previous Movies destination is gone.
     frame(&mut d, &mut rig, AppArg::Home, tick(2), vec![]);
     assert!(!d.nav.tabs.strip.iter().any(|member| member.elem == movies));
-    assert_eq!(d.focus(), Some(FocusKey { entry, elem: plx_screens::home::STRIP_HOME_ELEM }));
+    assert_eq!(d.focus(), Some(FocusKey { entry, elem: ott_screens::home::STRIP_HOME_ELEM }));
 }
 
 #[test]
 fn home_return_restores_the_offscreen_item_and_viewport_after_retention_or_eviction() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (evict, reorder) in [(true, false), (false, false), (true, true), (false, true)] {
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
         rig.stores.hubs.seed_grid_for_test(6, 24);
         frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
-        d.nav.tabs.stack.transition = Box::new(plx_ui::containers::transition::Immediate);
+        d.nav.tabs.stack.transition = Box::new(ott_ui::containers::transition::Immediate);
         let home = d.nav.top_page().unwrap().id;
         let instance = d.nav.instance_of(home).unwrap();
         d.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(instance),
@@ -298,7 +298,7 @@ fn home_return_restores_the_offscreen_item_and_viewport_after_retention_or_evict
             assert!(!s.focused_item::<AppHost>(f, cx).unwrap().rk.is_empty(), "the card left must be a landed card");
             s.focused_rect::<AppHost>(f, cx, At::Drawn).unwrap()
         }).unwrap();
-        let count = if evict { plx_ui::containers::stack::CAP + 1 } else { 1 };
+        let count = if evict { ott_ui::containers::stack::CAP + 1 } else { 1 };
         for i in 0..count {
             d.request(MachineId::Nav, NavOp::Push(AppArg::Library));
             let report = d.frame_with(&mut rig, tick(160 + i as u32), vec![], vec![], &mut NoTap, false);
@@ -315,7 +315,7 @@ fn home_return_restores_the_offscreen_item_and_viewport_after_retention_or_evict
             d.prune(&report.unmounted);
             if i == 200 {
                 rig.with_home(&d, |s, cx, _| {
-                    let mut draw = DrawFrame::new(cx, plx_ui::Painter::root());
+                    let mut draw = DrawFrame::new(cx, ott_ui::Painter::root());
                     s.record_stops(&mut draw, cx.views.hubs);
                     let stops = draw.into_stops();
                     let stop = stops.iter().find(|stop| stop.key == focus)
@@ -340,28 +340,28 @@ fn home_return_restores_the_offscreen_item_and_viewport_after_retention_or_evict
 
 #[test]
 fn library_detail_return_restores_engine_card_and_viewport_after_stack_eviction() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     struct RegistryCleanup;
     impl Drop for RegistryCleanup {
-        fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); }
+        fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); }
     }
     let _cleanup = RegistryCleanup;
-    let session = plx_plex::plex::session::TempSession::new("owned-library-return");
+    let session = ott_plex::plex::session::TempSession::new("owned-library-return");
     session.watching("u-owned-library-return");
     for evict in [false, true] {
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("library-return-own", "127.0.0.1", 9, "synthetic", "fixture");
-        let shared = plx_plex::plex::register_for_test("library-return-shared", "127.0.0.1", 10, "synthetic", "fixture");
-        plx_plex::plex::set_current(sid);
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("library-return-own", "127.0.0.1", 9, "synthetic", "fixture");
+        let shared = ott_plex::plex::register_for_test("library-return-shared", "127.0.0.1", 10, "synthetic", "fixture");
+        ott_plex::plex::set_current(sid);
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
         rig.stores.browse.borrow_mut().seed_registered_table_for_test([sid, shared]);
         rig.refresh_browse_directory();
-        rig.browse_run(plx_data::stores::browse::BrowseCmd::SetCur(0));
+        rig.browse_run(ott_data::stores::browse::BrowseCmd::SetCur(0));
         rig.stores.browse.borrow_mut().seed_items_for_test(120);
         frame(&mut d, &mut rig, AppArg::Library, tick(0), vec![]);
-        d.nav.tabs.stack.transition = Box::new(plx_ui::containers::transition::Immediate);
-        Bridge::library_command(&mut d, plx_screens::registry::LibraryCmd::FocusGrid { row: 8, col: 4 });
+        d.nav.tabs.stack.transition = Box::new(ott_ui::containers::transition::Immediate);
+        Bridge::library_command(&mut d, ott_screens::registry::LibraryCmd::FocusGrid { row: 8, col: 4 });
         for i in 1..80 { frame(&mut d, &mut rig, AppArg::Library, tick(i), vec![]); }
         let entry = d.nav.top_page().unwrap().id;
         let focus = d.focus().unwrap();
@@ -369,7 +369,7 @@ fn library_detail_return_restores_engine_card_and_viewport_after_stack_eviction(
             "fixture must reach grid: focus={focus:?}, listing={:?}, total={}, current={:?}",
             rig.listing.view().id(), rig.listing.view().total(), rig.directory.view().current()));
         let before = opener.rect.unwrap();
-        let count = if evict { plx_ui::containers::stack::CAP + 1 } else { 1 };
+        let count = if evict { ott_ui::containers::stack::CAP + 1 } else { 1 };
         for i in 0..count {
             d.request(MachineId::Nav, NavOp::Push(AppArg::Content(ContentArg::Detail {
                 sid: item.sid, rk: if i == 0 { item.rk.clone() } else { format!("return-{i}") },
@@ -394,23 +394,23 @@ fn library_detail_return_restores_engine_card_and_viewport_after_stack_eviction(
 
 #[test]
 fn library_publishes_the_actual_container_strip() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut dispatcher = Dispatcher::<AppHost>::new();
     let mut bridge = Bridge::for_test(|| 0);
     bridge.stores.browse.borrow_mut().seed_two_source_table_for_test();
     bridge.refresh_browse_directory();
     super::show_page(&mut dispatcher, AppArg::Library);
     bridge.capture_chrome(&mut dispatcher);
-    let base = plx_ui::dispatch::STRIP_BASE;
+    let base = ott_ui::dispatch::STRIP_BASE;
     assert_eq!(dispatcher.nav.tabs.strip.iter().map(|member| member.elem).collect::<Vec<_>>(),
-        vec![base + 4, base, base + 1, base + 2, plx_ui::widgets::TAB_KEY_WATCHLIST, base + 3]);
+        vec![base + 4, base, base + 1, base + 2, ott_ui::widgets::TAB_KEY_WATCHLIST, base + 3]);
     assert_eq!(dispatcher.nav.tabs.strip_fallback, Some(base));
 }
 
 #[test]
 fn all_splits_in_one_frame_keep_the_same_library_listing() {
-    use plx_ui::dispatch::Rig;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::dispatch::Rig;
+    let _guard = ott_base::testlock::serial();
     let mut rig = super::Bridge::for_test(|| 0);
     {
         let mut browse = rig.stores.browse.borrow_mut();
@@ -428,7 +428,7 @@ fn all_splits_in_one_frame_keep_the_same_library_listing() {
         assert_eq!(split.views.section_hubs.shelves()[0].items.len(), 3);
     }
     let retained = (rig.listing.clone(), rig.directory.clone(), rig.section_hubs.clone());
-    rig.browse_run(plx_data::stores::browse::BrowseCmd::Reset);
+    rig.browse_run(ott_data::stores::browse::BrowseCmd::Reset);
     assert!(retained.0.view().item(2).is_some());
     assert_eq!(retained.2.view().shelves()[0].items.len(), 3);
     assert_eq!(retained.1.view().sections().len(), 4);
@@ -445,16 +445,16 @@ fn all_splits_in_one_frame_keep_the_same_library_listing() {
 
 #[test]
 fn all_splits_in_one_frame_keep_the_same_home_publication() {
-    use plx_ui::dispatch::Rig;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::dispatch::Rig;
+    let _guard = ott_base::testlock::serial();
     let mut rig = super::Bridge::for_test(|| 0);
     let mut dispatcher = Dispatcher::<AppHost>::new();
-    rig.stores.hubs.seed_for_test(3, plx_data::pms::HubState::Ready);
+    rig.stores.hubs.seed_for_test(3, ott_data::pms::HubState::Ready);
     rig.capture_views(&mut dispatcher);
     assert_eq!(rig.split().views.hubs.hub(0).unwrap().items.len(), 3);
     // `split()` reads `rig.hubs`, the last-captured publication — resetting the live store
     // underneath it must not retroactively change what an already-taken split saw.
-    let _ = rig.stores.hubs.run(plx_data::stores::hubs::HubsCmd::Reset);
+    let _ = rig.stores.hubs.run(ott_data::stores::hubs::HubsCmd::Reset);
     assert_eq!(rig.split().views.hubs.hub(0).unwrap().items.len(), 3);
     assert_eq!(rig.split().views.hubs.hub_count(), 1,
         "a post-step draw must not pair new data with the old element projection");
@@ -464,10 +464,10 @@ fn all_splits_in_one_frame_keep_the_same_home_publication() {
 
 #[test]
 fn removing_the_pressed_home_item_cancels_instead_of_activating_its_replacement() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.stores.hubs.seed_for_test(3, plx_data::pms::HubState::Ready);
+    rig.stores.hubs.seed_for_test(3, ott_data::pms::HubState::Ready);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     frame(&mut d, &mut rig, AppArg::Home, tick(1), script_key(Key::Down, tick(1)));
     for i in 2..40 { frame(&mut d, &mut rig, AppArg::Home, tick(i), vec![]); }
@@ -486,24 +486,24 @@ fn removing_the_pressed_home_item_cancels_instead_of_activating_its_replacement(
 
 #[test]
 fn a_midframe_reorder_keeps_painted_keys_matched_and_a_click_activates_the_seen_item() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // the click lands on a Continue Watching card, whose press plays only under the Play setting
-    struct Back(plx_media::route::DeckPress);
+    struct Back(ott_media::route::DeckPress);
     impl Drop for Back {
-        fn drop(&mut self) { plx_media::route::restore_deck_press(self.0); }
+        fn drop(&mut self) { ott_media::route::restore_deck_press(self.0); }
     }
-    let _back = Back(plx_media::route::deck_press());
-    plx_media::route::restore_deck_press(plx_media::route::DeckPress::Play);
+    let _back = Back(ott_media::route::deck_press());
+    ott_media::route::restore_deck_press(ott_media::route::DeckPress::Play);
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.stores.hubs.seed_for_test(3, plx_data::pms::HubState::Ready);
+    rig.stores.hubs.seed_for_test(3, ott_data::pms::HubState::Ready);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     frame(&mut d, &mut rig, AppArg::Home, tick(1), script_key(Key::Down, tick(1)));
     for i in 2..40 { frame(&mut d, &mut rig, AppArg::Home, tick(i), vec![]); }
     let focus = d.focus().unwrap();
     let (stops, rect) = rig.with_home(&d, |home, cx, _| {
         assert_eq!(home.focused_item::<AppHost>(Some(focus), cx).unwrap().rk, "1");
-        let mut draw = DrawFrame::new(cx, plx_ui::Painter::root());
+        let mut draw = DrawFrame::new(cx, ott_ui::Painter::root());
         home.record_stops::<AppHost>(&mut draw, cx.views.hubs);
         (draw.into_stops(), home.focused_rect::<AppHost>(Some(focus), cx, At::Drawn).unwrap())
     }).unwrap();
@@ -526,8 +526,8 @@ fn a_midframe_reorder_keeps_painted_keys_matched_and_a_click_activates_the_seen_
 
 #[test]
 fn home_worker_results_cross_the_addressed_dispatcher_ingest_once() {
-    use plx_ui::dispatch::Tap;
-    use plx_machine::machine::Addr;
+    use ott_ui::dispatch::Tap;
+    use ott_machine::machine::Addr;
     #[derive(Default)]
     struct Results(Vec<Addr>);
     impl Tap<AppHost> for Results {
@@ -537,7 +537,7 @@ fn home_worker_results_cross_the_addressed_dispatcher_ingest_once() {
             self.0.push(*addr);
         }
     }
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // The process-global session cache can be `Unloaded` here (a fresh process, or after any test
     // that dropped a `TempSession`), and then the session owner's refill asks the fixture adapter
     // for a read on the first frame. Start from that case: the tap must see only hub results
@@ -545,30 +545,30 @@ fn home_worker_results_cross_the_addressed_dispatcher_ingest_once() {
     // leaves a `Revoked` cache as it is (a sign-out is never overwritten), and a `Revoked` cache
     // needs no read, so the premise is asserted: without it this test would pass having asked
     // for nothing.
-    plx_plex::plex::session::invalidate_for_test();
-    assert!(plx_plex::plex::session::refresh_need().is_some(), "premise: the owner will ask for a read");
+    ott_plex::plex::session::invalidate_for_test();
+    assert!(ott_plex::plex::session::refresh_need().is_some(), "premise: the owner will ask for a read");
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.stores.hubs.seed_for_test(2, plx_data::pms::HubState::Ready);
+    rig.stores.hubs.seed_for_test(2, ott_data::pms::HubState::Ready);
     let mut tap = Results::default();
     let req = rig.stores.hubs.queue_test_landing(Some(5));
     frame_with_tap(&mut d, &mut rig, AppArg::Home, tick(0), vec![], &mut tap);
     assert_eq!(rig.stores.hubs.hub_len_for_test(0), 5);
     assert_eq!(tap.0, vec![Addr {
-        to: MachineId::Store(StoreId::Hubs.ord()), req: plx_machine::machine::RequestId(req),
+        to: MachineId::Store(StoreId::Hubs.ord()), req: ott_machine::machine::RequestId(req),
     }]);
     // Whatever a worker was going to answer has landed before the second frame, so a refill that
     // did start one fails here every time, not on whichever run the worker beats the frame.
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     frame_with_tap(&mut d, &mut rig, AppArg::Home, tick(1), vec![], &mut tap);
     assert_eq!(tap.0.len(), 1, "the store tick must not re-deliver the result");
 
     rig.stores.hubs.queue_test_landing(Some(9));
     let result = rig.stores.hubs.take_results().pop().unwrap();
     let parts = CxParts { tick: tick(2), press: Default::default(), focus: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(0)) };
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(0)) };
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Nav, &mut present);
     assert_eq!(rig.deliver(MachineId::Store(StoreId::Search.ord()),
         &AppMsg::HubsResult(result), &parts, &mut fx), Handled::No);
@@ -577,13 +577,13 @@ fn home_worker_results_cross_the_addressed_dispatcher_ingest_once() {
 
 #[test]
 fn one_home_landing_notifies_the_home_screen_once() {
-    use plx_ui::dispatch::Tap;
+    use ott_ui::dispatch::Tap;
 
     #[derive(Default)]
     struct HubsNotices(u32);
 
     impl Tap<AppHost> for HubsNotices {
-        fn effect(&mut self, _frame: u64, stamped: &plx_machine::machine::Stamped<AppHost>) {
+        fn effect(&mut self, _frame: u64, stamped: &ott_machine::machine::Stamped<AppHost>) {
             if matches!(
                 &stamped.fx,
                 Fx::Deliver(
@@ -596,10 +596,10 @@ fn one_home_landing_notifies_the_home_screen_once() {
         }
     }
 
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.stores.hubs.seed_for_test(2, plx_data::pms::HubState::Ready);
+    rig.stores.hubs.seed_for_test(2, ott_data::pms::HubState::Ready);
     let mut tap = HubsNotices::default();
     frame_with_tap(&mut d, &mut rig, AppArg::Home, tick(0), vec![], &mut tap);
     let baseline = tap.0;
@@ -613,15 +613,15 @@ fn one_home_landing_notifies_the_home_screen_once() {
 
 #[test]
 fn supplied_home_results_use_the_dispatcher_without_consuming_live_arrivals() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.stores.hubs.seed_for_test(2, plx_data::pms::HubState::Ready);
+    rig.stores.hubs.seed_for_test(2, ott_data::pms::HubState::Ready);
     rig.stores.hubs.queue_test_landing(Some(5));
     let captured = rig.take_hubs_results().pop().unwrap();
     let AppMsg::HubsResult(result) = captured.1 else { unreachable!() };
-    let payload = plx_data::pms::record::encode(&result);
-    let decoded = plx_data::pms::record::decode(payload, |_| None).unwrap();
+    let payload = ott_data::pms::record::encode(&result);
+    let decoded = ott_data::pms::record::decode(payload, |_| None).unwrap();
     rig.stores.hubs.queue_test_landing(Some(9));
 
     frame_with_results(&mut d, &mut rig, AppArg::Home, tick(0), vec![],
@@ -636,11 +636,11 @@ fn supplied_home_results_use_the_dispatcher_without_consuming_live_arrivals() {
 
 #[test]
 fn store_work_is_addressed_and_idle_polling_does_not_invent_a_change() {
-    use plx_data::stores::StoreWork;
-    let _guard = plx_base::testlock::serial();
+    use ott_data::stores::StoreWork;
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.stores.hubs.seed_for_test(0, plx_data::pms::HubState::Ready);
+    rig.stores.hubs.seed_for_test(0, ott_data::pms::HubState::Ready);
     frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
     let before = rig.stores.gen(StoreId::Hubs);
     d.emit(MachineId::Nav, Fx::App(AppFx::StoreWork(StoreWork::Hubs)));
@@ -648,9 +648,9 @@ fn store_work_is_addressed_and_idle_polling_does_not_invent_a_change() {
     assert_eq!(rig.stores.gen(StoreId::Hubs), before);
 
     let parts = CxParts { tick: tick(2), press: Default::default(), focus: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(0)) };
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(0)) };
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Nav, &mut present);
     for work in [StoreWork::Hubs, StoreWork::BrowseDiscovery] {
         assert_eq!(rig.deliver(MachineId::Store(StoreId::Search.ord()),
@@ -660,11 +660,11 @@ fn store_work_is_addressed_and_idle_polling_does_not_invent_a_change() {
 
 #[test]
 fn onboard_frame_lands_owned_discovery_before_capturing_its_directory() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test(
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test(
         "onboard-same-tick", "127.0.0.1", 9, "synthetic", "fixture");
-    let client = plx_plex::plex::client_for(sid).unwrap();
+    let client = ott_plex::plex::client_for(sid).unwrap();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     rig.stores.browse.borrow_mut().queue_discovery_for_test(
@@ -677,23 +677,23 @@ fn onboard_frame_lands_owned_discovery_before_capturing_its_directory() {
     assert_eq!(rig.browse_directory().sources().len(), 1,
         "the pre-capture owner pump publishes discovery to Onboard in the same tick");
     assert_eq!(rig.browse_directory().sources()[0].0, sid);
-    assert_eq!(rig.browse_directory().discovery(), plx_data::browse::SecFetch::Ready);
-    plx_plex::plex::reset_servers_for_test();
+    assert_eq!(rig.browse_directory().discovery(), ott_data::browse::SecFetch::Ready);
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn controlled_discovery_recaptures_the_directory_in_its_delivery_turn() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
     let mut rig = Bridge::for_test(|| 0);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "same-turn-discovery", "127.0.0.1", 9, "synthetic", "fixture");
-    let client = plx_plex::plex::client_for(sid).unwrap();
+    let client = ott_plex::plex::client_for(sid).unwrap();
     rig.stores.browse.borrow_mut().queue_discovery_for_test(
         client, client.token_gen(), true);
     let result = rig.stores.browse.borrow_mut().take_discovery().unwrap();
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     rig.home_io = Some(crate::app::HomeIo {
         replay: false,
         preferences: Default::default(),
@@ -711,11 +711,11 @@ fn controlled_discovery_recaptures_the_directory_in_its_delivery_turn() {
         &mut effects, MachineId::Store(StoreId::Browse.ord()), &mut present);
 
     assert_eq!(rig.deliver(MachineId::Store(StoreId::Browse.ord()),
-        &AppMsg::Store(StoreCmd::Browse(plx_data::stores::browse::BrowseCmd::Discovery(result))),
+        &AppMsg::Store(StoreCmd::Browse(ott_data::stores::browse::BrowseCmd::Discovery(result))),
         &parts, &mut fx), Handled::Yes);
     drop(fx);
 
     assert_eq!(rig.browse_directory().sources().len(), 1,
         "the result is visible to the following screen Tick, not the next frame capture");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

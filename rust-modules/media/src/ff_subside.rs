@@ -128,7 +128,7 @@ impl SideStop {
         self.flag.store(true, Ordering::Release);
         let sock = self.sock.lock().unwrap_or_else(|e| e.into_inner());
         if *sock != 0 {
-            plx_net::stream::http_shutdown(*sock as *mut HttpStream);
+            ott_net::stream::http_shutdown(*sock as *mut HttpStream);
         }
         drop(sock);
         if let Some(a) = self.curl.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
@@ -146,7 +146,7 @@ impl SideStop {
     fn publish_sock(&self, hs: *mut HttpStream) {
         *self.sock.lock().unwrap_or_else(|e| e.into_inner()) = hs as usize;
         if self.is_set() {
-            plx_net::stream::http_shutdown(hs);
+            ott_net::stream::http_shutdown(hs);
         }
     }
 
@@ -158,7 +158,7 @@ impl SideStop {
 // ---- the AVIO source ------------------------------------------------------------------------
 
 enum SideSrc {
-    Socket { hs: Box<HttpStream>, origin: plx_plex::plex::Origin, path: String },
+    Socket { hs: Box<HttpStream>, origin: ott_plex::plex::Origin, path: String },
     Curl(Box<crate::curlio::CurlSource>),
 }
 
@@ -182,7 +182,7 @@ impl Drop for SideIo {
     fn drop(&mut self) {
         if let SideSrc::Socket { hs, .. } = &mut self.src {
             self.stop.clear_sock();
-            plx_net::stream::http_close(&mut **hs);
+            ott_net::stream::http_close(&mut **hs);
         }
     }
 }
@@ -203,27 +203,27 @@ impl SideIo {
         if stop.is_set() {
             return Err(SideOpenErr::Stopped);
         }
-        let (origin, path) = plx_plex::plex::origin::split(url);
+        let (origin, path) = ott_plex::plex::origin::split(url);
         let (src, size) = if origin.is_tls() {
             let cs = open_curl_private(url, 0, stop)?;
             let size = cs.size();
             (SideSrc::Curl(cs), size)
         } else {
-            let mut hs = plx_net::stream::http_stream_boxed();
+            let mut hs = ott_net::stream::http_stream_boxed();
             stop.publish_sock(&mut *hs);
             let opened = Self::follow(&mut hs, &origin, path, None, stop);
             match opened {
                 Ok((Followed::Socket { origin, path }, size)) => (SideSrc::Socket { hs, origin, path }, size),
                 Ok((Followed::Tls(url), _)) => {
                     stop.clear_sock();
-                    plx_net::stream::http_close(&mut *hs);
+                    ott_net::stream::http_close(&mut *hs);
                     let cs = open_curl_private(&url, 0, stop)?;
                     let size = cs.size();
                     (SideSrc::Curl(cs), size)
                 }
                 Err(e) => {
                     stop.clear_sock();
-                    plx_net::stream::http_close(&mut *hs);
+                    ott_net::stream::http_close(&mut *hs);
                     return Err(e);
                 }
             }
@@ -234,25 +234,25 @@ impl SideIo {
     /// Redirect-following open of `path` on `origin` at `range_from`.
     fn follow(
         hs: &mut HttpStream,
-        origin: &plx_plex::plex::Origin,
+        origin: &ott_plex::plex::Origin,
         path: &str,
         range_from: Option<i64>,
         stop: &SideStop,
     ) -> Result<(Followed, i64), SideOpenErr> {
-        use plx_net::stream::redirect::Opened;
-        plx_net::stream::http_close(hs);
-        let req = plx_net::stream::redirect::Request {
+        use ott_net::stream::redirect::Opened;
+        ott_net::stream::http_close(hs);
+        let req = ott_net::stream::redirect::Request {
             origin,
             path,
             credentials: None,
             range_from,
             deadline: None,
             same_origin_only: false,
-            credential_gate: plx_plex::http::credential_transport_allowed,
+            credential_gate: ott_plex::http::credential_transport_allowed,
         };
-        match plx_net::stream::redirect::open_following(hs, &req, &mut plx_base::checkpoint::NoCheckpoint) {
+        match ott_net::stream::redirect::open_following(hs, &req, &mut ott_base::checkpoint::NoCheckpoint) {
             Ok(Opened::Socket(t)) => {
-                let size = plx_net::stream::hs_content_length(hs);
+                let size = ott_net::stream::hs_content_length(hs);
                 Ok((Followed::Socket { origin: t.origin, path: t.path }, size))
             }
             Ok(Opened::Tls(t)) => Ok((Followed::Tls(t.url()), -1)),
@@ -268,7 +268,7 @@ impl SideIo {
 }
 
 enum Followed {
-    Socket { origin: plx_plex::plex::Origin, path: String },
+    Socket { origin: ott_plex::plex::Origin, path: String },
     Tls(String),
 }
 
@@ -286,7 +286,7 @@ pub(crate) extern "C" fn side_read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -
     }
     let r = unsafe {
         match &mut s.src {
-            SideSrc::Socket { hs, .. } => plx_net::stream::http_read(&mut **hs, dst as *mut c_uchar, n),
+            SideSrc::Socket { hs, .. } => ott_net::stream::http_read(&mut **hs, dst as *mut c_uchar, n),
             SideSrc::Curl(cs) => cs.read(std::slice::from_raw_parts_mut(dst, n as usize)),
         }
     };
@@ -474,7 +474,7 @@ unsafe fn open_side(cfg: &ReadCfg, stop: &Arc<SideStop>) -> Result<(SideDemux, c
     let generation = begin_ass_sources(cfg.url, d.fmt, streams, subs.entries(), cfg.text_style);
     let tracks = subs.entries().len();
     d.subs = Some(subs);
-    plx_base::eventlog::log(&format!("subside: open tracks={tracks} ordinal={} kbps={}", cfg.ordinal, cfg.kbps));
+    ott_base::eventlog::log(&format!("subside: open tracks={tracks} ordinal={} kbps={}", cfg.ordinal, cfg.kbps));
     if cfg.ordinal >= tracks {
         return Err(RunEnd::Unusable);
     }
@@ -693,7 +693,7 @@ pub(crate) fn read_once(
                 (None, Some(a)) => a,
                 (None, None) => 0,
             };
-            plx_base::eventlog::log(&anchor_line(
+            ott_base::eventlog::log(&anchor_line(
                 scan.matched,
                 anchor.pts_ns,
                 disp_base,
@@ -800,7 +800,7 @@ mod tests {
     /// whatever the renderer would draw at the playhead must not be a set that ended before it.
     fn replay_earlier_scan(playpos_at_start: i64, clock_at_start: i64) {
         const PLAYHEAD: i64 = 111 * S;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         SHARED.sub_bitmaps.lock().unwrap().clear();
         crate::player::request_subtitle(0);
         let mut d = Delivery::new();
@@ -852,7 +852,7 @@ mod tests {
     #[test]
     fn the_set_on_screen_at_the_playhead_still_appears_once_its_end_is_known_or_unseen() {
         const PLAYHEAD: i64 = 111 * S;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         SHARED.sub_bitmaps.lock().unwrap().clear();
         crate::player::request_subtitle(0);
         let mut d = Delivery::new();
@@ -1011,7 +1011,7 @@ mod tests {
     #[test]
     fn side_io_writes_no_shared_diagnostics() {
         with_counting_listener(|port, _, _| {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             SHARED.dg_net_rx.store(777, Ordering::Relaxed);
             SHARED.file_size.store(888, Ordering::Release);
             SHARED.dg_http_status.store(999, Ordering::Relaxed);
@@ -1038,7 +1038,7 @@ mod tests {
     #[test]
     #[ignore = "needs the bundled host FFmpeg and a system ffmpeg; run make check-ffmpeg"]
     fn side_reader_draws_a_shifted_cue_from_a_generated_mkv() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _ffmpeg = super::super::image_subtitle_tests::bind_host_ffmpeg();
         let dir = std::env::temp_dir().join(format!("plx-subside-e2e-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

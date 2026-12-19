@@ -1,6 +1,6 @@
 //! Source-only runtime wiring regressions; no worker or native player is started.
 use super::*;
-use plx_data::ott::reminders::{Book, CommitOutcome, Record};
+use ott_data::ott::reminders::{Book, CommitOutcome, Record};
 
 fn saved_reminder() -> Saved {
     let mut saved = Saved::default();

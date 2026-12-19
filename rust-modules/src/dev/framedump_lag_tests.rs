@@ -39,8 +39,8 @@ fn a_loading_state_is_debt_unless_the_lag_is_holding_a_store_out() {
 fn film_a_slow_page(lag: u64, frames: usize) -> Vec<u32> {
     use std::sync::atomic::{AtomicBool, Ordering as O};
     use std::sync::{Arc, Mutex};
-    let store = plx_data::stores::StoreId::Collection;
-    let gate = plx_machine::landgate::Gate::default();
+    let store = ott_data::stores::StoreId::Collection;
+    let gate = ott_machine::landgate::Gate::default();
     gate.arm_dump_paced(lag);
     let claim = Arc::new(AtomicBool::new(true)); // the page's request is out from the start
     let mailbox: Arc<Mutex<Option<u32>>> = Arc::default();
@@ -67,8 +67,8 @@ fn film_a_slow_page(lag: u64, frames: usize) -> Vec<u32> {
             // The host has no GL: `declared` runs the real draw as a discovery walk, in which every
             // primitive declares itself and the placeholder counter sees what a frame would.
             placeholder::declared(|| {
-                plx_ui::widgets::StatusOverlay::new(plx_ui::Rect::FULL, c"Loading", plx_ui::widgets::StatusKind::Working)
-                    .draw_measured(&plx_ui::Env::inert(), plx_ui::Painter::root(), &plx_ui::fixture::FixtureMeasure);
+                ott_ui::widgets::StatusOverlay::new(ott_ui::Rect::FULL, c"Loading", ott_ui::widgets::StatusKind::Working)
+                    .draw_measured(&ott_ui::Env::inert(), ott_ui::Painter::root(), &ott_ui::fixture::FixtureMeasure);
             });
         }
         let frame = placeholder::take();
@@ -97,7 +97,7 @@ fn film_a_slow_page(lag: u64, frames: usize) -> Vec<u32> {
 
 #[test]
 fn a_lagged_loading_page_writes_its_loading_frames_then_its_landed_ones_and_terminates() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let written = film_a_slow_page(12, 20);
     assert_eq!(written.len(), 20);
     assert!(written[..12].iter().all(|&n| n > 0), "the 12 lagged frames show the loading state: {written:?}");
@@ -106,7 +106,7 @@ fn a_lagged_loading_page_writes_its_loading_frames_then_its_landed_ones_and_term
 
 #[test]
 fn without_a_lag_the_page_never_writes_a_loading_frame() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let written = film_a_slow_page(0, 8);
     assert!(written.iter().all(|&n| n == 0), "the loop held for the answer instead: {written:?}");
 }

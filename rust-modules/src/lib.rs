@@ -5,9 +5,9 @@
 //!
 //! plxnative-modules — the Rust app core, built as a staticlib and linked into the C
 //! boot shim. The crate's C surface is tiny: C calls `plex_run` (port.rs), writes the fallback
-//! image marker through `plx_crash_write_image_marker`, re-enters the native-crash spool through
-//! `plx_sentry_spool_external`, and forwards the two Starfish callbacks (`sf_on_event`/
-//! `acb_on_event`, `plx_media`'s player/mod.rs). Everything else is Rust-internal (the per-module `repr(C)`
+//! image marker through `ott_crash_write_image_marker`, re-enters the native-crash spool through
+//! `ott_sentry_spool_external`, and forwards the two Starfish callbacks (`sf_on_event`/
+//! `acb_on_event`, `ott_media`'s player/mod.rs). Everything else is Rust-internal (the per-module `repr(C)`
 //! shapes are migration legacy, not ABI).
 mod app; // run_application — the Rust app core / event loop (the entry inverted from main.c; port.rs's `plex_run` hands over to it)
 mod capture; // dev live UI capture stream: own-GLES-frame grab → MPEG1/TS or JPEG → TCP (UI plane only)
@@ -43,7 +43,7 @@ mod textinput; // the TV's own on-screen keyboard, via plain SDL_StartTextInput 
 /// second answer waiting to drift from this one.
 #[cfg(feature = "hostsim")]
 pub fn sim_runtime_dir() -> std::path::PathBuf {
-    plx_base::paths::runtime_dir().to_path_buf()
+    ott_base::paths::runtime_dir().to_path_buf()
 }
 
 /// Publish a webOS major version for this simulator run (`PLXNATIVE_SIM_WEBOS_MAJOR`, read by the
@@ -51,10 +51,10 @@ pub fn sim_runtime_dir() -> std::path::PathBuf {
 /// webOS-1-3-only Interface resolution row stays hidden.
 #[cfg(feature = "hostsim")]
 pub fn publish_sim_webos_major(major: u32) {
-    plx_platform::tv::device::publish_info(plx_platform::tv::device::Info { major, ..Default::default() });
+    ott_platform::tv::device::publish_info(ott_platform::tv::device::Info { major, ..Default::default() });
 }
 
-/// The event log's path, built by the ONE expression [`plx_base::eventlog::log`] uses.
+/// The event log's path, built by the ONE expression [`ott_base::eventlog::log`] uses.
 ///
 /// `src/bin/sim.rs` truncates this file at startup. Spelling the name a second time over there
 /// would mean a rename could leave the binary truncating a file the app never appends to — the
@@ -62,7 +62,7 @@ pub fn publish_sim_webos_major(major: u32) {
 /// its first line from.
 #[cfg(feature = "hostsim")]
 pub fn sim_events_log() -> std::path::PathBuf {
-    plx_base::eventlog::events_log()
+    ott_base::eventlog::events_log()
 }
 
 /// The port holds `plex_run`, the C entry the simulator binary calls too. It is reached by path

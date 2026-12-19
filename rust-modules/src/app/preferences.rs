@@ -1,11 +1,11 @@
 //! Live executor for Settings preference effects. The bridge's controlled-IO guard must admit
 //! the effect before this entrypoint: profile capture, thread admission and persistence all live
 //! here, never in a screen constructor or step.
-use plx_media::route::{choose, Choice, How};
-use plx_plex::plex::account::{PreferenceError, PreferenceRequest};
-use plx_plex::plex::session::{InstantDpadSeekingPref, DeckPressPref, DirectPlayModePref, HdrOverlayBrightnessPref, NextEpisodeModePref, QualityPref,
+use ott_media::route::{choose, Choice, How};
+use ott_plex::plex::account::{PreferenceError, PreferenceRequest};
+use ott_plex::plex::session::{InstantDpadSeekingPref, DeckPressPref, DirectPlayModePref, HdrOverlayBrightnessPref, NextEpisodeModePref, QualityPref,
     SkipIntervalPref, SubtitlePositionPref, SubtitleSizePref, TrailerAutoplayPref, UnderPostersPref};
-use plx_screens::registry::{AccountPreferenceReply, LanguageApplyResult, PreferenceCmd};
+use ott_screens::registry::{AccountPreferenceReply, LanguageApplyResult, PreferenceCmd};
 use std::sync::mpsc::Sender;
 #[path = "preferences_language.rs"]
 mod language;
@@ -19,7 +19,7 @@ pub(super) fn poll_language(app: &mut super::App) {
     if let Some(epoch) = language::poll(&mut app.language_apply, live) {
         super::ott_runtime::locale_changed(app);
         app.pages.locale_changed(epoch);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 }
 
@@ -46,7 +46,7 @@ fn choose_setting(choice: Choice, reply: Sender<bool>) {
 /// bridge queue. Admission happens here, after this frame's Saved publication;
 /// hiding a surface is not authority to execute a command it already emitted.
 pub(super) fn drain(app: &mut super::App) {
-    use plx_machine::machine::{InputOwner, MachineId};
+    use ott_machine::machine::{InputOwner, MachineId};
     for (from, command) in app.bridge.take_preference_reqs() {
         // Retired inner-page ownership cannot be recovered by the outer surface
         // still being current. It is negative admission metadata, not a request.
@@ -89,7 +89,7 @@ fn refuse(mut command: PreferenceCmd) {
         }
         break;
     }
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 fn execute(app: &mut super::App, command: PreferenceCmd) {
@@ -105,30 +105,30 @@ fn execute(app: &mut super::App, command: PreferenceCmd) {
                 let _ = reply.send(AccountPreferenceReply {
                     request: None, outcome: Err(PreferenceError::Unavailable),
                 });
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
                 return;
             };
             // A refused spawn drops the reply sender. The screen reports its disconnected
             // receipt as retryable without claiming that an account call ran.
-            plx_base::task::spawn_small("acct-prefs", move || {
+            ott_base::task::spawn_small("acct-prefs", move || {
                 let outcome = request.load();
                 let _ = reply.send(AccountPreferenceReply { request: Some(request), outcome });
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             });
         }
         PreferenceCmd::Save { request, base, update, reply } => {
-            plx_base::task::spawn_small("acct-prefs", move || {
+            ott_base::task::spawn_small("acct-prefs", move || {
                 let outcome = request.save(&base, update);
                 let _ = reply.send(AccountPreferenceReply { request: Some(request), outcome });
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             });
         }
         // Every live setting saves through the one write door, in `choose_setting`.
         PreferenceCmd::Choose(choice, reply) => choose_setting(choice, reply),
         PreferenceCmd::UiResolution { mode, reply } => {
-            let _ = plx_base::storage_worker::submit_retained(move || {
-                let _ = reply.send(plx_plex::plex::session::set_ui_resolution(mode));
-                plx_machine::idle::invalidate();
+            let _ = ott_base::storage_worker::submit_retained(move || {
+                let _ = reply.send(ott_plex::plex::session::set_ui_resolution(mode));
+                ott_machine::idle::invalidate();
             });
         }
         PreferenceCmd::Language { language, reply } => {

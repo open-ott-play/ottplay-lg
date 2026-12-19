@@ -166,10 +166,10 @@ TestItem = collections.namedtuple('TestItem', 'module owner name file line')
 
 def split_crates(root):
     """{package name: src directory} of the layer crates beside `root` (a crate's `src/`): the
-    sibling directories holding a `Cargo.toml` whose package is `plx_<layer>` and a `src/lib.rs`."""
+    sibling directories holding a `Cargo.toml` whose package is `ott_<layer>` and a `src/lib.rs`."""
     found = {}
     for manifest in sorted(Path(root).resolve().parent.glob('*/Cargo.toml')):
-        match = re.search(r'^name\s*=\s*"(plx_[a-z0-9_]+)"', manifest.read_text(), re.M)
+        match = re.search(r'^name\s*=\s*"(ott_[a-z0-9_]+)"', manifest.read_text(), re.M)
         src = manifest.parent / 'src'
         if match and (src / 'lib.rs').is_file(): found[match.group(1)] = src
     return found
@@ -178,13 +178,13 @@ def split_crates(root):
 def split_mounts(root):
     """{package name: module path tuple} of the layer crates whose `lib.rs` is NOT the root of the
     application's module tree but one module of it: a manifest with `[package.metadata.plx]` and
-    `mount = "ui"` says the crate's root is module `ui`, so `plx_ui::theme::X` and the
+    `mount = "ui"` says the crate's root is module `ui`, so `ott_ui::theme::X` and the
     `crate::theme::X` written inside that crate both name module `ui::theme` (the member `ui` of
     ci/module-layers.ini). A crate with no `mount` has its `lib.rs` as the root, as before."""
     found = {}
     for manifest in sorted(Path(root).resolve().parent.glob('*/Cargo.toml')):
         text = manifest.read_text()
-        package = re.search(r'^name\s*=\s*"(plx_[a-z0-9_]+)"', text, re.M)
+        package = re.search(r'^name\s*=\s*"(ott_[a-z0-9_]+)"', text, re.M)
         table = re.search(r'^\[package\.metadata\.plx\]\s*$(.*?)(?=^\[|\Z)', text, re.M | re.S)
         mount = re.search(r'^mount\s*=\s*"([A-Za-z0-9_:]+)"', table.group(1), re.M) if table else None
         if package and mount: found[package.group(1)] = tuple(mount.group(1).split('::'))
@@ -197,9 +197,9 @@ class Crate:
     def __init__(self, root, entry='lib.rs', extern_crates=None):
         self.root = Path(root).resolve()
         # The layer crates already split out of this one (`rust-modules/<layer>/`, package
-        # `plx_<layer>`), read as part of the SAME module tree: their `lib.rs` is the crate root
+        # `ott_<layer>`), read as part of the SAME module tree: their `lib.rs` is the crate root
         # again, so `eventlog` is module `eventlog` whichever crate holds the file, and a path
-        # written `plx_base::eventlog::log` resolves like `crate::eventlog::log` did. That keeps
+        # written `ott_base::eventlog::log` resolves like `crate::eventlog::log` did. That keeps
         # one graph for the layer gate and the cycle count while the code moves out one layer at a
         # time; ci/module-layers.ini is still the only statement of who may name whom.
         self.extern_crates = split_crates(self.root) if extern_crates is None else dict(extern_crates)

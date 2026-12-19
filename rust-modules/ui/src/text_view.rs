@@ -85,10 +85,10 @@ fn wrap_memo(key: u64, compute: impl FnOnce() -> Wrapped) -> Rc<Wrapped> {
 /// choice, so every screen reads this accessor rather than spelling its own literal. An earlier
 /// commit (`fc63c0c1`) drew the person page's mark as sentence-case `"More"`; that was wrong and is
 /// the reason this exists as one definition instead of two that can drift apart.
-pub fn more_mark() -> &'static std::ffi::CStr { plx_platform::i18n::msg::browse_action_more_c() }
+pub fn more_mark() -> &'static std::ffi::CStr { ott_platform::i18n::msg::browse_action_more_c() }
 
 pub struct TextView<'a> {
-    measure: Option<&'a dyn plx_machine::machine::Measure>,
+    measure: Option<&'a dyn ott_machine::machine::Measure>,
     measured_wrap: std::cell::RefCell<Option<(u64, Rc<Wrapped>)>>,
     text: &'a str,
     sz: c_int,
@@ -159,7 +159,7 @@ impl<'a> TextView<'a> {
     /// Borrow the frame's measurement capability for wrapping and inline-run placement.
     /// Capability-backed wraps never consult the render thread's live-font memo: its entries
     /// belong to a different measurement source and could hide a missing replay metric.
-    pub fn with_measure(mut self, measure: &'a dyn plx_machine::machine::Measure) -> Self {
+    pub fn with_measure(mut self, measure: &'a dyn ott_machine::machine::Measure) -> Self {
         self.measure = Some(measure);
         *self.measured_wrap.get_mut() = None;
         self
@@ -171,18 +171,18 @@ impl<'a> TextView<'a> {
             None => {
                 #[cfg(any(test, feature = "test-support"))]
                 assert!(!FORBID_LIVE.with(std::cell::Cell::get), "live TextView measurement forbidden");
-                plx_gfx::text::text_width(text.as_ptr(), self.font_scale().pixels(self.sz), i32::from(bold))
+                ott_gfx::text::text_width(text.as_ptr(), self.font_scale().pixels(self.sz), i32::from(bold))
             }
         }
     }
 
     fn elide(&self, text: &str, width: f32) -> String {
         if self.measure.is_some() {
-            plx_gfx::text::elide_by(text, width, true, |s| self.measure(s))
+            ott_gfx::text::elide_by(text, width, true, |s| self.measure(s))
         } else {
             #[cfg(any(test, feature = "test-support"))]
             assert!(!FORBID_LIVE.with(std::cell::Cell::get), "live TextView elision forbidden");
-            plx_gfx::text::elide(text, width, self.font_scale().pixels(self.sz), self.bold, true)
+            ott_gfx::text::elide(text, width, self.font_scale().pixels(self.sz), self.bold, true)
         }
     }
     /// line pitch (cap-top to cap-top). Defaults to `sz * 1.32`.
@@ -321,11 +321,11 @@ impl<'a> TextView<'a> {
     }
 
     /// **Does this block read right to left?** Its first strong character decides
-    /// ([`plx_gfx::text::is_rtl_paragraph`]): an Arabic or Hebrew summary does, and is then laid
+    /// ([`ott_gfx::text::is_rtl_paragraph`]): an Arabic or Hebrew summary does, and is then laid
     /// out from its right edge: right-aligned in a left-aligned column, its truncation dissolve
     /// and MORE mark on the left. A screen that pins its own mark asks this to know which corner.
     pub fn is_rtl(&self) -> bool {
-        plx_gfx::text::is_rtl_paragraph(self.text)
+        ott_gfx::text::is_rtl_paragraph(self.text)
     }
 
     /// The alignment the block is DRAWN with: `Left` is the block's START ([`HAlign::Start`]), which
@@ -530,7 +530,7 @@ impl<'a> TextView<'a> {
         let lines = lines
             .into_iter()
             .map(|s| {
-                let s = match (rtl, plx_gfx::text::is_rtl_paragraph(&s)) {
+                let s = match (rtl, ott_gfx::text::is_rtl_paragraph(&s)) {
                     (true, false) => format!("\u{200F}{s}"),
                     (false, true) => format!("\u{200E}{s}"),
                     _ => s,
@@ -816,9 +816,9 @@ impl<'a> TextView<'a> {
 mod tests {
     #[test]
     fn working_suffix_counts_only_source_glyphs_that_survive_the_actual_wrap() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Ten;
-        impl plx_machine::machine::Measure for Ten {
+        impl ott_machine::machine::Measure for Ten {
             fn width(&self, text: &std::ffi::CStr, _: i32, _: bool) -> f32 {
                 text.to_string_lossy().chars().count() as f32 * 10.0
             }
@@ -853,7 +853,7 @@ mod tests {
     #[test]
     fn long_word_wrapping_preserves_utf8_and_respects_line_limits() {
         struct Measure;
-        impl plx_machine::machine::Measure for Measure {
+        impl ott_machine::machine::Measure for Measure {
             fn width(&self, s: &std::ffi::CStr, _: i32, _: bool) -> f32 {
                 s.to_string_lossy().chars().count() as f32 * 10.0
             }
@@ -889,9 +889,9 @@ mod tests {
     /// silently drifting one screen away from every other.
     #[test]
     fn the_more_mark_is_uppercase_in_supported_locales() {
-        for preference in plx_platform::i18n::SHIPPED {
-        let locale = plx_platform::i18n::LocaleContext::resolve(preference, None, None, None, None);
-        let s = plx_platform::i18n::msg::browse_action_more_in(&locale);
+        for preference in ott_platform::i18n::SHIPPED {
+        let locale = ott_platform::i18n::LocaleContext::resolve(preference, None, None, None, None);
+        let s = ott_platform::i18n::msg::browse_action_more_in(&locale);
         assert_eq!(
             s,
             s.to_uppercase(),
@@ -904,8 +904,8 @@ mod tests {
 
     #[test]
     fn measured_wrapping_keeps_live_semantics_and_cannot_reuse_another_owner() {
-        use plx_machine::machine::Measure;
-        let _serial = plx_base::testlock::serial();
+        use ott_machine::machine::Measure;
+        let _serial = ott_base::testlock::serial();
         // The host's uninitialized font path has a defined fallback. Supply that same source
         // explicitly to compare the wrap algorithm, including lead, ellipsis and long tokens.
         struct Fallback;
@@ -933,7 +933,7 @@ mod tests {
             let _ = measured.with_measure(&missing).wrap(180.0);
             assert!(missing.take_miss().is_some(), "changing capability must invalidate this view's memo too");
         }
-        plx_gfx::text::take_measure_fault();
+        ott_gfx::text::take_measure_fault();
     }
 
     /// **A live-font capability wraps a paragraph ONCE, not once per frame.** Every frame builds
@@ -943,9 +943,9 @@ mod tests {
     /// IS the live font shares the thread's memo; the test above still proves a table does not.
     #[test]
     fn a_live_font_capability_wraps_once_across_frames() {
-        use plx_machine::machine::Measure;
+        use ott_machine::machine::Measure;
         use std::cell::Cell;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct CountingLive(Cell<u32>);
         impl Measure for CountingLive {
             fn width(&self, s: &std::ffi::CStr, sz: i32, _: bool) -> f32 {
@@ -971,7 +971,7 @@ mod tests {
         let second = frame();
         assert_eq!(font.0.get(), after_first, "the next frame's fresh view re-measured the paragraph");
         assert_eq!(first.lines, second.lines);
-        plx_gfx::text::take_measure_fault();
+        ott_gfx::text::take_measure_fault();
     }
 
     /// **The trailing run stands one `TRAILING_GAP` after the clipped last line**, and the width it
@@ -979,14 +979,14 @@ mod tests {
     #[test]
     fn a_trailing_run_stands_one_gap_after_the_clipped_last_line() {
         struct Tens;
-        impl plx_machine::machine::Measure for Tens {
+        impl ott_machine::machine::Measure for Tens {
             fn width(&self, s: &std::ffi::CStr, _: i32, _: bool) -> f32 {
                 s.to_string_lossy().chars().count() as f32 * 10.0
             }
             fn cap_h(&self, _: i32) -> f32 { 20.0 }
             fn line_h(&self, _: i32) -> f32 { 28.0 }
         }
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let frame = Rect::new(30.0, 10.0, 200.0, 0.0);
         let view = TextView::new("alpha beta gamma delta epsilon zeta eta theta", theme::size::BODY, theme::TEXT_PRIMARY)
             .max_lines(1)
@@ -1008,9 +1008,9 @@ mod tests {
 
     #[test]
     fn cached_wrap_reuses_line_widths_across_queries_and_frames() {
-        use plx_machine::machine::Measure;
+        use ott_machine::machine::Measure;
         use std::cell::Cell;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Counting(Cell<u32>, bool);
         impl Measure for Counting {
             fn width(&self, s: &std::ffi::CStr, sz: i32, bold: bool) -> f32 {
@@ -1041,12 +1041,12 @@ mod tests {
 
     #[test]
     fn a_forbidden_live_wrap_traps_even_a_warm_global_memo() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let view = || TextView::new("warm live wrap", theme::size::BODY, theme::TEXT_PRIMARY);
         view().measure_h(200.0);
         let _forbid = ForbidLive::enter();
         assert!(std::panic::catch_unwind(|| view().measure_h(200.0)).is_err());
-        plx_gfx::text::take_measure_fault();
+        ott_gfx::text::take_measure_fault();
     }
 
     /// **Item 8's grey-band regression, as a pure decision.** `edge_feather` used to paint an
@@ -1153,7 +1153,7 @@ mod tests {
     /// Every character 10 px. A bidi mark counts too, so a test sees it if anything re-measures a
     /// line after the wrap added one (nothing should: the mark draws nothing).
     struct TenPx;
-    impl plx_machine::machine::Measure for TenPx {
+    impl ott_machine::machine::Measure for TenPx {
         fn width(&self, s: &std::ffi::CStr, _: i32, _: bool) -> f32 {
             s.to_string_lossy().chars().count() as f32 * 10.0
         }
@@ -1170,7 +1170,7 @@ mod tests {
     /// paragraph's direction by a right-to-left mark. A left-to-right paragraph is untouched.
     #[test]
     fn an_rtl_paragraph_draws_right_aligned_and_keeps_its_direction_on_every_line() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let frame = Rect::new(30.0, 10.0, 120.0, 0.0);
         let view = TextView::new("عرض جديد على Netflix الليلة", theme::size::CAPTION, theme::TEXT_PRIMARY)
             .with_measure(&TenPx);
@@ -1204,7 +1204,7 @@ mod tests {
     /// a line that already opens with a Latin letter is left alone.
     #[test]
     fn an_ltr_block_keeps_its_direction_on_a_wrapped_line_that_opens_with_rtl_text() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let view = TextView::new("Netflix عرض جديد على الليلة", theme::size::CAPTION, theme::TEXT_PRIMARY)
             .with_measure(&TenPx);
         assert!(!view.is_rtl());
@@ -1216,7 +1216,7 @@ mod tests {
     /// reading stops, into a MORE pinned on the left; a left-to-right block keeps the right.
     #[test]
     fn an_rtl_block_fades_into_a_more_pinned_at_the_left() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let frame = Rect::new(30.0, 10.0, 400.0, 0.0);
         let words = |w: &str| std::iter::repeat_n(w, 30).collect::<Vec<_>>().join(" ");
         for (text, rtl) in [(words("سلام"), true), (words("salam"), false)] {
@@ -1252,7 +1252,7 @@ mod tests {
     /// The inline MORE of a truncated right-to-left block stands one gap LEFT of its last line.
     #[test]
     fn an_rtl_trailing_run_stands_one_gap_left_of_the_last_line() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let frame = Rect::new(30.0, 10.0, 200.0, 0.0);
         let view = TextView::new("سلام عليكم ورحمة الله وبركاته يا أهل البيت الكرام", theme::size::BODY, theme::TEXT_PRIMARY)
             .max_lines(1)
@@ -1289,7 +1289,7 @@ mod tests {
 mod clock_nonbreaking_tests {
     use super::*;
     use crate::theme;
-    use plx_machine::machine::{Measure, FontScale, TypographyMeasure};
+    use ott_machine::machine::{Measure, FontScale, TypographyMeasure};
     struct ClockFont;
     impl Measure for ClockFont {
         fn width(&self, s: &std::ffi::CStr, size: i32, _: bool) -> f32 {

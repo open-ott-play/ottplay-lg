@@ -30,7 +30,7 @@ pub struct EndpointFact {
 }
 
 impl Observation {
-    pub fn write(&self, w: &mut plx_machine::machine::Canon) {
+    pub fn write(&self, w: &mut ott_machine::machine::Canon) {
         use owner::{write_profile, write_server, write_sources, write_tile, write_user};
         match self {
             Self::Login(progress) => {
@@ -207,7 +207,7 @@ impl Observation {
     }
 }
 
-fn write_identity(w: &mut plx_machine::machine::Canon, identity: &SessionIdentity) {
+fn write_identity(w: &mut ott_machine::machine::Canon, identity: &SessionIdentity) {
     w.str(&identity.client_id).str(&identity.account_token).str(&identity.profile_uuid);
 }
 
@@ -217,7 +217,7 @@ mod identity_canon_tests {
 
     #[test]
     fn observation_identity_canon_is_three_fields_without_legacy_authority_tag() {
-        use plx_machine::machine::Canon;
+        use ott_machine::machine::Canon;
         let identity = SessionIdentity::of(&Session {
             client_id: "synthetic-client".into(), account_token: "synthetic-account".into(),
             user: UserRef { uuid: "synthetic-profile".into(), ..Default::default() },
@@ -240,7 +240,7 @@ mod identity_canon_tests {
     }
 }
 
-fn write_probe(w: &mut plx_machine::machine::Canon, probe: &SettledProbe) {
+fn write_probe(w: &mut ott_machine::machine::Canon, probe: &SettledProbe) {
     w.str(&probe.machine_id).u8(match probe.outcome {
         Outcome::Reachable => 0, Outcome::WrongServer => 1, Outcome::Unauthorized => 2, Outcome::Unreachable => 3,
         Outcome::InsecureOnly => 4,
@@ -256,18 +256,18 @@ fn write_probe(w: &mut plx_machine::machine::Canon, probe: &SettledProbe) {
     // is what the failure read-out was worded by.
     if let Some(cause) = probe.cause {
         match cause {
-            plx_plex::plex::probe::Cause::Unreachable => { w.u8(1); }
-            plx_plex::plex::probe::Cause::TlsUntrusted { verify } => { w.u8(2).u8(verify); }
-            plx_plex::plex::probe::Cause::Unauthorized => { w.u8(3); }
+            ott_plex::plex::probe::Cause::Unreachable => { w.u8(1); }
+            ott_plex::plex::probe::Cause::TlsUntrusted { verify } => { w.u8(2).u8(verify); }
+            ott_plex::plex::probe::Cause::Unauthorized => { w.u8(3); }
         }
     }
 }
 
-fn write_probes(w: &mut plx_machine::machine::Canon, probes: &[SettledProbe]) {
+fn write_probes(w: &mut ott_machine::machine::Canon, probes: &[SettledProbe]) {
     w.seq(probes.len()); for probe in probes { write_probe(w, probe); }
 }
 
-fn write_resources(w: &mut plx_machine::machine::Canon, resources: &[Resource]) {
+fn write_resources(w: &mut ott_machine::machine::Canon, resources: &[Resource]) {
     w.seq(resources.len());
     for resource in resources {
         w.str(&resource.name).str(&resource.client_identifier).str(&resource.provides)
@@ -289,8 +289,8 @@ pub mod resources {
     use serde::ser::{SerializeSeq, SerializeStruct};
 
     struct ResourceRead<'a>(&'a Resource);
-    struct ConnectionRead<'a>(&'a plx_plex::plex::account::Connection);
-    struct ConnectionsRead<'a>(&'a [plx_plex::plex::account::Connection]);
+    struct ConnectionRead<'a>(&'a ott_plex::plex::account::Connection);
+    struct ConnectionsRead<'a>(&'a [ott_plex::plex::account::Connection]);
 
     impl Serialize for ConnectionRead<'_> {
         fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -385,7 +385,7 @@ pub mod arc {
 
 pub mod address {
     use serde::{Deserialize, Serialize};
-    use plx_machine::machine::{Addr, InstanceId, MachineId, RequestId, StoreOrd};
+    use ott_machine::machine::{Addr, InstanceId, MachineId, RequestId, StoreOrd};
     pub fn serialize<S: serde::Serializer>(value: &Addr, serializer: S) -> Result<S::Ok, S::Error> {
         let (tag, id): (u8, u32) = match value.to {
             MachineId::Session => (0, 0), MachineId::Consent => (1, 0),
@@ -473,12 +473,12 @@ mod insecure_only_outcome_tests {
         }
     }
 
-    /// The Canon (`plx_machine::machine`) hash the recorder/replay tools pin also gets a tag for
+    /// The Canon (`ott_machine::machine`) hash the recorder/replay tools pin also gets a tag for
     /// InsecureOnly, distinct from every other outcome's — a collision here would make a replay
     /// diverge silently rather than fail loudly.
     #[test]
     fn write_probe_gives_insecure_only_its_own_canon_byte() {
-        use plx_machine::machine::Canon;
+        use ott_machine::machine::Canon;
         let probe = |outcome| SettledProbe { machine_id: "m".into(), outcome, tier: None, address: None, cause: None };
         let bytes = |outcome| { let mut w = Canon::new(); write_probe(&mut w, &probe(outcome)); w.finish() };
         let insecure = bytes(Outcome::InsecureOnly);
@@ -491,8 +491,8 @@ mod insecure_only_outcome_tests {
     /// nothing when there is not: a probe with no cause hashes exactly as it did before the field.
     #[test]
     fn write_probe_encodes_a_cause_only_when_there_is_one() {
-        use plx_machine::machine::Canon;
-        use plx_plex::plex::probe::Cause;
+        use ott_machine::machine::Canon;
+        use ott_plex::plex::probe::Cause;
         let probe = |cause| SettledProbe {
             machine_id: "m".into(), outcome: Outcome::Unreachable, tier: None, address: None, cause,
         };
@@ -518,10 +518,10 @@ mod insecure_only_outcome_tests {
     /// field that decides what gets published.
     #[test]
     fn write_probe_encodes_the_address_so_a_change_in_it_changes_the_canon() {
-        use plx_machine::machine::Canon;
+        use ott_machine::machine::Canon;
         let probe = |address: Option<&str>| SettledProbe {
             machine_id: "m".into(), outcome: Outcome::InsecureOnly,
-            tier: Some(plx_plex::plex::probe::Location::Local), address: address.map(str::to_owned),
+            tier: Some(ott_plex::plex::probe::Location::Local), address: address.map(str::to_owned),
             cause: None,
         };
         let bytes = |address: Option<&str>| {

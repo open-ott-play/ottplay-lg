@@ -1,7 +1,7 @@
 //! Physical remote list actions reuse the ordinary form and focus owners.
 use super::*;
-use plx_ui::consts::{classify_input, remote_button, Key as RemoteKey, RemoteButton};
-use plx_ui::screen::{Enter, FocusTarget};
+use ott_ui::consts::{classify_input, remote_button, Key as RemoteKey, RemoteButton};
+use ott_ui::screen::{Enter, FocusTarget};
 
 impl OttScreen {
     pub(super) fn settings_save_action(&self) -> Option<OttAction> {
@@ -24,7 +24,7 @@ impl OttScreen {
         if self.grid_active() && !self.shelves.is_empty() { return self.shelf_page_key(key, direction); }
         let current = self.catalog_keys.iter().position(|candidate| *candidate == key)?;
         let target = if self.grid_active() {
-            plx_ui::screen::grid_page_index(current, self.catalog_keys.len(),
+            ott_ui::screen::grid_page_index(current, self.catalog_keys.len(),
                 media::columns(self.card_presentation?), 2, direction)?
         } else {
             let selected = self.form.index_of_key(RowKey(key))?;
@@ -64,7 +64,7 @@ impl OttScreen {
     }
 
     pub(super) fn remote_input<H: AppLike<Memory = PageMemory>>(&mut self,
-        input: &plx_machine::machine::InputEvent<u32>, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Option<Handled> {
+        input: &ott_machine::machine::InputEvent<u32>, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Option<Handled> {
         let InputKind::Key { key, sym, wcode, edge, at_edge } = input.kind else { return None; };
         if self.editor.is_some() || self.reading || self.browse { return None; }
         if self.classic_mode && self.snapshot.page_id == "settings" {

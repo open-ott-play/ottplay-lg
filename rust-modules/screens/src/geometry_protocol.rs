@@ -1,7 +1,7 @@
 //! Process-local, source-bound fullscreen picture controls. A submission is
 //! accepted renderer intent, never proof of displayed pixels or a portable setting.
-use plx_machine::machine::Addr;
-use plx_media::player::{
+use ott_machine::machine::Addr;
+use ott_media::player::{
     video_geometry::Transform,
     viewport::{ContentState, Failure, Source},
 };

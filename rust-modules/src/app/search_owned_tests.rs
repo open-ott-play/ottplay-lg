@@ -1,15 +1,15 @@
 //! Search as an owned page: lifecycle, retention and leave events.
 
 use super::*;
-use plx_machine::machine::Chrome;
-use plx_ui::screen::{Focusable, ScreenArg};
+use ott_machine::machine::Chrome;
+use ott_ui::screen::{Focusable, ScreenArg};
 #[allow(unused_imports)]
 use super::test_support::*;
 use super::test_support::frame;
 
 fn owned_search_probe(d: &Dispatcher<AppHost>) -> String {
     let screen = d.top_screen().expect("Search mounted");
-    assert!(screen.as_any().unwrap().is::<plx_screens::search::SearchScreen>());
+    assert!(screen.as_any().unwrap().is::<ott_screens::search::SearchScreen>());
     let mut probe = String::new();
     screen.state().probe(&mut probe);
     probe
@@ -25,19 +25,19 @@ impl OwnedLeaveTrace {
     }
 }
 
-impl plx_ui::dispatch::Tap<AppHost> for OwnedLeaveTrace {
-    fn effect(&mut self, _frame: u64, stamped: &plx_machine::machine::Stamped<AppHost>) {
+impl ott_ui::dispatch::Tap<AppHost> for OwnedLeaveTrace {
+    fn effect(&mut self, _frame: u64, stamped: &ott_machine::machine::Stamped<AppHost>) {
         let Fx::Deliver(MachineId::Instance(instance), Delivery::Screen(event)) = &stamped.fx
             else { return };
         let name = match event {
             ScreenEvent::Mount => "mount",
-            ScreenEvent::Enter(plx_ui::screen::Enter::Fresh { .. }) => "enter-fresh",
-            ScreenEvent::Enter(plx_ui::screen::Enter::Restored) => "enter-restored",
+            ScreenEvent::Enter(ott_ui::screen::Enter::Fresh { .. }) => "enter-fresh",
+            ScreenEvent::Enter(ott_ui::screen::Enter::Restored) => "enter-restored",
             ScreenEvent::RestoreMemory(_) => "restore-memory",
             ScreenEvent::Cover => "cover",
             ScreenEvent::Uncover => "uncover",
-            ScreenEvent::WillLeave(plx_machine::machine::Leave::Deeper) => "will-leave-deeper",
-            ScreenEvent::WillLeave(plx_machine::machine::Leave::ForGood) => "will-leave-for-good",
+            ScreenEvent::WillLeave(ott_machine::machine::Leave::Deeper) => "will-leave-deeper",
+            ScreenEvent::WillLeave(ott_machine::machine::Leave::ForGood) => "will-leave-for-good",
             ScreenEvent::Unmount => "unmount",
             _ => return,
         };
@@ -52,10 +52,10 @@ impl plx_ui::dispatch::Tap<AppHost> for OwnedLeaveTrace {
 /// oracle; the dispatcher records the lifecycle it actually delivered.
 #[test]
 fn every_back_reachable_owned_page_is_retained_and_restored_by_identity() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-leave-retention");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-leave-retention");
     session.watching("synthetic-leave-retention");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     // Search is owned per-Bridge now; each iteration below constructs its own `rig`, so there is
     // no process-wide state left to reset here.
 
@@ -96,10 +96,10 @@ fn every_back_reachable_owned_page_is_retained_and_restored_by_identity() {
         assert_eq!(screen.name(), host);
         let any = screen.as_any().expect("product screen downcast seam");
         assert!(match host {
-            "home" => any.is::<plx_screens::home::HomeScreen>(),
-            "library" => any.is::<plx_screens::library::LibraryScreen>(),
-            "detail" => any.is::<plx_screens::detail::DetailScreen>(),
-            "person" => any.is::<plx_screens::person::PersonScreen>(),
+            "home" => any.is::<ott_screens::home::HomeScreen>(),
+            "library" => any.is::<ott_screens::library::LibraryScreen>(),
+            "detail" => any.is::<ott_screens::detail::DetailScreen>(),
+            "person" => any.is::<ott_screens::person::PersonScreen>(),
             _ => false,
         }, "{host} must be its real owned screen type, not a fixture body");
         let child = match host {
@@ -139,7 +139,7 @@ fn every_back_reachable_owned_page_is_retained_and_restored_by_identity() {
         assert!(d.nav.entry(child_entry).is_none(), "the for-good child entry must be pruned");
     }
 
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Search is retained while a result is above it, but selecting Home retires Search for good.
@@ -147,10 +147,10 @@ fn every_back_reachable_owned_page_is_retained_and_restored_by_identity() {
 /// keyboard calls are the teardown side effect the old route table carried by hand.
 #[test]
 fn owned_search_is_covered_for_a_result_then_unmounted_for_good_at_home() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-leave-contract");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-leave-contract");
     session.watching("synthetic-search-leave-contract");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
 
@@ -165,7 +165,7 @@ fn owned_search_is_covered_for_a_result_then_unmounted_for_good_at_home() {
     let search_entry = d.nav.top_page().unwrap().id;
     let search_instance = d.nav.instance_of(search_entry).unwrap();
     assert!(d.top_screen().unwrap().as_any().unwrap()
-        .is::<plx_screens::search::SearchScreen>());
+        .is::<ott_screens::search::SearchScreen>());
 
     super::frame(&mut d, &mut rig, tick(2), script_key(Key::Ok, tick(2)));
     assert!(d.input.keyboard);
@@ -208,24 +208,24 @@ fn owned_search_is_covered_for_a_result_then_unmounted_for_good_at_home() {
     assert!(!d.input.keyboard);
     assert_eq!(rig.keyboard_calls, [true, false, true, false]);
 
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn owned_search_external_departure_never_submits_the_draft() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-external-leave");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-external-leave");
     session.watching("synthetic-external-leave");
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("unfinished draft".into()));
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("unfinished draft".into()));
     rig.search = rig.stores.search_snapshot(rig.directory.view(), &Bridge::household_ids());
     let parts = CxParts { tick: tick(0), press: Default::default(), focus: Default::default(),
         owner: InputOwner::Entry(EntryId(1)) };
     let split = rig.split();
     let cx = parts.cx::<AppHost>(split.views, split.measure);
     for event in [ScreenEvent::Suspend, ScreenEvent::Cover, ScreenEvent::Unmount,
-        ScreenEvent::WillLeave(plx_machine::machine::Leave::Deeper)] {
-        let mut screen = plx_screens::search::SearchScreen::new(EntryId(1), InstanceId(1));
+        ScreenEvent::WillLeave(ott_machine::machine::Leave::Deeper)] {
+        let mut screen = ott_screens::search::SearchScreen::new(EntryId(1), InstanceId(1));
         let mut out = Vec::new();
         let mut present = Present::new();
         {
@@ -239,20 +239,20 @@ fn owned_search_external_departure_never_submits_the_draft() {
             Fx::Deliver(_, Delivery::Keyboard { up: false }))));
         assert!(!out.iter().any(|effect| matches!(&effect.fx,
             Fx::App(AppFx::Store(StoreId::Search, StoreCmd::Search(
-                plx_data::stores::search::SearchCmd::RememberRecent { .. }))))),
+                ott_data::stores::search::SearchCmd::RememberRecent { .. }))))),
             "external lifecycle events are not search submissions");
     }
 }
 
 #[test]
 fn owned_search_ticks_request_search_work_once_after_step() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Bridge::for_test(|| 0);
     let parts = CxParts { tick: tick(0), press: Default::default(), focus: Default::default(),
         owner: InputOwner::Entry(EntryId(1)) };
     let split = rig.split();
     let cx = parts.cx::<AppHost>(split.views, split.measure);
-    let mut screen = plx_screens::search::SearchScreen::new(EntryId(1), InstanceId(1));
+    let mut screen = ott_screens::search::SearchScreen::new(EntryId(1), InstanceId(1));
     let mut out = Vec::new();
     let mut present = Present::new();
     {
@@ -264,21 +264,21 @@ fn owned_search_ticks_request_search_work_once_after_step() {
         Fx::App(AppFx::StoreWork(work)) if work.store() == StoreId::Search)).count(), 1,
         "each owned tick owes the Search debounce/landing pass");
     assert_eq!(out.iter().filter(|effect| matches!(&effect.fx,
-        Fx::App(AppFx::StoreWork(plx_data::stores::StoreWork::BrowseDiscovery)))).count(), 1);
+        Fx::App(AppFx::StoreWork(ott_data::stores::StoreWork::BrowseDiscovery)))).count(), 1);
 }
 
 #[test]
 fn owned_search_wheel_scrolls_without_moving_focus_and_dpad_reveals_again() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-wheel");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-wheel");
     session.watching("synthetic-wheel");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("wheel".into()));
-    rig.stores.search.publish_shelves_for_test([plx_data::search::Kind::Movie, plx_data::search::Kind::Show,
-        plx_data::search::Kind::Episode].into_iter().map(|kind| plx_data::search::Shelf { epoch: 0, window: Default::default(), kind,
-            items: vec![plx_data::search::Item::Media(plx_data::pms::PmsMovie {
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("wheel".into()));
+    rig.stores.search.publish_shelves_for_test([ott_data::search::Kind::Movie, ott_data::search::Kind::Show,
+        ott_data::search::Kind::Episode].into_iter().map(|kind| ott_data::search::Shelf { epoch: 0, window: Default::default(), kind,
+            items: vec![ott_data::search::Item::Media(ott_data::pms::PmsMovie {
                 rk: format!("synthetic-{kind:?}"), title: "Synthetic wheel result".into(), ..Default::default()
             })] }).collect());
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
@@ -286,7 +286,7 @@ fn owned_search_wheel_scrolls_without_moving_focus_and_dpad_reveals_again() {
     let field_y = |d: &Dispatcher<AppHost>, rig: &Bridge| {
         let parts = CxParts { tick: tick(0), press: Default::default(),
             focus: d.input.engine.read(InputOwner::Entry(field.entry)), owner: InputOwner::Entry(field.entry) };
-        let cx = parts.cx::<AppHost>(rig.views_with(plx_media::route::idle_session_for_test()), &rig.measure);
+        let cx = parts.cx::<AppHost>(rig.views_with(ott_media::route::idle_session_for_test()), &rig.measure);
         d.top_screen().unwrap().place(&field.elem, &cx, At::Drawn).unwrap().rest_rect.y
     };
     let before = field_y(&d, &rig);
@@ -301,7 +301,7 @@ fn owned_search_wheel_scrolls_without_moving_focus_and_dpad_reveals_again() {
         let split = rig.split();
         let cx = parts.cx::<AppHost>(split.views, split.measure);
         let placed = d.top_screen().unwrap().place(&field.elem, &cx, At::Drawn).unwrap();
-        assert_eq!(placed.clip.y, plx_ui::widgets::TOP_BAR_BOTTOM,
+        assert_eq!(placed.clip.y, ott_ui::widgets::TOP_BAR_BOTTOM,
             "scrolling under the tab track must not leave an active page hit above its floor");
     }
     frame(&mut d, &mut rig, AppArg::Search, tick(80), script_key(Key::Down, tick(80)));
@@ -318,13 +318,13 @@ fn owned_search_wheel_scrolls_without_moving_focus_and_dpad_reveals_again() {
 
 #[test]
 fn owned_search_dispatch_advances_debounce_once_and_only_while_page_updates() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-debounce");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-debounce");
     session.watching("synthetic-debounce");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("not sent to any server".into()));
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("not sent to any server".into()));
     let step = |ms| Tick { ms, dt_us: 100_000 };
     frame(&mut d, &mut rig, AppArg::Search, Tick { ms: 0, dt_us: 0 }, vec![]);
     frame(&mut d, &mut rig, AppArg::Search, step(100), vec![]);
@@ -336,25 +336,25 @@ fn owned_search_dispatch_advances_debounce_once_and_only_while_page_updates() {
     frame(&mut d, &mut rig, AppArg::Search, step(300), vec![]);
     assert!(!rig.stores.search.settling(), "the owned page must release the debounce");
     frame(&mut d, &mut rig, AppArg::Home, step(400), vec![]);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("another pending query".into()));
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("another pending query".into()));
     for ms in [500, 600, 700, 800] { frame(&mut d, &mut rig, AppArg::Home, step(ms), vec![]); }
     assert!(rig.stores.search.settling(), "a hidden Search entry must not keep pumping");
 }
 
 #[test]
 fn owned_search_carried_work_keeps_the_originating_tick_delta() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-carried-pump");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-carried-pump");
     session.watching("synthetic-carried-pump");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("carried search".into()));
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("carried search".into()));
     frame(&mut d, &mut rig, AppArg::Search, Tick { ms: 0, dt_us: 0 }, vec![]);
     for ms in [100, 200] { frame(&mut d, &mut rig, AppArg::Search, Tick { ms, dt_us: 100_000 }, vec![]); }
     assert!((rig.stores.search.debounce_elapsed_for_test() - 0.2).abs() < 0.000001);
     let instance = d.nav.top_page().unwrap().inst.as_ref().unwrap().id;
-    for _ in 0..(plx_ui::dispatch::MAX_STEPS_PRE + plx_ui::dispatch::MAX_STEPS_POST) {
+    for _ in 0..(ott_ui::dispatch::MAX_STEPS_PRE + ott_ui::dispatch::MAX_STEPS_POST) {
         d.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(instance),
             Delivery::Screen(ScreenEvent::StoreChanged(StoreId::Browse.ord(), 0))));
     }
@@ -369,10 +369,10 @@ fn owned_search_carried_work_keeps_the_originating_tick_delta() {
 
 #[test]
 fn owned_search_observed_keyboard_dismissal_releases_native_latch_and_reopens() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-observed-dismissal");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-observed-dismissal");
     session.watching("synthetic-observed-dismissal");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
@@ -388,15 +388,15 @@ fn owned_search_observed_keyboard_dismissal_releases_native_latch_and_reopens() 
 
 #[test]
 fn owned_search_adopts_panel_text_without_restarting_or_losing_the_commit() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-adopt");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-adopt");
     session.watching("synthetic-adopt-profile");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("ab".into()));
-    rig.stores.search.publish_shelves_for_test(vec![plx_data::search::Shelf { epoch: 0, window: Default::default(), kind: plx_data::search::Kind::Movie,
-        items: vec![plx_data::search::Item::Media(plx_data::pms::PmsMovie {
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("ab".into()));
+    rig.stores.search.publish_shelves_for_test(vec![ott_data::search::Shelf { epoch: 0, window: Default::default(), kind: ott_data::search::Kind::Movie,
+        items: vec![ott_data::search::Item::Media(ott_data::pms::PmsMovie {
             rk: "adopt-result".into(), title: "Synthetic result".into(), ..Default::default()
         })] }]);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
@@ -423,15 +423,15 @@ fn owned_search_adopts_panel_text_without_restarting_or_losing_the_commit() {
 
 #[test]
 fn owned_search_opens_edits_and_closes_in_one_input_batch_in_order() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-ingress-order");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-ingress-order");
     session.watching("synthetic-ingress-order");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
     let text = |s: &str, at| InputEvent { at, source: Source::Script,
-        kind: InputKind::Text(plx_machine::machine::TextEdit::Commit(s.into())) };
+        kind: InputKind::Text(ott_machine::machine::TextEdit::Commit(s.into())) };
     let mut events = script_key(Key::Ok, tick(1));
     events.push(text("a", tick(1)));
     events.extend(script_key(Key::Left, tick(1)));
@@ -448,10 +448,10 @@ fn owned_search_opens_edits_and_closes_in_one_input_batch_in_order() {
 
 #[test]
 fn an_old_search_keyboard_request_cannot_close_the_new_instances_keyboard() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-keyboard-owner");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-keyboard-owner");
     session.watching("synthetic-keyboard-owner");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
@@ -481,16 +481,16 @@ fn an_old_search_keyboard_request_cannot_close_the_new_instances_keyboard() {
 
 #[test]
 fn covering_owned_search_releases_its_native_keyboard() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-covered-keyboard");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-covered-keyboard");
     session.watching("synthetic-covered-search");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
     frame(&mut d, &mut rig, AppArg::Search, tick(1), script_key(Key::Ok, tick(1)));
     assert_eq!(rig.keyboard_calls, [true]);
-    d.request(MachineId::Nav, NavOp::Present(AppArg::Settings(plx_screens::family::SettingsPage::Root)));
+    d.request(MachineId::Nav, NavOp::Present(AppArg::Settings(ott_screens::family::SettingsPage::Root)));
     frame(&mut d, &mut rig, AppArg::Search, tick(2), vec![]);
     assert!(!d.input.keyboard, "the system keyboard cannot trap input above a new application modal");
     assert!(d.input.keyboard_owner.is_none());
@@ -499,17 +499,17 @@ fn covering_owned_search_releases_its_native_keyboard() {
 
 #[test]
 fn owned_search_unrelated_store_notice_cannot_ack_a_net_zero_edit_batch() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-ack");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-ack");
     session.watching("synthetic-ack-profile");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
     let target = MachineId::Instance(d.nav.top_page().unwrap().inst.as_ref().unwrap().id);
     for kind in [InputKind::SystemKeyboard(true),
-        InputKind::Text(plx_machine::machine::TextEdit::Commit("a".into())),
-        InputKind::Text(plx_machine::machine::TextEdit::Backspace)] {
+        InputKind::Text(ott_machine::machine::TextEdit::Commit("a".into())),
+        InputKind::Text(ott_machine::machine::TextEdit::Backspace)] {
         d.emit(MachineId::Input, Fx::Deliver(target, Delivery::Screen(ScreenEvent::Input(InputEvent {
             at: tick(1), source: Source::Script, kind,
         }))));
@@ -526,10 +526,10 @@ fn owned_search_unrelated_store_notice_cannot_ack_a_net_zero_edit_batch() {
 
 #[test]
 fn owned_search_keeps_several_commits_while_the_frame_view_is_frozen() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-text");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-text");
     session.watching("synthetic-search-profile");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
@@ -537,7 +537,7 @@ fn owned_search_keeps_several_commits_while_the_frame_view_is_frozen() {
     let retained = rig.search.clone();
     let mut input = vec![InputEvent { at: tick(1), source: Source::Script, kind: InputKind::SystemKeyboard(true) }];
     input.extend(["s", "u", "m", "summer "].map(|text| InputEvent {
-        at: tick(1), source: Source::Script, kind: InputKind::Text(plx_machine::machine::TextEdit::Commit(text.into())),
+        at: tick(1), source: Source::Script, kind: InputKind::Text(ott_machine::machine::TextEdit::Commit(text.into())),
     }));
     frame(&mut d, &mut rig, AppArg::Search, tick(1), input);
     assert_eq!(rig.stores.search.query(), "summer ", "the real store received every committed edit");
@@ -552,10 +552,10 @@ fn owned_search_keeps_several_commits_while_the_frame_view_is_frozen() {
 
 #[test]
 fn owned_search_opens_system_ownership_and_empty_down_keeps_editing() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-keyboard");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-keyboard");
     session.watching("synthetic-empty-search-profile");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
@@ -571,32 +571,32 @@ fn owned_search_opens_system_ownership_and_empty_down_keeps_editing() {
     assert!(owned_search_probe(&d).contains("editing=false"));
     assert_eq!(d.nav.tabs.stack.depth(), 1);
     frame(&mut d, &mut rig, AppArg::Search, tick(4), script_key(Key::Up, tick(4)));
-    assert_eq!(d.focus().unwrap().elem, plx_ui::dispatch::STRIP_BASE + 3,
+    assert_eq!(d.focus().unwrap().elem, ott_ui::dispatch::STRIP_BASE + 3,
         "UP from the field chooses Search's own shared-strip pill");
 }
 
 #[test]
 fn owned_search_result_keys_are_server_scoped_and_survive_same_query_reordering() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-results");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-results");
     session.watching("synthetic-result-profile");
     // This test grades navigation, not disk workers. The accepted term is already first, so
     // RememberRecent remains the production no-op and no detached save can outlive the fixture.
-    plx_plex::plex::session::update(|s| {
+    ott_plex::plex::session::update(|s| {
         let mut next = s.clone();
         next.set_recents_for("synthetic-result-profile", vec!["synthetic".into()]);
         Some(next)
     });
-    plx_plex::plex::reset_servers_for_test();
-    let a = plx_plex::plex::register_for_test("search-a", "127.0.0.1", 1, "a", "search");
-    let b = plx_plex::plex::register_for_test("search-b", "127.0.0.1", 2, "b", "search");
-    let item = |sid| plx_data::search::Item::Media(plx_data::pms::PmsMovie {
+    ott_plex::plex::reset_servers_for_test();
+    let a = ott_plex::plex::register_for_test("search-a", "127.0.0.1", 1, "a", "search");
+    let b = ott_plex::plex::register_for_test("search-b", "127.0.0.1", 2, "b", "search");
+    let item = |sid| ott_data::search::Item::Media(ott_data::pms::PmsMovie {
         sid, rk: "same-local-key".into(), title: "Synthetic movie".into(), ..Default::default()
     });
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("synthetic".into()));
-    rig.stores.search.publish_shelves_for_test(vec![plx_data::search::Shelf { epoch: 0, window: Default::default(), kind: plx_data::search::Kind::Movie,
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("synthetic".into()));
+    rig.stores.search.publish_shelves_for_test(vec![ott_data::search::Shelf { epoch: 0, window: Default::default(), kind: ott_data::search::Kind::Movie,
         items: vec![item(a), item(b)] }]);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
     frame(&mut d, &mut rig, AppArg::Search, tick(1), script_key(Key::Down, tick(1)));
@@ -604,28 +604,28 @@ fn owned_search_result_keys_are_server_scoped_and_survive_same_query_reordering(
     frame(&mut d, &mut rig, AppArg::Search, tick(2), script_key(Key::Right, tick(2)));
     let second = d.focus().unwrap();
     assert_ne!(first, second);
-    rig.stores.search.publish_shelves_for_test(vec![plx_data::search::Shelf { epoch: 0, window: Default::default(), kind: plx_data::search::Kind::Movie,
+    rig.stores.search.publish_shelves_for_test(vec![ott_data::search::Shelf { epoch: 0, window: Default::default(), kind: ott_data::search::Kind::Movie,
         items: vec![item(b), item(a)] }]);
     frame(&mut d, &mut rig, AppArg::Search, tick(3), vec![]);
     assert_eq!(d.focus(), Some(second), "identity survives the changed catalog order");
     frame(&mut d, &mut rig, AppArg::Search, tick(4), script_key(Key::Ok, tick(4)));
     for i in 5..35 { frame(&mut d, &mut rig, AppArg::Search, tick(i), vec![]); }
     assert!(rig.search_reqs.iter().any(|(_, req, _)| matches!(req,
-        plx_screens::registry::SearchReq::Detail { sid, rk } if *sid == b && rk == "same-local-key")));
+        ott_screens::registry::SearchReq::Detail { sid, rk } if *sid == b && rk == "same-local-key")));
     assert!(!rig.search_reqs.iter().any(|(_, req, _)| matches!(req,
-        plx_screens::registry::SearchReq::Detail { sid, .. } if *sid == a)));
+        ott_screens::registry::SearchReq::Detail { sid, .. } if *sid == a)));
     let requests = rig.take_search_reqs();
     assert!(!requests.is_empty());
     assert!(rig.take_search_reqs().is_empty(), "requests execute only once");
     let (_, _, ret) = requests.iter().find(|(_, req, _)| matches!(req,
-        plx_screens::registry::SearchReq::Detail { .. })).unwrap();
+        ott_screens::registry::SearchReq::Detail { .. })).unwrap();
     let entry = d.nav.top_page().unwrap().id;
     let (selected, opener) = rig.search_selection(&d, entry, ret.focus).unwrap();
-    assert!(matches!(selected, plx_data::search::Item::Media(item) if item.sid == b));
+    assert!(matches!(selected, ott_data::search::Item::Media(item) if item.sid == b));
     let page = d.nav.entry(entry).unwrap().inst.as_ref().unwrap().screen.as_any().unwrap()
-        .downcast_ref::<plx_screens::search::SearchScreen>().unwrap();
+        .downcast_ref::<ott_screens::search::SearchScreen>().unwrap();
     let parts = CxParts { tick: Tick::default(), press: Default::default(),
-        focus: plx_machine::machine::FocusRead { current: ret.focus, ..Default::default() }, owner: InputOwner::Entry(entry) };
+        focus: ott_machine::machine::FocusRead { current: ret.focus, ..Default::default() }, owner: InputOwner::Entry(entry) };
     let cx = parts.cx::<AppHost>(rig.views(), &rig.measure);
     let placed = page.place(&ret.focus.unwrap().elem, &cx, At::Drawn).unwrap();
     assert_eq!(opener.rect, Some(placed.rest_rect), "the anchor is the settled rect `place` answers, as the downcast path read it");
@@ -634,30 +634,30 @@ fn owned_search_result_keys_are_server_scoped_and_survive_same_query_reordering(
     assert!(rig.search_selection(&d, entry, Some(foreign)).is_none());
     frame(&mut d, &mut rig, AppArg::Search, tick(35), script_key(Key::Back, tick(35)));
     assert!(rig.take_search_reqs().iter().any(|(_, req, _)| matches!(req,
-        plx_screens::registry::SearchReq::Back)), "BACK differs from selecting the Home pill");
-    plx_plex::plex::reset_servers_for_test();
+        ott_screens::registry::SearchReq::Back)), "BACK differs from selecting the Home pill");
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn owned_search_rejects_a_queued_query_from_the_departing_profile() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-profile");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-profile");
     session.watching("synthetic-departing-profile");
-    plx_plex::plex::reset_servers_for_test();
-    let old_generation = plx_plex::plex::session::current_gen();
+    ott_plex::plex::reset_servers_for_test();
+    let old_generation = ott_plex::plex::session::current_gen();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
     d.emit(MachineId::Input, Fx::App(AppFx::Store(StoreId::Search, StoreCmd::Search(
-        plx_data::stores::search::SearchCmd::SetQueryScoped { profile_generation: old_generation, query: "departing text".into() }))));
+        ott_data::stores::search::SearchCmd::SetQueryScoped { profile_generation: old_generation, query: "departing text".into() }))));
     session.watching("synthetic-replacement-profile");
-    rig.search_run(plx_data::stores::search::SearchCmd::Reset);
+    rig.search_run(ott_data::stores::search::SearchCmd::Reset);
     frame(&mut d, &mut rig, AppArg::Search, tick(1), vec![]);
     assert_eq!(rig.stores.search.query(), "");
     assert!(owned_search_probe(&d).contains("caret=0"));
-    let next_generation = plx_plex::plex::session::current_gen();
+    let next_generation = ott_plex::plex::session::current_gen();
     d.emit(MachineId::Input, Fx::App(AppFx::Store(StoreId::Search, StoreCmd::Search(
-        plx_data::stores::search::SearchCmd::SetQueryScoped { profile_generation: next_generation, query: "replacement text".into() }))));
+        ott_data::stores::search::SearchCmd::SetQueryScoped { profile_generation: next_generation, query: "replacement text".into() }))));
     frame(&mut d, &mut rig, AppArg::Search, tick(2), vec![]);
     assert_eq!(rig.stores.search.query(), "replacement text");
     frame(&mut d, &mut rig, AppArg::Search, tick(3), vec![]);
@@ -666,17 +666,17 @@ fn owned_search_rejects_a_queued_query_from_the_departing_profile() {
 
 #[test]
 fn owned_search_return_memory_reconstructs_positions_with_a_query_guard() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-return");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-return");
     session.watching("synthetic-return-profile");
-    plx_plex::plex::reset_servers_for_test();
-    let catalog = || vec![plx_data::search::Shelf { epoch: 0, window: Default::default(), kind: plx_data::search::Kind::Movie,
-        items: (0..8).map(|i| plx_data::search::Item::Media(plx_data::pms::PmsMovie {
+    ott_plex::plex::reset_servers_for_test();
+    let catalog = || vec![ott_data::search::Shelf { epoch: 0, window: Default::default(), kind: ott_data::search::Kind::Movie,
+        items: (0..8).map(|i| ott_data::search::Item::Media(ott_data::pms::PmsMovie {
             rk: format!("item-{i}"), title: format!("Synthetic {i}"), ..Default::default()
         })).collect() }];
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("memory".into()));
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("memory".into()));
     rig.stores.search.publish_shelves_for_test(catalog());
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
     frame(&mut d, &mut rig, AppArg::Search, tick(1), script_key(Key::Down, tick(1)));
@@ -687,20 +687,20 @@ fn owned_search_return_memory_reconstructs_positions_with_a_query_guard() {
     let memory = match &ret.memory { PageMemory::Search(memory) => memory, _ => panic!("Search must supply entry memory") };
     let parts = CxParts { tick: tick(100), press: Default::default(), focus: d.input.engine.read(InputOwner::Entry(key.entry)), owner: InputOwner::Entry(key.entry) };
     let old_rect = {
-        let cx = parts.cx::<AppHost>(rig.views_with(plx_media::route::idle_session_for_test()), &rig.measure);
+        let cx = parts.cx::<AppHost>(rig.views_with(ott_media::route::idle_session_for_test()), &rig.measure);
         d.top_screen().unwrap().place(&key.elem, &cx, At::Drawn).unwrap().rest_rect
     };
     assert!(old_rect.x < 1800.0, "the last card must have scrolled into view: {old_rect:?}");
     for changed in [false, true] {
         if changed {
-            rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("replacement".into()));
+            rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("replacement".into()));
             rig.stores.search.publish_shelves_for_test(catalog());
             rig.search = rig.stores.search_snapshot(rig.directory.view(), &Bridge::household_ids());
         }
-        let cx = parts.cx::<AppHost>(rig.views_with(plx_media::route::idle_session_for_test()), &rig.measure);
-        let mut restored = plx_screens::search::SearchScreen::new(key.entry, InstanceId(900));
+        let cx = parts.cx::<AppHost>(rig.views_with(ott_media::route::idle_session_for_test()), &rig.measure);
+        let mut restored = ott_screens::search::SearchScreen::new(key.entry, InstanceId(900));
         restored.restore(memory);
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut commands = Vec::new();
         let mut fx = Effects::new(&mut commands, MachineId::Instance(InstanceId(900)), &mut present);
         restored.step(&ScreenEvent::Mount, &cx, &mut fx);
@@ -724,15 +724,15 @@ fn owned_search_return_memory_reconstructs_positions_with_a_query_guard() {
 /// underflow it, ▶ comes back onto the first pill, and ▼ off the bar is the field again.
 #[test]
 fn owned_search_walks_the_shared_strip_to_the_chip_and_back_to_the_field() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-strip");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-strip");
     session.watching("synthetic-strip");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
     let field = d.focus().unwrap();
-    let base = plx_ui::dispatch::STRIP_BASE;
+    let base = ott_ui::dispatch::STRIP_BASE;
 
     frame(&mut d, &mut rig, AppArg::Search, tick(1), script_key(Key::Up, tick(1)));
     assert_eq!(d.focus().map(|key| key.elem), Some(base + 3),
@@ -774,16 +774,16 @@ fn owned_search_walks_the_shared_strip_to_the_chip_and_back_to_the_field() {
 /// exactly the same evidence "the draft holds the query" would be, one layer down.
 #[test]
 fn a_seeded_boot_query_survives_the_freshly_mounted_screens_first_sync() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-boot-seed");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-boot-seed");
     session.watching("synthetic-boot-seed");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     crate::dev::scenarios::apply_search_boot_trigger("dune", &mut d, &mut rig);
-    rig.stores.search.publish_shelves_for_test([plx_data::search::Kind::Movie].into_iter()
-        .map(|kind| plx_data::search::Shelf { epoch: 0, window: Default::default(), kind, items: vec![plx_data::search::Item::Media(
-            plx_data::pms::PmsMovie { rk: "synthetic-boot-seed".into(), title: "Dune".into(), ..Default::default() })] })
+    rig.stores.search.publish_shelves_for_test([ott_data::search::Kind::Movie].into_iter()
+        .map(|kind| ott_data::search::Shelf { epoch: 0, window: Default::default(), kind, items: vec![ott_data::search::Item::Media(
+            ott_data::pms::PmsMovie { rk: "synthetic-boot-seed".into(), title: "Dune".into(), ..Default::default() })] })
         .collect());
     // Mirror the loop's own next step: the first frame mounts the page the trigger just rooted the
     // container on.
@@ -817,10 +817,10 @@ fn a_seeded_boot_query_survives_the_freshly_mounted_screens_first_sync() {
 /// no observable behaviour — it deleted a call that was never the one doing the work.
 #[test]
 fn leaving_owned_search_through_a_real_route_change_releases_its_keyboard() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-real-nav-teardown");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-real-nav-teardown");
     session.watching("synthetic-real-nav-teardown");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
@@ -847,7 +847,7 @@ fn leaving_owned_search_through_a_real_route_change_releases_its_keyboard() {
 ///
 /// **This drives `Bridge::draws_chrome_for` directly** — the exact predicate `draw_chrome` calls
 /// as its guard — rather than re-deriving the same condition inline: `draw_chrome`'s own body
-/// calls into real text measurement (`plx_gfx::text::text_width`, off `self.chrome.labels()`'s real
+/// calls into real text measurement (`ott_gfx::text::text_width`, off `self.chrome.labels()`'s real
 /// strings) with no font loaded on a host test, so a test cannot drive the paint itself end to end
 /// and must instead pin the exact decision the guard makes. The fix derives that guard FROM the
 /// one chrome predicate instead of listing pages a second time (the drift this bug was), so a
@@ -882,7 +882,7 @@ fn every_route_wearing_the_shared_bar_reaches_the_chrome_paint_guard() {
 /// condition inline with a route literal. That is exactly the shape the original bug shipped in
 /// (`if !matches!(arg.route(), Some(Route::Home | Route::Library)) { return; }`), and it is the
 /// SECOND time this guard drifted from the one chrome predicate silently — with
-/// `#![allow(dead_code)]` on `plx_ui`'s `lib.rs` meaning a stranded `draws_chrome_for` would not even draw
+/// `#![allow(dead_code)]` on `ott_ui`'s `lib.rs` meaning a stranded `draws_chrome_for` would not even draw
 /// a compiler warning. `draw_chrome`'s body calls into real text measurement with no font loaded
 /// on a host test, so this cannot be driven end to end here; instead it reads the guard's own
 /// source text, the same idiom `eventlog::scrub`'s `no_log_call_site_interpolates_viewing_content`
@@ -1007,15 +1007,15 @@ fn update_steps_the_shared_strip_on_every_route_that_wears_the_bar() {
 /// pressed — the exact "grades nothing about Search" gap the finding named.
 #[test]
 fn owned_search_content_probe_reports_zone_row_col_pill_and_card_as_focus_moves() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-fingerprint");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-fingerprint");
     session.watching("synthetic-fingerprint");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("fingerprint".into()));
-    rig.stores.search.publish_shelves_for_test(vec![plx_data::search::Shelf { epoch: 0, window: Default::default(), kind: plx_data::search::Kind::Movie,
-        items: vec![plx_data::search::Item::Media(plx_data::pms::PmsMovie {
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("fingerprint".into()));
+    rig.stores.search.publish_shelves_for_test(vec![ott_data::search::Shelf { epoch: 0, window: Default::default(), kind: ott_data::search::Kind::Movie,
+        items: vec![ott_data::search::Item::Media(ott_data::pms::PmsMovie {
             rk: "fp-result".into(), title: "Fingerprint result".into(), ..Default::default()
         })] }]);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
@@ -1062,38 +1062,38 @@ fn owned_search_content_probe_reports_zone_row_col_pill_and_card_as_focus_moves(
 /// the item detail a bare ratingKey would open.
 #[test]
 fn owned_search_ok_on_a_collection_requests_its_collection_page() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-collection");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-collection");
     session.watching("synthetic-collection-profile");
-    plx_plex::plex::session::update(|s| {
+    ott_plex::plex::session::update(|s| {
         let mut next = s.clone();
         next.set_recents_for("synthetic-collection-profile", vec!["synthetic".into()]);
         Some(next)
     });
-    plx_plex::plex::reset_servers_for_test();
-    let a = plx_plex::plex::register_for_test("search-coll", "127.0.0.1", 1, "a", "search");
-    let hit = plx_data::search::Item::Collection(plx_data::search::CollectionHit {
-        item: plx_data::pms::PmsMovie { sid: a, rk: "50007".into(), sec: 1, title: "Synthetic set".into(),
-            kind: plx_data::pms::KIND_COLLECTION, ..Default::default() },
+    ott_plex::plex::reset_servers_for_test();
+    let a = ott_plex::plex::register_for_test("search-coll", "127.0.0.1", 1, "a", "search");
+    let hit = ott_data::search::Item::Collection(ott_data::search::CollectionHit {
+        item: ott_data::pms::PmsMovie { sid: a, rk: "50007".into(), sec: 1, title: "Synthetic set".into(),
+            kind: ott_data::pms::KIND_COLLECTION, ..Default::default() },
         tag: 7 });
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
-    rig.search_run(plx_data::stores::search::SearchCmd::SetQuery("synthetic".into()));
-    rig.stores.search.publish_shelves_for_test(vec![plx_data::search::Shelf { epoch: 0, window: Default::default(),
-        kind: plx_data::search::Kind::Collection, items: vec![hit] }]);
+    rig.search_run(ott_data::stores::search::SearchCmd::SetQuery("synthetic".into()));
+    rig.stores.search.publish_shelves_for_test(vec![ott_data::search::Shelf { epoch: 0, window: Default::default(),
+        kind: ott_data::search::Kind::Collection, items: vec![hit] }]);
     frame(&mut d, &mut rig, AppArg::Search, tick(0), vec![]);
     frame(&mut d, &mut rig, AppArg::Search, tick(1), script_key(Key::Down, tick(1)));
     frame(&mut d, &mut rig, AppArg::Search, tick(2), script_key(Key::Ok, tick(2)));
     for i in 3..33 { frame(&mut d, &mut rig, AppArg::Search, tick(i), vec![]); }
     let requests = rig.take_search_reqs();
     let (_, _, ret) = requests.iter().find(|(_, req, _)| matches!(req,
-        plx_screens::registry::SearchReq::Collection { sid, rk, tag }
+        ott_screens::registry::SearchReq::Collection { sid, rk, tag }
             if *sid == a && rk == "50007" && *tag == 7))
         .expect("OK on a collection requests its page");
     assert!(!requests.iter().any(|(_, req, _)| matches!(req,
-        plx_screens::registry::SearchReq::Detail { .. })), "never an item detail");
+        ott_screens::registry::SearchReq::Detail { .. })), "never an item detail");
     let entry = d.nav.top_page().unwrap().id;
     let (selected, _) = rig.search_selection(&d, entry, ret.focus).unwrap();
-    assert!(matches!(selected, plx_data::search::Item::Collection(c) if c.item.rk == "50007"));
-    plx_plex::plex::reset_servers_for_test();
+    assert!(matches!(selected, ott_data::search::Item::Collection(c) if c.item.rk == "50007"));
+    ott_plex::plex::reset_servers_for_test();
 }

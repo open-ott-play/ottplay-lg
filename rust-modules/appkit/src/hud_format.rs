@@ -441,7 +441,7 @@ pub mod codes {
         /// from the compiled band). Context: `state`, `slot`, the `rects` `extent`, `band` and `limit`.
         E1201 = (Error, "HUD-E1201", "caption-band");
         /// Menus M1: a player menu anchored at its opener's rest rect would not sit against the opener
-        /// (placed through `plx_ui::popover::anchor_panel(.., Placement::PLAYER_MENU)`). Pointer: the opener's
+        /// (placed through `ott_ui::popover::anchor_panel(.., Placement::PLAYER_MENU)`). Pointer: the opener's
         /// item. Context: `state`, `slot`, the opener's and the menu's `rects`.
         E1301 = (Error, "HUD-E1301", "menu-opener");
         /// Menus M2: a player menu placed from its opener leaves `SAFE`. Pointer: the opener's item. Context:

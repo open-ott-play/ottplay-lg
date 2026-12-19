@@ -7,16 +7,16 @@
 
 use super::*;
 use super::test_support::tick;
-use plx_data::stores::watchlist::WatchlistStore;
-use plx_data::watchlist::ledger::Intent;
-use plx_data::watchlist::model::Reach;
-use plx_data::watchlist::{encode_hex, WatchlistAuth, WatchlistIo};
-use plx_plex::plex::watchlist::{WatchItem, WatchKind, WatchPage, WatchlistError};
-use plx_plex::plex::{GuidKind, GuidLookupError, GuidMatch, ServerId};
-use plx_screens::watchlist::header::Count;
-use plx_screens::watchlist::options::{ShowFilter, WatchlistOptionsState};
-use plx_screens::watchlist::page::{ListState, WatchlistScreen};
-use plx_screens::watchlist::readout::Readout;
+use ott_data::stores::watchlist::WatchlistStore;
+use ott_data::watchlist::ledger::Intent;
+use ott_data::watchlist::model::Reach;
+use ott_data::watchlist::{encode_hex, WatchlistAuth, WatchlistIo};
+use ott_plex::plex::watchlist::{WatchItem, WatchKind, WatchPage, WatchlistError};
+use ott_plex::plex::{GuidKind, GuidLookupError, GuidMatch, ServerId};
+use ott_screens::watchlist::header::Count;
+use ott_screens::watchlist::options::{ShowFilter, WatchlistOptionsState};
+use ott_screens::watchlist::page::{ListState, WatchlistScreen};
+use ott_screens::watchlist::readout::Readout;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -88,7 +88,7 @@ impl WatchlistIo for Script {
         Ok(self.items.clone())
     }
     fn write(&self, _: &WatchlistAuth, hex: &str, intent: Intent) -> Result<(), WatchlistError> {
-        let hex = plx_data::watchlist::decode_hex(hex).expect("a decodable id");
+        let hex = ott_data::watchlist::decode_hex(hex).expect("a decodable id");
         self.writes.lock().unwrap().push((hex, intent));
         if self.fail_writes.load(Ordering::SeqCst) { Err(WatchlistError::Transport) } else { Ok(()) }
     }
@@ -149,7 +149,7 @@ const THREE: [(u8, &str); 3] = [(1, "First"), (2, "Second"), (3, "Third")];
 
 #[test]
 fn the_strip_press_mounts_the_page_and_the_strip_carries_the_bookmark() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (d, _rig) = mounted(&script);
     assert!(d.top_arg() == Some(&AppArg::Watchlist), "the Watchlist page is on top");
@@ -157,7 +157,7 @@ fn the_strip_press_mounts_the_page_and_the_strip_carries_the_bookmark() {
     assert_eq!(d.top_screen().unwrap().name(), "watchlist");
     let keys: Vec<u32> = d.nav.tabs.strip.iter().map(|member| member.elem).collect();
     let at = |key| keys.iter().position(|k| *k == key).unwrap_or_else(|| panic!("{key} is on the strip: {keys:?}"));
-    assert!(at(plx_ui::widgets::TAB_KEY_WATCHLIST) < at(plx_ui::widgets::TAB_KEY_SEARCH),
+    assert!(at(ott_ui::widgets::TAB_KEY_WATCHLIST) < at(ott_ui::widgets::TAB_KEY_SEARCH),
         "the bookmark sits before Search");
 }
 
@@ -166,13 +166,13 @@ fn the_strip_press_mounts_the_page_and_the_strip_carries_the_bookmark() {
 /// header, never the strip's left end (the account chip, where it used to land).
 #[test]
 fn the_tab_arrival_seats_in_the_page_not_on_the_strip() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
     let page = d.nav.top_page().map(|e| e.id);
     let seat = d.focus();
-    assert!(seat.is_some_and(|k| Some(k.entry) == page && k.elem < plx_ui::dispatch::STRIP_BASE),
+    assert!(seat.is_some_and(|k| Some(k.entry) == page && k.elem < ott_ui::dispatch::STRIP_BASE),
         "the arrival seats in the page: {seat:?}");
 }
 
@@ -180,7 +180,7 @@ fn the_tab_arrival_seats_in_the_page_not_on_the_strip() {
 /// page seats nothing (`PageRegions::unseat`); the first landing seats the first tile, as the tab mint asked.
 #[test]
 fn the_arrival_seat_moves_to_the_first_tile_when_the_rows_land() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     assert_eq!(d.focus(), None, "nothing landed yet: the page seats nothing");
@@ -192,14 +192,14 @@ fn the_arrival_seat_moves_to_the_first_tile_when_the_rows_land() {
 /// focus back to the grid.
 #[test]
 fn a_key_before_the_rows_land_keeps_the_readers_choice() {
-    use plx_machine::machine::Key;
-    let _serial = plx_base::testlock::serial();
+    use ott_machine::machine::Key;
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     super::frame(&mut d, &mut rig, tick(2), super::script_key(Key::Up, tick(2)));
     super::frame(&mut d, &mut rig, tick(3), vec![]);
     let chosen = d.focus();
-    assert!(chosen.is_some_and(|k| k.elem >= plx_ui::dispatch::STRIP_BASE), "UP with nothing seated reaches the strip: {chosen:?}");
+    assert!(chosen.is_some_and(|k| k.elem >= ott_ui::dispatch::STRIP_BASE), "UP with nothing seated reaches the strip: {chosen:?}");
     settle(&mut d, &mut rig, 4);
     assert!(!guids(&d).is_empty(), "the rows landed");
     assert_eq!(d.focus(), chosen, "the landing left the reader's choice alone");
@@ -213,10 +213,10 @@ fn a_key_before_the_rows_land_keeps_the_readers_choice() {
 /// reader's move back.
 #[test]
 fn a_key_ahead_of_the_pages_deferred_seat_enter_keeps_the_readers_move() {
-    use plx_machine::machine::{Delivery, Fx, Key, MachineId, Stamped};
-    use plx_ui::dispatch::{MAX_STEPS_POST, MAX_STEPS_PRE};
-    use plx_ui::screen::ScreenEvent;
-    let _serial = plx_base::testlock::serial();
+    use ott_machine::machine::{Delivery, Fx, Key, MachineId, Stamped};
+    use ott_ui::dispatch::{MAX_STEPS_POST, MAX_STEPS_PRE};
+    use ott_ui::screen::ScreenEvent;
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     assert_eq!(d.focus(), None, "control: nothing landed yet, the page seats nothing");
@@ -242,13 +242,13 @@ fn a_key_ahead_of_the_pages_deferred_seat_enter_keeps_the_readers_move() {
     }
     assert!(!guids(&d).is_empty(), "the rows landed");
     let held = d.focus();
-    assert!(held.is_some_and(|k| k.elem >= plx_ui::dispatch::STRIP_BASE),
+    assert!(held.is_some_and(|k| k.elem >= ott_ui::dispatch::STRIP_BASE),
         "UP with nothing seated reached the strip and the page's late seat Enter left it there: {held:?}");
 }
 
 #[test]
 fn a_mounted_page_opens_the_store_and_is_fed_the_ordered_list() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     assert_eq!(page(&d).list(), ListState::Loading, "nothing has landed when the page mounts");
@@ -261,7 +261,7 @@ fn a_mounted_page_opens_the_store_and_is_fed_the_ordered_list() {
 
 #[test]
 fn the_sort_and_filter_value_reaches_the_store_and_the_page_follows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -277,7 +277,7 @@ fn the_sort_and_filter_value_reaches_the_store_and_the_page_follows() {
 
 #[test]
 fn the_hold_menus_remove_flips_the_tile_and_writes_the_remove() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -294,8 +294,8 @@ fn the_hold_menus_remove_flips_the_tile_and_writes_the_remove() {
 /// menu has let go commits the Remove.
 #[test]
 fn the_feed_hands_the_page_nothing_while_a_menu_holds_it() {
-    use plx_ui::containers::modal::{set_veil, CLOSING_GONE};
-    let _serial = plx_base::testlock::serial();
+    use ott_ui::containers::modal::{set_veil, CLOSING_GONE};
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -303,11 +303,11 @@ fn the_feed_hands_the_page_nothing_while_a_menu_holds_it() {
     for veil in [1.0, 0.5, CLOSING_GONE * 1.5] {
         set_veil(veil);
         rig.watchlist_pump();
-        let _ = plx_machine::idle::take_local_damage();
+        let _ = ott_machine::idle::take_local_damage();
         rig.watchlist_feed(&mut d);
         assert_eq!(guids(&d), vec![guid(1), guid(2), guid(3)], "veil {veil}: the page is as the menu found it");
         assert_eq!(page(&d).count(), Some(Count::All(3)), "veil {veil}: and so is its count");
-        assert_eq!(plx_machine::idle::take_local_damage(), 0, "veil {veil}: nothing invalidated the host");
+        assert_eq!(ott_machine::idle::take_local_damage(), 0, "veil {veil}: nothing invalidated the host");
     }
     set_veil(CLOSING_GONE * 0.5);
     rig.watchlist_pump();
@@ -321,7 +321,7 @@ fn the_feed_hands_the_page_nothing_while_a_menu_holds_it() {
 /// refusal also draws the header's debug cue, `the_debug_write_cue_is_fed_only_in_a_devtriggers_build`.)
 #[test]
 fn a_write_that_fails_puts_the_tile_back_with_nothing_said() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     script.fail_writes.store(true, Ordering::SeqCst);
     let (mut d, mut rig) = mounted(&script);
@@ -337,7 +337,7 @@ fn a_write_that_fails_puts_the_tile_back_with_nothing_said() {
 /// Q2: a profile with no plex.tv token has no list to read.
 #[test]
 fn a_profile_without_a_token_reads_out_that_the_watchlist_is_unavailable() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, false);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -348,7 +348,7 @@ fn a_profile_without_a_token_reads_out_that_the_watchlist_is_unavailable() {
 
 #[test]
 fn leaving_the_page_and_coming_back_shows_the_list_again() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -365,7 +365,7 @@ fn leaving_the_page_and_coming_back_shows_the_list_again() {
 /// frame's own pass, the rows are gone, and the next open reads the new profile's list once.
 #[test]
 fn a_profile_switch_is_noticed_in_the_frame_pass_and_the_new_profile_reads_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -374,7 +374,7 @@ fn a_profile_switch_is_noticed_in_the_frame_pass_and_the_new_profile_reads_once(
     rig.seat_watchlist_account_for_test(true);
     rig.watchlist_pump();
     assert!(rig.watchlist_for_test().view().is_empty(), "the pass that sees the switch empties the store");
-    assert_eq!(rig.watchlist_for_test().view().status(), plx_data::stores::watchlist::Status::Idle);
+    assert_eq!(rig.watchlist_for_test().view().status(), ott_data::stores::watchlist::Status::Idle);
     assert_eq!(script.reads.load(Ordering::SeqCst), reads, "nothing is read for the profile that left");
     rig.watchlist_open_if_idle();
     settle(&mut d, &mut rig, 5);
@@ -385,7 +385,7 @@ fn a_profile_switch_is_noticed_in_the_frame_pass_and_the_new_profile_reads_once(
 /// The same, for a profile with no plex.tv credential: the page is unavailable and nothing is read.
 #[test]
 fn a_switch_to_a_profile_with_no_credential_reads_nothing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -394,14 +394,14 @@ fn a_switch_to_a_profile_with_no_credential_reads_nothing() {
     rig.watchlist_pump();
     rig.watchlist_open_if_idle();
     settle(&mut d, &mut rig, 5);
-    assert_eq!(rig.watchlist_for_test().view().status(), plx_data::stores::watchlist::Status::NoAccount);
+    assert_eq!(rig.watchlist_for_test().view().status(), ott_data::stores::watchlist::Status::NoAccount);
     assert_eq!(script.reads.load(Ordering::SeqCst), reads);
 }
 
 #[test]
 fn a_hold_names_its_tile_by_guid_and_opens_the_catalog_menu() {
-    use plx_data::watchlist::model::TileState;
-    let _serial = plx_base::testlock::serial();
+    use ott_data::watchlist::model::TileState;
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -418,7 +418,7 @@ fn a_hold_names_its_tile_by_guid_and_opens_the_catalog_menu() {
 /// A first read that fails is a read-out with Try again, not a blank page; Try again reads again.
 #[test]
 fn a_failed_first_read_reads_out_and_try_again_reads_the_list() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     script.fail_reads.store(true, Ordering::SeqCst);
     let (mut d, mut rig) = mounted(&script);
@@ -439,7 +439,7 @@ fn a_failed_first_read_reads_out_and_try_again_reads_the_list() {
 /// reachable it stays a skeleton.
 #[test]
 fn an_unmatched_title_gets_its_poster_through_a_reachable_server() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut script = Script::new(&THREE, true);
     Arc::get_mut(&mut script).unwrap().items[0].thumb = Some("https://image.example/one.jpg".into());
     let (mut d, mut rig) = mounted(&script);
@@ -462,7 +462,7 @@ fn an_unmatched_title_gets_its_poster_through_a_reachable_server() {
 #[test]
 fn a_resume_with_the_page_live_reads_the_list_again() {
     use super::super::reread::{self, Reread};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -484,7 +484,7 @@ fn a_resume_with_the_page_live_reads_the_list_again() {
 /// focus read there is no title, and reading it as "none" sent the window back to the head.
 #[test]
 fn the_hold_window_follows_the_cursor_onto_a_reserved_cell() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let titles: Vec<(u8, String)> = (1..=12).map(|n| (n, format!("Title {n}"))).collect();
     let refs: Vec<(u8, &str)> = titles.iter().map(|(n, t)| (*n, t.as_str())).collect();
     let script = Script::new(&refs, true);
@@ -496,7 +496,7 @@ fn the_hold_window_follows_the_cursor_onto_a_reserved_cell() {
         let id = d.nav.tabs.stack.entries.iter().find(|e| e.arg == AppArg::Watchlist).unwrap().id;
         let screen = d.nav.entry_mut(id).unwrap().inst.as_mut().unwrap().screen.as_any_mut().unwrap()
             .downcast_mut::<WatchlistScreen>().unwrap();
-        screen.input(plx_screens::watchlist::page::WatchlistIn::List(ListState::Ready { total: 250 }));
+        screen.input(ott_screens::watchlist::page::WatchlistIn::List(ListState::Ready { total: 250 }));
     }
     let mut t = 20;
     while page(&d).cursor() < 12 && t < 60 {
@@ -516,8 +516,8 @@ fn the_hold_window_follows_the_cursor_onto_a_reserved_cell() {
 /// a title with no reachable copy keeps the catalog rows.
 #[test]
 fn a_playable_titles_hold_is_the_card_menu_of_its_copy() {
-    use plx_data::watchlist::model::{ServerMatch, TileState};
-    let _serial = plx_base::testlock::serial();
+    use ott_data::watchlist::model::{ServerMatch, TileState};
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -542,8 +542,8 @@ fn a_playable_titles_hold_is_the_card_menu_of_its_copy() {
 /// (cached) copy, as a ServerOffline tile does.
 #[test]
 fn a_catalog_hold_carries_no_pms_identity_even_with_a_cached_copy() {
-    use plx_data::watchlist::model::{ServerMatch, TileState};
-    let _serial = plx_base::testlock::serial();
+    use ott_data::watchlist::model::{ServerMatch, TileState};
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -565,9 +565,9 @@ fn a_catalog_hold_carries_no_pms_identity_even_with_a_cached_copy() {
 /// card's commit, so every strip press died in it and only BACK left.
 #[test]
 fn ok_on_a_strip_pill_asks_to_leave_the_page() {
-    use plx_machine::machine::Key;
-    use plx_screens::watchlist::page::WatchlistOut;
-    let _serial = plx_base::testlock::serial();
+    use ott_machine::machine::Key;
+    use ott_screens::watchlist::page::WatchlistOut;
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&THREE, true);
     let (mut d, mut rig) = mounted(&script);
     settle(&mut d, &mut rig, 2);
@@ -578,12 +578,12 @@ fn ok_on_a_strip_pill_asks_to_leave_the_page() {
         for n in 1..30 { super::frame(d, rig, tick(i + n), vec![]); }
         i += 30;
     };
-    let on_strip = |d: &Dispatcher<AppHost>| d.focus().is_some_and(|k| k.elem >= plx_ui::dispatch::STRIP_BASE);
+    let on_strip = |d: &Dispatcher<AppHost>| d.focus().is_some_and(|k| k.elem >= ott_ui::dispatch::STRIP_BASE);
     for _ in 0..4 { if !on_strip(&d) { press(&mut d, &mut rig, Key::Up); } }
     assert!(on_strip(&d), "UP reaches the strip: {:?}", d.focus());
     let strip = d.nav.tabs.strip.len();
     for _ in 0..strip { press(&mut d, &mut rig, Key::Left); }
-    while d.focus().is_some_and(|k| k.elem != plx_ui::widgets::TAB_KEY_HOME) {
+    while d.focus().is_some_and(|k| k.elem != ott_ui::widgets::TAB_KEY_HOME) {
         let before = d.focus();
         press(&mut d, &mut rig, Key::Right);
         assert_ne!(d.focus(), before, "the Home pill is on the strip");
@@ -598,7 +598,7 @@ fn ok_on_a_strip_pill_asks_to_leave_the_page() {
 fn the_debug_write_cue_is_fed_only_in_a_devtriggers_build() {
     // Nightly and stable never tell the page a write was refused (Q8: no notice for users).
     let src = include_str!("watchlist.rs");
-    for anchor in ["let blocked = plx_plex::plex::watchlist::last_write_refused();", "dev_blocked: Option<bool>,"] {
+    for anchor in ["let blocked = ott_plex::plex::watchlist::last_write_refused();", "dev_blocked: Option<bool>,"] {
         let at = src.find(anchor).unwrap_or_else(|| panic!("`{anchor}` moved"));
         let before: Vec<&str> = src[..at].lines().rev().map(str::trim)
             .filter(|l| !l.is_empty() && !l.starts_with("//") && *l != "{").take(1).collect();
@@ -630,7 +630,7 @@ fn seen(d: &Dispatcher<AppHost>) -> Vec<(String, [i32; 4], i32)> {
     let mut v: Vec<_> = page(d)
         .drawn_probe(d.focus().map(|k| k.elem))
         .into_iter()
-        .filter(|x| x.alpha > 0.001 && x.rect.y < plx_ui::consts::SCR_H)
+        .filter(|x| x.alpha > 0.001 && x.rect.y < ott_ui::consts::SCR_H)
         .map(|x| {
             (x.guid, [x.rect.x, x.rect.y, x.rect.w, x.rect.h].map(|c| (c * 100.0).round() as i32), (x.alpha * 1000.0).round() as i32)
         })
@@ -640,8 +640,8 @@ fn seen(d: &Dispatcher<AppHost>) -> Vec<(String, [i32; 4], i32)> {
 }
 
 const MOVIES: WatchlistOptionsState = WatchlistOptionsState {
-    type_: plx_screens::watchlist::options::TypeFilter::Movies,
-    sort: plx_screens::watchlist::options::SortKey::DateAdded,
+    type_: ott_screens::watchlist::options::TypeFilter::Movies,
+    sort: ott_screens::watchlist::options::SortKey::DateAdded,
     descending: true,
     show: ShowFilter::All,
 };
@@ -653,7 +653,7 @@ const MOVIES: WatchlistOptionsState = WatchlistOptionsState {
 /// to the end and a jump back.
 #[test]
 fn a_sort_and_filter_change_first_draws_the_frame_before_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut d, mut rig) = mounted(&mixed());
     settle(&mut d, &mut rig, 2);
     quiet(&mut d, &mut rig, 100);
@@ -675,7 +675,7 @@ fn a_sort_and_filter_change_first_draws_the_frame_before_it() {
 /// the slot it held, at full alpha, and every other card where it stood.
 #[test]
 fn a_remove_first_draws_the_frame_before_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut d, mut rig) = mounted(&mixed());
     settle(&mut d, &mut rig, 2);
     quiet(&mut d, &mut rig, 100);
@@ -717,7 +717,7 @@ fn open_options_menu(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, from: u32) -
 /// choice; the grid under it is the preview, and the reader sees the effect of each click.
 #[test]
 fn a_sort_and_filter_choice_changes_the_grid_while_the_menu_is_open() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut d, mut rig) = mounted(&mixed());
     settle(&mut d, &mut rig, 2);
     let now = open_options_menu(&mut d, &mut rig, 20);
@@ -742,8 +742,8 @@ fn a_sort_and_filter_choice_changes_the_grid_while_the_menu_is_open() {
 /// **The hold menu still holds the page still.** A Remove it chose waits for the menu to be gone.
 #[test]
 fn the_hold_menu_still_freezes_the_grid_under_it() {
-    use plx_data::watchlist::model::TileState;
-    let _serial = plx_base::testlock::serial();
+    use ott_data::watchlist::model::TileState;
+    let _serial = ott_base::testlock::serial();
     let (mut d, mut rig) = mounted(&mixed());
     settle(&mut d, &mut rig, 2);
     let entry = d.nav.top_page().unwrap().id;
@@ -797,9 +797,9 @@ fn first_change<T: PartialEq>(rec: &[(Option<String>, Option<Count>)], pick: imp
 /// that took the focus is read on the landing's first moving frame, the frame the count shows 13.
 #[test]
 fn a_removes_caption_changes_on_the_frame_the_count_drops() {
-    use plx_data::watchlist::model::TileState;
-    use plx_machine::machine::Key;
-    let _serial = plx_base::testlock::serial();
+    use ott_data::watchlist::model::TileState;
+    use ott_machine::machine::Key;
+    let _serial = ott_base::testlock::serial();
     let (mut d, mut rig) = mounted(&named());
     settle(&mut d, &mut rig, 2);
     quiet(&mut d, &mut rig, 100);
@@ -826,8 +826,8 @@ fn a_removes_caption_changes_on_the_frame_the_count_drops() {
 /// show; its title stays under the focus until the cards move, with the count.
 #[test]
 fn a_filters_caption_changes_on_the_frame_the_count_drops() {
-    use plx_machine::machine::Key;
-    let _serial = plx_base::testlock::serial();
+    use ott_machine::machine::Key;
+    let _serial = ott_base::testlock::serial();
     let (mut d, mut rig) = mounted(&named());
     settle(&mut d, &mut rig, 2);
     quiet(&mut d, &mut rig, 100);

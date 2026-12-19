@@ -39,6 +39,6 @@ impl Pending {
             now_ms, self.not_before_ms, new_generation, reason.name())
     }
     pub fn emit(self, event: Event, reason: Reason, now_ms: u64, new_generation: u64) {
-        plx_base::eventlog::log(&self.line(event, reason, now_ms, new_generation));
+        ott_base::eventlog::log(&self.line(event, reason, now_ms, new_generation));
     }
 }

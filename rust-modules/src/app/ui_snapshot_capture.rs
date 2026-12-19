@@ -265,7 +265,7 @@ fn read_rgb(viewport: Viewport) -> Result<Vec<u8>, Failure> {
         }
         {
             #[cfg(feature = "threadcheck")]
-            let _readback = plx_base::task::watchdog::readback_scope();
+            let _readback = ott_base::task::watchdog::readback_scope();
             glReadPixels(viewport.x, viewport.y, viewport.width, viewport.height,
                 GL_RGBA, GL_UNSIGNED_BYTE, rgba.as_mut_ptr().cast());
         }

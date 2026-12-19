@@ -7,7 +7,7 @@ use crate::app::ott_stremio_catalog::{self as catalog, Manifest, Movie};
 use crate::app::ott_stremio_settings::{Addon, Config};
 use crate::app::ott_stremio_streams::{self as streams, Candidate, FileChoice, SourceProposal};
 use crate::app::ott_torrent_discovery as discovery;
-use plx_media::ff::ExternalSource;
+use ott_media::ff::ExternalSource;
 
 const KEY: &str = "nativeStremio";
 
@@ -326,7 +326,7 @@ fn perform(
     }
 }
 pub(super) fn fetch(
-    worker: &plx_base::task::OffFrame,
+    worker: &ott_base::task::OffFrame,
     cancel: &AtomicBool,
     request: FetchRequest,
 ) -> Fetched {
@@ -514,7 +514,7 @@ pub(super) fn complete(adapter: &mut Adapter, runtime: &mut Runtime, fetched: Fe
             let before = adapter.stremio.movies.len();
             let received = page.received_count;
             for movie in page.movies {
-                if adapter.stremio.movies.len() >= plx_data::ott::MAX_CATALOG_ENTRIES {
+                if adapter.stremio.movies.len() >= ott_data::ott::MAX_CATALOG_ENTRIES {
                     runtime.status = "Catalog limit reached. Narrow the search.".into();
                     adapter.stremio.next = None;
                     runtime.changed();
@@ -526,7 +526,7 @@ pub(super) fn complete(adapter: &mut Adapter, runtime: &mut Runtime, fetched: Fe
             }
             // A repeated page must not leave Load more looping forever.
             adapter.stremio.next = if adapter.stremio.movies.len() == before
-                || adapter.stremio.movies.len() >= plx_data::ott::MAX_CATALOG_ENTRIES
+                || adapter.stremio.movies.len() >= ott_data::ott::MAX_CATALOG_ENTRIES
             {
                 None
             } else {
@@ -546,18 +546,18 @@ pub(super) fn complete(adapter: &mut Adapter, runtime: &mut Runtime, fetched: Fe
             if page == 1 { adapter.stremio.movies.clear(); }
             let before = adapter.stremio.movies.len();
             for movie in result.movies {
-                if adapter.stremio.movies.len() >= plx_data::ott::MAX_CATALOG_ENTRIES { break; }
+                if adapter.stremio.movies.len() >= ott_data::ott::MAX_CATALOG_ENTRIES { break; }
                 if !adapter.stremio.movies.iter().any(|old| old.id == movie.metadata.id) {
                     adapter.stremio.movies.push(movie.metadata);
                 }
             }
             adapter.stremio.builtin_next = if adapter.stremio.movies.len() > before
-                && adapter.stremio.movies.len() < plx_data::ott::MAX_CATALOG_ENTRIES { result.next_page } else { None };
+                && adapter.stremio.movies.len() < ott_data::ott::MAX_CATALOG_ENTRIES { result.next_page } else { None };
             adapter.stremio.selected_builtin = Some(selection);
             adapter.stremio.selected = None;
             adapter.stremio.next = None;
             runtime.page = "stremio-movies";
-            runtime.status = if adapter.stremio.movies.len() >= plx_data::ott::MAX_CATALOG_ENTRIES {
+            runtime.status = if adapter.stremio.movies.len() >= ott_data::ott::MAX_CATALOG_ENTRIES {
                 "Catalog limit reached. Narrow the search.".into()
             } else if result.received_count > 0 && adapter.stremio.movies.len() == before {
                 "Catalog repeated the same page. Narrow the search.".into()
@@ -696,9 +696,9 @@ pub(super) fn view(runtime: &Runtime) -> Option<OttView> {
                         movie.release_info.clone().unwrap_or_default(),
                         OttAction::EditSetting(key(adapter, "movie", i)),
                     );
-                    item.media = Some(plx_screens::ott::OttMedia {
+                    item.media = Some(ott_screens::ott::OttMedia {
                         synopsis: None,
-                        kind: plx_screens::ott::OttMediaKind::Movie,
+                        kind: ott_screens::ott::OttMediaKind::Movie,
                         duration_ms: None,
                         progress: None,
                     });
@@ -889,9 +889,9 @@ fn builtin_page(adapter: &mut Adapter, runtime: &mut Runtime, app: &mut App,
 /// Plain stream proposals cannot name the process's loopback control surface or
 /// impersonate a helper-owned capability. HTTP media remains an ordinary source.
 fn media_url(url: &str) -> Option<String> {
-    let canonical = plx_data::ott::http_url(url)?;
-    let (origin, path) = plx_plex::plex::origin::split(&canonical);
-    plx_media::curlio::media_request_allowed(&origin, path, &[]).then_some(canonical)
+    let canonical = ott_data::ott::http_url(url)?;
+    let (origin, path) = ott_plex::plex::origin::split(&canonical);
+    ott_media::curlio::media_request_allowed(&origin, path, &[]).then_some(canonical)
 }
 pub(super) fn admitted_source(source: &ExternalSource) -> bool {
     match source {
@@ -951,7 +951,7 @@ fn play(
             runtime.stop_catalog(app);
             runtime.selected = None;
             adapter.media_generation = runtime.play_generation;
-            adapter.route_ticket = Some(plx_media::route::worker_ticket());
+            adapter.route_ticket = Some(ott_media::route::worker_ticket());
             adapter.media_deadline = runtime.now_ms().saturating_add(120_000);
             adapter.title = title;
             adapter.direct_source = Some(source.clone());

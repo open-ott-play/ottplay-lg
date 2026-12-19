@@ -2,13 +2,13 @@
 //! result shelf of a real query. A child module of `search` so it reads the private row model
 //! and `frame` the way the screen's own tests do.
 use super::*;
-use plx_data::search::view::SearchView;
-use plx_data::search::Shelf;
-use plx_machine::machine::{FocusRead, Host, PressRead, Tick};
-use plx_machine::present::Present;
-use plx_ui::cards::conformance::{CardHarness, Landing, Nb};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::screen::{By, Focusable, Step};
+use ott_data::search::view::SearchView;
+use ott_data::search::Shelf;
+use ott_machine::machine::{FocusRead, Host, PressRead, Tick};
+use ott_machine::present::Present;
+use ott_ui::cards::conformance::{CardHarness, Landing, Nb};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::screen::{By, Focusable, Step};
 
 #[derive(Clone)]
 struct Arg;
@@ -16,9 +16,9 @@ impl LogicalState for Arg {
     fn write(&self, _: &mut Canon) {}
     fn probe(&self, _: &mut String) {}
 }
-impl plx_ui::screen::ScreenArg for Arg {
-    fn chrome(&self) -> plx_machine::machine::Chrome { plx_machine::machine::Chrome::None }
-    fn id(&self) -> plx_machine::machine::ScreenId { plx_machine::machine::ScreenId(1) }
+impl ott_ui::screen::ScreenArg for Arg {
+    fn chrome(&self) -> ott_machine::machine::Chrome { ott_machine::machine::Chrome::None }
+    fn id(&self) -> ott_machine::machine::ScreenId { ott_machine::machine::ScreenId(1) }
     fn title(&self) -> Option<&str> { None }
     fn same_instance(&self, _: &Self) -> bool { true }
 }
@@ -42,15 +42,15 @@ const INSTANCE: InstanceId = InstanceId(65);
 const QUERY: &str = "conformance";
 
 fn movie(rk: &str) -> Item {
-    Item::Media(plx_data::pms::PmsMovie { rk: rk.into(), ..Default::default() })
+    Item::Media(ott_data::pms::PmsMovie { rk: rk.into(), ..Default::default() })
 }
 fn movies(rks: &[String]) -> Vec<Shelf> {
     vec![Shelf { epoch: 0, window: Default::default(), kind: Kind::Movie, items: rks.iter().map(|rk| movie(rk)).collect() }]
 }
 
 pub(crate) struct Harness {
-    store: plx_data::stores::search::SearchStore,
-    snap: plx_data::stores::search::SearchSnapshot,
+    store: ott_data::stores::search::SearchStore,
+    snap: ott_data::stores::search::SearchSnapshot,
     screen: SearchScreen,
     rks: Vec<String>,
     focus: Option<FocusKey<u32>>,
@@ -62,7 +62,7 @@ pub(crate) fn mount(n: usize) -> Box<dyn CardHarness> { Box::new(Harness::new((0
 
 impl Harness {
     fn new(rks: Vec<String>) -> Self {
-        let mut store = plx_data::stores::search::SearchStore::default();
+        let mut store = ott_data::stores::search::SearchStore::default();
         store.run(SearchCmd::SetQuery(QUERY.into()));
         store.publish_shelves_for_test(movies(&rks));
         let snap = store.snapshot();
@@ -80,7 +80,7 @@ impl Harness {
     fn step(&mut self, ev: ScreenEvent<SearchHost>) -> bool {
         let mut present = Present::new();
         let mut out = Vec::new();
-        let (_, moving) = plx_machine::idle::scoped_motion(|| {
+        let (_, moving) = ott_machine::idle::scoped_motion(|| {
             let cx: Cx<'_, SearchHost> = Cx { views: self.snap.view(), tick: Tick { ms: self.ms, dt_us: 16_667 },
                 measure: &FixtureMeasure, press: PressRead { scale: self.press, ..Default::default() },
                 focus: FocusRead { current: self.focus, ..Default::default() }, owner: InputOwner::Entry(ENTRY) };
@@ -136,7 +136,7 @@ impl CardHarness for Harness {
     fn drawn_rect(&self, elem: u32, _press: f32) -> Option<Rect> {
         let (row, _) = self.at(elem)?;
         let cx = self.cx();
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
         let src = self.screen.row_cards(self.snap.view(), row)?;
         let root = frame.painter;
         if let Some((at, shelf)) = self.screen.row_frame(&self.cx(), row) { shelf.record_stops(&mut frame, root, &src, at); }

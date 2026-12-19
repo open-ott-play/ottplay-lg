@@ -1,8 +1,8 @@
 //! A nonsecret bookmark scope from the current native session owner. The caller
 //! separately proves that `machine` belongs to its current ClassicRead binding.
 use super::*;
-use plx_plex::plex::session::{self, AccountScope, HomeUserRef, UserRef};
-use plx_session::auth::{owner::{BootstrapAuthority, SessionInit, SessionSnapshot}, Phase};
+use ott_plex::plex::session::{self, AccountScope, HomeUserRef, UserRef};
+use ott_session::auth::{owner::{BootstrapAuthority, SessionInit, SessionSnapshot}, Phase};
 
 /// Capture only at binding admission. The full private snapshot is neither
 /// retained nor serialized; future writes still need the binding's live guard.
@@ -69,13 +69,13 @@ fn scope(init: &SessionInit, read: &SessionSnapshot, machine: &str) -> Option<St
     // client id, display label, stamp or process-local scope is an input.
     let encoded = serde_json::to_vec(&("ott-classic-bookmark-source-v1", owner,
         home.id, home.uuid.as_str(), machine)).ok()?;
-    Some(plx_data::ott::favorites_wire::hash(&encoded))
+    Some(ott_data::ott::favorites_wire::hash(&encoded))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_session::auth::owner::{ProfileScope, SessionMachine};
+    use ott_session::auth::owner::{ProfileScope, SessionMachine};
 
     fn fixture() -> SessionInit {
         let current = UserRef { id: 12, uuid: "home-12".into(), ..Default::default() };
@@ -179,12 +179,12 @@ mod tests {
                 4 => init.persisted.account_token.clear(),
                 5 => init.active_profile.as_mut().unwrap().account_scope = AccountScope::PmsOnly,
                 6 => init.persisted.user.account_scope = AccountScope::PmsOnly,
-                7 => init.persistence_warning = Some(plx_session::auth::owner::PersistenceWarning {
-                    key: plx_session::auth::owner::PersistenceWarningKey { epoch: init.epoch, req: 1 },
-                    site: plx_session::auth::owner::PersistenceWarningSite::Final,
+                7 => init.persistence_warning = Some(ott_session::auth::owner::PersistenceWarning {
+                    key: ott_session::auth::owner::PersistenceWarningKey { epoch: init.epoch, req: 1 },
+                    site: ott_session::auth::owner::PersistenceWarningSite::Final,
                     helper: None, candidate_errnos: [None; 8], persistence: None,
                 }),
-                _ => init.managed = Some(plx_session::auth::owner::ManagedProvenance {
+                _ => init.managed = Some(ott_session::auth::owner::ManagedProvenance {
                     operation: 1, req: 1, epoch: init.epoch, arrival: 1,
                     credentials: init.committed_credentials.clone(), disk: init.disk_identity.clone(),
                     prior_credentials: init.committed_credentials.clone(),

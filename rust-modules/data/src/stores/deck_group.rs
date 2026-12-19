@@ -21,7 +21,7 @@
 
 use std::cmp::Ordering;
 
-use plx_plex::plex::ServerId;
+use ott_plex::plex::ServerId;
 
 use super::deck::{order, Lane};
 use crate::pms::{item_pinned, CwItem, PmsMovie};

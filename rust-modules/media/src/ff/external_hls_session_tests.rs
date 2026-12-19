@@ -20,7 +20,7 @@ fn playback_master_child_segment_and_refresh_share_cookies_and_connection() {
     let mut net = HlsNet { hs: std::ptr::null_mut(), curl: None };
     let deadline = Instant::now() + Duration::from_secs(5);
     let (selected, media) = initial_playback_media(&format!("{}/root.m3u8", server.base), true, deadline,
-        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl }).unwrap();
+        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false }).unwrap();
     let resource = &media.segments[0].inner.resource;
     let (src, _, _) = hls_open_segment_source(resource, &resource.path, aq, &mut net, Some(deadline),
         &mut Owner::Playback(aq), HlsSegmentTransport::External).unwrap();
@@ -58,7 +58,7 @@ fn segment_after_status(statuses: &[u16], open_budget: Duration, live: bool)
     let mut net = HlsNet { hs: std::ptr::null_mut(), curl: None };
     let (_, media) = initial_playback_media(&format!("{}/live.m3u8", server.base), true,
         Instant::now() + Duration::from_secs(3),
-        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl }).unwrap();
+        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false }).unwrap();
     let part = &media.segments[0].inner.resource;
     let transport = if live { HlsSegmentTransport::ExternalLive } else { HlsSegmentTransport::External };
     let result = hls_open_segment_source(part, &part.path, aq, &mut net,
@@ -176,7 +176,7 @@ fn early_segment_input_drop_returns_external_context_for_cold_entry_retry() {
     ]);
     let deadline = Instant::now() + Duration::from_secs(3);
     let url = format!("{}/part.ts", server.base);
-    let mut source = crate::curlio::CurlSource::open_hls_private_checked(&url, Some(deadline), &mut plx_base::checkpoint::NoCheckpoint).unwrap();
+    let mut source = crate::curlio::CurlSource::open_hls_private_checked(&url, Some(deadline), &mut ott_base::checkpoint::NoCheckpoint).unwrap();
     drain(&mut source);
     let mut slot = None;
     {
@@ -195,8 +195,47 @@ fn early_segment_input_drop_returns_external_context_for_cold_entry_retry() {
         };
     }
     let mut source = slot.expect("an early exit must return the source-owned HTTP context");
-    source.reopen_until(&format!("{}/next.ts", server.base), Some(deadline), &mut plx_base::checkpoint::NoCheckpoint).unwrap();
+    source.reopen_until(&format!("{}/next.ts", server.base), Some(deadline), &mut ott_base::checkpoint::NoCheckpoint).unwrap();
     assert_eq!(drain(&mut source), b"next-segment");
     assert_eq!(server.heads().len(), 2);
     assert!(server.heads()[1].contains("Cookie: sid=cold-entry-session\r\n"));
+}
+
+#[test]
+fn live_provider_session_expiry_renews_through_the_same_playback_context() {
+    let _serial = curl();
+    let master = b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nold.m3u8\n";
+    let new_master = b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nnew.m3u8\n";
+    let old_media = b"#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:100\n#EXTINF:2,\nold.ts\n";
+    let new_media = b"#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:102\n#EXTINF:2,\nnew.ts\n";
+    let server = SessionServer::new(vec![
+        Reply::ok("Set-Cookie: sid=live-session; Path=/\r\n", master),
+        Reply::ok("", old_media),
+        Reply::ok("", b"<h1>No stream id found</h1>"),
+        Reply::ok("", new_master),
+        Reply::ok("", new_media).requiring("sid=live-session"),
+    ]);
+    let mut queue = crate::aq::aq_new(1024);
+    let aq = &mut *queue as *mut AuQueue;
+    let mut net = HlsNet { hs: std::ptr::null_mut(), curl: None };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut io = PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false };
+    let root = format!("{}/root.m3u8", server.base);
+    let (mut media_url, first) = initial_playback_media(&root, true, deadline, &mut io).unwrap();
+    assert_eq!(media_url, format!("{}/old.m3u8", server.base));
+    assert_eq!(first.segments[0].inner.sequence, 100);
+    let (landed, renewed) = refresh_playback_media(&root, &mut media_url, true, deadline, &mut io).unwrap();
+    assert_eq!(landed, format!("{}/new.m3u8", server.base));
+    assert_eq!(media_url, landed);
+    assert_eq!(renewed.segments[0].inner.sequence, 102);
+    assert_eq!(renewed.segments[0].inner.resource.path, "/new.ts");
+    let heads = server.heads();
+    assert_eq!(heads.len(), 5);
+    for (index, path) in [(0, "/root.m3u8"), (1, "/old.m3u8"), (2, "/old.m3u8"),
+        (3, "/root.m3u8"), (4, "/new.m3u8")] {
+        assert!(heads[index].starts_with(&format!("GET {path} ")), "{:?}", heads[index]);
+    }
+    assert!(heads[4].contains("Cookie: sid=live-session\r\n"));
+    drop(net);
+    crate::aq::aq_destroy(aq);
 }

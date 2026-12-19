@@ -1,14 +1,14 @@
 //! The Tier 2 card-conformance harness for the Watchlist page (`cards_conformance_tests.rs`). A
 //! sibling of `page`, so it reads the page through the `pub(crate)` test accessors the screen
 //! exposes; it also builds the rows the page tests share.
-use plx_data::watchlist::model::{Kind, ServerMatch, TileState, WatchRow};
-use plx_machine::machine::{
+use ott_data::watchlist::model::{Kind, ServerMatch, TileState, WatchRow};
+use ott_machine::machine::{
     Cx, Effects, EntryId, FocusKey, FocusRead, Host, InputOwner, Machine, PressRead, Tick,
 };
-use plx_ui::cards::conformance::{CardHarness, Landing, Nb};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::screen::{At, By, Dir, Focusable, Placed, Screen, ScreenEvent, Step};
-use plx_ui::Rect;
+use ott_ui::cards::conformance::{CardHarness, Landing, Nb};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::screen::{At, By, Dir, Focusable, Placed, Screen, ScreenEvent, Step};
+use ott_ui::Rect;
 
 use super::options::WatchlistOptionsState;
 use super::page::{WatchTile, WatchlistIn, WatchlistScreen};
@@ -47,7 +47,7 @@ pub(crate) fn row(i: usize) -> WatchRow {
 }
 
 pub(crate) fn copy(i: usize) -> ServerMatch {
-    ServerMatch::new(plx_plex::plex::ServerId::from_raw(0), 100 + i as i64)
+    ServerMatch::new(ott_plex::plex::ServerId::from_raw(0), 100 + i as i64)
 }
 
 /// An available, matched tile.
@@ -108,9 +108,9 @@ impl Harness {
     /// Draw the screen once inside a backdrop DISCOVERY walk with a recording painter: every
     /// `Painter` primitive is recorded away, so what reaches the returned sources is only what the
     /// page laid down outside its painter (`gfx::frame_clear`). No GL call is made.
-    pub(crate) fn draw_discovered(&mut self) -> std::rc::Rc<std::cell::RefCell<plx_gfx::gfx::backdrop::Sources>> {
-        use plx_ui::screen::Screen;
-        let sources = std::rc::Rc::new(std::cell::RefCell::new(plx_gfx::gfx::backdrop::Sources::default()));
+    pub(crate) fn draw_discovered(&mut self) -> std::rc::Rc<std::cell::RefCell<ott_gfx::gfx::backdrop::Sources>> {
+        use ott_ui::screen::Screen;
+        let sources = std::rc::Rc::new(std::cell::RefCell::new(ott_gfx::gfx::backdrop::Sources::default()));
         let cx = Cx {
             views: (),
             tick: Tick { ms: self.ms, dt_us: 16_667 },
@@ -120,8 +120,8 @@ impl Harness {
             owner: InputOwner::Entry(ENTRY),
         };
         {
-            let _discovery = plx_ui::frame::backdrop::discover(sources.clone());
-            let mut f = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+            let _discovery = ott_ui::frame::backdrop::discover(sources.clone());
+            let mut f = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
             Screen::<WatchHost>::draw(&mut self.screen, &mut f);
         }
         sources
@@ -129,8 +129,8 @@ impl Harness {
 
     /// The paints one descriptive draw declares (`frame::backdrop::discover`: primitives are
     /// recorded, GL is never reached), glass and rects included, as the Library's tests read a page.
-    pub(crate) fn draw_paints(&mut self) -> Vec<std::rc::Rc<plx_gfx::gfx::backdrop::Paint>> {
-        let sources = std::rc::Rc::new(std::cell::RefCell::new(plx_gfx::gfx::backdrop::Sources::default()));
+    pub(crate) fn draw_paints(&mut self) -> Vec<std::rc::Rc<ott_gfx::gfx::backdrop::Paint>> {
+        let sources = std::rc::Rc::new(std::cell::RefCell::new(ott_gfx::gfx::backdrop::Sources::default()));
         sources.borrow_mut().begin(vec![]);
         let cx = Cx {
             views: (),
@@ -141,17 +141,17 @@ impl Harness {
             owner: InputOwner::Entry(ENTRY),
         };
         {
-            let _discovery = plx_ui::frame::backdrop::discover(sources.clone());
-            let mut f = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::root());
+            let _discovery = ott_ui::frame::backdrop::discover(sources.clone());
+            let mut f = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::root());
             Screen::<WatchHost>::draw(&mut self.screen, &mut f);
         }
         let paints = sources.borrow().paints.clone();
         paints
     }
 
-    /// Every text run the page's draw declares, as `(string, screen rect)` (`plx_ui::draw_census::capture_text`).
+    /// Every text run the page's draw declares, as `(string, screen rect)` (`ott_ui::draw_census::capture_text`).
     pub(crate) fn draw_texts(&mut self) -> Vec<(String, Rect)> {
-        let sources = std::rc::Rc::new(std::cell::RefCell::new(plx_gfx::gfx::backdrop::Sources::default()));
+        let sources = std::rc::Rc::new(std::cell::RefCell::new(ott_gfx::gfx::backdrop::Sources::default()));
         let cx = Cx {
             views: (),
             tick: Tick { ms: self.ms, dt_us: 16_667 },
@@ -161,18 +161,18 @@ impl Harness {
             owner: InputOwner::Entry(ENTRY),
         };
         let screen = &mut self.screen;
-        plx_ui::draw_census::capture_text(|| {
-            let _discovery = plx_ui::frame::backdrop::discover(sources.clone());
-            let mut f = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+        ott_ui::draw_census::capture_text(|| {
+            let _discovery = ott_ui::frame::backdrop::discover(sources.clone());
+            let mut f = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
             Screen::<WatchHost>::draw(screen, &mut f);
         })
     }
 
-    /// Every primitive the page's draw declares, as `(tag, screen rect)` (`plx_ui::draw_census`),
+    /// Every primitive the page's draw declares, as `(tag, screen rect)` (`ott_ui::draw_census`),
     /// drawn with `lifted` as the element a surface over the page has lifted out of it
     /// (`DrawFrame::lifted`, the dispatcher's `lifted_opener`).
     pub(crate) fn draw_census(&mut self, lifted: Option<FocusKey<u32>>) -> Vec<(u64, Rect)> {
-        let sources = std::rc::Rc::new(std::cell::RefCell::new(plx_gfx::gfx::backdrop::Sources::default()));
+        let sources = std::rc::Rc::new(std::cell::RefCell::new(ott_gfx::gfx::backdrop::Sources::default()));
         let cx = Cx {
             views: (),
             tick: Tick { ms: self.ms, dt_us: 16_667 },
@@ -182,9 +182,9 @@ impl Harness {
             owner: InputOwner::Entry(ENTRY),
         };
         let screen = &mut self.screen;
-        plx_ui::draw_census::capture(|| {
-            let _discovery = plx_ui::frame::backdrop::discover(sources.clone());
-            let mut f = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+        ott_ui::draw_census::capture(|| {
+            let _discovery = ott_ui::frame::backdrop::discover(sources.clone());
+            let mut f = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
             f.lifted = lifted;
             Screen::<WatchHost>::draw(screen, &mut f);
         })
@@ -193,33 +193,33 @@ impl Harness {
     /// The opener lift's own frame for `focus` (`Screen::redraw_focused`), through a recording
     /// painter inside a discovery walk.
     pub(crate) fn redraw_lift(&mut self, focus: Option<FocusKey<u32>>) {
-        use plx_ui::screen::Screen;
-        let sources = std::rc::Rc::new(std::cell::RefCell::new(plx_gfx::gfx::backdrop::Sources::default()));
+        use ott_ui::screen::Screen;
+        let sources = std::rc::Rc::new(std::cell::RefCell::new(ott_gfx::gfx::backdrop::Sources::default()));
         let cx = self.cx();
-        let _discovery = plx_ui::frame::backdrop::discover(sources);
-        let mut f = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+        let _discovery = ott_ui::frame::backdrop::discover(sources);
+        let mut f = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
         Screen::<WatchHost>::redraw_focused(&self.screen, &mut f, focus);
     }
 
     /// The opener lift's frame for `focus`, with what it declared: its primitives as `(tag, screen
     /// rect)` and its text runs with their ink. A recording painter OUTSIDE a discovery walk, which
     /// is the only place a run's ink is noted.
-    pub(crate) fn lift_census(&mut self, focus: Option<FocusKey<u32>>) -> (Vec<(u64, Rect)>, Vec<plx_ui::draw_census::Run>) {
-        use plx_ui::screen::Screen;
+    pub(crate) fn lift_census(&mut self, focus: Option<FocusKey<u32>>) -> (Vec<(u64, Rect)>, Vec<ott_ui::draw_census::Run>) {
+        use ott_ui::screen::Screen;
         let cx = self.cx();
-        let mut f = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+        let mut f = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
         let mut prims = Vec::new();
-        let runs = plx_ui::draw_census::capture_runs(|| {
-            prims = plx_ui::draw_census::capture(|| Screen::<WatchHost>::redraw_focused(&self.screen, &mut f, focus));
+        let runs = ott_ui::draw_census::capture_runs(|| {
+            prims = ott_ui::draw_census::capture(|| Screen::<WatchHost>::redraw_focused(&self.screen, &mut f, focus));
         });
         (prims, runs)
     }
 
     /// Step one event; returns the effects it queued and whether the step reported page motion.
-    pub(crate) fn step_fx(&mut self, ev: ScreenEvent<WatchHost>) -> (Vec<plx_machine::machine::Stamped<WatchHost>>, bool) {
-        let mut present = plx_machine::present::Present::new();
+    pub(crate) fn step_fx(&mut self, ev: ScreenEvent<WatchHost>) -> (Vec<ott_machine::machine::Stamped<WatchHost>>, bool) {
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
-        let (_, moving) = plx_machine::idle::scoped_motion(|| {
+        let (_, moving) = ott_machine::idle::scoped_motion(|| {
             let cx = Cx {
                 views: (),
                 tick: Tick { ms: self.ms, dt_us: 16_667 },
@@ -230,7 +230,7 @@ impl Harness {
             };
             let mut fx = Effects::new(
                 &mut out,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(9)),
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(9)),
                 &mut present,
             );
             Machine::<WatchHost>::step(&mut self.screen, &ev, &cx, &mut fx);
@@ -311,7 +311,7 @@ impl CardHarness for Harness {
     /// the very rect `draw` paints; painting itself needs the GL context a host test lacks).
     fn drawn_rect(&self, elem: u32, press: f32) -> Option<Rect> {
         let cx = Cx { press: PressRead { scale: press, owner: self.focus, ..Default::default() }, ..self.cx() };
-        let mut f = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut f = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::root());
         self.screen.record_stops(&mut f);
         f.stops().iter().find(|stop| stop.key.elem == elem).map(|stop| stop.rect)
     }
@@ -319,10 +319,10 @@ impl CardHarness for Harness {
         self.screen.scale_of(&self.cx(), &elem)
     }
     fn focus_scale(&self) -> f32 {
-        plx_ui::cards::GRID_STYLE.focus_scale
+        ott_ui::cards::GRID_STYLE.focus_scale
     }
     fn canon(&self) -> u64 {
-        plx_machine::machine::LogicalState::hash(&self.screen)
+        ott_machine::machine::LogicalState::hash(&self.screen)
     }
     fn identity(&self, elem: u32) -> String {
         self.screen
@@ -334,7 +334,7 @@ impl CardHarness for Harness {
         Some(self.screen.scroll())
     }
     fn columns(&self) -> Option<usize> {
-        Some(plx_ui::cards::GRID_COLS)
+        Some(ott_ui::cards::GRID_COLS)
     }
     fn landing(&mut self, l: Landing) -> Result<(), &'static str> {
         let focused = self.focus.map(|k| k.elem);

@@ -5537,7 +5537,7 @@ def require_release_binary(tv, runner=None):
 #
 #   loop=  LOOP ITERATIONS per second. Liveness only. A settled screen still reports ~62 while
 #          swapping nothing, so this CANNOT see a frozen animation. Graded by `loop_floor`.
-#   fps=   FRAMES actually swapped per second — the real frame rate, moved by `plx_machine::idle`'s present
+#   fps=   FRAMES actually swapped per second — the real frame rate, moved by `ott_machine::idle`'s present
 #          gate. Graded by `fps_floor` (it must keep animating) and `fps_ceiling` (it must stop).
 #
 # RENAMED 2026-08-01 and the old name was REUSED: what these fields are called today is the reverse
@@ -5598,7 +5598,7 @@ def parse_loop(lines, route, overlay):
     return out
 
 
-# `fps=<n>` — frames actually SWAPPED in that second, which is what `plx_machine::idle`'s present gate moves.
+# `fps=<n>` — frames actually SWAPPED in that second, which is what `ott_machine::idle`'s present gate moves.
 # Deliberately a SECOND regex rather than a group on LOOP_RE: the field is newer than the heartbeat,
 # and a scene graded on a log from a build without it must fail as "no samples" rather than silently
 # match zero and read as a spectacular pass.
@@ -6640,7 +6640,7 @@ def quiet_tv(tv, sound=False, panel=PANEL_DEFAULT):
     state stops instead of measuring a different one. Never un-mutes.
 
     The panel defaults to OFF, fps runs included: `turnOffScreen` only darkens the backlight, and
-    the app keeps presenting at full rate (`plx_machine::idle` keys on the UI's own changes, and
+    the app keeps presenting at full rate (`ott_machine::idle` keys on the UI's own changes, and
     nothing in the app reads the panel state). Measured 2026-10-24, Home `grid-pong`, release
     build: panel off 73 frames/cycle at 59.9 fps, 9 misses; panel on 73 at 59.6-59.9 fps, 8/13/14.
     The requested state is still asserted (`screen off|on`, idempotent) rather than assumed, since
@@ -6685,7 +6685,7 @@ def run_fps_suite(scenes, cfg, token, include_player, skipped=()):
           f"binary profile={cfg.get('arm_profile', 'unknown')} ===")
     # The panel rule for SMOOTHNESS runs (owner, 2026-10-24: "This is just a backlight"): the panel
     # is OFF and the sound is MUTED. `turnOffScreen` darkens only the backlight; the app keeps
-    # presenting at full rate, because `plx_machine::idle` keys on the UI's own changes and nothing
+    # presenting at full rate, because `ott_machine::idle` keys on the UI's own changes and nothing
     # in the app reads the panel state. Measured 2026-10-24 (Home `grid-pong`, release build): panel
     # off 73 frames/cycle at 59.9 fps, 9 misses in cycles 2-60; on 73 at 59.6-59.9 fps, 8/13/14.
     # `--panel on` lights it for a run someone wants to watch.

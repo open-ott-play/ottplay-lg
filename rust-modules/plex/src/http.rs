@@ -5,9 +5,9 @@
 //!
 //! The control plane has two request transports and they are not interchangeable:
 //!
-//! * [`plx_net::stream`] is a raw TCP socket. It resolves through `getaddrinfo` and dials either
+//! * [`ott_net::stream`] is a raw TCP socket. It resolves through `getaddrinfo` and dials either
 //!   address family, it is fast, and it speaks **cleartext only**.
-//! * [`plx_net::net`] is libcurl. It also validates certificates, and it is what plex.tv has always
+//! * [`ott_net::net`] is libcurl. It also validates certificates, and it is what plex.tv has always
 //!   been reached through.
 //!
 //! Media makes its own scheme decision under `ff.rs`: the same `stream.rs` socket for plaintext,
@@ -64,7 +64,7 @@
 //! never from HTTPS down to HTTP.
 //!
 //! **Headers.** A caller's header lines are checked once, for both transports, by
-//! `plx_net::net::headers`: a line that ends a header, or names one the transport writes itself
+//! `ott_net::net::headers`: a line that ends a header, or names one the transport writes itself
 //! (`Host`, `User-Agent`, `Content-Length`, `Transfer-Encoding`), is refused rather than sent.
 //!
 //! **A short body is reported on one arm only.** `stream.rs` logs a line when a response ends
@@ -74,7 +74,7 @@
 //! narrower than it looks: `plex::client::get_json` logs the status, the byte count and serde's own
 //! error whenever a 2xx will not parse, over either transport.
 use crate::plex::{CredentialPolicy, Origin, Scheme, ResolvePin};
-pub use plx_net::net::StreamEnd;
+pub use ott_net::net::StreamEnd;
 
 /// The verb. Three, because three is what the Plex control plane uses: reads, the body-less
 /// `PUT /library/parts/{id}` that selects a track server-side, and the POSTs whose params ride the
@@ -108,7 +108,7 @@ pub struct Reply {
     pub body: Vec<u8>,
     /// The peer leaf's `CURLOPT_PINNEDPUBLICKEY` string. Present only on the answer to a
     /// [`request_probe_learning_key`] over a strictly verified TLS connection (see
-    /// [`plx_net::net::Resp::peer_pin`]); `None` for every other request and always over plaintext.
+    /// [`ott_net::net::Resp::peer_pin`]); `None` for every other request and always over plaintext.
     pub peer_pin: Option<String>,
 }
 
@@ -119,10 +119,10 @@ pub struct Reply {
 pub enum RequestOutcome {
     Response(Reply),
     Deadline,
-    /// Nothing answered. Carries libcurl's [`plx_net::net::RequestFailure`] when the TLS transport
+    /// Nothing answered. Carries libcurl's [`ott_net::net::RequestFailure`] when the TLS transport
     /// ran and produced one; `None` from the plaintext transport and from a request refused
     /// before any transport ran.
-    Transport(Option<plx_net::net::RequestFailure>),
+    Transport(Option<ott_net::net::RequestFailure>),
 }
 
 impl RequestOutcome {
@@ -254,7 +254,7 @@ pub fn request_until_outcome(
 /// not encode the address it was persisted with gets no pin, and resolves through DNS exactly as
 /// before.
 ///
-/// `Err` is a transport failure, carrying libcurl's [`plx_net::net::RequestFailure`] when the TLS
+/// `Err` is a transport failure, carrying libcurl's [`ott_net::net::RequestFailure`] when the TLS
 /// arm produced one — the evidence a discovery verdict names per route
 /// (`plex::probe::RouteOutcome::of_failure`). `None` from the plaintext arm, which has no code.
 #[track_caller]
@@ -266,7 +266,7 @@ pub fn request_probe(
     max_body: usize,
     timeout_s: i32,
     pin: Option<&ResolvePin>,
-) -> Result<Reply, Option<plx_net::net::RequestFailure>> {
+) -> Result<Reply, Option<ott_net::net::RequestFailure>> {
     probe(origin, path, method, headers, max_body, timeout_s, pin, false)
 }
 
@@ -292,8 +292,8 @@ pub fn request_bounded(
 /// Verify a profile's explicit server token without granting it to the active account.
 /// This fixed read-only request is the only credential operation an import proof permits.
 /// Live requests continue to use the ordinary grant table after durable activation.
-pub fn request_import_probe(proof: &crate::plex::grant::ImportProof, token: &str) -> Result<Reply, Option<plx_net::net::RequestFailure>> {
-    let _guard = plx_base::task::assert_may_block(const { &plx_base::task::BlockingLabel::new("PMS import verification") });
+pub fn request_import_probe(proof: &crate::plex::grant::ImportProof, token: &str) -> Result<Reply, Option<ott_net::net::RequestFailure>> {
+    let _guard = ott_base::task::assert_may_block(const { &ott_base::task::BlockingLabel::new("PMS import verification") });
     if !proof.current() || token.is_empty() || token.len() > 1024 || token.chars().any(char::is_control) { return Err(None); }
     let origin = proof.origin();
     let pin = ResolvePin::for_manual_origin(origin);
@@ -312,7 +312,7 @@ pub fn request_import_probe(proof: &crate::plex::grant::ImportProof, token: &str
 /// [`Reply::peer_pin`] (issue #380, for the offline fallback of #378). The identity probe is its
 /// only caller, and only for a candidate that has a [`ResolvePin`] (`auth::get_identity`):
 /// reading the chain makes libcurl decode all of it, which no ordinary request should pay, and the
-/// key is only worth remembering when the same probe also learns WHICH machine answered. The rules for when a pin is present live on [`plx_net::net::Resp::peer_pin`]; over
+/// key is only worth remembering when the same probe also learns WHICH machine answered. The rules for when a pin is present live on [`ott_net::net::Resp::peer_pin`]; over
 /// plaintext it is always `None`.
 #[track_caller]
 pub fn request_probe_learning_key(
@@ -323,7 +323,7 @@ pub fn request_probe_learning_key(
     max_body: usize,
     timeout_s: i32,
     pin: Option<&ResolvePin>,
-) -> Result<Reply, Option<plx_net::net::RequestFailure>> {
+) -> Result<Reply, Option<ott_net::net::RequestFailure>> {
     probe(origin, path, method, headers, max_body, timeout_s, pin, true)
 }
 
@@ -338,7 +338,7 @@ fn probe(
     timeout_s: i32,
     pin: Option<&ResolvePin>,
     learn_pin: bool,
-) -> Result<Reply, Option<plx_net::net::RequestFailure>> {
+) -> Result<Reply, Option<ott_net::net::RequestFailure>> {
     match request_with(
         origin,
         path,
@@ -383,7 +383,7 @@ fn request_with(
     // points above them) to this guard, so the report names the route/app caller rather than this
     // line, and the per-(label, site) dedupe keeps one report per caller.
     let _guard =
-        plx_base::task::assert_may_block(const { &plx_base::task::BlockingLabel::new("PMS HTTP") });
+        ott_base::task::assert_may_block(const { &ott_base::task::BlockingLabel::new("PMS HTTP") });
     if !credential_transport_allowed(origin, path, headers) {
         return RequestOutcome::Transport(None);
     }
@@ -434,7 +434,7 @@ fn credential_transport_allowed_under(
     if !origin.is_tls() && carries_credential(path, headers) {
         static REPORTED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
         if let Some(line) = plaintext_credential_report(&REPORTED, policy, allowed) {
-            plx_base::eventlog::log(line);
+            ott_base::eventlog::log(line);
         }
     }
     allowed
@@ -471,13 +471,13 @@ fn stream_under(
     on_bytes: &mut dyn FnMut(&[u8]) -> bool,
 ) -> StreamEnd {
     let _guard =
-        plx_base::task::assert_may_block(const { &plx_base::task::BlockingLabel::new("PMS HTTP") });
+        ott_base::task::assert_may_block(const { &ott_base::task::BlockingLabel::new("PMS HTTP") });
     if !credential_transport_allowed_under(policy, origin, path, headers) {
         return StreamEnd::Refused;
     }
     let owned: Vec<String> = headers.iter().map(|h| (*h).to_string()).collect();
     match origin.scheme() {
-        Scheme::Http => plx_net::stream::http_stream_plain(
+        Scheme::Http => ott_net::stream::http_stream_plain(
             origin.host(),
             origin.port(),
             path,
@@ -488,10 +488,10 @@ fn stream_under(
         ),
         Scheme::Https => {
             let (url, resolve) = url_and_resolve(origin, path, pin);
-            plx_net::net::stream_tls(
+            ott_net::net::stream_tls(
                 &url,
                 &owned,
-                plx_net::net::Tls::Ca,
+                ott_net::net::Tls::Ca,
                 resolve.as_deref(),
                 idle,
                 cancel,
@@ -507,7 +507,7 @@ fn url_and_resolve(origin: &Origin, path: &str, pin: Option<&ResolvePin>) -> (St
     let url = format!("{}{}", origin.base(), path);
     let resolve = pin
         .filter(|p| p.host() == origin.host() && p.port() == origin.port())
-        .map(plx_net::net::resolve::entry_of);
+        .map(ott_net::net::resolve::entry_of);
     (url, resolve)
 }
 
@@ -529,7 +529,7 @@ fn plaintext_credential_report(
     (seen.fetch_or(bit, std::sync::atomic::Ordering::Relaxed) & bit == 0).then_some(line)
 }
 
-/// The plaintext arm: [`plx_net::stream`]'s raw socket.
+/// The plaintext arm: [`ott_net::stream`]'s raw socket.
 ///
 /// Open, read `hs_status`, drain, close — the composition the three deleted one-shot wrappers each
 /// did a lopped-off version of (module doc), and exactly what `auth::get_identity` used to perform
@@ -576,15 +576,15 @@ fn plaintext(
     let extra_c = std::ffi::CString::new(extra).ok();
     let extra_ptr = extra_c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
 
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let mut deadline_liveness = matches!(body_policy, BodyPolicy::Deadline { .. }).then(|| {
         std::time::Instant::now()
-            .checked_add(plx_net::stream::media_stall_budget())
+            .checked_add(ott_net::stream::media_stall_budget())
             .unwrap_or_else(std::time::Instant::now)
     });
     let mut response_status = None;
     let opened = match body_policy {
-        BodyPolicy::Probe { timeout_s, .. } => plx_net::stream::http_open_probe(
+        BodyPolicy::Probe { timeout_s, .. } => ott_net::stream::http_open_probe(
             &mut *hs,
             host_c.as_ptr(),
             origin.port(),
@@ -601,7 +601,7 @@ fn plaintext(
                 .map_or((at, DeadlineOwner::Caller), |liveness| {
                     effective_deadline(at, liveness)
                 });
-            match plx_net::stream::http_open_until_result(
+            match ott_net::stream::http_open_until_result(
                 &mut *hs,
                 host_c.as_ptr(),
                 origin.port(),
@@ -609,14 +609,14 @@ fn plaintext(
                 extra_ptr,
                 method.as_str(),
                 effective,
-                &mut plx_base::checkpoint::NoCheckpoint,
+                &mut ott_base::checkpoint::NoCheckpoint,
             ) {
                 Ok(()) => 0,
-                Err(plx_net::stream::HttpOpenError::Status(status)) => {
+                Err(ott_net::stream::HttpOpenError::Status(status)) => {
                     response_status = Some(status);
                     -1
                 }
-                Err(plx_net::stream::HttpOpenError::Deadline) => {
+                Err(ott_net::stream::HttpOpenError::Deadline) => {
                     return match owner {
                         DeadlineOwner::Caller => RequestOutcome::Deadline,
                         DeadlineOwner::Liveness => RequestOutcome::Transport(None),
@@ -624,15 +624,15 @@ fn plaintext(
                 }
                 // `Stopped` cannot occur: this request has no checkpoint.
                 Err(
-                    plx_net::stream::HttpOpenError::Aborted
-                    | plx_net::stream::HttpOpenError::Stopped
-                    | plx_net::stream::HttpOpenError::Transport,
+                    ott_net::stream::HttpOpenError::Aborted
+                    | ott_net::stream::HttpOpenError::Stopped
+                    | ott_net::stream::HttpOpenError::Transport,
                 ) => {
                     return RequestOutcome::Transport(None);
                 }
             }
         }
-        _ => plx_net::stream::http_open(
+        _ => ott_net::stream::http_open(
             &mut *hs,
             host_c.as_ptr(),
             origin.port(),
@@ -647,14 +647,14 @@ fn plaintext(
         // SO_RCVTIMEO do; connect/header latency cannot silently consume the body's watchdog.
         deadline_liveness = Some(
             std::time::Instant::now()
-                .checked_add(plx_net::stream::media_stall_budget())
+                .checked_add(ott_net::stream::media_stall_budget())
                 .unwrap_or_else(std::time::Instant::now),
         );
     }
     // Read the status BEFORE anything else: a non-2xx open has already closed the socket, and the
     // code survives on the struct (`http_open` says so where it closes). That is the whole reason
     // this arm is a composition rather than a wrapper call.
-    let status = response_status.unwrap_or_else(|| plx_net::stream::hs_status(&*hs));
+    let status = response_status.unwrap_or_else(|| ott_net::stream::hs_status(&*hs));
     let mut body = Vec::new();
     // The two non-positive returns are split rather than folded into one `n <= 0`: -1 is a recv
     // ERROR and 0 a clean end, and `note_short_body` needs them apart to say which ended the
@@ -683,25 +683,25 @@ fn plaintext(
                             effective_deadline(at, liveness)
                         });
                     (
-                        plx_net::stream::http_read_until(
+                        ott_net::stream::http_read_until(
                             &mut *hs,
                             chunk.as_mut_ptr(),
                             want as i32,
                             Some(effective),
-                            &mut plx_base::checkpoint::NoCheckpoint,
+                            &mut ott_base::checkpoint::NoCheckpoint,
                         ),
                         Some(owner),
                     )
                 }
                 _ => (
-                    plx_net::stream::http_read(&mut *hs, chunk.as_mut_ptr(), want as i32),
+                    ott_net::stream::http_read(&mut *hs, chunk.as_mut_ptr(), want as i32),
                     None,
                 ),
             };
             if n < 0 {
                 recv_err = true;
                 if matches!(body_policy, BodyPolicy::Deadline { .. }) {
-                    deadline_failure = Some(if n == plx_net::stream::HTTP_READ_DEADLINE {
+                    deadline_failure = Some(if n == ott_net::stream::HTTP_READ_DEADLINE {
                         match read_deadline_owner.unwrap_or(DeadlineOwner::Caller) {
                             DeadlineOwner::Caller => RequestOutcome::Deadline,
                             DeadlineOwner::Liveness => RequestOutcome::Transport(None),
@@ -723,22 +723,22 @@ fn plaintext(
             if matches!(body_policy, BodyPolicy::Deadline { .. }) {
                 deadline_liveness = Some(
                     std::time::Instant::now()
-                        .checked_add(plx_net::stream::media_stall_budget())
+                        .checked_add(ott_net::stream::media_stall_budget())
                         .unwrap_or_else(std::time::Instant::now),
                 );
             }
         }
         if !overflowed {
-            plx_net::stream::note_short_body(method.as_str(), path, &hs, recv_err);
+            ott_net::stream::note_short_body(method.as_str(), path, &hs, recv_err);
         }
     }
-    let content_length = plx_net::stream::hs_content_length(&*hs);
-    plx_net::stream::http_close(&mut *hs);
+    let content_length = ott_net::stream::hs_content_length(&*hs);
+    ott_net::stream::http_close(&mut *hs);
     if let Some(failure) = deadline_failure {
         return failure;
     }
     if overflowed {
-        plx_base::eventlog::log("http: response exceeded body limit");
+        ott_base::eventlog::log("http: response exceeded body limit");
         return RequestOutcome::Transport(None);
     }
     if matches!(body_policy, BodyPolicy::Deadline { .. })
@@ -759,7 +759,7 @@ fn plaintext(
     }
 }
 
-/// The TLS arm: [`plx_net::net`]'s libcurl.
+/// The TLS arm: [`ott_net::net`]'s libcurl.
 ///
 /// The URL is `origin.base()` + `path`, so the authority is the one the origin PARSED — the
 /// `plex.direct` name a certificate is issued for, bracketed if it is a v6 literal — and never a
@@ -791,8 +791,8 @@ fn tls(
     // the second shape into `CURLOPT_CUSTOMREQUEST`.
     let body: Option<&[u8]> = matches!(method, Method::Post).then_some(&[][..]);
     let (timeouts, max_body, caller_owns_timeout) = match body_policy {
-        BodyPolicy::Api => (plx_net::net::API, None, false),
-        BodyPolicy::Bulk => (plx_net::net::BULK, None, false),
+        BodyPolicy::Api => (ott_net::net::API, None, false),
+        BodyPolicy::Bulk => (ott_net::net::BULK, None, false),
         BodyPolicy::Deadline { at, max } => {
             let now = std::time::Instant::now();
             if now >= at {
@@ -804,20 +804,20 @@ fn tls(
                 .max(1)
                 .min(std::os::raw::c_long::MAX as u128))
                 as std::os::raw::c_long;
-            let api_ms = plx_net::net::API
+            let api_ms = ott_net::net::API
                 .total_s
                 .saturating_mul(1_000)
-                .max(plx_net::net::API.total_ms)
+                .max(ott_net::net::API.total_ms)
                 .max(1);
             let effective_ms = reserve_ms.min(api_ms);
             // Curl reports both connect and total expiry as code 28. The caller owns that code only
             // when its reserve is no later than BOTH ordinary ceilings; otherwise the issued fact
             // is ambiguous and must remain Transport rather than being relabelled from the clock.
-            let ordinary_connect_ms = plx_net::net::API.connect_s.saturating_mul(1_000).max(1);
+            let ordinary_connect_ms = ott_net::net::API.connect_s.saturating_mul(1_000).max(1);
             let caller_owns_timeout = reserve_ms <= api_ms && reserve_ms <= ordinary_connect_ms;
             (
-                plx_net::net::Timeouts {
-                    connect_s: plx_net::net::API
+                ott_net::net::Timeouts {
+                    connect_s: ott_net::net::API
                         .connect_s
                         .min((effective_ms.saturating_add(999) / 1_000).max(1)),
                     total_s: 0,
@@ -830,7 +830,7 @@ fn tls(
             )
         }
         BodyPolicy::Probe { max, timeout_s, .. } => (
-            plx_net::net::Timeouts {
+            ott_net::net::Timeouts {
                 connect_s: timeout_s as _,
                 total_s: timeout_s as _,
                 total_ms: 0,
@@ -844,7 +844,7 @@ fn tls(
     // PMS redirects are responses, never instructions: the path already carries a token. Keeping
     // `FOLLOWLOCATION` off also makes the TLS arm's 3xx semantics match the plaintext arm.
     let learn_pin = matches!(body_policy, BodyPolicy::Probe { learn_pin: true, .. });
-    match plx_net::net::request_result_evidence(
+    match ott_net::net::request_result_evidence(
         &url,
         &owned,
         method.as_str(),
@@ -860,7 +860,7 @@ fn tls(
             body: r.body,
             peer_pin: r.peer_pin,
         }),
-        Err(failure) if failure.cause == plx_net::net::RequestError::TimedOut && caller_owns_timeout => {
+        Err(failure) if failure.cause == ott_net::net::RequestError::TimedOut && caller_owns_timeout => {
             RequestOutcome::Deadline
         }
         Err(failure) => RequestOutcome::Transport(Some(failure)),
@@ -884,7 +884,7 @@ mod tests {
 
     /// What a frame-thread PMS request panics with (host tests), run inside a `FrameScope`.
     fn refused_message(call: impl FnOnce() + std::panic::UnwindSafe) -> String {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         let payload = std::panic::catch_unwind(call).expect_err("a frame-thread PMS request is refused");
         payload.downcast_ref::<String>().cloned().expect("a formatted panic")
     }
@@ -929,8 +929,8 @@ mod tests {
     /// sent, so the same request stays undialled.
     #[test]
     fn a_pinned_tls_origin_is_dialled_at_the_pinned_address() {
-        let _g = plx_base::testlock::serial();
-        if !plx_net::net::global_init() {
+        let _g = ott_base::testlock::serial();
+        if !ott_net::net::global_init() {
             return;
         }
         let Ok(srv) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
@@ -975,8 +975,8 @@ mod tests {
     /// pin pointed at that socket, never reaches it.
     #[test]
     fn request_probe_hands_the_pin_to_the_tls_path_only() {
-        let _g = plx_base::testlock::serial();
-        if !plx_net::net::global_init() {
+        let _g = ott_base::testlock::serial();
+        if !ott_net::net::global_init() {
             return;
         }
         let Ok(srv) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
@@ -1031,7 +1031,7 @@ mod tests {
         // A loopback port that was bound a moment ago and is closed again: nothing can answer
         // either of these, and each arm learns that from an immediate ECONNREFUSED. This used to
         // dial TEST-NET-1 (RFC 5737), "guaranteed unrouted" -- which means two connect timeouts
-        // (10 s of the suite's wall clock, the longest test in `plx_plex`) and, on a network that
+        // (10 s of the suite's wall clock, the longest test in `ott_plex`) and, on a network that
         // does answer for that block, a different failure than the one graded.
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .expect("bind")
@@ -1290,14 +1290,14 @@ mod tests {
         use std::io::{Read, Write};
         use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
         use std::time::Duration;
-        use plx_base::task::{OffFrame, time::Budget};
+        use ott_base::task::{OffFrame, time::Budget};
 
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let finished = Arc::new(AtomicBool::new(false));
         let server_finished = finished.clone();
         let server = std::thread::spawn(move || {
-            let (mut socket, _) = plx_base::testnet::accept_within(&listener, Duration::from_secs(2)).unwrap();
+            let (mut socket, _) = ott_base::testnet::accept_within(&listener, Duration::from_secs(2)).unwrap();
             socket.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
             socket.set_write_timeout(Some(Duration::from_secs(2))).unwrap();
             let mut request = [0; 4096];
@@ -1421,7 +1421,7 @@ mod tests {
     fn serve_stream(listener: std::net::TcpListener, script: Vec<Beat>) -> std::thread::JoinHandle<String> {
         use std::io::{Read, Write};
         std::thread::spawn(move || {
-            let (mut sock, _) = plx_base::testnet::accept(&listener).expect("accept");
+            let (mut sock, _) = ott_base::testnet::accept(&listener).expect("accept");
             let _ = sock.set_read_timeout(Some(std::time::Duration::from_secs(10)));
             let mut head = Vec::new();
             let mut b = [0u8; 1024];
@@ -1567,7 +1567,7 @@ mod tests {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
         let port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
-            let (mut sock, _) = plx_base::testnet::accept(&listener).expect("accept");
+            let (mut sock, _) = ott_base::testnet::accept(&listener).expect("accept");
             let mut b = [0u8; 1024];
             let _ = sock.read(&mut b);
             let _ = sock.write_all(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 4\r\nConnection: close\r\n\r\nnope");

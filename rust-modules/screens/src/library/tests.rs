@@ -1,8 +1,8 @@
 use super::*;
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::focus::{FocusEngine, Outcome};
-use plx_machine::machine::{Host, InputOwner, FocusRead, PressRead, Tick};
-use plx_ui::screen::ScreenArg;
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::focus::{FocusEngine, Outcome};
+use ott_machine::machine::{Host, InputOwner, FocusRead, PressRead, Tick};
+use ott_ui::screen::ScreenArg;
 
 #[derive(Clone)]
 pub(super) struct Arg;
@@ -11,17 +11,17 @@ impl LogicalState for Arg {
     fn probe(&self, _: &mut String) {}
 }
 impl ScreenArg for Arg {
-    fn chrome(&self) -> plx_machine::machine::Chrome { plx_machine::machine::Chrome::None }
-    fn id(&self) -> plx_machine::machine::ScreenId { plx_machine::machine::ScreenId(1) }
+    fn chrome(&self) -> ott_machine::machine::Chrome { ott_machine::machine::Chrome::None }
+    fn id(&self) -> ott_machine::machine::ScreenId { ott_machine::machine::ScreenId(1) }
     fn title(&self) -> Option<&str> { None }
     fn same_instance(&self, _: &Self) -> bool { true }
 }
 pub(super) struct HostFixture;
 #[derive(Clone, Copy)]
 pub(super) struct Views<'a> {
-    listing: plx_data::stores::browse::ListingView<'a>,
-    directory: plx_data::stores::browse::DirectoryView<'a>,
-    hubs: plx_data::stores::browse::HubsView<'a>,
+    listing: ott_data::stores::browse::ListingView<'a>,
+    directory: ott_data::stores::browse::DirectoryView<'a>,
+    hubs: ott_data::stores::browse::HubsView<'a>,
 }
 impl Host for HostFixture {
     type Arg = Arg;
@@ -33,9 +33,9 @@ impl Host for HostFixture {
     type Memory = PageMemory;
 }
 impl LibraryLike for HostFixture {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> { cx.views.listing }
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> { cx.views.directory }
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> { cx.views.hubs }
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> { cx.views.listing }
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> { cx.views.directory }
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> { cx.views.hubs }
     /// The fixture's libraries all hold collections, and their probe has said so: the Collections
     /// control is on the row only with a known count, and these tests are about a row that has it.
     fn collections_count(_cx: &Cx<'_, Self>, _section: usize) -> Option<Result<u32, crate::registry::Forbidden>> { Some(Ok(4)) }
@@ -48,8 +48,8 @@ const OWNER: InputOwner = InputOwner::Entry(ENTRY);
 /// return position or its canonical state.
 #[test]
 fn page_memory_shares_1200_keys_and_preserves_older_snapshots() {
-    let _guard = plx_base::testlock::serial();
-    let sid = plx_plex::plex::ServerId::from_raw(1);
+    let _guard = ott_base::testlock::serial();
+    let sid = ott_plex::plex::ServerId::from_raw(1);
     let section = LibrarySectionIdentity { sid, key: 7 };
     let mut page = LibraryScreen::new(ENTRY, InstanceId(20), SecKind::Movie);
     for index in 0..1200 {
@@ -115,7 +115,7 @@ pub(super) fn deep(page: &mut LibraryScreen, fixture: &Fixture, index: usize) ->
 
 #[test]
 fn all_grid_caption_band_restores_with_the_saved_viewport() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     let elem = deep(&mut page, &fixture, 35);
@@ -140,15 +140,15 @@ fn all_grid_caption_band_restores_with_the_saved_viewport() {
 
 #[test]
 fn saved_last_all_row_opens_before_the_bookmark_scroll_is_clamped() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let saved_scroll = fixture.screen().layout.with_grid_focus(Some(5)).max_scroll();
-    fixture.listing = fixture.listing.clone().with_cursor(plx_data::stores::browse::Cursor {
-        at: plx_data::stores::browse::CursorAt::SlotIndex(35), scroll: saved_scroll,
+    fixture.listing = fixture.listing.clone().with_cursor(ott_data::stores::browse::Cursor {
+        at: ott_data::stores::browse::CursorAt::SlotIndex(35), scroll: saved_scroll,
     });
     let mut page = fixture.screen();
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     assert!(page.seed_cursor(&fixture.cx(None),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present)));
     assert_eq!(page.scroll.pos, saved_scroll);
@@ -159,7 +159,7 @@ fn saved_last_all_row_opens_before_the_bookmark_scroll_is_clamped() {
 
 #[test]
 fn all_grid_moves_open_only_the_destination_band_and_use_settled_reveal() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     page.initial = false;
@@ -184,16 +184,16 @@ fn all_grid_moves_open_only_the_destination_band_and_use_settled_reveal() {
 
 #[test]
 fn grid_paint_window_keeps_cards_above_the_centered_tab_track() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     let layout = page.layout;
     let index = 2 * COLS;
-    let y = plx_ui::widgets::TOP_BAR_BOTTOM - plx_ui::consts::CARD_H - 8.0;
+    let y = ott_ui::widgets::TOP_BAR_BOTTOM - ott_ui::consts::CARD_H - 8.0;
     let scroll = layout.row_y(2, 0.0) - y;
     page.pair.detail.set_geometry(layout, scroll, layout, scroll);
     let rect = page.pair.detail.rect_at(&fixture.cx(None), index);
-    assert!(rect.y + rect.h > 0.0 && rect.y + rect.h < plx_ui::widgets::TOP_BAR_BOTTOM);
+    assert!(rect.y + rect.h > 0.0 && rect.y + rect.h < ott_ui::widgets::TOP_BAR_BOTTOM);
     let window = page.pair.detail.window();
     assert!(window.contains(&index), "the real paint iterator must include this visible card");
 
@@ -209,13 +209,13 @@ fn grid_paint_window_keeps_cards_above_the_centered_tab_track() {
 
 #[test]
 fn duplicate_across_pages_keeps_full_projection_recovery_metadata() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    let sid = plx_plex::plex::ServerId::from_raw(0);
-    let movie = |i| plx_data::pms::PmsMovie { sid, rk: format!("duplicate-test-{i}"), ..Default::default() };
+    let sid = ott_plex::plex::ServerId::from_raw(0);
+    let movie = |i| ott_data::pms::PmsMovie { sid, rk: format!("duplicate-test-{i}"), ..Default::default() };
     let mut items = (0..120).map(movie).collect::<Vec<_>>();
     items[85] = items[5].clone();
-    fixture.listing = plx_data::browse::view::ListingSnapshot::fixture(sid,
+    fixture.listing = ott_data::browse::view::ListingSnapshot::fixture(sid,
         items.iter().cloned().map(Some).collect(), Vec::new()).with_total(10_000);
     let mut partial = fixture.screen();
     let mut full = fixture.screen();
@@ -279,15 +279,15 @@ fn duplicate_across_pages_keeps_full_projection_recovery_metadata() {
 
 #[test]
 fn large_listing_publication_work_is_bounded_by_the_window_not_the_listing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     const TOTAL: usize = 10_000;
     const PAGE: usize = 60;
     let mut fixture = Fixture::new();
-    let sid = plx_plex::plex::ServerId::from_raw(0);
-    let movies = |start: usize| (start..start + PAGE).map(|i| plx_data::pms::PmsMovie {
+    let sid = ott_plex::plex::ServerId::from_raw(0);
+    let movies = |start: usize| (start..start + PAGE).map(|i| ott_data::pms::PmsMovie {
         sid, rk: format!("large-{i}"), title: format!("Large {i}"), ..Default::default()
     }).collect::<Vec<_>>();
-    fixture.listing = plx_data::browse::view::ListingSnapshot::fixture(
+    fixture.listing = ott_data::browse::view::ListingSnapshot::fixture(
         sid, movies(0).into_iter().map(Some).collect(), Vec::new()).with_total(TOTAL);
 
     let mut page = fixture.screen();
@@ -309,7 +309,7 @@ fn large_listing_publication_work_is_bounded_by_the_window_not_the_listing() {
 
 #[test]
 fn derived_grid_indexes_survive_reorder_truncation_clear_and_restore() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let original = fixture.listing.clone();
     let mut page = fixture.screen();
@@ -332,7 +332,7 @@ fn derived_grid_indexes_survive_reorder_truncation_clear_and_restore() {
         "a truncated item falls back through its last published slot");
 
     let memory = page.page_memory();
-    fixture.listing = plx_data::browse::view::ListingSnapshot::absent();
+    fixture.listing = ott_data::browse::view::ListingSnapshot::absent();
     page.sync(&fixture.cx(None));
     assert!(page.pair.detail.total() == 0);
     assert_eq!(page.pair.detail.index_of(stable), None);
@@ -349,11 +349,11 @@ fn derived_grid_indexes_survive_reorder_truncation_clear_and_restore() {
 
 #[test]
 fn down_from_a_missing_final_row_column_clamps_to_the_last_item() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    let sid = plx_plex::plex::ServerId::from_raw(0);
-    fixture.listing = plx_data::browse::view::ListingSnapshot::fixture(sid,
-        (0..8).map(|i| Some(plx_data::pms::PmsMovie { sid, rk: format!("{i}"), ..Default::default() })).collect(),
+    let sid = ott_plex::plex::ServerId::from_raw(0);
+    fixture.listing = ott_data::browse::view::ListingSnapshot::fixture(sid,
+        (0..8).map(|i| Some(ott_data::pms::PmsMovie { sid, rk: format!("{i}"), ..Default::default() })).collect(),
         Vec::new());
     let mut page = fixture.screen();
     let mut engine = FocusEngine::new();
@@ -367,12 +367,12 @@ fn down_from_a_missing_final_row_column_clamps_to_the_last_item() {
 
 #[test]
 fn owned_rail_keeps_the_fixed_grid_top_origin_and_short_window() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for n in [9, 40] {
         let mut fixture = Fixture::new();
-        let sid = plx_plex::plex::ServerId::from_raw(0);
-        fixture.listing = plx_data::browse::view::ListingSnapshot::fixture(sid,
-            (0..36).map(|i| Some(plx_data::pms::PmsMovie { sid, rk: format!("{i}"), ..Default::default() })).collect(),
+        let sid = ott_plex::plex::ServerId::from_raw(0);
+        fixture.listing = ott_data::browse::view::ListingSnapshot::fixture(sid,
+            (0..36).map(|i| Some(ott_data::pms::PmsMovie { sid, rk: format!("{i}"), ..Default::default() })).collect(),
             (0..n).map(|i| (format!("{i}"), 1)).collect());
         let page = fixture.screen();
         let mut groups = Vec::new();
@@ -387,12 +387,12 @@ fn owned_rail_keeps_the_fixed_grid_top_origin_and_short_window() {
 
 #[test]
 fn the_rail_lists_the_whole_alphabet_and_letters_the_server_omitted_are_empty() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
     // PMS answers only the letters something starts with.
-    fixture.listing = plx_data::browse::view::ListingSnapshot::fixture(sid,
-        (0..6).map(|i| Some(plx_data::pms::PmsMovie { sid, rk: format!("{i}"), ..Default::default() })).collect(),
+    fixture.listing = ott_data::browse::view::ListingSnapshot::fixture(sid,
+        (0..6).map(|i| Some(ott_data::pms::PmsMovie { sid, rk: format!("{i}"), ..Default::default() })).collect(),
         vec![("B".into(), 2), ("C".into(), 1), ("E".into(), 3)]);
     let page = fixture.screen();
     let rail = &page.pair.master;
@@ -413,19 +413,19 @@ fn the_rail_lists_the_whole_alphabet_and_letters_the_server_omitted_are_empty() 
 
 #[test]
 fn retry_stop_matches_the_shared_measured_status_action_with_and_without_reason() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for owner in ["", "friend"] {
         let mut fixture = Fixture::new();
-        fixture.listing = plx_data::stores::browse::ListingSnapshot::empty_for_test();
-        fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture_source(4, plx_plex::plex::ServerId::from_raw(7),
-            plx_data::browse::SrcGroup { name: "Cinema server".into(), handle: owner.into(),
-                state: plx_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
+        fixture.listing = ott_data::stores::browse::ListingSnapshot::empty_for_test();
+        fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture_source(4, ott_plex::plex::ServerId::from_raw(7),
+            ott_data::browse::SrcGroup { name: "Cinema server".into(), handle: owner.into(),
+                state: ott_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
         let page = fixture.screen();
         let cx = fixture.cx(Some(page.key(RETRY)));
         let (caption, reason) = page.status_text(&cx);
         assert_eq!(reason.is_some(), !owner.is_empty());
-        let mut overlay = plx_ui::widgets::StatusOverlay::new(page.status_frame(), &caption,
-            plx_ui::widgets::StatusKind::Failed).page(plx_ui::icons::Icon::ServerBadgeMinus).action(c"Try again");
+        let mut overlay = ott_ui::widgets::StatusOverlay::new(page.status_frame(), &caption,
+            ott_ui::widgets::StatusKind::Failed).page(ott_ui::icons::Icon::ServerBadgeMinus).action(c"Try again");
         if let Some(reason) = &reason { overlay = overlay.reason(reason); }
         let expected = overlay.action_frame_measured(cx.measure).unwrap();
         for at in [At::Drawn, At::SpringTarget] {
@@ -442,16 +442,16 @@ fn retry_stop_matches_the_shared_measured_status_action_with_and_without_reason(
 /// and the *Try again* stop is the pill the same frame draws.
 #[test]
 fn a_failed_source_names_a_wrong_clock_when_key_mode_cannot_help() {
-    use plx_net::net::keypin::{self, Blocked};
-    use plx_ui::icons::Icon;
-    use plx_ui::widgets::StatusOverlay;
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::grant::reset_for_test();
+    use ott_net::net::keypin::{self, Blocked};
+    use ott_ui::icons::Icon;
+    use ott_ui::widgets::StatusOverlay;
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::grant::reset_for_test();
     let key = keypin::key_of("library-clock.invalid", 32400);
     let _scoped = keypin::Scoped::watch_machine("library-clock-machine", &key);
-    plx_plex::plex::reset_servers_for_test();
-    let failed_sid = plx_plex::plex::register_pinned_with_client_id("library-clock-machine",
-        &plx_plex::plex::Origin::http("192.168.1.51", 32400), "", None, "client", Default::default());
+    ott_plex::plex::reset_servers_for_test();
+    let failed_sid = ott_plex::plex::register_pinned_with_client_id("library-clock-machine",
+        &ott_plex::plex::Origin::http("192.168.1.51", 32400), "", None, "client", Default::default());
     // `tick_damaged`: a fact appearing or clearing under a static Failed read-out moves the
     // action row, so the tick must damage the frame.
     let tick = tick_damaged;
@@ -470,7 +470,7 @@ fn a_failed_source_names_a_wrong_clock_when_key_mode_cannot_help() {
         let mut page = fixture.screen();
         tick(&mut page, &fixture);
         let (shown, glyph, plain_row, caption) = read(&page, &fixture);
-        let shared = plx_platform::i18n::msg::browse_library_shared_unreachable("friend");
+        let shared = ott_platform::i18n::msg::browse_library_shared_unreachable("friend");
         assert_eq!(shown.as_ref().and_then(|r| r.to_str().ok()), (!owner.is_empty()).then_some(shared.as_str()),
             "no fact: today's read-out");
         assert_eq!(glyph, Some(Icon::ServerBadgeMinus));
@@ -480,7 +480,7 @@ fn a_failed_source_names_a_wrong_clock_when_key_mode_cannot_help() {
         assert_eq!(stale, shown, "the held fact does not change between ticks");
         assert!(tick(&mut page, &fixture), "a fact appearing under a static read-out damages the frame");
         let (shown, glyph, row, clock_caption) = read(&page, &fixture);
-        assert_eq!(shown.as_deref(), Some(plx_platform::i18n::msg::browse_clock_no_key_c()), "owner {owner:?}");
+        assert_eq!(shown.as_deref(), Some(ott_platform::i18n::msg::browse_clock_no_key_c()), "owner {owner:?}");
         assert_eq!(glyph, Some(Icon::ClockBadgeAlert));
         assert_eq!(clock_caption, caption, "the verdict is unchanged");
         assert!(row.y >= plain_row.y);
@@ -493,7 +493,7 @@ fn a_failed_source_names_a_wrong_clock_when_key_mode_cannot_help() {
         assert!(tick(&mut page, &fixture));
         assert_eq!(page.clock.blocked(), Some(Blocked::KeyChanged));
         let (shown, ..) = read(&page, &fixture);
-        assert_eq!(shown.as_deref(), Some(plx_platform::i18n::msg::browse_clock_key_changed_c()));
+        assert_eq!(shown.as_deref(), Some(ott_platform::i18n::msg::browse_clock_key_changed_c()));
 
         keypin::strict_established(&key);
         assert!(tick(&mut page, &fixture), "…and one clearing does too");
@@ -504,23 +504,23 @@ fn a_failed_source_names_a_wrong_clock_when_key_mode_cannot_help() {
     }
 
     // An offered plaintext server's reason outranks the clock's, glyph included.
-    use plx_plex::plex::session::PlaintextChoice;
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_pinned_with_client_id("lan-machine", &plx_plex::plex::Origin::http("192.168.1.50", 32400), "", None, "client", Default::default());
+    use ott_plex::plex::session::PlaintextChoice;
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_pinned_with_client_id("lan-machine", &ott_plex::plex::Origin::http("192.168.1.50", 32400), "", None, "client", Default::default());
     let fixture = Fixture::failed_source(sid, "friend");
     let mut page = fixture.screen();
     let lan_key = keypin::key_of("192.168.1.50", 32400);
     let _lan = keypin::Scoped::watch_machine("lan-machine", &lan_key);
     keypin::strict_failure(&lan_key, 60, Some(10));
-    plx_plex::plex::grant::offered(plx_plex::plex::grant::scope(),
-        plx_plex::plex::grant::PlaintextVerdict { machine_id: "lan-machine".into(), name: "nas".into(), shared_by: String::new(),
-            eligibility: plx_plex::plex::probe::PlaintextEligibility::Eligible, choice: PlaintextChoice::Undecided });
+    ott_plex::plex::grant::offered(ott_plex::plex::grant::scope(),
+        ott_plex::plex::grant::PlaintextVerdict { machine_id: "lan-machine".into(), name: "nas".into(), shared_by: String::new(),
+            eligibility: ott_plex::plex::probe::PlaintextEligibility::Eligible, choice: PlaintextChoice::Undecided });
     tick(&mut page, &fixture);
     assert!(page.clock.blocked().is_some(), "the clock fact stands");
     let (shown, glyph, ..) = read(&page, &fixture);
     assert!(shown.as_ref().and_then(|r| r.to_str().ok()).is_some_and(|r| r.contains("Select Connect")), "{shown:?}");
     assert_eq!(glyph, Some(Icon::ServerBadgeMinus));
-    plx_plex::plex::grant::reset_for_test();
+    ott_plex::plex::grant::reset_for_test();
 }
 
 /// **A fact about ANOTHER server does not colour this source's read-out** (scenario B): the
@@ -528,17 +528,17 @@ fn a_failed_source_names_a_wrong_clock_when_key_mode_cannot_help() {
 /// server's expired certificate leaves it alone, and a fact for the source's own machine shows.
 #[test]
 fn a_failed_source_ignores_a_clock_fact_about_another_server() {
-    use plx_net::net::keypin;
-    use plx_ui::icons::Icon;
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::grant::reset_for_test();
-    plx_plex::plex::reset_servers_for_test();
+    use ott_net::net::keypin;
+    use ott_ui::icons::Icon;
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let here = keypin::key_of("library-here.invalid", 32400);
     let elsewhere = keypin::key_of("library-elsewhere.invalid", 32400);
     let _here = keypin::Scoped::watch_machine("library-here-machine", &here);
     let _elsewhere = keypin::Scoped::watch_machine("library-elsewhere-machine", &elsewhere);
-    let sid = plx_plex::plex::register_pinned_with_client_id("library-here-machine",
-        &plx_plex::plex::Origin::http("192.168.1.52", 32400), "", None, "client", Default::default());
+    let sid = ott_plex::plex::register_pinned_with_client_id("library-here-machine",
+        &ott_plex::plex::Origin::http("192.168.1.52", 32400), "", None, "client", Default::default());
     let fixture = Fixture::failed_source(sid, "");
     let mut page = fixture.screen();
     let tick = |page: &mut LibraryScreen| tick_damaged(page, &fixture);
@@ -557,7 +557,7 @@ fn a_failed_source_ignores_a_clock_fact_about_another_server() {
 
     keypin::strict_failure(&here, 60, Some(10));
     tick(&mut page);
-    assert_eq!(shown(&page), (Some(plx_platform::i18n::msg::browse_clock_no_key_c().to_owned()), Some(Icon::ClockBadgeAlert)));
+    assert_eq!(shown(&page), (Some(ott_platform::i18n::msg::browse_clock_no_key_c().to_owned()), Some(Icon::ClockBadgeAlert)));
 }
 
 /// **A failed Library section and a failed Home stand on ONE line** (owner, 2026-09-19: the
@@ -568,17 +568,17 @@ fn a_failed_source_ignores_a_clock_fact_about_another_server() {
 /// borrowed source's reason stacks the row lower by the reason slot and the read-out's drop, on the same column.
 #[test]
 fn a_failed_library_section_and_a_failed_home_share_the_verdict_and_the_row() {
-    use plx_ui::widgets::{StatusKind, StatusOverlay};
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::widgets::{StatusKind, StatusOverlay};
+    let _guard = ott_base::testlock::serial();
     let home = StatusOverlay::new(Rect::FULL, c"Can\u{2019}t reach your Plex server", StatusKind::Failed)
-        .page(plx_ui::icons::Icon::ServerBadgeMinus)
+        .page(ott_ui::icons::Icon::ServerBadgeMinus)
         .action(c"Try again");
     for owner in ["", "friend"] {
         let mut fixture = Fixture::new();
-        fixture.listing = plx_data::stores::browse::ListingSnapshot::empty_for_test();
-        fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture_source(4, plx_plex::plex::ServerId::from_raw(7),
-            plx_data::browse::SrcGroup { name: "Cinema server".into(), handle: owner.into(),
-                state: plx_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
+        fixture.listing = ott_data::stores::browse::ListingSnapshot::empty_for_test();
+        fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture_source(4, ott_plex::plex::ServerId::from_raw(7),
+            ott_data::browse::SrcGroup { name: "Cinema server".into(), handle: owner.into(),
+                state: ott_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
         let page = fixture.screen();
         let cx = fixture.cx(Some(page.key(RETRY)));
         let (caption, reason) = page.status_text(&cx);
@@ -602,16 +602,16 @@ fn a_failed_library_section_and_a_failed_home_share_the_verdict_and_the_row() {
 
 #[test]
 fn a_fully_discovered_missing_kind_finishes_its_fade_and_has_no_foreign_grid() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
-        plx_data::browse::view::SectionView { sid: Some(plx_plex::plex::ServerId::from_raw(0)), key: 1,
-            kind: SecKind::Movie, row: plx_data::browse::SrcRow { section: 0, title: "Cinema".into(),
+    fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+        ott_data::browse::view::SectionView { sid: Some(ott_plex::plex::ServerId::from_raw(0)), key: 1,
+            kind: SecKind::Movie, row: ott_data::browse::SrcRow { section: 0, title: "Cinema".into(),
                 pinned: true, current: true, ..Default::default() } }]);
     let mut page = LibraryScreen::new(ENTRY, InstanceId(19), SecKind::Show);
     page.page_fade.mount();
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     for i in 0..40 {
         page.step(&ScreenEvent::Tick(Tick { ms: i * 20, dt_us: 20_000 }), &fixture.cx(None),
             &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
@@ -631,10 +631,10 @@ fn a_fully_discovered_missing_kind_finishes_its_fade_and_has_no_foreign_grid() {
 
 #[test]
 fn owned_card_stops_clip_pointer_hits_and_hold_the_engine_item() {
-    use plx_ui::hit::PointerKind;
-    use plx_ui::input::{InputMachine, PressEvent};
-    use plx_machine::machine::{PressArm, PressFrom};
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::hit::PointerKind;
+    use ott_ui::input::{InputMachine, PressEvent};
+    use ott_machine::machine::{PressArm, PressFrom};
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     page.initial = false;
@@ -644,7 +644,7 @@ fn owned_card_stops_clip_pointer_hits_and_hold_the_engine_item() {
     let chosen = page.key(page.pair.detail.elem_at(1).unwrap());
     page.relayout(Some(first));
     let cx = fixture.cx(Some(first));
-    let mut draw = DrawFrame::new(&cx, plx_ui::Painter::root());
+    let mut draw = DrawFrame::new(&cx, ott_ui::Painter::root());
     page.record_stops(&mut draw);
     let stops = draw.into_stops();
     let stop = *stops.iter().find(|stop| stop.key == chosen).unwrap();
@@ -658,26 +658,26 @@ fn owned_card_stops_clip_pointer_hits_and_hold_the_engine_item() {
     assert!(stop.rect.contains(stop.rect.cx(), y));
     let resolved = input.hit.resolve(Some(ENTRY), PointerKind::Click, stop.rect.cx(), y, Some(first));
     assert_eq!(resolved.focus, Some(chosen));
-    assert_eq!(resolved.activate, Some((chosen, plx_ui::screen::Activate::Press)));
+    assert_eq!(resolved.activate, Some((chosen, ott_ui::screen::Activate::Press)));
     input.engine.set(OWNER, chosen, page.group_of(&chosen.elem, &cx), By::Pointer);
     input.arm(PressArm { key: chosen, from: PressFrom::Pointer, holdable: true }, MachineId::Instance(InstanceId(19)), 0);
-    let held = input.tick(plx_ui::press::LONG_MS + 1, 0.016);
+    let held = input.tick(ott_ui::press::LONG_MS + 1, 0.016);
     assert!(matches!(held.as_slice(), [PressEvent::Hold(_, _, key)] if *key == chosen));
     let PressEvent::Hold(id, _, _) = held[0] else { unreachable!() };
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&ScreenEvent::PressHold(id), &fixture.cx(input.engine.current(OWNER)),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     assert!(out.iter().any(|effect| matches!(&effect.fx,
         Fx::App(AppFx::Library(LibraryReq::ItemMenu { sid, rk, from_deck: false }))
-            if *sid == plx_plex::plex::ServerId::from_raw(0) && rk == "2")));
+            if *sid == ott_plex::plex::ServerId::from_raw(0) && rk == "2")));
     assert!(input.hit.resolve(Some(EntryId(99)), PointerKind::Click, stop.rect.cx(), y, Some(chosen)).miss,
         "a menu owner cannot click through to a retained Library stop");
 }
 
 #[test]
 fn actual_sort_menu_traps_engine_navigation_in_its_own_entry() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let page = fixture.screen();
     let entry = EntryId(99);
@@ -687,7 +687,7 @@ fn actual_sort_menu_traps_engine_navigation_in_its_own_entry() {
         anchor: [0; 4], folded: Vec::new(), opener: None };
     let mut menu = menu::LibraryMenu::new(entry, arg);
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     menu.step(&ScreenEvent::Enter(Enter::Fresh { focus: FocusTarget::ContainerGroup(GroupId(0)) }), &fixture.cx(None),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(20)), &mut present));
     let mut engine = FocusEngine::new();
@@ -702,22 +702,22 @@ fn actual_sort_menu_traps_engine_navigation_in_its_own_entry() {
 
 #[test]
 fn a_compact_menu_keeps_the_host_store_pump_and_deferred_commit_live() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     page.wanted_kind = None;
     let target = page.address(&fixture.cx(None)).unwrap();
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present);
     page.step(&ScreenEvent::Cover, &fixture.cx(None), &mut fx);
     page.step(&ScreenEvent::App(AppMsg::LibraryEdit { target,
-        edit: plx_data::stores::browse::QueryEdit::Unwatched(true) }), &fixture.cx(None), &mut fx);
+        edit: ott_data::stores::browse::QueryEdit::Unwatched(true) }), &fixture.cx(None), &mut fx);
     page.step(&ScreenEvent::Tick(Tick { ms: 80, dt_us: 80_000 }), &fixture.cx(None), &mut fx);
     drop(fx);
     assert!(out.iter().any(|effect| matches!(&effect.fx,
         Fx::App(AppFx::Store(StoreId::Browse, StoreCmd::Browse(BrowseCmd::Addressed {
-            work: LibraryWork::Commit { query: Some(plx_data::stores::browse::QueryEdit::Unwatched(true)), .. }, .. }))))));
+            work: LibraryWork::Commit { query: Some(ott_data::stores::browse::QueryEdit::Unwatched(true)), .. }, .. }))))));
     assert!(out.iter().any(|effect| matches!(&effect.fx, Fx::App(AppFx::StoreWork(StoreWork::Browse)))),
         "the store must fetch the just-committed query while the compact menu remains open");
 }
@@ -728,15 +728,15 @@ fn a_compact_menu_keeps_the_host_store_pump_and_deferred_commit_live() {
 /// not again once the re-query has cleared the flag.
 #[test]
 fn a_stale_listing_is_requeried_when_a_page_buries_it_never_while_visible() {
-    use plx_machine::machine::Leave;
-    let _guard = plx_base::testlock::serial();
+    use ott_machine::machine::Leave;
+    let _guard = ott_base::testlock::serial();
     let requeries = |stale: bool, events: Vec<ScreenEvent<HostFixture>>| {
         let mut fixture = Fixture::new();
         if stale { fixture.listing = fixture.listing.clone().with_membership_stale(); }
         let mut page = fixture.screen();
         page.wanted_kind = None;
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut fx = Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present);
         for ev in &events { page.step(ev, &fixture.cx(None), &mut fx); }
         drop(fx);
@@ -769,13 +769,13 @@ fn a_stale_listing_is_requeried_when_a_page_buries_it_never_while_visible() {
 /// visible and ticking, so a read-back that arrives under it never re-queries the grid beneath.
 #[test]
 fn a_compact_menu_over_a_stale_listing_never_requeries_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.listing = fixture.listing.clone().with_membership_stale();
     let mut page = fixture.screen();
     page.wanted_kind = None;
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present);
     for ev in [ScreenEvent::Cover, ScreenEvent::StoreChanged(StoreId::ViewReconcile.ord(), 1),
         ScreenEvent::Tick(Tick { ms: 16, dt_us: 16_667 })] {
@@ -788,7 +788,7 @@ fn a_compact_menu_over_a_stale_listing_never_requeries_it() {
 
 #[test]
 fn published_library_projection_and_layout_enter_canonical_state() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let hash = |page: &LibraryScreen| { let mut c = Canon::new(); page.write(&mut c); c.finish() };
     let mut page = fixture.screen();
@@ -829,16 +829,16 @@ fn pending_semantic_commits_change_the_library_state_hash() {
     let mut page = LibraryScreen::new(ENTRY, InstanceId(19), SecKind::Movie);
     let empty = hash(&page);
     let section = SectionTarget { epoch: 1, index: 0,
-        identity: LibrarySectionIdentity { sid: plx_plex::plex::ServerId::from_raw(0), key: 1 }, kind: SecKind::Movie };
+        identity: LibrarySectionIdentity { sid: ott_plex::plex::ServerId::from_raw(0), key: 1 }, kind: SecKind::Movie };
     page.pending.request_section(section.clone());
     let with_section = hash(&page);
     assert_ne!(empty, with_section, "a next-frame section commit must enter canonical state");
     page.pending.request_section(SectionTarget { epoch: 2, ..section.clone() });
     assert_ne!(with_section, hash(&page), "epoch refusal changes the next commit");
     page.pending.request_section(SectionTarget { identity: LibrarySectionIdentity {
-        sid: plx_plex::plex::ServerId::from_raw(1), key: 1 }, ..section });
+        sid: ott_plex::plex::ServerId::from_raw(1), key: 1 }, ..section });
     assert_ne!(with_section, hash(&page), "same section key on another server is a different commit");
-    let target = GridTarget { epoch: 1, sid: plx_plex::plex::ServerId::from_raw(0), section: 1, query: 1 };
+    let target = GridTarget { epoch: 1, sid: ott_plex::plex::ServerId::from_raw(0), section: 1, query: 1 };
     let actions = [GridAction::Unwatched { desired: true }, GridAction::Unwatched { desired: false },
         GridAction::Sort { key: "titleSort".into(), desc: false }, GridAction::Sort { key: "titleSort".into(), desc: true },
         GridAction::Sort { key: "addedAt".into(), desc: true }, GridAction::Genre { id: None },
@@ -855,28 +855,28 @@ fn pending_semantic_commits_change_the_library_state_hash() {
 // `pub(super)`, not private: `selector_matrix_tests.rs` (a sibling test module) reuses this
 // harness wholesale rather than duplicating it, per the guide at the top of that file.
 pub(super) struct Fixture {
-    stores: Option<plx_data::stores::Stores>,
-    listing: plx_data::stores::browse::ListingSnapshot,
-    pub(super) directory: plx_data::stores::browse::DirectorySnapshot,
-    hubs: plx_data::stores::browse::HubsSnapshot,
+    stores: Option<ott_data::stores::Stores>,
+    listing: ott_data::stores::browse::ListingSnapshot,
+    pub(super) directory: ott_data::stores::browse::DirectorySnapshot,
+    hubs: ott_data::stores::browse::HubsSnapshot,
     measure: FixtureMeasure,
 }
 
 #[test]
 fn discovery_failure_retry_targets_the_source_without_a_section() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    let sid = plx_plex::plex::ServerId::from_raw(7);
-    fixture.listing = plx_data::stores::browse::ListingSnapshot::empty_for_test();
-    fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture_source(4, sid,
-        plx_data::browse::SrcGroup { name: "Cinema server".into(), handle: "friend".into(),
-            state: plx_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
+    let sid = ott_plex::plex::ServerId::from_raw(7);
+    fixture.listing = ott_data::stores::browse::ListingSnapshot::empty_for_test();
+    fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture_source(4, sid,
+        ott_data::browse::SrcGroup { name: "Cinema server".into(), handle: "friend".into(),
+            state: ott_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
     let mut page = fixture.screen();
     assert!(fixture.listing.view().id().is_none());
     assert_eq!(page.readout, Readout::Failed);
     assert_eq!(page.status_text(&fixture.cx(None)).0.to_str().unwrap(), "Can\u{2019}t reach Cinema server");
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.activate(RETRY, false, &fixture.cx(Some(page.key(RETRY))),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     assert!(out.iter().any(|effect| matches!(&effect.fx,
@@ -891,24 +891,24 @@ fn discovery_failure_retry_targets_the_source_without_a_section() {
 /// slot. Another server's offer does not change this source's read-out.
 #[test]
 fn a_failed_source_over_an_offered_server_asks_the_shared_question() {
-    use plx_plex::plex::session::PlaintextChoice;
+    use ott_plex::plex::session::PlaintextChoice;
     use super::super::plaintext_question::connect;
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
-    let sid = plx_plex::plex::register_pinned_with_client_id("lan-machine", &plx_plex::plex::Origin::http("192.168.1.50", 32400), "", None, "client", Default::default());
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
+    let sid = ott_plex::plex::register_pinned_with_client_id("lan-machine", &ott_plex::plex::Origin::http("192.168.1.50", 32400), "", None, "client", Default::default());
     let mut fixture = Fixture::new();
-    fixture.listing = plx_data::stores::browse::ListingSnapshot::empty_for_test();
-    fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture_source(4, sid,
-        plx_data::browse::SrcGroup { name: "Cinema server".into(), handle: String::new(),
-            state: plx_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
+    fixture.listing = ott_data::stores::browse::ListingSnapshot::empty_for_test();
+    fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture_source(4, sid,
+        ott_data::browse::SrcGroup { name: "Cinema server".into(), handle: String::new(),
+            state: ott_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
     let mut page = fixture.screen();
-    let offer = |machine: &str| plx_plex::plex::grant::offered(plx_plex::plex::grant::scope(),
-        plx_plex::plex::grant::PlaintextVerdict { machine_id: machine.into(), name: "nas".into(), shared_by: String::new(),
-            eligibility: plx_plex::plex::probe::PlaintextEligibility::Eligible, choice: PlaintextChoice::Undecided });
+    let offer = |machine: &str| ott_plex::plex::grant::offered(ott_plex::plex::grant::scope(),
+        ott_plex::plex::grant::PlaintextVerdict { machine_id: machine.into(), name: "nas".into(), shared_by: String::new(),
+            eligibility: ott_plex::plex::probe::PlaintextEligibility::Eligible, choice: PlaintextChoice::Undecided });
     let tick = |page: &mut LibraryScreen| {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         page.step(&ScreenEvent::Tick(Tick::default()), &fixture.cx(None),
             &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     };
@@ -925,27 +925,27 @@ fn a_failed_source_over_an_offered_server_asks_the_shared_question() {
     assert!(reason.as_ref().and_then(|r| r.to_str().ok()).is_some_and(|r| r.contains("Select Connect")), "{reason:?}");
     assert_eq!(page.status_overlay(&cx, &caption, reason.as_deref()).action, Some(connect()));
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.activate(RETRY, false, &cx, &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     assert!(!out.iter().any(|e| matches!(&e.fx, Fx::App(AppFx::Store(..)))), "Connect asks; it does not retry");
     assert!(page.plaintext_alert.is_open());
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
-    page.step(&ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), &fixture.cx(Some(page.key(PLAINTEXT_CONNECT))),
+    let mut present = ott_machine::present::Present::new();
+    page.step(&ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), &fixture.cx(Some(page.key(PLAINTEXT_CONNECT))),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     let answers: Vec<_> = out.iter().filter_map(|e| match &e.fx {
-        Fx::App(AppFx::Session(plx_session::auth::SessionCmd::AnswerPlaintext { machine_id, choice, sid: target }))
+        Fx::App(AppFx::Session(ott_session::auth::SessionCmd::AnswerPlaintext { machine_id, choice, sid: target }))
             if machine_id == "lan-machine" => Some((*choice, *target)),
         _ => None,
     }).collect();
     assert_eq!(answers, [(PlaintextChoice::Allowed, Some(sid))]);
-    plx_plex::plex::grant::reset_for_test();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn failed_and_empty_readouts_offer_only_their_real_owned_controls() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let original = fixture.listing.clone();
     // An empty answer keeps the heading row (its TYPE chip is how the reader leaves the empty
@@ -983,7 +983,7 @@ fn failed_and_empty_readouts_offer_only_their_real_owned_controls() {
 
 #[test]
 fn foreign_section_replacement_upgrades_a_grid_fade_once() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     page.grid_fade.reload();
@@ -1000,7 +1000,7 @@ fn foreign_section_replacement_upgrades_a_grid_fade_once() {
 
 #[test]
 fn header_controls_sit_in_the_header_row_left_to_right() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let page = fixture.screen();
     let cx = fixture.cx(None);
@@ -1009,14 +1009,14 @@ fn header_controls_sit_in_the_header_row_left_to_right() {
         let rect = page.place(elem, &cx, At::Drawn).unwrap().rect;
         assert!(rect.x >= last, "{elem}: controls read left to right without overlap");
         let lowered = if page.libraries.is_empty() { layout::SINGLE_LIBRARY_DY } else { 0.0 };
-        assert_eq!(rect.y + rect.h * 0.5, layout::HEADER_Y + lowered + plx_ui::page_header::HEIGHT * 0.5 - page.scroll.pos);
+        assert_eq!(rect.y + rect.h * 0.5, layout::HEADER_Y + lowered + ott_ui::page_header::HEIGHT * 0.5 - page.scroll.pos);
         last = rect.x + rect.w;
     }
 }
 
 #[test]
 fn section_grid_memories_do_not_overwrite_one_another() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let first = fixture.listing.clone();
     let mut page = fixture.screen();
@@ -1041,7 +1041,7 @@ fn section_grid_memories_do_not_overwrite_one_another() {
 
 #[test]
 fn section_viewport_bookmarks_survive_switch_and_evicted_body() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let first = fixture.listing.clone();
     let mut page = fixture.screen();
@@ -1065,7 +1065,7 @@ fn section_viewport_bookmarks_survive_switch_and_evicted_body() {
 impl Fixture {
     fn shelves(titles: &[&str], count: usize) -> Self {
         let mut fixture = Self::new();
-        let stores = plx_data::stores::Stores::default();
+        let stores = ott_data::stores::Stores::default();
         stores.browse.borrow_mut().seed_two_source_table_for_test();
         stores.capture_browse(&mut fixture.directory);
         stores.browse_run_for_test(BrowseCmd::SetCur(0));
@@ -1088,32 +1088,32 @@ impl Fixture {
     /// 1200 cards, each with a poster (`/poster/{i}`) and a still (`/still/{i}`): a grid that scrolls
     /// far past its window. `episodes` makes it an Episodes library (stills), else Primary (posters).
     fn art_listing(episodes: bool) -> Self {
-        let sid = plx_plex::plex::ServerId::from_raw(0);
+        let sid = ott_plex::plex::ServerId::from_raw(0);
         let mut fixture = Self::new();
-        fixture.listing = plx_data::browse::view::ListingSnapshot::fixture(sid,
-            (0..1200).map(|i| Some(plx_data::pms::PmsMovie {
+        fixture.listing = ott_data::browse::view::ListingSnapshot::fixture(sid,
+            (0..1200).map(|i| Some(ott_data::pms::PmsMovie {
                 sid, rk: i.to_string(), kind: if episodes { 3 } else { 0 },
                 thumb: format!("/poster/{i}"), still: format!("/still/{i}"),
                 ..Default::default()
             })).collect(), Vec::new()).with_library_type(if episodes {
-                plx_data::browse::LibraryType::Episodes
-            } else { plx_data::browse::LibraryType::Primary });
+                ott_data::browse::LibraryType::Episodes
+            } else { ott_data::browse::LibraryType::Primary });
         fixture
     }
 
     pub(super) fn new() -> Self {
-        let sid = plx_plex::plex::ServerId::from_raw(0);
-        let listing = plx_data::browse::view::ListingSnapshot::fixture(sid, (0..36).map(|i|
-            Some(plx_data::pms::PmsMovie { sid, rk: format!("{}", i + 1), title: format!("s{i:04x}"), ..Default::default() })).collect(),
+        let sid = ott_plex::plex::ServerId::from_raw(0);
+        let listing = ott_data::browse::view::ListingSnapshot::fixture(sid, (0..36).map(|i|
+            Some(ott_data::pms::PmsMovie { sid, rk: format!("{}", i + 1), title: format!("s{i:04x}"), ..Default::default() })).collect(),
             vec![("A".into(), 18), ("Z".into(), 18)]);
-        let directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
-            plx_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
-                row: plx_data::browse::SrcRow { section: 0, title: "Cinema".into(), pinned: true, current: true, ..Default::default() } }]);
+        let directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+            ott_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
+                row: ott_data::browse::SrcRow { section: 0, title: "Cinema".into(), pinned: true, current: true, ..Default::default() } }]);
         Self {
             stores: None,
             listing,
             directory,
-            hubs: plx_data::stores::browse::HubsSnapshot::empty_for_test(),
+            hubs: ott_data::stores::browse::HubsSnapshot::empty_for_test(),
             measure: FixtureMeasure,
         }
     }
@@ -1129,19 +1129,19 @@ impl Fixture {
     }
     /// A source whose discovery failed, with no section address: the Failed read-out. `handle` is
     /// the sharing owner's ("" for the viewer's own server).
-    fn failed_source(sid: plx_plex::plex::ServerId, handle: &str) -> Self {
+    fn failed_source(sid: ott_plex::plex::ServerId, handle: &str) -> Self {
         let mut fixture = Self::new();
-        fixture.listing = plx_data::stores::browse::ListingSnapshot::empty_for_test();
-        fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture_source(4, sid,
-            plx_data::browse::SrcGroup { name: "Cinema server".into(), handle: handle.into(),
-                state: plx_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
+        fixture.listing = ott_data::stores::browse::ListingSnapshot::empty_for_test();
+        fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture_source(4, sid,
+            ott_data::browse::SrcGroup { name: "Cinema server".into(), handle: handle.into(),
+                state: ott_data::browse::SourceState::Unreachable, tier: None }, SecFetch::Failed);
         fixture
     }
 }
 /// One Tick through the screen: whether it damaged the frame.
 fn tick_damaged(page: &mut LibraryScreen, fixture: &Fixture) -> bool {
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     present.take(0);
     page.step(&ScreenEvent::Tick(Tick::default()), &fixture.cx(None),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
@@ -1149,7 +1149,7 @@ fn tick_damaged(page: &mut LibraryScreen, fixture: &Fixture) -> bool {
 }
 fn deliver(page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, fixture: &Fixture, event: ScreenEvent<HostFixture>) -> usize {
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&event, &fixture.cx(engine.current(OWNER)),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
     let mut remembers = 0;
@@ -1172,7 +1172,7 @@ fn direction(page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, fixture: &
 
 #[test]
 fn projected_entry_preserves_the_last_item_within_a_letter_then_live_move_jumps() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     let mut engine = FocusEngine::new();
@@ -1192,13 +1192,13 @@ fn projected_entry_preserves_the_last_item_within_a_letter_then_live_move_jumps(
 
 #[test]
 fn removed_grid_key_keeps_its_typed_master_detail_reconciliation_path() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     let original = page.key(page.pair.detail.elem_at(17).unwrap());
-    let sid = plx_plex::plex::ServerId::from_raw(0);
-    fixture.listing = plx_data::browse::view::ListingSnapshot::fixture(sid,
-        (0..35).map(|i| Some(plx_data::pms::PmsMovie { sid, rk: format!("{}", i + 100), ..Default::default() })).collect(),
+    let sid = ott_plex::plex::ServerId::from_raw(0);
+    fixture.listing = ott_data::browse::view::ListingSnapshot::fixture(sid,
+        (0..35).map(|i| Some(ott_data::pms::PmsMovie { sid, rk: format!("{}", i + 100), ..Default::default() })).collect(),
         vec![("A".into(), 18), ("Z".into(), 17)]);
     page.sync(&fixture.cx(Some(original)));
     assert_eq!(<LibraryScreen as Focusable<HostFixture>>::group_of(&page, &original.elem, &fixture.cx(Some(original))), None);
@@ -1208,7 +1208,7 @@ fn removed_grid_key_keeps_its_typed_master_detail_reconciliation_path() {
 
 #[test]
 fn direct_rail_activation_jumps_even_when_the_letter_was_already_selected() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     let mut engine = FocusEngine::new();
@@ -1223,15 +1223,15 @@ fn direct_rail_activation_jumps_even_when_the_letter_was_already_selected() {
 
 #[test]
 fn sort_chosen_during_section_fade_commits_to_the_incoming_library() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    let sid = plx_plex::plex::ServerId::from_raw(0);
-    fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, (0..2).map(|i|
-        plx_data::browse::view::SectionView { sid: Some(sid), key: i as i64 + 1, kind: SecKind::Movie,
-            row: plx_data::browse::SrcRow { section: i, title: format!("s{i:04x}"), pinned: true, current: i == 0, ..Default::default() } }).collect());
+    let sid = ott_plex::plex::ServerId::from_raw(0);
+    fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, (0..2).map(|i|
+        ott_data::browse::view::SectionView { sid: Some(sid), key: i as i64 + 1, kind: SecKind::Movie,
+            row: ott_data::browse::SrcRow { section: i, title: format!("s{i:04x}"), pinned: true, current: i == 0, ..Default::default() } }).collect());
     let mut page = fixture.screen();
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present);
     page.activate(page.libraries[1].0, false, &fixture.cx(None), &mut fx);
     page.activate(SORTFILTER, false, &fixture.cx(None), &mut fx);
@@ -1244,12 +1244,12 @@ fn sort_chosen_during_section_fade_commits_to_the_incoming_library() {
     output.clear();
     let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present);
     page.step(&ScreenEvent::App(AppMsg::LibraryEdit { target,
-        edit: plx_data::stores::browse::QueryEdit::Sort { key: "titleSort".into(), desc: true } }), &fixture.cx(None), &mut fx);
-    page.step(&ScreenEvent::WillLeave(plx_machine::machine::Leave::Deeper), &fixture.cx(None), &mut fx);
+        edit: ott_data::stores::browse::QueryEdit::Sort { key: "titleSort".into(), desc: true } }), &fixture.cx(None), &mut fx);
+    page.step(&ScreenEvent::WillLeave(ott_machine::machine::Leave::Deeper), &fixture.cx(None), &mut fx);
     drop(fx);
     assert!(output.iter().any(|effect| matches!(&effect.fx,
         Fx::App(AppFx::Store(StoreId::Browse, StoreCmd::Browse(BrowseCmd::Addressed {
-            target, work: LibraryWork::Commit { select: true, query: Some(plx_data::stores::browse::QueryEdit::Sort { key, desc: true }), .. }
+            target, work: LibraryWork::Commit { select: true, query: Some(ott_data::stores::browse::QueryEdit::Sort { key, desc: true }), .. }
         }))) if *target == incoming && key == "titleSort")), "leaving flushes selection and semantic sort in one addressed store command");
 }
 
@@ -1270,11 +1270,11 @@ fn sort_chosen_during_section_fade_commits_to_the_incoming_library() {
 /// has nothing to vary, so this now asserts the one remaining case directly.
 #[test]
 fn a_single_favourite_library_draws_no_selector() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
-        plx_data::browse::view::SectionView { sid: Some(plx_plex::plex::ServerId::from_raw(0)), key: 1,
-            kind: SecKind::Movie, row: plx_data::browse::SrcRow { section: 0, title: "Cinema".into(),
+    fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+        ott_data::browse::view::SectionView { sid: Some(ott_plex::plex::ServerId::from_raw(0)), key: 1,
+            kind: SecKind::Movie, row: ott_data::browse::SrcRow { section: 0, title: "Cinema".into(),
                 pinned: true, current: true, ..Default::default() } }]);
     let page = fixture.screen();
     assert!(page.libraries.is_empty(), "a lone favourite must clear the selector");
@@ -1283,7 +1283,7 @@ fn a_single_favourite_library_draws_no_selector() {
     let mut groups = Vec::new();
     page.groups(&cx, &mut groups);
     assert_eq!(page.header_elems(), page.toolbar_elems(), "the header row holds only the controls");
-    let mut draw = DrawFrame::new(&cx, plx_ui::Painter::root());
+    let mut draw = DrawFrame::new(&cx, ott_ui::Painter::root());
     page.record_stops(&mut draw);
     let stops = draw.into_stops();
     assert!(!stops.iter().any(|stop| region_of_elem(stop.key.elem) == Some(KeyRegion::Library)),
@@ -1292,19 +1292,19 @@ fn a_single_favourite_library_draws_no_selector() {
 
 #[test]
 fn favorite_library_row_uses_shared_strip_geometry_and_incoming_type() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    let sid = plx_plex::plex::ServerId::from_raw(0);
-    fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, (0..4).map(|i|
-        plx_data::browse::view::SectionView { sid: Some(sid), key: i as i64 + 1,
+    let sid = ott_plex::plex::ServerId::from_raw(0);
+    fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, (0..4).map(|i|
+        ott_data::browse::view::SectionView { sid: Some(sid), key: i as i64 + 1,
             kind: if i < 2 { SecKind::Movie } else { SecKind::Show },
-            row: plx_data::browse::SrcRow { section: i, title: format!("Library {i}"), pinned: true,
+            row: ott_data::browse::SrcRow { section: i, title: format!("Library {i}"), pinned: true,
                 current: i == 0, ..Default::default() } }).collect());
     let mut page = fixture.screen();
     let cx = fixture.cx(None);
     for (elem, _) in page.libraries.clone() {
         let rect = page.place(&elem, &cx, At::Drawn).unwrap().rect;
-        assert_eq!(rect.y + rect.h * 0.5, layout::HEADER_Y + plx_ui::page_header::HEIGHT * 0.5, "names sit in the header row");
+        assert_eq!(rect.y + rect.h * 0.5, layout::HEADER_Y + ott_ui::page_header::HEIGHT * 0.5, "names sit in the header row");
     }
     page.pending.request_section(SectionTarget { epoch: 1, index: 3,
         identity: LibrarySectionIdentity { sid, key: 4 }, kind: SecKind::Show });
@@ -1325,8 +1325,8 @@ fn favorite_library_row_uses_shared_strip_geometry_and_incoming_type() {
 /// or without a live strip the glyph draws at its natural, unshrunk 384..496 box.
 #[test]
 fn the_page_glyph_and_the_librarys_live_tab_strip_never_overlap() {
-    use plx_ui::widgets::StatusOverlay;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::widgets::StatusOverlay;
+    let _guard = ott_base::testlock::serial();
     let tab_strip_bottom = CONTENT_TOP + StatusOverlay::CTRL_H;
     assert_eq!(tab_strip_bottom, 208.0, "the tab strip band moved — re-measure the fix against it");
 
@@ -1334,15 +1334,15 @@ fn the_page_glyph_and_the_librarys_live_tab_strip_never_overlap() {
     // populates `self.libraries` for 2+ candidates (see
     // `favorite_library_row_uses_shared_strip_geometry_and_incoming_type` above; a single
     // favourite clears it), so this is the minimal fixture that actually turns the strip on.
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
     let sections = vec![
-        plx_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
-            row: plx_data::browse::SrcRow { section: 0, title: "Cinema".into(), pinned: true, current: true, ..Default::default() } },
-        plx_data::browse::view::SectionView { sid: Some(sid), key: 2, kind: SecKind::Movie,
-            row: plx_data::browse::SrcRow { section: 1, title: "Anime".into(), pinned: true, ..Default::default() } },
+        ott_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
+            row: ott_data::browse::SrcRow { section: 0, title: "Cinema".into(), pinned: true, current: true, ..Default::default() } },
+        ott_data::browse::view::SectionView { sid: Some(sid), key: 2, kind: SecKind::Movie,
+            row: ott_data::browse::SrcRow { section: 1, title: "Anime".into(), pinned: true, ..Default::default() } },
     ];
     let mut fixture = Fixture::new();
-    fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, sections);
+    fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, sections);
     fixture.listing = fixture.listing.clone().with_fetch(SecFetch::Failed, -1);
     let page = fixture.screen();
     assert_eq!(page.readout, Readout::Failed);
@@ -1388,9 +1388,9 @@ mod keys_window_tests { include!("keys_window_tests.rs"); }
 /// to the head while Home animated.
 #[test]
 fn back_to_the_top_glides_on_the_scroll_spring_instead_of_snapping() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     assert_back_glides(&Fixture::new(), 35);
-    let session = plx_plex::plex::session::TempSession::new("library-back-glide");
+    let session = ott_plex::plex::session::TempSession::new("library-back-glide");
     session.watching("u-library-back-glide");
     assert_back_glides(&Fixture::shelves(&["movie.inprogress.1", "movie.recent.1"], 12), 100);
 }
@@ -1411,10 +1411,10 @@ fn assert_back_glides(fixture: &Fixture, deep_index: usize) {
 
     // BACK, then the reseat it raises routed the way the dispatcher routes it.
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
-    let back = ScreenEvent::Input(plx_machine::machine::InputEvent {
+    let mut present = ott_machine::present::Present::new();
+    let back = ScreenEvent::Input(ott_machine::machine::InputEvent {
         at: Tick::default(),
-        source: plx_machine::machine::Source::Script,
+        source: ott_machine::machine::Source::Script,
         kind: InputKind::Key { key: Key::Back, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
     });
     page.step(&back, &fixture.cx(Some(deep)),
@@ -1453,7 +1453,7 @@ fn assert_back_glides(fixture: &Fixture, deep_index: usize) {
 /// away. A key still seats its row at rest.
 #[test]
 fn a_hover_moves_no_grid_and_a_click_brings_it_to_its_card() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     page.initial = false;
@@ -1473,8 +1473,8 @@ fn a_hover_moves_no_grid_and_a_click_brings_it_to_its_card() {
     };
     point(&mut page, &mut engine, row3, By::Pointer);
     assert_eq!(page.scroll_target, rest2, "a hover moves focus, not the page");
-    deliver(&mut page, &mut engine, &fixture, ScreenEvent::Input(plx_machine::machine::InputEvent {
-        at: Tick::default(), source: plx_machine::machine::Source::Script,
+    deliver(&mut page, &mut engine, &fixture, ScreenEvent::Input(ott_machine::machine::InputEvent {
+        at: Tick::default(), source: ott_machine::machine::Source::Script,
         kind: InputKind::Click { x: 0.0, y: 0.0, hit: Some(row3.elem) } }));
     assert_eq!(page.scroll_target, page.target_layout.row_reveal(3), "a click brings the page to its card");
     point(&mut page, &mut engine, row4, By::Dir);

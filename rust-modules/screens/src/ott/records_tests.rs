@@ -2,7 +2,7 @@ use super::*;
 
 fn view(available: bool) -> OttView {
     OttView { page_id: "channels".into(), rows: vec![OttRow {
-        current_programme: None, content_title: None, guide: None, guide_available: true,
+        current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: true,
         records_available: available, media: None, id: "stable-channel".into(),
         title: "Channel".into(), detail: String::new(), description: String::new(),
         poster: None, action: OttAction::Play("stable-channel".into()),
@@ -12,7 +12,7 @@ fn view(available: bool) -> OttView {
 
 #[test]
 fn records_action_requires_explicit_selected_row_capability_and_keeps_stable_id() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let snapshot = view(true);
     let actions = navigation::available(&snapshot, Some(0), Default::default());
     let action = actions.iter().find(|action| action.id == "nav:records").unwrap();

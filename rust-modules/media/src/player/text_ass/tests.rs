@@ -1,5 +1,5 @@
 use super::*;
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
 
 const ZW: char = '\u{200B}';
 

@@ -1,12 +1,15 @@
 //! The header row's elements: the page's controls, the Collections control's state, and which
 //! library the row names. The row's declaration is `header.rs`; its geometry, paint and motion are
-//! `plx_ui::page_header`.
+//! `ott_ui::page_header`.
 use super::*;
 
 /// The header's controls. Their ids sit beside the other page controls (`SORT`, `FILTER`, ...).
 pub(super) const COLLECTIONS: u32 = 8;
 pub(super) const RECOMMENDED: u32 = 9;
 pub(super) const SORTFILTER: u32 = 10;
+pub(super) const BROWSE: u32 = 12;
+pub(super) const PLEX_TYPE: u32 = 13;
+pub(super) const PLEX_OVERFLOW: u32 = 14;
 /// The Collections page's crumb root ("Films"): OK returns to the page below.
 pub(super) const CRUMB_ROOT: u32 = 11;
 
@@ -45,6 +48,9 @@ impl LibraryScreen {
     /// The controls on the row, left to right. The Collections control is on it only with a known
     /// count: an unknown or hidden one is not.
     pub(super) fn toolbar_elems(&self) -> &'static [u32] {
+        if ott_ui::theme::plex_ui() && self.listing == Listing::All {
+            return &[RECOMMENDED, BROWSE, SORTFILTER, PLEX_OVERFLOW];
+        }
         // The Collections page's row: the crumb (its own element, `CRUMB_ROOT`) and, only when the
         // server declares two sorts, the one Sort control. No Collections, Recommended or menu.
         if self.listing == Listing::Collections { return if self.collections_sort { &[SORTFILTER] } else { &[] }; }

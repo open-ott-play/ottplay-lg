@@ -113,7 +113,7 @@ impl Preferences {
     /// only explicitly absent profile IDs are pruned.
     pub fn prune_deleted(
         &mut self,
-        profiles: &plx_data::ott::ProviderProfiles,
+        profiles: &ott_data::ott::ProviderProfiles,
     ) -> Result<usize, Error> {
         profiles.validate().map_err(|_| Error::Invalid)?;
         let before = self.profiles.len();

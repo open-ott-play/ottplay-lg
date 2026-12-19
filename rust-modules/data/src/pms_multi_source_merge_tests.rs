@@ -39,10 +39,10 @@ fn home_keeps_recently_added_rows_for_two_same_type_libraries() {
          "Metadata":[{"ratingKey":"202","librarySectionID":"2","librarySectionTitle":"TV HDR",
                       "type":"show","title":"HDR Show","thumb":"/hdr.jpg","art":"/hdr-art.jpg"}]}
     ]}}"#;
-    let mc = serde_json::from_str::<plx_plex::plex::Envelope>(body)
+    let mc = serde_json::from_str::<ott_plex::plex::Envelope>(body)
         .expect("the two-library PMS response parses")
         .media_container;
-    let build = project(&mc, &plx_plex::plex::MediaContainer::default(), sid(0));
+    let build = project(&mc, &ott_plex::plex::MediaContainer::default(), sid(0));
     let (items, hubs, _) = merge(&[src(0, "", HubState::Ready, Some(build))]);
 
     assert_eq!(hubs.len(), 2, "both same-type library shelves reach Home");
@@ -81,10 +81,10 @@ fn one_movie_and_one_tv_library_get_the_natural_per_type_recently_added_titles()
          "Metadata":[{"ratingKey":"101","librarySectionID":"2","librarySectionTitle":"TV",
                       "type":"show","title":"TV Show","thumb":"/tv.jpg","art":"/tv-art.jpg"}]}
     ]}}"#;
-    let mc = serde_json::from_str::<plx_plex::plex::Envelope>(body)
+    let mc = serde_json::from_str::<ott_plex::plex::Envelope>(body)
         .expect("the one-movie-one-tv PMS response parses")
         .media_container;
-    let build = project(&mc, &plx_plex::plex::MediaContainer::default(), sid(0));
+    let build = project(&mc, &ott_plex::plex::MediaContainer::default(), sid(0));
 
     assert_eq!(build.shelves.len(), 2);
     assert_eq!(
@@ -102,17 +102,17 @@ fn one_movie_and_one_tv_library_get_the_natural_per_type_recently_added_titles()
 /// recognize keeps drawing PMS's own text verbatim (checked below).
 #[test]
 fn a_recently_added_library_hub_renders_the_be_catalog_string_under_a_be_ui() {
-    let _thread_locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Be);
+    let _thread_locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Be);
     let body = r#"{"MediaContainer":{"Hub":[
         {"type":"movie","hubIdentifier":"movie.recentlyadded.1",
          "title":"Recently Added in Movies","key":"/library/sections/1/all?sort=addedAt:desc",
          "Metadata":[{"ratingKey":"1","librarySectionID":"1","librarySectionTitle":"Movies",
                       "type":"movie","title":"A Film","thumb":"/t.jpg","art":"/a.jpg"}]}
     ]}}"#;
-    let mc = serde_json::from_str::<plx_plex::plex::Envelope>(body)
+    let mc = serde_json::from_str::<ott_plex::plex::Envelope>(body)
         .expect("a PMS body with a per-library Recently Added hub parses")
         .media_container;
-    let build = project(&mc, &plx_plex::plex::MediaContainer::default(), sid(0));
+    let build = project(&mc, &ott_plex::plex::MediaContainer::default(), sid(0));
 
     assert_eq!(build.shelves.len(), 1);
     assert_eq!(
@@ -127,17 +127,17 @@ fn a_recently_added_library_hub_renders_the_be_catalog_string_under_a_be_ui() {
 /// the per-library `{library}`-interpolated form, under a `be` UI.
 #[test]
 fn a_lone_movie_library_renders_the_be_per_type_catalog_string_under_a_be_ui() {
-    let _thread_locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Be);
+    let _thread_locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Be);
     let body = r#"{"MediaContainer":{"Hub":[
         {"type":"movie","hubIdentifier":"home.movies.recent",
          "title":"Recently Added Movies","key":"/hubs/home/recentlyAdded?type=1",
          "Metadata":[{"ratingKey":"1","librarySectionID":"1","librarySectionTitle":"Movies",
                       "type":"movie","title":"A Film","thumb":"/m.jpg","art":"/m-art.jpg"}]}
     ]}}"#;
-    let mc = serde_json::from_str::<plx_plex::plex::Envelope>(body)
+    let mc = serde_json::from_str::<ott_plex::plex::Envelope>(body)
         .expect("a PMS body with a lone whole-server Recently Added hub parses")
         .media_container;
-    let build = project(&mc, &plx_plex::plex::MediaContainer::default(), sid(0));
+    let build = project(&mc, &ott_plex::plex::MediaContainer::default(), sid(0));
 
     assert_eq!(build.shelves.len(), 1);
     assert_eq!(
@@ -151,17 +151,17 @@ fn a_lone_movie_library_renders_the_be_per_type_catalog_string_under_a_be_ui() {
 /// drawing PMS's own `title` verbatim, in any language, exactly as it did before this change.
 #[test]
 fn an_unrecognized_hub_identifier_keeps_the_pms_title_verbatim() {
-    let _thread_locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Be);
+    let _thread_locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Be);
     let body = r#"{"MediaContainer":{"Hub":[
         {"type":"movie","hubIdentifier":"custom.collection.987",
          "title":"Прайдзiсветы i Незнаёмцы","key":"/library/collections/987/children",
          "Metadata":[{"ratingKey":"5","librarySectionID":"1","librarySectionTitle":"Movies",
                       "type":"movie","title":"A Film","thumb":"/t.jpg","art":"/a.jpg"}]}
     ]}}"#;
-    let mc = serde_json::from_str::<plx_plex::plex::Envelope>(body)
+    let mc = serde_json::from_str::<ott_plex::plex::Envelope>(body)
         .expect("a PMS body with an unrecognized (custom-collection-shaped) hub parses")
         .media_container;
-    let build = project(&mc, &plx_plex::plex::MediaContainer::default(), sid(0));
+    let build = project(&mc, &ott_plex::plex::MediaContainer::default(), sid(0));
 
     assert_eq!(build.shelves.len(), 1);
     assert_eq!(
@@ -185,10 +185,10 @@ fn a_mixed_section_hub_keeps_its_identity_when_the_leading_library_changes() {
         }}]}}}}"#)
     };
     let projection = |wire: String| {
-        let mc = serde_json::from_str::<plx_plex::plex::Envelope>(&wire)
+        let mc = serde_json::from_str::<ott_plex::plex::Envelope>(&wire)
             .expect("the mixed-library PMS response parses")
             .media_container;
-        let build = project(&mc, &plx_plex::plex::MediaContainer::default(), sid(0));
+        let build = project(&mc, &ott_plex::plex::MediaContainer::default(), sid(0));
         let (items, hubs, _) = merge(&[src(0, "", HubState::Ready, Some(build))]);
         let identity = match stable_hub_identity(&hubs[0], &items) {
             Some(HubIdentity::Identifier { sid, id, key }) => {
@@ -233,11 +233,11 @@ fn every_row_a_source_projects_is_stamped_with_the_server_it_was_asked_of() {
         )
     };
     let parse = |s: String| {
-        serde_json::from_str::<plx_plex::plex::Envelope>(&s)
+        serde_json::from_str::<ott_plex::plex::Envelope>(&s)
             .expect("a PMS body parses")
             .media_container
     };
-    let empty = plx_plex::plex::MediaContainer::default();
+    let empty = ott_plex::plex::MediaContainer::default();
     let ours = sid(3);
 
     let b = project(&parse(body("1", "Ours")), &empty, ours);
@@ -260,7 +260,7 @@ fn every_row_a_source_projects_is_stamped_with_the_server_it_was_asked_of() {
     let b2 = project(&parse(body("1", "Theirs")), &empty, theirs);
     let (m1, m2) = (&b.shelves[0].items[0], &b2.shelves[0].items[0]);
     assert!(
-        !plx_plex::plex::same_item((m1.sid, &m1.rk), (m2.sid, &m2.rk)),
+        !ott_plex::plex::same_item((m1.sid, &m1.rk), (m2.sid, &m2.rk)),
         "one ratingKey from two servers must never alias"
     );
 
@@ -285,7 +285,7 @@ fn every_row_a_source_projects_is_stamped_with_the_server_it_was_asked_of() {
 /// nothing and backs off alone.
 #[test]
 fn one_failing_source_still_commits_the_other() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     seed(&mut o.state, vec![
@@ -340,7 +340,7 @@ fn one_failing_source_still_commits_the_other() {
 /// catalog nor the deck loses a row.
 #[test]
 fn a_failing_source_leaves_a_populated_home_completely_intact() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     seed(&mut o.state, vec![
@@ -397,17 +397,17 @@ fn a_failing_source_leaves_a_populated_home_completely_intact() {
     reset(&mut o.state, &o.adapter);
 }
 
-/// A PARTIAL landing repaints. A settled Home stops presenting entirely (`plx_machine::idle`), so a
+/// A PARTIAL landing repaints. A settled Home stops presenting entirely (`ott_machine::idle`), so a
 /// source arriving seconds after the owned server did — which is the normal shape of this
 /// feature, not an edge case — would otherwise draw its shelves invisibly until the next
 /// keypress. The failure half matters just as much: a retry that fails changes the status
 /// caption under an empty Home.
 #[test]
 fn a_source_landing_repaints_a_settled_home() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
-    plx_machine::idle::set_enabled(true);
+    ott_machine::idle::set_enabled(true);
     seed(&mut o.state, vec![
         src(0, "", HubState::Ready, Some(build_test(1))),
         src(1, "friend", HubState::Loading, None),
@@ -417,15 +417,15 @@ fn a_source_landing_repaints_a_settled_home() {
         ("a share arriving", Some(build_test(2))),
         ("a share failing", None),
     ] {
-        plx_machine::idle::should_present(0); // takes-and-clears whatever was already pending
+        ott_machine::idle::should_present(0); // takes-and-clears whatever was already pending
         assert!(
-            !plx_machine::idle::should_present(0),
+            !ott_machine::idle::should_present(0),
             "the panel is settled with nothing happening"
         );
         land(&o.state, &o.adapter, 1, build);
         pump(&mut o.state, &o.adapter, 0.0);
         assert!(
-            plx_machine::idle::should_present(0),
+            ott_machine::idle::should_present(0),
             "{what} must invalidate the frame"
         );
     }
@@ -436,7 +436,7 @@ fn a_source_landing_repaints_a_settled_home() {
 /// answered; a mix of failed and still-loading is still loading.
 #[test]
 fn only_every_source_failing_reads_as_a_failed_home() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     seed(&mut o.state, vec![
@@ -477,7 +477,7 @@ fn only_every_source_failing_reads_as_a_failed_home() {
 /// owner's screenshots show a friend's films sitting BETWEEN their own, in one row.
 #[test]
 fn continue_watching_merges_across_sources_by_last_viewed() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     seed(&mut o.state, vec![
@@ -514,7 +514,7 @@ fn continue_watching_merges_across_sources_by_last_viewed() {
 /// source's shelves may never be interleaved with another's.
 #[test]
 fn every_other_shelf_carries_its_source_and_the_groups_stay_contiguous() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     seed(&mut o.state, vec![
@@ -572,7 +572,7 @@ fn every_other_shelf_carries_its_source_and_the_groups_stay_contiguous() {
 /// not reflow the shelves under the focus ring.
 #[test]
 fn a_source_that_never_answered_draws_nothing_at_all() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     seed(&mut o.state, vec![
@@ -602,7 +602,7 @@ fn a_source_that_never_answered_draws_nothing_at_all() {
 /// fact about the grant rather than about a fetch that happened to fail.
 #[test]
 fn a_source_that_leaves_the_roster_stops_contributing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     seed(&mut o.state, vec![
@@ -636,12 +636,12 @@ fn a_source_that_leaves_the_roster_stops_contributing() {
 
 #[test]
 fn an_equal_size_roster_replacement_has_a_different_cache_key_and_source_table() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset(&mut o.state, &o.adapter);
-    let a = plx_plex::plex::register_for_test("pms-a", "127.0.0.1", 1, "a", "cid");
-    let b = plx_plex::plex::register_for_test("pms-b", "127.0.0.1", 2, "b", "cid");
+    let a = ott_plex::plex::register_for_test("pms-a", "127.0.0.1", 1, "a", "cid");
+    let b = ott_plex::plex::register_for_test("pms-b", "127.0.0.1", 2, "b", "cid");
     sync_roster(&mut o.state);
     let before = roster_key();
     assert_eq!(
@@ -649,10 +649,10 @@ fn an_equal_size_roster_replacement_has_a_different_cache_key_and_source_table()
         [a, b]
     );
 
-    plx_plex::plex::revoke_for_profile_switch();
-    let c = plx_plex::plex::register_for_test("pms-c", "127.0.0.1", 3, "c", "cid");
+    ott_plex::plex::revoke_for_profile_switch();
+    let c = ott_plex::plex::register_for_test("pms-c", "127.0.0.1", 3, "c", "cid");
     assert_eq!(
-        plx_plex::plex::server_count(),
+        ott_plex::plex::server_count(),
         2,
         "the replacement deliberately preserves count"
     );
@@ -668,7 +668,7 @@ fn an_equal_size_roster_replacement_has_a_different_cache_key_and_source_table()
     );
 
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// **The pin's grain is a LIBRARY, and `/hubs` is a whole-SERVER request.** So the server-level
@@ -722,11 +722,11 @@ fn an_unpinned_library_keeps_its_items_off_home_even_when_its_server_feeds_it() 
 
 #[test]
 fn equal_generation_browse_owners_rebuild_the_pms_home_projection() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut o = Owner::default();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset(&mut o.state, &o.adapter);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "equal-generation-home", "127.0.0.1", 9, "synthetic", "fixture");
     let alpha = two_library_directory(sid, true);
     let beta = two_library_directory(sid, false);
@@ -743,7 +743,7 @@ fn equal_generation_browse_owners_rebuild_the_pms_home_projection() {
     assert_eq!(rks(&o.state, 0), ["beta"],
         "the PMS cache must not alias an independent equal-generation owner");
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// **The pin store is the seam, and "no pinned library" only means something for a server whose
@@ -841,16 +841,16 @@ fn allot_shares_a_budget_so_neither_source_starves_the_other() {
 /// `describe` at all, so `sync_roster` early-returned before reaching any of it.
 #[test]
 fn a_corrected_credit_restamps_the_shelves_home_already_built() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset(&mut o.state, &o.adapter);
-    let s = plx_plex::plex::register_for_test("pms-credit", "127.0.0.1", 1, "t", "cid");
+    let s = ott_plex::plex::register_for_test("pms-credit", "127.0.0.1", 1, "t", "cid");
     assert_eq!(s, sid(0), "a fresh registry hands out slot 0");
 
     // what a build without the rule published: the household's own server, wearing the account
     // holder's handle, with shelves already merged from it
-    plx_plex::plex::describe_server(s, "Mac mini", "admin", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(s, "Mac mini", "admin", ott_plex::plex::GrantEvidence::outside());
     seed(&mut o.state, vec![src(
         0,
         "admin",
@@ -860,7 +860,7 @@ fn a_corrected_credit_restamps_the_shelves_home_already_built() {
     assert_eq!(hub_source(&o.state, 0), "admin");
 
     // the roster refresh re-grades it — and there is deliberately NO landing after this
-    plx_plex::plex::describe_server(s, "Mac mini", "", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(s, "Mac mini", "", ott_plex::plex::GrantEvidence::outside());
     sync_roster(&mut o.state);
 
     assert_eq!(
@@ -876,7 +876,7 @@ fn a_corrected_credit_restamps_the_shelves_home_already_built() {
     );
 
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Source 0's projection with a deck of `deck` Continue Watching cards (newest first) and `shelves`.
@@ -944,7 +944,7 @@ fn catalog_bytes_counts_the_struct_and_its_strings() {
 /// column the raw index names. Unreachable with one server, which is why the cap lives here now.
 #[test]
 fn the_merged_deck_is_capped_at_what_the_grid_can_address() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     let deck = |slot: u16, tag: &str| {
@@ -967,7 +967,7 @@ fn the_merged_deck_is_capped_at_what_the_grid_can_address() {
 
 #[test]
 fn paging_a_recent_row_does_not_remove_other_home_rows() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut shelves: Vec<_> = (0..170).map(|i| {
         let keys: Vec<_> = (0..12).map(|j| format!("{i}-{j}")).collect();
         shelf(0, "Recent", "home.movies.recent", &keys.iter().map(String::as_str).collect::<Vec<_>>())
@@ -1006,9 +1006,9 @@ fn deck_of(cards: Vec<CwItem>) -> SourceBuild {
 
 /// `n` servers in the registry (the first is our own, the rest are credited), `(slot, handle)` each.
 fn household(n: usize) -> Vec<(ServerId, String)> {
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     (0..n).map(|i| {
-        let s = plx_plex::plex::register_for_test(&format!("group-{i}"), "127.0.0.1", 20 + i as i32, "synthetic", "fixture");
+        let s = ott_plex::plex::register_for_test(&format!("group-{i}"), "127.0.0.1", 20 + i as i32, "synthetic", "fixture");
         (s, if i == 0 { String::new() } else { "friend".into() })
     }).collect()
 }
@@ -1031,7 +1031,7 @@ fn ready(s: ServerId, handle: &str, cards: Vec<CwItem>) -> Src {
 /// The #884 regression: the friend's "Social Studies" and our own "Estudios sociales" are one show.
 #[test]
 fn one_show_on_two_servers_is_one_tile() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut o = owner_with(vec![
         ready(h[0].0, "", vec![card(h[0].0, "own", "Estudios sociales", Some(4), 0, true, 100)]),
@@ -1039,13 +1039,13 @@ fn one_show_on_two_servers_is_one_tile() {
     ]);
     assert_eq!(rks(&o.state, 0), ["own"], "one tile, from the roster-first server");
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// `lastViewedAt` only sorts: the tile sits where its winning copy sorts, not where the newer one does.
 #[test]
 fn the_tile_sits_at_the_winners_position() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut o = owner_with(vec![
         ready(h[0].0, "", vec![card(h[0].0, "own", "Estudios sociales", Some(4), 0, true, 100)]),
@@ -1056,13 +1056,13 @@ fn the_tile_sits_at_the_winners_position() {
     ]);
     assert_eq!(rks(&o.state, 0), ["film", "own"]);
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Plex Web never groups movies: the same film on two servers is two tiles.
 #[test]
 fn the_same_movie_on_two_servers_stays_two_tiles() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut o = owner_with(vec![
         ready(h[0].0, "", vec![card(h[0].0, "own-film", "Film", None, 0, true, 100)]),
@@ -1070,13 +1070,13 @@ fn the_same_movie_on_two_servers_stays_two_tiles() {
     ]);
     assert_eq!(rks(&o.state, 0), ["their-film", "own-film"]);
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Remove acts on the pressed copy only: the other server's copy is the tile afterwards, as in Plex Web.
 #[test]
 fn removing_a_merged_tile_shows_the_other_servers_copy() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut o = owner_with(vec![
         ready(h[0].0, "", vec![card(h[0].0, "own", "Estudios sociales", Some(4), 0, true, 100)]),
@@ -1086,14 +1086,14 @@ fn removing_a_merged_tile_shows_the_other_servers_copy() {
     assert!(edit_item(&mut o.state, &ViewAt::leaf(h[0].0, "own"), ViewEdit::LeftDeck));
     assert_eq!(rks(&o.state, 0), ["theirs"]);
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Marking the tile watched flags the copies in place (nothing leaves the deck until the refetch),
 /// so the tile stays the winner and never flips to the other server's copy meanwhile.
 #[test]
 fn mark_watched_on_a_merged_tile_does_not_flip_to_the_other_copy() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut o = owner_with(vec![
         ready(h[0].0, "", vec![card(h[0].0, "own", "Estudios sociales", Some(4), 0, true, 100)]),
@@ -1110,13 +1110,13 @@ fn mark_watched_on_a_merged_tile_does_not_flip_to_the_other_copy() {
     assert!(edit_item(&mut o.state, &ViewAt::leaf(h[0].0, "own"), back));
     assert_eq!(rks(&o.state, 0), ["own"], "a failed origin write leaves the tile where it was");
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A press on a tile with no other copy, or on a movie, changes only that card.
 #[test]
 fn mark_watched_on_a_single_copy_tile_or_a_movie_leaves_the_copies_alone() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut o = owner_with(vec![
         ready(h[0].0, "", vec![
@@ -1133,13 +1133,13 @@ fn mark_watched_on_a_single_copy_tile_or_a_movie_leaves_the_copies_alone() {
     assert_eq!(held, after, "the same copies are held");
     assert_eq!(rks(&o.state, 0), ["solo", "film", "own"]);
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A friend's server that never answers (still loading, its cards stale) never wins and never hides.
 #[test]
 fn a_friend_who_never_answers_never_hides_the_own_copy() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut friend = ready(h[1].0, "friend", vec![card(h[1].0, "theirs", "Social Studies", Some(4), 0, true, 900)]);
     friend.state = HubState::Loading;
@@ -1149,14 +1149,14 @@ fn a_friend_who_never_answers_never_hides_the_own_copy() {
     ]);
     assert_eq!(rks(&o.state, 0), ["own"]);
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A roster-first copy from a server that is failing (or restored from earlier) cannot win: the copy
 /// of the server that answered is the tile.
 #[test]
 fn a_cached_only_or_failing_roster_first_copy_does_not_win() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     for read in [DeckRead::Failed, DeckRead::Cached] {
         let mut own = ready(h[0].0, "", vec![card(h[0].0, "own", "Estudios sociales", Some(4), 0, true, 100)]);
@@ -1178,14 +1178,14 @@ fn a_cached_only_or_failing_roster_first_copy_does_not_win() {
     ]);
     assert_eq!(rks(&o.state, 0), ["theirs"], "a retrying server");
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The winner must be a copy that would be SHOWN: a roster-first copy in a library unpinned from Home
 /// is dropped by the pin filter, so it must not hide the pinned one.
 #[test]
 fn an_unpinned_roster_first_copy_does_not_hide_the_pinned_one() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let o = owner_with(vec![
         ready(h[0].0, "", vec![card(h[0].0, "own", "Estudios sociales", Some(4), 2, true, 100)]),
@@ -1195,14 +1195,14 @@ fn an_unpinned_roster_first_copy_does_not_hide_the_pinned_one() {
     let (cat, hubs, _) = merge_with_scope(&o.state.srcs, &scope);
     let deck: Vec<_> = cat[hubs[0].start..hubs[0].start + hubs[0].len].iter().map(|m| m.rk.clone()).collect();
     assert_eq!(deck, ["theirs"], "the show does not vanish");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A copy without Media yields to one with Media; the hero pool's attribution follows the tile that
 /// was published, not the pre-grouping card list.
 #[test]
 fn row_handles_stay_parallel_after_grouping() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut o = owner_with(vec![
         ready(h[0].0, "", vec![
@@ -1223,14 +1223,14 @@ fn row_handles_stay_parallel_after_grouping() {
         }
     }
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Removing the lane's NEWEST row leaves the held copy outside the span of the rows the lane still
 /// holds; it must not stay the winner and keep hiding the other server's copy.
 #[test]
 fn removing_the_edge_row_shows_the_other_servers_copy() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut o = owner_with(vec![
         ready(h[0].0, "", vec![
@@ -1254,7 +1254,7 @@ fn removing_the_edge_row_shows_the_other_servers_copy() {
     assert_eq!(rks(&o2.state, 0), ["film", "theirs"]);
     reset(&mut o.state, &o.adapter);
     reset(&mut o2.state, &o2.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Two servers that both hold a show 4 copy, a film behind each, and a full refresh under way.
@@ -1293,7 +1293,7 @@ fn answer(o: &mut Owner, request: HubRequest, mut build: SourceBuild) {
 /// not a reason to stop being eligible), so the row never shows the friend's copy and flips back.
 #[test]
 fn a_refresh_where_the_friend_lands_first_does_not_flip_the_tile() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let (mut o, mut held) = refreshing(&h);
     let friend = held.pop().unwrap();
@@ -1309,27 +1309,27 @@ fn a_refresh_where_the_friend_lands_first_does_not_flip_the_tile() {
     ]));
     assert_eq!(rks(&o.state, 0), ["own", "own-film", "their-film"], "both landed");
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A commit while both sources are reading must not publish the show twice.
 #[test]
 fn a_commit_while_both_sources_refresh_shows_the_show_once() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let (mut o, _held) = refreshing(&h);
     assert!(edit_item(&mut o.state, &ViewAt::leaf(h[0].0, "own-film"), ViewEdit::Watched(true)));
     let shows = rks(&o.state, 0).into_iter().filter(|rk| rk == "own" || rk == "theirs").count();
     assert_eq!(shows, 1, "one tile: {:?}", rks(&o.state, 0));
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Another shelf's failing page is not a failing deck: it must not make our copies ineligible. A
 /// failing deck read still does.
 #[test]
 fn only_a_failing_deck_read_makes_a_source_ineligible() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = household(2);
     let mut o = owner_with(vec![
         ready(h[0].0, "", vec![card(h[0].0, "own", "Estudios sociales", Some(4), 0, true, 900)]),
@@ -1350,5 +1350,5 @@ fn only_a_failing_deck_read_makes_a_source_ineligible() {
     let deck: Vec<_> = cat[hubs[0].start..hubs[0].start + hubs[0].len].iter().map(|m| m.rk.clone()).collect();
     assert_eq!(deck, ["theirs"], "a failing deck read yields to the server that answered");
     reset(&mut o.state, &o.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

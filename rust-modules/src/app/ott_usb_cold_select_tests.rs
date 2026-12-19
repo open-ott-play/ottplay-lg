@@ -127,7 +127,7 @@ fn select_params(page: &serde_json::Value) -> serde_json::Value {
 
 #[test]
 fn cold_select_publishes_only_confirmed_relocated_root_before_handle_followup() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     for operation in ["play", "connect"] {
         let directory = Directory::new();
@@ -141,7 +141,7 @@ fn cold_select_publishes_only_confirmed_relocated_root_before_handle_followup() 
             .unwrap()
             .path
             .clone();
-        let native = plx_media::route::play_request_ticket();
+        let native = ott_media::route::play_request_ticket();
         let generation = r.generation;
         let provider = r.provider;
         let page_name = r.page;
@@ -184,7 +184,7 @@ fn cold_select_publishes_only_confirmed_relocated_root_before_handle_followup() 
         assert_eq!(r.page, page_name);
         assert!(r.play_target.is_none() && r.pending_play.is_none() && r.playing.is_none());
         assert!(r.transient.accepted.is_none() && r.transient.candidate.is_none());
-        assert!(plx_media::route::play_request_is_current(native));
+        assert!(ott_media::route::play_request_is_current(native));
         assert_eq!(serde_json::to_value(&r.saved).unwrap(), saved);
 
         let invocation = request(
@@ -253,7 +253,7 @@ fn cold_select_publishes_only_confirmed_relocated_root_before_handle_followup() 
             saved,
             "only a subsequent durable ACK may persist relocation"
         );
-        assert!(plx_media::route::play_request_is_current(native));
+        assert!(ott_media::route::play_request_is_current(native));
         assert!(r.play_target.is_none() && r.playing.is_none());
         // Deliberately stop before binding_result: Connect would admit the
         // protected writer there; this source-only fixture claims no disk ACK.
@@ -262,7 +262,7 @@ fn cold_select_publishes_only_confirmed_relocated_root_before_handle_followup() 
 
 #[test]
 fn failed_stale_or_expired_cold_select_cannot_publish_ready_inventory() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     for failure in ["failed", "stale", "expired"] {
         let directory = Directory::new();
@@ -306,7 +306,7 @@ fn failed_stale_or_expired_cold_select_cannot_publish_ready_inventory() {
 
 #[test]
 fn noncold_select_preserves_existing_inventory_phase() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     for phase in 0..4 {
         let directory = Directory::new();

@@ -12,7 +12,7 @@
 use super::*;
 use super::test_support::World;
 use super::super::reread::{self, Reread, Action, COVER_FRAMES};
-use plx_screens::registry::ContentArg;
+use ott_screens::registry::ContentArg;
 
 fn collections() -> AppArg { AppArg::LibraryCollections { section: 0 } }
 fn recommended() -> AppArg { AppArg::LibraryRecommended { section: 0 } }
@@ -66,7 +66,7 @@ fn a_resume_with_the_collections_or_recommended_page_on_top_reads_it_back() {
 fn a_collections_or_recommended_page_covered_by_a_detail_is_read_back() {
     for (name, page) in [("collections", collections()), ("recommended", recommended())] {
         let mut r = alone("reread-family-covered", page);
-        super::nav_push(&mut r.d, AppArg::Content(ContentArg::Detail { sid: plx_plex::plex::ServerId::UNSET, rk: "d".into() }));
+        super::nav_push(&mut r.d, AppArg::Content(ContentArg::Detail { sid: ott_plex::plex::ServerId::UNSET, rk: "d".into() }));
         r.frames(2);
         assert_eq!(r.d.nav.tabs.stack.entries.len(), 2, "premise: the Detail is over the page");
         let mut reread = Reread::default();

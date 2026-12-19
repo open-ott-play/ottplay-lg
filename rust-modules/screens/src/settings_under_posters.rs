@@ -1,13 +1,13 @@
 //! **Settings > Libraries > Under posters**: what the focused poster shows beneath it.
 //!
-//! One global setting, saved per profile (`plx_plex::plex::session::UnderPosters`). The page holds
+//! One global setting, saved per profile (`ott_plex::plex::session::UnderPosters`). The page holds
 //! four rows: a Title switch, a Details row that opens [`DetailsPage`] (its pushed picker, one
 //! checked choice per details line, each with a sample of what it shows), a Show sort information
 //! switch and Reset. Both pages carry
 //! a framed preview: a still row of three posters from the library the Library last showed, drawn by
-//! the shelves' own tile painters ([`plx_ui::cards::SampleRow`]), the middle one lifted and captioned
+//! the shelves' own tile painters ([`ott_ui::cards::SampleRow`]), the middle one lifted and captioned
 //! by the SAME policy the Library, Collections, the Watchlist, Home and
-//! Recommended read ([`crate::registry::captions`], [`plx_ui::caption_policy`]); only that tile
+//! Recommended read ([`crate::registry::captions`], [`ott_ui::caption_policy`]); only that tile
 //! wears a caption, and a face with no artwork carries no word. A line the setting turns on is
 //! never drawn empty, for any kind of tile: a details kind a tile has no facts for (a season has no
 //! length, often no genre) says the tile's identity instead ("Season 6", "S1 · E8", its year, and
@@ -26,15 +26,15 @@
 //! refused write (nobody seated) puts the row back.
 
 use super::*;
-use plx_plex::plex::session::{UnderPosters, UnderPostersDetails};
-use plx_ui::caption_policy::{band_h, CaptionPolicy, DetailsKind};
-use plx_data::pms::PmsMovie;
-use plx_ui::caption_policy::CaptionFacts;
-use plx_ui::cards::{RowStyle, SampleRow, TileLabel};
-use plx_ui::widgets::Art;
+use ott_plex::plex::session::{UnderPosters, UnderPostersDetails};
+use ott_ui::caption_policy::{band_h, CaptionPolicy, DetailsKind};
+use ott_data::pms::PmsMovie;
+use ott_ui::caption_policy::CaptionFacts;
+use ott_ui::cards::{RowStyle, SampleRow, TileLabel};
+use ott_ui::widgets::Art;
 use crate::registry::tile_facts;
 
-/// The stored setting as the UI's caption policy. The mapping lives here, not in `plx_plex`: the
+/// The stored setting as the UI's caption policy. The mapping lives here, not in `ott_plex`: the
 /// data layer must not name the UI layer.
 pub fn caption_policy_of(v: UnderPosters) -> CaptionPolicy {
     CaptionPolicy {
@@ -51,7 +51,7 @@ pub fn caption_policy_of(v: UnderPosters) -> CaptionPolicy {
 
 /// A details line's name in the picker.
 fn details_label(d: UnderPostersDetails) -> &'static str {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     match d {
         UnderPostersDetails::YearLength => msg::under_posters_year_length(),
         UnderPostersDetails::Genre => msg::under_posters_genre(),
@@ -68,7 +68,7 @@ fn details_label(d: UnderPostersDetails) -> &'static str {
 /// width because the row's sub-line shares the label column with the value, and a longer value
 /// (title and details together) put an ellipsis on the sub-line in several languages.
 pub(super) fn summary(v: UnderPosters) -> String {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     match (v.details, v.title) {
         (UnderPostersDetails::None, true) => msg::under_posters_title_row().to_string(),
         (details, _) => details_label(details).to_string(),
@@ -105,7 +105,7 @@ enum UpAction {
 
 /// The page's rows from plain inputs (the text-fit tests call this directly).
 fn under_posters_form(v: UnderPosters) -> Form<UpId, UpAction, SettingsPage> {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     let rows = FormSection::new("")
         .item(
             UpId::Title,
@@ -162,7 +162,7 @@ impl LogicalState for UpState {
 
 impl UnderPostersPage {
     pub(super) fn new(entry: EntryId) -> Self {
-        let value = plx_media::route::under_posters();
+        let value = ott_media::route::under_posters();
         let sel = UpId::Title.key();
         let mut page = Self {
             entry,
@@ -183,7 +183,7 @@ impl UnderPostersPage {
     }
 
     fn view(&self) -> TableScreen<'_> {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         TableScreen::new(
             Header::new(RouteLayout::screen(), Some(msg::settings_title()), msg::under_posters_title(), msg::under_posters_copy()),
             &self.form.table, GroupId(0), self.entry,
@@ -197,7 +197,7 @@ impl UnderPostersPage {
         }
         let (reply, receipt) = std::sync::mpsc::channel();
         fx.push(Fx::App(AppFx::Preferences(super::super::registry::PreferenceCmd::Choose(
-            plx_media::route::Choice::UnderPosters(next), reply))));
+            ott_media::route::Choice::UnderPosters(next), reply))));
         self.pending = Some((next, receipt));
         self.state.value = next;
         self.state.busy = true;
@@ -229,7 +229,7 @@ impl UnderPostersPage {
     /// above this page writes it too, and a page that kept what it last wrote would show the old
     /// pick on return and send it back with the next Title toggle.
     fn follow_stored(&mut self) -> bool {
-        let stored = plx_media::route::under_posters();
+        let stored = ott_media::route::under_posters();
         if stored == self.state.value {
             return false;
         }
@@ -248,7 +248,7 @@ impl UnderPostersPage {
         }
         self.pending = None;
         self.state.busy = false;
-        self.state.value = plx_media::route::under_posters();
+        self.state.value = ott_media::route::under_posters();
         self.rebuild();
         true
     }
@@ -261,18 +261,18 @@ impl UnderPostersPage {
 /// The framed preview: a still row of three posters, the middle one lifted and captioned, in the
 /// board's panel on the narrative column's floor. The row is [`SampleRow`], the shelves' own tile and
 /// caption painters; the tiles are the first posters of the library the Library last showed
-/// ([`plx_data::stores::browse::DirectoryView::sample`]), blank faces where it holds fewer.
+/// ([`ott_data::stores::browse::DirectoryView::sample`]), blank faces where it holds fewer.
 const PREVIEW_TILES: usize = 3;
 /// The tile the row lifts and captions when the library supplied enough posters to fill it.
 const PREVIEW_LIFTED: usize = 1;
 /// The Library's tile proportions at a size that fits three across the frame, a lifted one among them.
 const PREVIEW_TILE_W: f32 = 160.0;
-const PREVIEW_TILE_H: f32 = PREVIEW_TILE_W * plx_ui::consts::CARD_H / plx_ui::consts::CARD_W;
+const PREVIEW_TILE_H: f32 = PREVIEW_TILE_W * ott_ui::consts::CARD_H / ott_ui::consts::CARD_W;
 const PREVIEW_STYLE: RowStyle = RowStyle { w: PREVIEW_TILE_W, h: PREVIEW_TILE_H, gap: 28.0, ..RowStyle::HOME };
 /// The air between the frame's top edge and the row.
 const PREVIEW_PAD: f32 = 32.0;
 /// The room under the row: the label's drop plus the tallest band.
-const PREVIEW_UNDER: f32 = 30.0 + plx_ui::caption_policy::BAND_TWO_LINES;
+const PREVIEW_UNDER: f32 = 30.0 + ott_ui::caption_policy::BAND_TWO_LINES;
 /// The frame's height: the row and its caption band with air above and below.
 const PREVIEW_FRAME_H: f32 = PREVIEW_PAD + PREVIEW_TILE_H + PREVIEW_UNDER + PREVIEW_PAD;
 
@@ -315,7 +315,7 @@ fn lifted_facts(posters: &[&PmsMovie]) -> CaptionFacts {
 
 /// The sample facts a preview with no poster behind it is captioned from.
 fn sample_facts() -> CaptionFacts {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     CaptionFacts {
         title: Some(msg::under_posters_sample_title().to_string()),
         year: Some(2019),
@@ -353,7 +353,7 @@ fn lines_of(v: UnderPosters, facts: &CaptionFacts) -> [Option<String>; 2] {
 /// The preview: a frame holding the row of posters, the lifted one wearing the caption the policy
 /// gives it. A face with no artwork is a blank face and carries no word, so the title is only ever
 /// the caption.
-fn draw_preview(p: Painter, v: UnderPosters, posters: &[&PmsMovie], measure: &dyn plx_machine::machine::Measure) {
+fn draw_preview(p: Painter, v: UnderPosters, posters: &[&PmsMovie], measure: &dyn ott_machine::machine::Measure) {
     let frame = preview_frame();
     p.rect(frame, theme::CARD_RING_RAD, theme::scrim_black(0.30), theme::scrim_black(0.30), 0.0);
     let lifted = lifted_tile(posters.len());
@@ -400,7 +400,7 @@ impl Machine<InnerHost> for UnderPostersPage {
                 if self.poll() {
                     fx.invalidate(Provenance::Input);
                 }
-                plx_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
+                ott_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
                 Handled::Yes
             }
             ScreenEvent::FocusMoved { to, .. } => {
@@ -414,8 +414,8 @@ impl Machine<InnerHost> for UnderPostersPage {
                 self.activate(*key, fx);
                 Handled::Yes
             }
-            ScreenEvent::Input(plx_machine::machine::InputEvent {
-                kind: plx_machine::machine::InputKind::Key { key: Key::Right, at_edge: true, .. }, ..
+            ScreenEvent::Input(ott_machine::machine::InputEvent {
+                kind: ott_machine::machine::InputKind::Key { key: Key::Right, at_edge: true, .. }, ..
             }) => {
                 if let Some(key) = cx.focus.current.and_then(|k| form_right_target(&self.form, k.elem)) {
                     self.activate(key, fx);
@@ -427,7 +427,7 @@ impl Machine<InnerHost> for UnderPostersPage {
     }
 }
 
-plx_ui::focusable_via_view!(UnderPostersPage, InnerHost, view);
+ott_ui::focusable_via_view!(UnderPostersPage, InnerHost, view);
 
 impl Screen<InnerHost> for UnderPostersPage {
     fn locale_changed(&mut self, _epoch: u64) {
@@ -436,10 +436,10 @@ impl Screen<InnerHost> for UnderPostersPage {
 
     fn name(&self) -> &'static str { "under-posters" }
     fn state(&self) -> &dyn LogicalState { &self.state }
-    fn crumb(&self, _cx: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(plx_platform::i18n::msg::settings_title())) }
+    fn crumb(&self, _cx: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(ott_platform::i18n::msg::settings_title())) }
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, InnerHost>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, InnerHost>) {
-        plx_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
+        ott_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
         draw_preview(f.painter, self.previewed(), &preview_posters(f.cx), f.cx.measure);
     }
     fn render(&self) -> RenderStrategy { RenderStrategy::Page }
@@ -527,7 +527,7 @@ impl LogicalState for DetailsState {
 
 impl DetailsPage {
     pub(super) fn new(entry: EntryId) -> Self {
-        let value = plx_media::route::under_posters();
+        let value = ott_media::route::under_posters();
         let mut page = Self {
             entry,
             form: FormTable::new(super::super::registry::BAND),
@@ -558,7 +558,7 @@ impl DetailsPage {
     }
 
     fn view(&self) -> TableScreen<'_> {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         TableScreen::new(
             Header::new(RouteLayout::screen(), Some(msg::under_posters_title()), msg::under_posters_details_row(), msg::under_posters_details_copy()),
             &self.form.table, GroupId(0), self.entry,
@@ -566,7 +566,7 @@ impl DetailsPage {
     }
 
     fn pop(fx: &mut Effects<'_, InnerHost>) {
-        fx.push(Fx::Nav(plx_machine::machine::NavOp::Pop));
+        fx.push(Fx::Nav(ott_machine::machine::NavOp::Pop));
         fx.invalidate(Provenance::Input);
     }
 
@@ -584,7 +584,7 @@ impl DetailsPage {
         let next = UnderPosters { details, ..self.state.value };
         let (reply, receipt) = std::sync::mpsc::channel();
         fx.push(Fx::App(AppFx::Preferences(super::super::registry::PreferenceCmd::Choose(
-            plx_media::route::Choice::UnderPosters(next), reply))));
+            ott_media::route::Choice::UnderPosters(next), reply))));
         self.pending = Some((next, receipt));
         self.state.value = next;
         self.state.busy = true;
@@ -600,7 +600,7 @@ impl DetailsPage {
         }
         let wrote = self.pending.take().map(|(next, _)| next);
         self.state.busy = false;
-        self.state.value = plx_media::route::under_posters();
+        self.state.value = ott_media::route::under_posters();
         self.rebuild();
         if wrote == Some(self.state.value) {
             Self::pop(fx);
@@ -628,7 +628,7 @@ impl Machine<InnerHost> for DetailsPage {
                 if settled || moved {
                     fx.invalidate(Provenance::Input);
                 }
-                plx_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
+                ott_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
                 Handled::Yes
             }
             ScreenEvent::FocusMoved { to, .. } => {
@@ -642,8 +642,8 @@ impl Machine<InnerHost> for DetailsPage {
                 self.activate(*key, fx);
                 Handled::Yes
             }
-            ScreenEvent::Input(plx_machine::machine::InputEvent {
-                kind: plx_machine::machine::InputKind::Key { key: Key::Right, at_edge: true, .. }, ..
+            ScreenEvent::Input(ott_machine::machine::InputEvent {
+                kind: ott_machine::machine::InputKind::Key { key: Key::Right, at_edge: true, .. }, ..
             }) => {
                 if let Some(key) = cx.focus.current.and_then(|k| form_right_target(&self.form, k.elem)) {
                     self.activate(key, fx);
@@ -655,7 +655,7 @@ impl Machine<InnerHost> for DetailsPage {
     }
 }
 
-plx_ui::focusable_via_view!(DetailsPage, InnerHost, view);
+ott_ui::focusable_via_view!(DetailsPage, InnerHost, view);
 
 impl Screen<InnerHost> for DetailsPage {
     fn locale_changed(&mut self, _epoch: u64) {
@@ -664,10 +664,10 @@ impl Screen<InnerHost> for DetailsPage {
 
     fn name(&self) -> &'static str { "under-posters-details" }
     fn state(&self) -> &dyn LogicalState { &self.state }
-    fn crumb(&self, _cx: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(plx_platform::i18n::msg::under_posters_title())) }
+    fn crumb(&self, _cx: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(ott_platform::i18n::msg::under_posters_title())) }
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, InnerHost>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, InnerHost>) {
-        plx_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
+        ott_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
         // The picker chooses the Details line, so its preview words that line: the sort caption would
         // hide every choice behind the same words.
         let previewed = UnderPosters { details: self.state.focused(), show_sort_info: false, ..self.state.value };

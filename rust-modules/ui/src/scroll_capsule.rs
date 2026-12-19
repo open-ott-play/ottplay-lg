@@ -31,7 +31,7 @@
 //! them (`scroll_chrome`) is owned by the Library (and its Collections page) and the Watchlist.
 use std::ffi::CStr;
 
-use plx_machine::machine::Measure;
+use ott_machine::machine::Measure;
 
 use crate::hstack::{Align, HStack};
 use crate::{theme, widgets, Painter, Rect};
@@ -138,7 +138,7 @@ pub fn draw(p: Painter, name: &CStr, count: &CStr, alpha: f32, measure: &dyn Mea
         0.0,
         RADIUS,
         [1.0, 1.0, 1.0, alpha],
-        plx_gfx::gfx::GlassRim::Standing,
+        ott_gfx::gfx::GlassRim::Standing,
         widgets::chip_face(crate::hold_hint::glass_face(), alpha),
         theme::Material::UltraThin,
     );

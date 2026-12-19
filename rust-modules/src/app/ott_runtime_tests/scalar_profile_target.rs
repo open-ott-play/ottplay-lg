@@ -2,7 +2,7 @@
 //! Remote publication is injected through Job::Saved; no provider IO is admitted.
 //! The one accepted-write case revokes WritePermit before the real writer starts.
 use super::*;
-use plx_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
+use ott_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
 
 const CHANGED: &str = "This profile changed; reopen its setup before saving";
 
@@ -52,7 +52,7 @@ fn open(app: &mut App, key: &str) -> EditorSession {
 
 fn visible(app: &App) -> bool {
     app.pages.nav.top_page().unwrap().inst.as_ref().unwrap().screen
-        .as_any().unwrap().downcast_ref::<plx_screens::ott::OttScreen>()
+        .as_any().unwrap().downcast_ref::<ott_screens::ott::OttScreen>()
         .unwrap().handles_private_text()
 }
 
@@ -126,7 +126,7 @@ fn assert_rejected(app: &mut App, request: &EditorSession, value: &str, error: &
 
 #[test]
 fn scalar_profile_target_remote_change_cannot_be_overwritten() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (key, value) in [
         ("profile.name", "New local name"),
         ("profile.source", "https://fixture.invalid/local.m3u"),
@@ -142,7 +142,7 @@ fn scalar_profile_target_remote_change_cannot_be_overwritten() {
 
 #[test]
 fn scalar_profile_removed_target_cannot_be_recreated() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(vec![profile("m3u-1")]);
     let request = open(&mut app, "profile.name");
     let mut saved = app.ott.as_ref().unwrap().saved.clone();
@@ -154,7 +154,7 @@ fn scalar_profile_removed_target_cannot_be_recreated() {
 
 #[test]
 fn scalar_profile_new_id_collision_cannot_replace_the_remote_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(Vec::new());
     let request = open(&mut app, "profile.add");
     let runtime = app.ott.as_ref().unwrap();
@@ -168,7 +168,7 @@ fn scalar_profile_new_id_collision_cannot_replace_the_remote_profile() {
 
 #[test]
 fn scalar_profile_unrelated_change_is_preserved_in_an_admitted_candidate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(vec![profile("m3u-1"), profile("m3u-2")]);
     let request = open(&mut app, "profile.name");
     let mut saved = app.ott.as_ref().unwrap().saved.clone();
@@ -194,7 +194,7 @@ fn scalar_profile_unrelated_change_is_preserved_in_an_admitted_candidate() {
 
 #[test]
 fn scalar_profile_retained_editor_can_retry_its_own_durable_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(vec![profile("m3u-1")]);
     let request = open(&mut app, "profile.source");
     let runtime = app.ott.as_mut().unwrap();
@@ -214,7 +214,7 @@ fn scalar_profile_retained_editor_can_retry_its_own_durable_change() {
 
 #[test]
 fn scalar_profile_old_completion_cannot_rebase_a_replacement_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(vec![profile("m3u-1")]);
     let old = open(&mut app, "profile.name");
     let current = open(&mut app, "profile.name");
@@ -232,7 +232,7 @@ fn scalar_profile_old_completion_cannot_rebase_a_replacement_editor() {
 
 #[test]
 fn scalar_profile_late_capacity_fill_keeps_the_open_draft() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture((1..=14).map(|n| profile(&format!("m3u-{n}"))).collect());
     let request = open(&mut app, "profile.add");
     let runtime = app.ott.as_ref().unwrap();
@@ -247,7 +247,7 @@ fn scalar_profile_late_capacity_fill_keeps_the_open_draft() {
 
 #[test]
 fn structured_profile_late_capacity_fill_keeps_all_entered_fields() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let xtream = |id: &str| {
         let mut value = profile(id);
         value.kind = ProviderKind::Xtream;
@@ -303,7 +303,7 @@ fn structured_profile_late_capacity_fill_keeps_all_entered_fields() {
 // Archive hours must be reachable through the mounted settings UI, not only RPC.
 #[test]
 fn m3u_archive_hours_has_a_profile_scoped_ui_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(vec![profile("m3u-1")]);
     let runtime = app.ott.as_mut().unwrap();
     runtime.page = "settings";
@@ -322,11 +322,11 @@ fn m3u_archive_hours_has_a_profile_scoped_ui_editor() {
 
 #[test]
 fn mounted_archive_hours_open_and_save_survives_its_own_navigation_stamp() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(vec![profile("m3u-1")]);
     let reply = app.pages.top_page().unwrap();
     let epoch = app.ott.as_ref().unwrap().navigation_epoch;
-    app.pages.emit(MachineId::Instance(reply), Fx::App(plx_screens::registry::AppFx::Ott(OttOut::Action {
+    app.pages.emit(MachineId::Instance(reply), Fx::App(ott_screens::registry::AppFx::Ott(OttOut::Action {
         reply, action: OttAction::EditSetting("profile.history_hours".into()),
     })));
     let tick = next_tick(&mut app);
@@ -350,7 +350,7 @@ fn mounted_archive_hours_open_and_save_survives_its_own_navigation_stamp() {
 
 #[test]
 fn archive_hours_validation_and_remote_change_preserve_the_target() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(vec![profile("m3u-1"), profile("m3u-2")]);
     let request = open(&mut app, "profile.history_hours");
     for bad in ["", "-1", "+1", "1.5", "8761", "NaN"] {
@@ -371,7 +371,7 @@ fn archive_hours_validation_and_remote_change_preserve_the_target() {
 
 #[test]
 fn archive_hours_source_change_cannot_retarget_an_open_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(vec![profile("m3u-1"), profile("m3u-2")]);
     let request = open(&mut app, "profile.history_hours");
     let mut saved = app.ott.as_ref().unwrap().saved.clone();
@@ -382,17 +382,17 @@ fn archive_hours_source_change_cannot_retarget_an_open_editor() {
 
 #[test]
 fn archive_hours_change_retires_only_pending_fallback_dependent_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (declared, changed_profile, expected_retired) in [(0, "m3u-1", true), (0, "m3u-2", false), (86400, "m3u-1", false)] {
         let mut app = fixture(vec![profile("m3u-1"), profile("m3u-2")]);
         let runtime = app.ott.as_mut().unwrap();
         let profile = runtime.active().unwrap().clone();
         let playlist = format!("#EXTM3U\n#EXTINF:-1 catchup=\"shift\" {},News\nhttps://fixture.invalid/live.m3u8", if declared == 0 { String::new() } else { "catchup-days=\"1\"".into() });
-        runtime.catalog = plx_data::ott::parse_m3u(&playlist, &profile).unwrap();
+        runtime.catalog = ott_data::ott::parse_m3u(&playlist, &profile).unwrap();
         runtime.catalog_complete = true;
         runtime.saved.settings.insert("history:m3u-1".into(), json!(48));
         let entry = runtime.catalog.entries[0].clone();
-        let interval = plx_data::ott::archive::ArchiveInterval { start: 1_699_998_000, end: 1_699_999_000 };
+        let interval = ott_data::ott::archive::ArchiveInterval { start: 1_699_998_000, end: 1_699_999_000 };
         let intent = runtime.archive_intent(&profile, &entry, interval, 1_700_000_000).unwrap();
         let mut request = PlaybackRequest::ordinary(&entry.id, 0);
         request.archive = Some(intent);
@@ -438,7 +438,7 @@ fn stalker_name_comparison(app: &mut App, serial: u64, name: &str) -> Value {
 
 #[test]
 fn stalker_ui_rename_retires_old_wire_name_for_scalar_and_structured_edits() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for structured in [false, true] {
         for wire_name in ["Original name", ""] {
             let original = stalker_name_profile(if wire_name.is_empty() { "Stalker 3" } else { wire_name });
@@ -484,7 +484,7 @@ fn stalker_ui_rename_retires_old_wire_name_for_scalar_and_structured_edits() {
 
 #[test]
 fn stalker_ui_source_or_noop_edit_keeps_the_empty_wire_name_contract() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change_source in [false, true] {
         let original = stalker_name_profile("Stalker 3");
         let mut app = fixture(vec![original.clone()]);
@@ -508,7 +508,7 @@ fn stalker_ui_source_or_noop_edit_keeps_the_empty_wire_name_contract() {
 
 #[test]
 fn stale_stalker_name_candidate_cannot_remove_a_newer_wire_alias() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let original = stalker_name_profile("Original name");
     let mut app = fixture(vec![original.clone()]);
     let runtime = app.ott.as_mut().unwrap();

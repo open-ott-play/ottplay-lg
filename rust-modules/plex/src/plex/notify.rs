@@ -12,7 +12,7 @@
 //! This file is the PROTOCOL half and nothing else: [`SseParser`] turns bytes into frames,
 //! [`classify`] turns a frame into a [`Notification`], and [`Client::notifications`] runs one
 //! connection over [`crate::http::stream`] until it ends. WHEN to connect, how long to back off and
-//! what a reconnect owes the screens is the data layer's (`plx_data::stores::notify`).
+//! what a reconnect owes the screens is the data layer's (`ott_data::stores::notify`).
 //!
 //! **A notification is a hint about a stranger's activity, never an event of ours.** `playing`
 //! sessions describe whoever is playing on the server, this device included. The own-session filter
@@ -21,7 +21,7 @@
 
 use super::client::{pms_headers, Client, QueryBuilder};
 use super::identity::{device_name, DEVICE};
-use plx_net::net::StreamEnd;
+use ott_net::net::StreamEnd;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -393,7 +393,7 @@ impl Client {
     #[track_caller]
     pub fn notifications(
         &self,
-        _off: &plx_base::task::OffFrame,
+        _off: &ott_base::task::OffFrame,
         cancel: &AtomicBool,
         on: &mut dyn FnMut(Notification),
     ) -> NotifyEnd {
@@ -715,13 +715,13 @@ mod tests {
     fn run(c: &Client) -> (NotifyEnd, Vec<Notification>) {
         let cancel = AtomicBool::new(false);
         let mut got = Vec::new();
-        let end = c.notifications(&plx_base::task::OffFrame::for_test(), &cancel, &mut |n| got.push(n));
+        let end = c.notifications(&ott_base::task::OffFrame::for_test(), &cancel, &mut |n| got.push(n));
         (end, got)
     }
 
     #[test]
     fn an_empty_token_is_refused_and_no_request_is_made() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (listener, origin) = watched();
         let c = client(origin, "");
         let (end, got) = run(&c);
@@ -732,7 +732,7 @@ mod tests {
 
     #[test]
     fn disabled_data_io_is_refused_without_a_request_or_a_count() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (listener, origin) = watched();
         let c = client(origin, "tok");
         assert!(!c.data_io_disabled());
@@ -748,7 +748,7 @@ mod tests {
 
     #[test]
     fn a_stream_is_delivered_in_order_with_our_headers_and_ends_closed() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let l = TcpListener::bind("127.0.0.1:0").expect("bind");
         let port = l.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
@@ -786,7 +786,7 @@ mod tests {
 
     #[test]
     fn a_non_2xx_answer_is_refused_with_its_status() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let l = TcpListener::bind("127.0.0.1:0").expect("bind");
         let port = l.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
@@ -804,7 +804,7 @@ mod tests {
 
     #[test]
     fn stream_ends_map_one_to_one() {
-        use plx_net::net::StreamEnd as S;
+        use ott_net::net::StreamEnd as S;
         assert_eq!(NotifyEnd::of(S::Closed), NotifyEnd::Closed);
         assert_eq!(NotifyEnd::of(S::Idle), NotifyEnd::Silent);
         assert_eq!(NotifyEnd::of(S::Cancelled), NotifyEnd::Cancelled);

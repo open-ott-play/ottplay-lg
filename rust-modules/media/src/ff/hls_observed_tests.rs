@@ -26,7 +26,7 @@ fn observed_probe_nonsequential_or_truncated_bytes_never_finish() {
 
 #[test]
 fn observed_finite_segment_before_load_returns_stays_available_until_native_retirement() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let _globals=crate::route::HlsTrackRequest::test_globals_guard();
     let playback=crate::ff::hls_presentation::HlsPlayback::fixture_for_test();
     let info=playback.media_info_for_test();
@@ -34,7 +34,7 @@ fn observed_finite_segment_before_load_returns_stays_available_until_native_reti
     crate::route::reset_player_control_for_test(&ps);
     crate::route::request_external_source(&mut ps,&info,
         crate::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),"Fixture","M3U",
-        plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_platform::devcaps::assumed_shared()).unwrap();
     let logical=crate::route::playback_identity(&ps).unwrap();
     let native=super::super::SHARED.begin_native_session().expect("serialized test starts native session");
     struct Restore { observed:Option<State>, native:u32 }
@@ -63,14 +63,14 @@ fn observed_finite_segment_before_load_returns_stays_available_until_native_reti
 
 #[test]
 fn guarded_subtitle_publication_is_drained_by_off_and_rejected_after_epoch_retirement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = crate::route::HlsTrackRequest::test_globals_guard();
     let playback = crate::ff::hls_presentation::HlsPlayback::fixture_for_test();
     let mut ps = crate::route::PlaybackSession::IDLE;
     crate::route::reset_player_control_for_test(&ps);
     crate::route::request_external_source(&mut ps, &playback.media_info_for_test(),
         crate::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()), "Fixture", "M3U",
-        plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_platform::devcaps::assumed_shared()).unwrap();
     let native = super::super::SHARED.begin_native_session().unwrap();
     let logical = crate::route::playback_identity(&ps).unwrap();
     let scope = Scope::new("https://example.invalid/master.m3u8", "https://example.invalid/video.m3u8",

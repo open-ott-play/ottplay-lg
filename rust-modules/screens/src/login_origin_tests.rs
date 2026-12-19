@@ -22,7 +22,7 @@ mod origin_return {
 
     #[test]
     fn origin_cancel_is_available_during_a_fresh_wait_without_enabling_retry() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         for phase in [Phase::Creating, Phase::Waiting, Phase::Discovering] {
             let read = offered(phase);
             let screen = LoginScreen::new(EntryId(0), read.read());
@@ -39,10 +39,10 @@ mod origin_return {
 
     #[test]
     fn visible_cancel_and_physical_back_request_the_same_addressed_origin_only() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let read = offered(Phase::Waiting);
         let origin = read.origin_cancel.unwrap();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         for event in [ScreenEvent::Activate(CANCEL), key_back_down()] {
             let mut screen = LoginScreen::new(EntryId(0), read.read());
             let before = (screen.phase_ms, screen.phase, screen.qr_gen);
@@ -56,9 +56,9 @@ mod origin_return {
 
     #[test]
     fn originless_login_keeps_root_back_and_rejects_an_invisible_cancel() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let read = snapshot(Phase::Waiting, 41, "ABCD");
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let mut screen = LoginScreen::new(EntryId(0), read.read());
         assert!(screen.row().position(CANCEL).is_none());
         let (_, hidden) = step_ev_with(&mut screen, &ScreenEvent::Activate(CANCEL), &read, InstanceId(44), &measure);
@@ -72,13 +72,13 @@ mod origin_return {
 
     #[test]
     fn withdrawn_origin_makes_a_previously_visible_cancel_inert() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut read = offered(Phase::Waiting);
         let mut screen = LoginScreen::new(EntryId(0), read.read());
         assert!(screen.row().position(CANCEL).is_some());
         read.origin_cancel = None;
         read.flow_epoch += 1;
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let _ = step_ev_with(&mut screen, &tick_ev(16), &read, InstanceId(44), &measure);
         assert!(screen.row().position(CANCEL).is_none());
         let (_, effects) = step_ev_with(&mut screen, &ScreenEvent::Activate(CANCEL), &read, InstanceId(44), &measure);
@@ -87,22 +87,22 @@ mod origin_return {
 
     #[test]
     fn focused_cancel_withdrawal_reconciles_to_details_without_trapping_navigation() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut read = failed_with(auth::owner::IncidentState::NotNow);
         read.origin_cancel = offered(Phase::Error).origin_cancel;
         let mut screen = LoginScreen::new(EntryId(0), read.read());
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         assert_eq!(screen.row().as_slice(), [CONTROL, DETAILS, CANCEL]);
         let owner = InputOwner::Entry(EntryId(0));
-        let mut focus = plx_ui::focus::FocusEngine::new();
-        focus.set(owner, screen.key(CANCEL), Some(CONTROL_GROUP), plx_ui::screen::By::Restore);
+        let mut focus = ott_ui::focus::FocusEngine::new();
+        focus.set(owner, screen.key(CANCEL), Some(CONTROL_GROUP), ott_ui::screen::By::Restore);
         read.origin_cancel = None;
         let _ = step_ev_with(&mut screen, &tick_ev(16), &read, InstanceId(44), &measure);
         assert_eq!(screen.row().as_slice(), [CONTROL, DETAILS]);
         let cx = cx_with(&measure, &read);
         let outcome = focus.reconcile(owner, &screen, &cx);
-        assert!(matches!(outcome, plx_ui::focus::Outcome::Moved {
-            from: Some(from), to, by: plx_ui::screen::By::Reconcile,
+        assert!(matches!(outcome, ott_ui::focus::Outcome::Moved {
+            from: Some(from), to, by: ott_ui::screen::By::Reconcile,
         } if from.elem == CANCEL && to.elem == DETAILS));
         assert!(matches!(Focusable::<SessionHost>::neighbour(&screen, screen.key(DETAILS), Dir::Left, &cx),
             Step::Move(key) if key.elem == CONTROL));
@@ -110,12 +110,12 @@ mod origin_return {
 
     #[test]
     fn a_new_origin_publication_replaces_only_the_cancellation_address() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut read = offered(Phase::Waiting);
         let mut screen = LoginScreen::new(EntryId(0), read.read());
         read.flow_epoch = 8;
         read.origin_cancel = Some(auth::owner::LoginOrigin { id: 92, flow_epoch: 8 });
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let _ = step_ev_with(&mut screen, &tick_ev(16), &read, InstanceId(44), &measure);
         let (_, effects) = step_ev_with(&mut screen, &ScreenEvent::Activate(CANCEL), &read, InstanceId(44), &measure);
         assert_cancel_only(&effects, read.origin_cancel.unwrap());
@@ -148,7 +148,7 @@ mod origin_return {
 
     #[test]
     fn persistence_warning_hides_cancel_and_preserves_its_acknowledgement_door() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut read = offered(Phase::Ready);
         let key = auth::owner::PersistenceWarningKey { epoch: 7, req: 9 };
         read.persistence_warning = Some(auth::owner::PersistenceWarning {
@@ -156,7 +156,7 @@ mod origin_return {
             helper: None, candidate_errnos: [None; 8], persistence: None,
         });
         let mut screen = LoginScreen::new(EntryId(0), read.read());
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         assert_eq!(screen.row().as_slice(), [CONTROL]);
         let (_, hidden) = step_ev_with(&mut screen, &ScreenEvent::Activate(CANCEL), &read, InstanceId(44), &measure);
         assert!(hidden.is_empty());
@@ -168,11 +168,11 @@ mod origin_return {
 
     #[test]
     fn details_card_back_closes_the_card_before_requesting_login_cancellation() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut read = failed_with(auth::owner::IncidentState::NotNow);
         read.origin_cancel = offered(Phase::Error).origin_cancel;
         let mut screen = LoginScreen::new(EntryId(0), read.read());
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let _ = step_ev_with(&mut screen, &ScreenEvent::Activate(DETAILS), &read, InstanceId(44), &measure);
         assert!(screen.report.alert.is_open());
         let (_, effects) = step_ev_with(&mut screen, &key_back_down(), &read, InstanceId(44), &measure);
@@ -183,16 +183,16 @@ mod origin_return {
 
     #[test]
     fn cancel_keeps_retry_and_details_and_uses_safe_shared_geometry_in_every_language() {
-        use plx_base::fontcov::advances::ShippedMeasure;
-        use plx_machine::machine::{FontScale, TypographyMeasure};
+        use ott_base::fontcov::advances::ShippedMeasure;
+        use ott_machine::machine::{FontScale, TypographyMeasure};
         let mut measure = TypographyMeasure::new(ShippedMeasure);
-        for language in plx_platform::i18n::SHIPPED {
-            let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+        for language in ott_platform::i18n::SHIPPED {
+            let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
             for percent in [20, 100, 200] {
                 measure.set_font_scale(FontScale::from_percent(percent).unwrap());
                 let mut read = offered(Phase::Waiting);
                 read.incident = Some(incident(auth::owner::IncidentState::NotNow,
-                    plx_telemetry::telemetry::incident::IncidentKind::LinkStalled));
+                    ott_telemetry::telemetry::incident::IncidentKind::LinkStalled));
                 let mut screen = LoginScreen::new(EntryId(0), read.read());
                 screen.phase_ms = QR_ESCAPE_AFTER_MS;
                 assert_eq!(screen.row().as_slice(), [DETAILS, CONTROL, CANCEL]);
@@ -203,7 +203,7 @@ mod origin_return {
                 assert!(cancel.x >= details.x + details.w || details.x >= cancel.x + cancel.w
                     || cancel.y >= details.y + details.h || details.y >= cancel.y + cancel.h,
                     "Cancel and Details must not overlap");
-                let width = Button::pill_w_measured(plx_platform::i18n::msg::settings_cancel_c(),
+                let width = Button::pill_w_measured(ott_platform::i18n::msg::settings_cancel_c(),
                     theme::size::BODY, false, None, &measure);
                 assert!(cancel.w >= width);
             }

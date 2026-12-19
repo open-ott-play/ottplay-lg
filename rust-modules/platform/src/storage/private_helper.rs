@@ -40,7 +40,7 @@ impl Legacy for Files {
         match existing_store(&root()) {
             Ok(Some(store)) => {
                 errors.extend(erase_store_with(&store, || {
-                    erase_managed_at(plx_base::paths::app_dir())
+                    erase_managed_at(ott_base::paths::app_dir())
                 }));
             }
             Ok(None) => {
@@ -48,7 +48,7 @@ impl Legacy for Files {
                 // before an earlier parent fsync failed. Never create or chmod the
                 // bundle, and keep Pending if its parent cannot be validated.
                 errors.extend(erase_no_private(&root(), || {
-                    erase_managed_at(plx_base::paths::app_dir())
+                    erase_managed_at(ott_base::paths::app_dir())
                 }));
             }
             Err(error) => errors.push(format!("OTT legacy private root: {error:?}")),

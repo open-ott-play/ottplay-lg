@@ -18,7 +18,7 @@ pub(super) fn context(runtime: &Runtime) -> Option<String> {
         runtime.local_inventory.generation(), runtime.m3u_attachments.context_revision(),
         runtime.saved.settings.get("nativePlexSources"),
     ]);
-    Some(plx_data::ott::favorites_wire::hash(value.to_string().as_bytes()))
+    Some(ott_data::ott::favorites_wire::hash(value.to_string().as_bytes()))
 }
 
 fn visible(runtime: &Runtime, id: &str) -> bool {

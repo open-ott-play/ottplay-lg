@@ -18,7 +18,7 @@ fn remember_test_root(runtime: &mut Runtime, root: &local::BoundSource) {
 
 #[test]
 fn nonlocal_startup_continues_when_unrelated_local_inventory_fails() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for mode in ["provider", "favorites-first", "favorites-restore"] {
         let (_root_dir, mut app, _root) = setup();
@@ -62,7 +62,7 @@ fn nonlocal_startup_continues_when_unrelated_local_inventory_fails() {
 
 #[test]
 fn mixed_favorite_network_failure_never_selects_a_local_successor_when_binding_becomes_ready() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, root) = setup();
     let local_id = add_root_proof(&mut app, &root);
@@ -127,7 +127,7 @@ fn mixed_favorite_network_failure_never_selects_a_local_successor_when_binding_b
 
 #[test]
 fn deferred_local_restore_preserves_position_and_reason_after_ready_transition() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, root) = setup();
     let selected = add_root_proof(&mut app, &root);
@@ -171,7 +171,7 @@ fn deferred_local_restore_preserves_position_and_reason_after_ready_transition()
 
 #[test]
 fn deferred_local_ready_during_partial_rebase_waits_for_exact_member_then_starts_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, root) = setup();
     {
@@ -236,7 +236,7 @@ fn suspend(runtime: &mut Runtime, app: &mut App) -> u64 {
 
 #[test]
 fn suspend_retains_accepted_order_and_loss_cleanup_until_worker_retires() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, _) = setup();
     let mut runtime = app.ott.take().unwrap();
@@ -264,7 +264,7 @@ fn suspend_retains_accepted_order_and_loss_cleanup_until_worker_retires() {
 
 #[test]
 fn wake_revalidates_unremembered_accepted_root_before_play_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, _) = setup();
     let mut runtime = app.ott.take().unwrap();
@@ -306,7 +306,7 @@ fn wake_revalidates_unremembered_accepted_root_before_play_admission() {
 
 #[test]
 fn suspend_settles_a_pending_local_command_without_restarting_its_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, _) = setup();
     let _invocation = begin_candidate(&mut app, &_root_dir);
@@ -323,7 +323,7 @@ fn suspend_settles_a_pending_local_command_without_restarting_its_worker() {
 
 #[test]
 fn saving_connection_waits_for_real_completion_and_cannot_restart_while_paused() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, root) = setup();
     let mut runtime = app.ott.take().unwrap();
@@ -335,7 +335,7 @@ fn saving_connection_waits_for_real_completion_and_cannot_restart_while_paused()
     let request = local::LocalRequest::parse(&invocation.params).unwrap();
     runtime.transient.candidate = Some(transient::Candidate::Local(transient::LocalCandidate {
         inventory: runtime.local_inventory.sources.clone(),
-        admission_ticket: plx_media::route::play_request_ticket(),
+        admission_ticket: ott_media::route::play_request_ticket(),
         owner: local::OwnerToken(runtime.generation),
         pending: local::PendingLocal::new(
             request.clone(),
@@ -371,7 +371,7 @@ fn saving_connection_waits_for_real_completion_and_cannot_restart_while_paused()
 
 #[test]
 fn failed_validation_blocks_only_local_work_and_does_not_hot_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for startup in [false, true] {
         for spawn_refused in [false, true] {
@@ -415,7 +415,7 @@ fn failed_validation_blocks_only_local_work_and_does_not_hot_retry() {
 
 #[test]
 fn current_successful_explicit_retry_reopens_local_readiness() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, root) = setup();
     let mut runtime = app.ott.take().unwrap();
@@ -446,7 +446,7 @@ fn current_successful_explicit_retry_reopens_local_readiness() {
 
 #[test]
 fn same_root_wake_refreshes_only_retained_resume_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, root) = setup();
     install(&mut app, Some(&root), "first");
@@ -501,7 +501,7 @@ fn same_root_wake_refreshes_only_retained_resume_receipt() {
 
 #[test]
 fn successfully_validated_play_candidate_can_admit_before_inventory_publication() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, root) = setup();
     let mut runtime = app.ott.take().unwrap();
@@ -541,7 +541,7 @@ fn successfully_validated_play_candidate_can_admit_before_inventory_publication(
 
 #[test]
 fn metadata_readiness_follows_the_browsed_profile_not_the_accepted_local_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, root) = setup();
     let mut runtime = app.ott.take().unwrap();
@@ -554,7 +554,7 @@ fn metadata_readiness_follows_the_browsed_profile_not_the_accepted_local_queue()
 
 #[test]
 fn failed_validation_retains_durable_local_favorite_restore_until_explicit_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for spawn_refused in [false, true] {
         let (_root_dir, mut app, root) = setup();
@@ -657,7 +657,7 @@ fn failed_validation_retains_durable_local_favorite_restore_until_explicit_retry
 
 #[test]
 fn explicit_local_retry_queues_the_first_scan_batch_before_inventory_publication() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, _) = setup();
     let mut runtime = app.ott.take().unwrap();
@@ -742,20 +742,20 @@ fn explicit_local_retry_queues_the_first_scan_batch_before_inventory_publication
 
 #[test]
 fn nonlocal_favorite_prepare_metadata_and_resume_ignore_failed_local_validation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, root) = setup();
     let local_id = add_root_proof(&mut app, &root);
     let mut runtime = app.ott.take().unwrap();
     let favorite = Favorite {
         title: "Live programme".into(),
-        origin: plx_data::ott::favorites::Origin {
+        origin: ott_data::ott::favorites::Origin {
             provider: "m3u".into(),
             profile: "Permanent".into(),
             subprofile: None,
             source_alias: "Permanent".into(),
         },
-        locator: plx_data::ott::favorites::Locator::Channel {
+        locator: ott_data::ott::favorites::Locator::Channel {
             channel_id: "live".into(),
         },
     };

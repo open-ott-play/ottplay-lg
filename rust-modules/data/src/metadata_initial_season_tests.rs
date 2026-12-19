@@ -118,21 +118,21 @@ impl Drop for Pms {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
-fn open(server: &Pms) -> plx_plex::plex::ServerId {
-    assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("initial-season", "127.0.0.1", server.port, "token", "initial-season-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+fn open(server: &Pms) -> ott_plex::plex::ServerId {
+    assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("initial-season", "127.0.0.1", server.port, "token", "initial-season-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
     sid
 }
 
 /// The client the runner would resolve for `sid` and hand the chain.
-fn client_of(sid: plx_plex::plex::ServerId) -> &'static plx_plex::plex::Client {
-    plx_plex::plex::client_for(sid).expect("the server is registered")
+fn client_of(sid: ott_plex::plex::ServerId) -> &'static ott_plex::plex::Client {
+    ott_plex::plex::client_for(sid).expect("the server is registered")
 }
 
 fn first_episode_rk(d: &Detail) -> Option<String> {
@@ -140,7 +140,7 @@ fn first_episode_rk(d: &Detail) -> Option<String> {
 }
 
 /// Request `show-1` through the store's own command and land it, as a page open or a re-read does.
-fn read_show(sid: plx_plex::plex::ServerId) {
+fn read_show(sid: ott_plex::plex::ServerId) {
     run(test_state(), test_adapter(), MetadataCmd::RequestDetail { sid, rk: "show-1".into() });
     let jobs = std::mem::take(&mut test_state().jobs);
     assert_eq!(jobs.len(), 1, "one request, one job");
@@ -155,7 +155,7 @@ fn read_show(sid: plx_plex::plex::ServerId) {
 
 #[test]
 fn a_show_with_an_on_deck_episode_in_season_three_opens_on_season_three() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve();
     let sid = open(&server);
     let d = fetch_full(client_of(sid), sid, "show-1", None).expect("the show page answers");
@@ -168,7 +168,7 @@ fn a_show_with_an_on_deck_episode_in_season_three_opens_on_season_three() {
 
 #[test]
 fn a_first_open_through_the_store_lands_on_the_on_deck_season() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve();
     let sid = open(&server);
     test_state().current = None;
@@ -179,7 +179,7 @@ fn a_first_open_through_the_store_lands_on_the_on_deck_season() {
 
 #[test]
 fn a_re_read_of_the_same_page_keeps_the_season_the_viewer_is_on() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve();
     let sid = open(&server);
     test_state().current = None;
@@ -196,7 +196,7 @@ fn a_re_read_of_the_same_page_keeps_the_season_the_viewer_is_on() {
 
 #[test]
 fn another_shows_selected_season_does_not_steer_this_shows_first_open() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve();
     let sid = open(&server);
     install_show_on(sid, "other-show", 1, &[]);

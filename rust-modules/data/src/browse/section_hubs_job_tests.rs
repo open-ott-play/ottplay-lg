@@ -4,19 +4,19 @@
 
 use super::*;
 use crate::browse::test_support::*;
-use plx_machine::job::Port;
-use plx_machine::machine::MachineId;
+use ott_machine::job::Port;
+use ott_machine::machine::MachineId;
 
 /// A section-hubs step starts no worker. The loopback server refuses a connection at once, so a
 /// worker the step started would have posted its (failed) answer by the time the pool has drained.
 /// The read is a job on the outbox, naming the server and the client the step decided on.
 #[test]
 fn a_section_hubs_step_emits_a_job_and_starts_no_worker_of_its_own() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     browse.hubs_kick(0);
     assert!(browse.adapter.hubs.fetch.busy(), "the step claimed the one shared fetch");
-    plx_base::task::drain_workers_for_test();
+    ott_base::task::drain_workers_for_test();
     assert!(!browse.adapter.hubs.fetch.has_mail(),
         "no worker of the store's own answered: the read is the application's to start");
     let (job, _port) = browse.take_hubs_job();
@@ -31,7 +31,7 @@ fn a_section_hubs_step_emits_a_job_and_starts_no_worker_of_its_own() {
 /// after, with the client back under a new key, asks again with THAT key.
 #[test]
 fn a_refused_job_is_settled_by_the_next_step_and_the_one_after_asks_again_with_the_new_key() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     let first = ClientKey::of(client);
     browse.hubs_kick(0);
@@ -66,7 +66,7 @@ fn a_refused_job_is_settled_by_the_next_step_and_the_one_after_asks_again_with_t
 fn a_refused_row_read_is_settled_to_a_row_that_is_not_in_flight() {
     const ID: &str = "movie.row0";
     const KEY: &str = "/hubs/sections/1/row0";
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = loopback_page_source();
     seed_named_shelves_for_owner_test(&mut browse.state, 0, &[(ID, KEY, "Row")], 12);
     {
@@ -92,7 +92,7 @@ fn a_refused_row_read_is_settled_to_a_row_that_is_not_in_flight() {
 /// out on with it: the next step drops it and settles nothing, since the tables it described are gone.
 #[test]
 fn a_read_out_on_a_retired_adapter_is_dropped_by_the_next_step_not_settled() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = loopback_page_source();
     browse.hubs_kick(0);
     let (_job, _port) = browse.take_hubs_job();
@@ -109,7 +109,7 @@ fn a_read_out_on_a_retired_adapter_is_dropped_by_the_next_step_not_settled() {
 /// shelves it carried are dropped and the section is still owed the read it asked for.
 #[test]
 fn a_landing_whose_client_moved_is_not_ours_and_the_section_is_still_owed() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, client) = loopback_page_source();
     browse.hubs_kick(0);
     let (job, port) = browse.take_hubs_job();
@@ -130,7 +130,7 @@ fn a_landing_whose_client_moved_is_not_ours_and_the_section_is_still_owed() {
 /// `instance`) is not ours even when the token generation agrees.
 #[test]
 fn a_landing_from_another_client_instance_is_not_ours_even_with_the_same_token() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, client) = loopback_page_source();
     browse.hubs_kick(0);
     let (job, port) = browse.take_hubs_job();
@@ -147,12 +147,12 @@ fn a_landing_from_another_client_instance_is_not_ours_even_with_the_same_token()
 /// key to equal the answer's: the shelves are dropped and the section is owed its read again.
 #[test]
 fn a_landing_for_a_server_that_holds_no_client_any_more_is_not_ours() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _client) = loopback_page_source();
     browse.hubs_kick(0);
     let (job, port) = browse.take_hubs_job();
-    plx_plex::plex::reset_servers_for_test();
-    assert!(plx_plex::plex::client_for(sid).is_none(), "premise: the slot holds no client at the landing");
+    ott_plex::plex::reset_servers_for_test();
+    assert!(ott_plex::plex::client_for(sid).is_none(), "premise: the slot holds no client at the landing");
     port.done(job.addr, BrowseHubsAnswer::list_for_test(&job, vec![Shelf::default()]));
     assert!(!browse.hubs_land(), "nothing landed");
     assert!(browse.state.states()[0].hubs.staged.is_none(), "the signed-out client's shelves were dropped");
@@ -164,7 +164,7 @@ fn a_landing_for_a_server_that_holds_no_client_any_more_is_not_ours() {
 /// newer read took the claim) is dropped and leaves the newer read's claim alone.
 #[test]
 fn a_superseded_reads_late_answer_leaves_the_newer_claim_up() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = loopback_page_source();
     browse.hubs_kick(0);
     let (old_job, old_port) = browse.take_hubs_job();
@@ -184,8 +184,8 @@ fn a_superseded_reads_late_answer_leaves_the_newer_claim_up() {
 /// next step settles. While the claim is up the read is merely out, and the pump sleeps.
 #[test]
 fn a_read_out_with_no_claim_wakes_the_pump_that_settles_it() {
-    let _g = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
+    let _g = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
     let (mut state, adapter) = (crate::browse::BrowseState::default(), crate::browse::BrowseAdapter::default());
     assert!(!state.pump_needs_work(&adapter), "premise: an empty store has nothing to do");
     state.hubs_flight = Some(HubsFlight { gen: 1, epoch: state.table_epoch(), sec: 0, flight: Flight::List });

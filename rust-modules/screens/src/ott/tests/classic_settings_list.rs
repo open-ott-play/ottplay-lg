@@ -1,5 +1,5 @@
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 fn settings(rows: &[(&str, &str, &str)], revision: u64) -> Arc<OttView> {
     let mut view = (*snapshot(revision, &[])).clone();
@@ -22,8 +22,8 @@ fn visible_action(screen: &OttScreen, id: &str) -> Option<FormAction> {
 
 #[test]
 fn root_settings_are_one_line_with_selection_help_and_original_actions() {
-    let _serial = plx_base::testlock::serial();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let _serial = ott_base::testlock::serial();
+    let measure = ott_ui::fixture::FixtureMeasure;
     let view = settings(&[("settings.open:interface", "Interface", ""),
         ("settings.open:profiles", "Profiles", "These actions save separately"),
         ("interface.mode", "Interface mode", "Classic")], 1);
@@ -31,7 +31,7 @@ fn root_settings_are_one_line_with_selection_help_and_original_actions() {
     screen.install(view.clone());
     let before = screen.keys["item:settings.open:profiles"];
     deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: before }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: before }, by: ott_ui::screen::By::Dir });
     screen.refresh_presentation(UiMode::Classic, &measure);
     let table = &screen.form.table;
     assert!(table.is_classic_choices());
@@ -69,8 +69,8 @@ fn root_settings_are_one_line_with_selection_help_and_original_actions() {
 
 #[test]
 fn grouped_draft_choices_keep_nonce_disabled_save_and_owner_back() {
-    let _serial = plx_base::testlock::serial();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let _serial = ott_base::testlock::serial();
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(settings(&[("settings.open:lists", "Lists", "")], 0));
     screen.refresh_presentation(UiMode::Classic, &measure);
@@ -102,8 +102,8 @@ fn grouped_draft_choices_keep_nonce_disabled_save_and_owner_back() {
 
 #[test]
 fn actual_editor_and_provider_setup_keep_form_semantics() {
-    let _serial = plx_base::testlock::serial();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let _serial = ott_base::testlock::serial();
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(settings(&[("settings.open:remote", "Remote control", "")], 1));
     screen.refresh_presentation(UiMode::Classic, &measure);
@@ -125,8 +125,8 @@ fn actual_editor_and_provider_setup_keep_form_semantics() {
 
 #[test]
 fn classic_settings_group_footer_reuses_current_actions_without_duplicate_focus() {
-    let _serial = plx_base::testlock::serial();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let _serial = ott_base::testlock::serial();
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(settings(&[("settings.draft:17:pick:pageSize", "Page size", "25"),
         ("settings.draft:17:save", "Save Settings", ""),
@@ -167,8 +167,8 @@ fn classic_settings_group_footer_reuses_current_actions_without_duplicate_focus(
 
 #[test]
 fn classic_settings_footer_tracks_picker_busy_and_replaced_nonce() {
-    let _serial = plx_base::testlock::serial();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let _serial = ott_base::testlock::serial();
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(settings(&[("settings.draft:17:save", "Save Settings", ""),
         ("settings.draft:17:back", "Cancel", "")], 1));
@@ -224,8 +224,8 @@ fn classic_settings_footer_tracks_picker_busy_and_replaced_nonce() {
 
 #[test]
 fn classic_settings_footer_does_not_escape_modern_or_modal_owners() {
-    let _serial = plx_base::testlock::serial();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let _serial = ott_base::testlock::serial();
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(settings(&[("settings.draft:17:save", "Save Settings", ""),
         ("settings.draft:17:back", "Cancel", "")], 1));

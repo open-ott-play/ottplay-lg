@@ -80,7 +80,7 @@ fn held_observation(f: &mut Fixture) -> CatalogEvent {
     };
     assert!(!request.allow_new && !request.restore_remembered && !request.allow_reconnect);
     let result = ott_catalog::validate_local_bindings_for_test(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         request,
         &runtime.cancel,
     );
@@ -104,7 +104,7 @@ fn finish_sources_observation(f: &mut Fixture) {
 
 #[test]
 fn passive_sources_defer_without_retiring_remote_play_and_retry_after_settlement() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let temp = TempDir::new();
     let mut f = Fixture::new(1);
@@ -116,7 +116,7 @@ fn passive_sources_defer_without_retiring_remote_play_and_retry_after_settlement
     let target = runtime.play_target.clone();
     let invocation = runtime.pending_play.as_ref().unwrap().id.clone();
     let cancel = runtime.cancel.clone();
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let status = runtime.status.clone();
     let reply = sources(&mut f).expect("passive query reports a finite busy result");
     assert_eq!(reply["data"]["error"], "operation_in_progress");
@@ -127,7 +127,7 @@ fn passive_sources_defer_without_retiring_remote_play_and_retry_after_settlement
     assert_eq!(runtime.pending_play.as_ref().unwrap().id, invocation);
     assert!(Arc::ptr_eq(&runtime.cancel, &cancel));
     assert!(!cancel.load(Ordering::Acquire));
-    assert!(plx_media::route::play_request_ticket() == ticket);
+    assert!(ott_media::route::play_request_ticket() == ticket);
     assert_eq!(runtime.status, status);
     assert!(runtime.transient.candidate.is_none());
     assert!(commands::pending_catalog_current(runtime));
@@ -145,7 +145,7 @@ fn passive_sources_defer_without_retiring_remote_play_and_retry_after_settlement
             .map(|info| info.title.as_str()),
         Some("Video 0")
     );
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
     assert!(f.app.ott.as_ref().unwrap().play_target.is_none());
     assert!(
         sources(&mut f).is_none(),
@@ -158,7 +158,7 @@ fn passive_sources_defer_without_retiring_remote_play_and_retry_after_settlement
 
 #[test]
 fn passive_sources_also_defer_for_ui_playback_without_remote_pending_receipt() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let temp = TempDir::new();
     let mut f = Fixture::new(1);
@@ -186,7 +186,7 @@ fn passive_sources_also_defer_for_ui_playback_without_remote_pending_receipt() {
 
 #[test]
 fn source_query_after_settlement_still_withdraws_actual_observed_root_loss() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let temp = TempDir::new();
     let mut f = Fixture::new(1);
@@ -214,7 +214,7 @@ fn source_query_after_settlement_still_withdraws_actual_observed_root_loss() {
 
 #[test]
 fn deferring_sources_does_not_authorize_a_real_provider_change() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let temp = TempDir::new();
     let mut f = Fixture::new(1);
@@ -235,12 +235,12 @@ fn deferring_sources_does_not_authorize_a_real_provider_change() {
         "Catalog changed before playback admission"
     );
     assert!(f.app.bridge.metadata_view().now_playing().is_none());
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
 }
 
 #[test]
 fn empty_sources_fast_path_stays_available_while_playback_is_pending() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let _request = exact_play(&mut f);
@@ -256,7 +256,7 @@ fn empty_sources_fast_path_stays_available_while_playback_is_pending() {
 
 #[test]
 fn sources_started_first_does_not_retire_newer_exact_catalog_play() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let temp = TempDir::new();
     let mut f = Fixture::new(1);
@@ -268,7 +268,7 @@ fn sources_started_first_does_not_retire_newer_exact_catalog_play() {
     let generation = runtime.generation;
     let cancel = runtime.cancel.clone();
     let target = runtime.play_target.clone();
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     assert!(commands::pending_catalog_current(runtime));
     finish_observation(&mut f, observed);
     let runtime = f.app.ott.as_ref().unwrap();
@@ -276,7 +276,7 @@ fn sources_started_first_does_not_retire_newer_exact_catalog_play() {
     assert!(Arc::ptr_eq(&runtime.cancel, &cancel));
     assert!(!cancel.load(Ordering::Acquire));
     assert!(runtime.play_target == target);
-    assert!(plx_media::route::play_request_ticket() == ticket);
+    assert!(ott_media::route::play_request_ticket() == ticket);
     assert!(commands::pending_catalog_current(runtime));
     assert!(source.is_live());
     pending_append_result(&mut f, request);
@@ -292,12 +292,12 @@ fn sources_started_first_does_not_retire_newer_exact_catalog_play() {
             .map(|info| info.title.as_str()),
         Some("Video 0")
     );
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
 }
 
 #[test]
 fn partial_sources_completion_requeues_its_producer_without_retiring_newer_ui_play() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let temp = TempDir::new();
     let mut f = Fixture::new(1);
@@ -360,7 +360,7 @@ fn partial_sources_completion_requeues_its_producer_without_retiring_newer_ui_pl
 
 #[test]
 fn stale_sources_completion_cannot_clear_a_new_provider_catalogue_plan() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let temp = TempDir::new();
     let mut f = Fixture::new(1);
@@ -537,7 +537,7 @@ fn sources_survive_standby_as_scan_plan(f: &mut Fixture, source: LocalSource) {
 
 #[test]
 fn partial_provider_scan_survives_sources_standby_and_waits_for_worker_retirement() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let temp = TempDir::new();
     let mut f = Fixture::new(1);
@@ -548,7 +548,7 @@ fn partial_provider_scan_survives_sources_standby_and_waits_for_worker_retiremen
 
 #[test]
 fn accepted_partial_local_scan_survives_sources_standby_with_its_same_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (_temp, app, _root) = super::super::local_integration::setup();
     let mut f = Fixture { app, serial: 0 };
@@ -564,7 +564,7 @@ fn accepted_partial_local_scan_survives_sources_standby_with_its_same_owner() {
 
 #[test]
 fn stale_sources_standby_preserves_a_replacement_provider_plan() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let temp = TempDir::new();
     let mut f = Fixture::new(1);
@@ -608,7 +608,7 @@ fn stale_sources_standby_preserves_a_replacement_provider_plan() {
 
 #[test]
 fn passive_sources_preserve_visible_status_at_admission_and_completion() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for status in ["", "Current provider loading…", "Current provider failed"] {
         let temp = TempDir::new();
@@ -642,7 +642,7 @@ fn passive_sources_preserve_visible_status_at_admission_and_completion() {
 
 #[test]
 fn passive_sources_completion_does_not_replace_a_newer_status_on_success_or_failure() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for failed in [false, true] {
         let temp = TempDir::new();
@@ -675,7 +675,7 @@ fn passive_sources_completion_does_not_replace_a_newer_status_on_success_or_fail
 
 #[test]
 fn explicit_local_operations_still_publish_opening_status() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for op in ["connect", "play", "shuffle"] {
         let temp = TempDir::new();

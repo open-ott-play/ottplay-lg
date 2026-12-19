@@ -7,7 +7,7 @@
 
 use super::*;
 
-fn fixture(rk: u32) -> plx_plex::plex::Metadata {
+fn fixture(rk: u32) -> ott_plex::plex::Metadata {
     let text = match rk {
         102 => include_str!("../../../tests/demo_library/fixtures/detail-102.json"),
         105 => include_str!("../../../tests/demo_library/fixtures/detail-105.json"),
@@ -18,7 +18,7 @@ fn fixture(rk: u32) -> plx_plex::plex::Metadata {
     serde_json::from_value(row).expect("the mock's detail row parses like a server's")
 }
 
-fn names(tags: &[plx_plex::plex::Tag]) -> Vec<&str> {
+fn names(tags: &[ott_plex::plex::Tag]) -> Vec<&str> {
     tags.iter().map(|t| t.tag.as_str()).collect()
 }
 

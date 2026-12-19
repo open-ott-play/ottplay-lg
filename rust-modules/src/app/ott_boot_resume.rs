@@ -23,7 +23,7 @@ pub(super) fn pending(runtime: &Runtime) -> bool {
 pub(super) fn target(runtime: &Runtime) -> Option<String> {
     if !pending(runtime) || !runtime.loaded || !runtime.play_work_allowed()
         || runtime.cancel.load(Ordering::Acquire) || runtime.play_cancel.load(Ordering::Acquire)
-        || !runtime.play_ticket.is_some_and(plx_media::route::play_request_is_current)
+        || !runtime.play_ticket.is_some_and(ott_media::route::play_request_is_current)
         || !runtime.pending_attachment_current() || !transient::target_current(runtime)
         || runtime.pending_play.is_some()
     { return None; }
@@ -39,11 +39,11 @@ pub(super) fn target(runtime: &Runtime) -> Option<String> {
 }
 
 /// Facts come from the owned resolver capture, never filtered screen rows.
-pub(super) fn display(runtime: &Runtime) -> Option<plx_screens::ott::OttPendingDisplay> {
+pub(super) fn display(runtime: &Runtime) -> Option<ott_screens::ott::OttPendingDisplay> {
     let id = target(runtime).or_else(|| classic_play_handoff::selected(runtime))?;
     if !runtime.loaded || runtime.persistence_uncertain || !runtime.play_work_allowed()
         || runtime.cancel.load(Ordering::Acquire) || runtime.play_cancel.load(Ordering::Acquire)
-        || !runtime.play_ticket.is_some_and(plx_media::route::play_request_is_current)
+        || !runtime.play_ticket.is_some_and(ott_media::route::play_request_is_current)
         || !runtime.pending_attachment_current() || !transient::target_current(runtime)
         || runtime.pending_play.is_some()
     { return None; }
@@ -59,15 +59,15 @@ pub(super) fn display(runtime: &Runtime) -> Option<plx_screens::ott::OttPendingD
         let now_s = runtime.wall_now_s()?;
         if runtime.effective_profile() != Some(&profile) { return None; }
         let programme = runtime.current_row_programme(&entry)?;
-        Some(plx_data::metadata::OttNowNext { now_s,
-            current: Some(plx_data::metadata::OttGuideProgramme { title: programme.title,
+        Some(ott_data::metadata::OttNowNext { now_s,
+            current: Some(ott_data::metadata::OttGuideProgramme { title: programme.title,
                 description: String::new(), start_s: programme.start_s, end_s: programme.end_s }),
             next: None })
     })).flatten();
     let description = guide.as_ref().and_then(|guide| guide.at(guide.now_s).0)
         .map(|programme| programme.description.clone()).filter(|description| !description.is_empty())
         .unwrap_or_else(|| entry.description.clone());
-    Some(plx_screens::ott::OttPendingDisplay {
+    Some(ott_screens::ott::OttPendingDisplay {
         title: entry.title.clone(), description, live,
         ordinal: live.then(|| player_startup::pending_ordinal(runtime)).flatten(),
         guide, poster: entry_poster(&entry),

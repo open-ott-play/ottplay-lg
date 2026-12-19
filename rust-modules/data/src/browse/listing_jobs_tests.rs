@@ -8,11 +8,11 @@ use crate::browse::test_support::*;
 use crate::browse::SecFetch;
 use crate::stores::browse::{LibraryWork, SectionAddress};
 use crate::stores::StoreJob;
-use plx_plex::plex::{ClientKey, ClientKeys};
+use ott_plex::plex::{ClientKey, ClientKeys};
 
 /// The page job the steps have left, taken off the outbox.
 #[track_caller]
-fn the_page_job(browse: &mut TestBrowse) -> (plx_machine::job::Job<BrowsePageReq>, BrowsePagePort) {
+fn the_page_job(browse: &mut TestBrowse) -> (ott_machine::job::Job<BrowsePageReq>, BrowsePagePort) {
     // the pump's discovery step may have asked for its own read too: it is not this test's subject
     browse.refuse_discovery_jobs();
     let mut jobs = std::mem::take(&mut browse.jobs);
@@ -28,7 +28,7 @@ fn the_page_job(browse: &mut TestBrowse) -> (plx_machine::job::Job<BrowsePageReq
 /// the claim the step raised is lowered by the take.
 #[test]
 fn a_panicking_page_body_lands_as_a_failed_page_and_arms_the_retry() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, client) = loopback_page_source();
     let _ = browse.pump();
     let (job, port) = the_page_job(&mut browse);
@@ -50,7 +50,7 @@ fn a_panicking_page_body_lands_as_a_failed_page_and_arms_the_retry() {
 /// landing marks the list fetched (the menu is not left waiting) and the claim goes down.
 #[test]
 fn a_panicking_directory_body_lands_as_an_empty_list() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     browse.refill();
     let target = crate::stores::browse::SectionAddress { epoch: browse.state.table_epoch(), sid, section: 1 };
@@ -74,7 +74,7 @@ fn a_panicking_directory_body_lands_as_an_empty_list() {
 
 /// The directory job the steps have left, taken off the outbox.
 #[track_caller]
-fn the_directory_job(browse: &mut TestBrowse) -> (plx_machine::job::Job<BrowseDirectoryReq>, BrowseDirectoryPort) {
+fn the_directory_job(browse: &mut TestBrowse) -> (ott_machine::job::Job<BrowseDirectoryReq>, BrowseDirectoryPort) {
     let mut jobs = std::mem::take(&mut browse.jobs);
     assert_eq!(jobs.len(), 1, "exactly one job is on the outbox: {jobs:?}");
     match jobs.remove(0) {
@@ -84,14 +84,14 @@ fn the_directory_job(browse: &mut TestBrowse) -> (plx_machine::job::Job<BrowseDi
 }
 
 /// The menu's tick for `work` (`Genres` or `Letters`) on the registry as of now.
-fn tick_directory(browse: &mut TestBrowse, sid: plx_plex::plex::ServerId, work: LibraryWork) {
+fn tick_directory(browse: &mut TestBrowse, sid: ott_plex::plex::ServerId, work: LibraryWork) {
     browse.refill();
     let target = SectionAddress { epoch: browse.state.table_epoch(), sid, section: 1 };
     assert!(browse.state.addressed_with_adapter(&browse.adapter, target, work, &browse.keys, &mut browse.jobs));
 }
 
 /// The tick on a registry that holds no client, as the step the refused job's settle runs in.
-fn tick_directory_without_keys(browse: &mut TestBrowse, sid: plx_plex::plex::ServerId, work: LibraryWork)
+fn tick_directory_without_keys(browse: &mut TestBrowse, sid: ott_plex::plex::ServerId, work: LibraryWork)
     -> Vec<StoreJob> {
     let target = SectionAddress { epoch: browse.state.table_epoch(), sid, section: 1 };
     let mut jobs = Vec::new();
@@ -113,7 +113,7 @@ fn directory_refusal_pending(browse: &TestBrowse, which: Directory, id: u32) -> 
 /// under a new key, asks again with THAT key.
 #[test]
 fn a_refused_page_job_is_settled_by_the_next_step_and_the_one_after_asks_again_with_the_new_key() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     let first = ClientKey::of(client);
     browse.maybe_spawn();
@@ -147,7 +147,7 @@ fn a_refused_page_job_is_settled_by_the_next_step_and_the_one_after_asks_again_w
 /// step asks for the SAME first missing page, not the one after it.
 #[test]
 fn a_refused_page_is_asked_for_again_at_the_same_offset() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _client) = loopback_page_source();
     browse.maybe_spawn();
     let (job, port) = the_page_job(&mut browse);
@@ -168,7 +168,7 @@ fn a_refused_page_is_asked_for_again_at_the_same_offset() {
 #[test]
 fn a_refused_directory_job_is_settled_by_the_next_step_and_the_one_after_asks_again_with_the_new_key() {
     for (which, work) in [(Directory::Genres, LibraryWork::Genres), (Directory::Letters, LibraryWork::Letters)] {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (_cleanup, mut browse, sid, client) = loopback_page_source();
         let first = ClientKey::of(client);
         tick_directory(&mut browse, sid, work.clone());
@@ -200,7 +200,7 @@ fn a_refused_directory_job_is_settled_by_the_next_step_and_the_one_after_asks_ag
 /// refusal of one settles only that one.
 #[test]
 fn a_refused_genre_read_leaves_the_letters_read_in_flight() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _client) = loopback_page_source();
     tick_directory(&mut browse, sid, LibraryWork::Genres);
     tick_directory(&mut browse, sid, LibraryWork::Letters);
@@ -221,7 +221,7 @@ fn a_refused_genre_read_leaves_the_letters_read_in_flight() {
 use crate::browse::{GenreEntry, LibraryType, SecItems, SecKind, SortEntry};
 use crate::pms::PmsMovie;
 use crate::viewstate::{ViewAt, ViewEdit};
-use plx_plex::plex::{LibrarySection, MediaContainer};
+use ott_plex::plex::{LibrarySection, MediaContainer};
 
 const WATCHED_FACTS: ViewEdit = ViewEdit::Facts { watched: true, unwatched: false, resume_ms: 0, sort: None };
 
@@ -237,7 +237,7 @@ fn letter_container(counts: &[(&str, i64)]) -> MediaContainer {
 /// Answer the one directory job on the outbox with `counts` through the production completion, then
 /// run a step so the answer lands. The page and hub reads that step leaves are not these tests'.
 #[track_caller]
-fn answer_letters(browse: &mut TestBrowse, client: &'static plx_plex::plex::Client, counts: &[(&str, i64)]) {
+fn answer_letters(browse: &mut TestBrowse, client: &'static ott_plex::plex::Client, counts: &[(&str, i64)]) {
     let (job, port) = the_directory_job(browse);
     let container = letter_container(counts);
     finish_directory_with(&port, job.addr, client, job.req, move || Some(container));
@@ -256,8 +256,8 @@ fn rail_shown(browse: &TestBrowse) -> bool {
 
 /// The menu's tick for the letters, answered with `counts`: the list the section asks for first.
 #[track_caller]
-fn land_letters(browse: &mut TestBrowse, sid: plx_plex::plex::ServerId,
-    client: &'static plx_plex::plex::Client, counts: &[(&str, i64)]) {
+fn land_letters(browse: &mut TestBrowse, sid: ott_plex::plex::ServerId,
+    client: &'static ott_plex::plex::Client, counts: &[(&str, i64)]) {
     tick_directory(browse, sid, LibraryWork::Letters);
     answer_letters(browse, client, counts);
 }
@@ -329,7 +329,7 @@ fn the_letters_request_carries_the_terms_the_grid_sends() {
         (SecKind::Show, LibraryType::Episodes, true, None, "type=4&unwatched=1"),
     ];
     for (kind, library_type, unwatched, genre, terms) in scenarios {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (port, requests) = letters_server();
         let (_cleanup, mut browse, sid, client) = loopback_source_at(port, kind);
         // The list every section asks for first (answered in place; only the edit's read dials).
@@ -361,7 +361,7 @@ fn the_letters_request_carries_the_terms_the_grid_sends() {
 /// jump on the wrong title.
 #[test]
 fn an_answer_asked_under_older_terms_is_never_shown() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     tick_directory(&mut browse, sid, LibraryWork::Letters);
     let (job, port) = the_directory_job(&mut browse);
@@ -385,7 +385,7 @@ fn an_answer_asked_under_older_terms_is_never_shown() {
 /// unfiltered list must not stand for the filtered grid.
 #[test]
 fn a_restored_genre_owes_the_letters_again() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
     assert!(rail_shown(&browse), "premise: the unfiltered list is the grid's own");
@@ -410,7 +410,7 @@ fn a_restored_genre_owes_the_letters_again() {
 /// section holds, move every row after the change by one: the counts are asked again.
 #[test]
 fn a_membership_change_owes_the_letters_again() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     assert!(browse.state.set_unwatched(true));
     land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
@@ -436,7 +436,7 @@ fn a_membership_change_owes_the_letters_again() {
 /// change, so its answer is not the list of the grid that follows.
 #[test]
 fn an_answer_asked_before_a_membership_change_is_not_the_current_list() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     assert!(browse.state.set_unwatched(true));
     {
@@ -463,7 +463,7 @@ fn an_answer_asked_before_a_membership_change_is_not_the_current_list() {
 /// when it comes back.
 #[test]
 fn a_scan_owes_the_letters_of_a_section_that_is_not_showing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     browse.append_sections(0, vec![(2, "Other".into(), SecKind::Movie)]);
     land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
@@ -479,7 +479,7 @@ fn a_scan_owes_the_letters_of_a_section_that_is_not_showing() {
 /// membership, so the list stays and nothing is asked.
 #[test]
 fn a_sort_change_does_not_owe_the_letters() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
     browse.state.state_mut(0).unwrap().sorts = Arc::new(vec![
@@ -499,7 +499,7 @@ fn a_sort_change_does_not_owe_the_letters() {
 /// for another sort, for a descending title sort and for a single letter.
 #[test]
 fn the_rail_is_hidden_by_the_sort_and_the_list_and_not_by_the_filters() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     a_genre_menu(&mut browse);
     browse.state.state_mut(0).unwrap().sorts = Arc::new(vec![
@@ -529,7 +529,7 @@ fn the_rail_is_hidden_by_the_sort_and_the_list_and_not_by_the_filters() {
 /// back the Unwatched counts from before the watch must not sit over the refetched grid.
 #[test]
 fn a_watch_while_collections_is_listed_does_not_leave_old_counts_over_the_new_grid() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     assert!(browse.state.set_unwatched(true));
     land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
@@ -553,7 +553,7 @@ fn a_watch_while_collections_is_listed_does_not_leave_old_counts_over_the_new_gr
 /// loan holds the view's sort, genre and menus, never the counts.
 #[test]
 fn returning_from_collections_asks_for_the_letters_again() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
     assert!(browse.state.set_library_type(LibraryType::Collections));
@@ -567,7 +567,7 @@ fn returning_from_collections_asks_for_the_letters_again() {
 /// is a landed list. The rail stays hidden and nothing is asked again.
 #[test]
 fn an_empty_answer_hides_the_rail_without_a_retry_loop() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     assert!(browse.state.set_unwatched(true));
     land_letters(&mut browse, sid, client, &[]);
@@ -582,7 +582,7 @@ fn an_empty_answer_hides_the_rail_without_a_retry_loop() {
 /// the key it was asked under; the genre read, the listing's type alone and no key.
 #[test]
 fn the_request_carries_the_terms_and_the_key_it_is_asked_under() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _client) = loopback_source_at(9, SecKind::Show);
     assert!(browse.state.set_library_type(LibraryType::Seasons));
     assert!(browse.state.set_unwatched(true));
@@ -610,7 +610,7 @@ fn terms(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 fn a_failed_letters_read_keeps_the_rail_owed_and_is_retried_after_the_backoff() {
     use crate::browse::letters::LETTERS_RETRY_STEPS;
     for panics in [false, true] {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (_cleanup, mut browse, sid, client) = loopback_page_source();
         land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
         assert!(browse.state.set_unwatched(true));
@@ -668,7 +668,7 @@ fn a_failed_letters_read_keeps_the_rail_owed_and_is_retried_after_the_backoff() 
 #[test]
 fn turning_a_filter_off_brings_the_unfiltered_rail_back_without_a_read() {
     for genre in [true, false] {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (_cleanup, mut browse, sid, client) = loopback_page_source();
         a_genre_menu(&mut browse);
         let plain: Vec<(String, i64)> = vec![("A".into(), 3), ("B".into(), 4)];
@@ -707,7 +707,7 @@ fn turning_a_filter_off_brings_the_unfiltered_rail_back_without_a_read() {
 /// that stays in the landed slot is the next test's).
 #[test]
 fn an_unwatched_list_is_not_kept_across_the_switch() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     assert!(browse.state.set_unwatched(true));
     land_letters(&mut browse, sid, client, &[("A", 2), ("B", 4)]);
@@ -728,7 +728,7 @@ fn an_unwatched_list_is_not_kept_across_the_switch() {
 /// is turned on again. The unfiltered counts do not depend on viewing and are left alone.
 #[test]
 fn a_watch_made_while_unwatched_is_off_stales_the_unwatched_list_behind_the_kept_one() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     let plain: Vec<(String, i64)> = vec![("A".into(), 3), ("B".into(), 4)];
     land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
@@ -760,7 +760,7 @@ fn a_watch_made_while_unwatched_is_off_stales_the_unwatched_list_behind_the_kept
 /// server is none of this section's business, and neither is a press (the read-back after it is).
 #[test]
 fn a_watch_of_a_title_in_no_loaded_page_owes_the_unwatched_letters() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     assert!(browse.state.set_unwatched(true));
     land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
@@ -771,7 +771,7 @@ fn a_watch_of_a_title_in_no_loaded_page_owes_the_unwatched_letters() {
         state.items = SecItems::from_vec(vec![Some(PmsMovie { sid, rk: "1".into(), unwatched: true, ..Default::default() })]);
     }
 
-    let elsewhere = plx_plex::plex::ServerId::from_raw(sid.raw().wrapping_add(7));
+    let elsewhere = ott_plex::plex::ServerId::from_raw(sid.raw().wrapping_add(7));
     assert!(!browse.state.apply_view_local(&ViewAt::leaf(elsewhere, "99"), WATCHED_FACTS), "another server's title");
     assert!(!browse.state.apply_view_local(&ViewAt::leaf(sid, "99"), ViewEdit::Watched(true)),
         "a press is not the server's word: the read-back that follows it is");
@@ -799,7 +799,7 @@ fn a_watch_of_a_title_in_no_loaded_page_owes_the_unwatched_letters() {
 /// forgets the shown one, and a library type change forgets both.
 #[test]
 fn a_membership_change_and_a_type_change_forget_the_kept_list() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     a_genre_menu(&mut browse);
     land_letters(&mut browse, sid, client, &[("A", 3), ("B", 4)]);
@@ -820,7 +820,7 @@ fn a_membership_change_and_a_type_change_forget_the_kept_list() {
 /// evicts the oldest, so the way back to the unfiltered grid is read once more.
 #[test]
 fn only_the_last_two_lists_are_held() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     browse.state.state_mut(0).unwrap().genres = Arc::new(vec![
         GenreEntry { id: "7".into(), title: "Drama".into() },

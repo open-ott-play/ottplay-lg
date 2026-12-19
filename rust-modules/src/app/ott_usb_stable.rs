@@ -2,8 +2,8 @@
 //! only an intent: a complete current observation and a new RootFD are required.
 use super::{check, BoundSource, Error, IdentityProbe, LocalSource, MountCandidate, UsbBinding};
 use crate::app::ott_local_root::RootHandle;
-use plx_base::task::OffFrame;
-use plx_platform::tv::removable::identity::{IdentityError, IdentityObservation};
+use ott_base::task::OffFrame;
+use ott_platform::tv::removable::identity::{IdentityError, IdentityObservation};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -254,7 +254,7 @@ pub(super) fn check_root_device(
         .root_handle()
         .and_then(|root| root.file_if_live(off))
         .ok_or(Error::Changed)?;
-    let device = plx_platform::tv::removable::identity::directory_device(off, file)
+    let device = ott_platform::tv::removable::identity::directory_device(off, file)
         .map_err(identity_error)?;
     check(cancel)?;
     if device != mount.device() {

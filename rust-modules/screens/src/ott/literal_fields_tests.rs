@@ -1,7 +1,7 @@
 // Normalized commits and the existing shared dispatcher only. There is no
 // selection range or composition-start/end event in this input protocol.
 use super::*;
-use plx_machine::machine::{InputKind, Source, TextEdit};
+use ott_machine::machine::{InputKind, Source, TextEdit};
 
 fn open_field(kind: OttEditorKind, field: &str, policy: OttTextPolicy, secret: bool,
     limit: usize) -> (Dispatcher<TestHost>, TestRig, InstanceId) {
@@ -44,7 +44,7 @@ fn text_is(d: &Dispatcher<TestHost>, expected: &str) {
 
 #[test]
 fn literal_field_policy_preserves_fragmented_machine_values_independent_of_key() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (field, secret, chunks) in [
         ("profile.source", false, &["https://fixture.invalid/", "list.m3u"][..]),
         ("offline.bind:0", false, &["/media/", "映画/clip.mkv"][..]),
@@ -68,7 +68,7 @@ fn literal_field_policy_preserves_fragmented_machine_values_independent_of_key()
 
 #[test]
 fn literal_field_caret_and_unicode_limit_are_atomic() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut d, mut rig, _) = open_field(OttEditorKind::Setting, "profile.source",
         OttTextPolicy::Literal, false, 6);
     edits(&mut d, &mut rig, 384, [TextEdit::Commit("映".into()),
@@ -87,7 +87,7 @@ fn literal_field_caret_and_unicode_limit_are_atomic() {
 
 #[test]
 fn predictive_names_and_search_keep_latin_and_cjk_word_replacement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (kind, field) in [(OttEditorKind::Setting, "profile.name"),
         (OttEditorKind::Setting, "stremio.search:fixture"),
         (OttEditorKind::Search, "query")] {
@@ -104,7 +104,7 @@ fn predictive_names_and_search_keep_latin_and_cjk_word_replacement() {
 
 #[test]
 fn literal_fields_keyboard_back_then_cancel_keeps_the_list_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (field, secret) in [("profile.source", false), ("setup.password", true),
         ("torrent.key", true)] {
         let (mut d, mut rig, instance) = open_field(OttEditorKind::Setting, field,
@@ -129,7 +129,7 @@ fn literal_fields_keyboard_back_then_cancel_keeps_the_list_owner() {
 
 #[test]
 fn pending_literal_secret_ignores_more_commits_and_failed_ack_preserves_draft() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut d, mut rig, instance) = open_field(OttEditorKind::Setting, "torrent.key",
         OttTextPolicy::Literal, true, 256);
     edits(&mut d, &mut rig, 384,
@@ -160,7 +160,7 @@ fn pending_literal_secret_ignores_more_commits_and_failed_ack_preserves_draft() 
 
 #[test]
 fn literal_policy_changes_canon_but_private_draft_contents_do_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut hashes = Vec::new();
     for (policy, value) in [(OttTextPolicy::Literal, "fixture-one"),
         (OttTextPolicy::Literal, "fixture-two"),

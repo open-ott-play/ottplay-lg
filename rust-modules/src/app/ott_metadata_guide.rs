@@ -1,6 +1,6 @@
 //! Admission of typed guide replies into the existing selected-entry preview.
 //! No work, time sample, or new publication authority is created here.
-use plx_data::ott::{
+use ott_data::ott::{
     guide::{Query, Request, ResultSet},
     CatalogEntry, ProviderProfile,
 };

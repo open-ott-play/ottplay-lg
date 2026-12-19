@@ -1,7 +1,7 @@
 // Included from navigation.rs to reuse its actual Bridge/worker-inbox fixture.
 #[test]
 fn terminal_catalog_return_rejects_a_replaced_profile_or_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for completed in [false, true] {
         for replacement in ["profile", "source", "generation"] {
             let mut app = m3u_navigation_fixture();

@@ -4,7 +4,7 @@
 //! 503; these are not HTTP/FFmpeg decoder or device playback tests.
 use super::*;
 use crate::player::{adapter::PlayerAdapter, engine, ffi_host, shared::PlaybackState, volume::VolumeState};
-use plx_telemetry::telemetry::classes::DemuxExitClass;
+use ott_telemetry::telemetry::classes::DemuxExitClass;
 use std::time::{Duration, Instant};
 
 struct Rig {
@@ -68,7 +68,7 @@ impl Rig {
     }
 
     fn frame(&mut self) {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         self.now += 16;
         pump(&mut self.ps, &mut self.pa, &mut VolumeState::new(), self.now);
     }
@@ -129,7 +129,7 @@ fn feed_short_clip(eng: &mut Engine) {
 
 #[test]
 fn a_current_clock_position_cannot_mask_an_empty_demux_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new();
     rig.clock_without_data();
     refused_open(rig.eng());
@@ -142,12 +142,12 @@ fn a_current_clock_position_cannot_mask_an_empty_demux_failure() {
 
 #[test]
 fn empty_failure_between_the_pump_check_and_feed_cannot_push_success_eos() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new();
     rig.clock_without_data();
     let mut visited = false;
     {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         pump_with_before_feed(&mut rig.ps, &mut rig.pa, &mut VolumeState::new(), 1_016, |eng| {
             assert!(!SHARED.demux_failed.load(Acquire));
             visited = true;
@@ -163,7 +163,7 @@ fn empty_failure_between_the_pump_check_and_feed_cannot_push_success_eos() {
 
 #[test]
 fn a_produced_clip_with_unknown_duration_still_ends_through_pipeline_eos() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new();
     feed_short_clip(rig.eng());
     finish(rig.eng(), true);
@@ -182,7 +182,7 @@ fn a_produced_clip_with_unknown_duration_still_ends_through_pipeline_eos() {
 
 #[test]
 fn a_midstream_generic_demux_failure_keeps_its_existing_drain_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new();
     feed_short_clip(rig.eng());
     rig.frame();
@@ -200,7 +200,7 @@ fn a_midstream_generic_demux_failure_keeps_its_existing_drain_policy() {
 
 #[test]
 fn an_aborted_empty_producer_cannot_fail_stop_or_a_new_native_epoch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new();
     rig.clock_without_data();
     let old_epoch = rig.epoch;
@@ -228,7 +228,7 @@ fn an_aborted_empty_producer_cannot_fail_stop_or_a_new_native_epoch() {
 
 #[test]
 fn controlled_clock_drains_automatic_ticks_and_drop_restores_the_mode() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new();
     let before = SHARED.frames.load(Relaxed);
     ffi_host::automatic_tick_for_test();
@@ -248,7 +248,7 @@ fn controlled_clock_drains_automatic_ticks_and_drop_restores_the_mode() {
 #[test]
 fn a_position_callback_needs_an_accepted_access_unit_before_first_picture_credit() {
     use crate::player::recovery::Phase;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new();
     assert_eq!(rig.ps.open_recovery().phase(), Phase::Opening);
     rig.clock_without_data();
@@ -277,7 +277,7 @@ fn push_one_au(eng: &mut Engine, es: i32, pts: i64) {
 #[test]
 fn zero_or_negative_pts_accepted_in_either_lane_can_credit_picture() {
     use crate::player::recovery::Phase;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for es in [1, 2] {
         for pts in [0, -1] {
             let mut rig = Rig::new();
@@ -300,7 +300,7 @@ fn zero_or_negative_pts_accepted_in_either_lane_can_credit_picture() {
 #[test]
 fn refused_feeds_keep_the_au_pending_and_never_credit_picture() {
     use crate::player::recovery::Phase;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for es in [1, 2] {
         for reply in [b'B', b'e'] {
             let mut rig = Rig::new();
@@ -332,7 +332,7 @@ fn refused_feeds_keep_the_au_pending_and_never_credit_picture() {
 #[test]
 fn sample_feed_requires_acceptance_too() {
     use crate::player::recovery::Phase;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new();
     assert_eq!(rig.ps.open_recovery().phase(), Phase::Opening);
     // This fixture started as an inert Stream. Release its initialized empty queues before
@@ -366,7 +366,7 @@ fn sample_feed_requires_acceptance_too() {
 
 #[test]
 fn real_stop_retires_empty_failure_and_accepted_media_evidence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = Rig::new();
     assert!(!SHARED.demux_empty_failed.load(Acquire));
     refused_open(rig.eng());
@@ -389,7 +389,7 @@ fn real_stop_retires_empty_failure_and_accepted_media_evidence() {
 #[test]
 fn empty_clock_report_keeps_auto_hls_fallback_but_accepted_media_does_not() {
     use crate::player::recovery::{LoadRefusal, OpenRecovery, RecoveryEffect, RecoveryEvent};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for produced in [false, true] {
         let mut rig = Rig::new();
         if produced {
@@ -405,7 +405,7 @@ fn empty_clock_report_keeps_auto_hls_fallback_but_accepted_media_does_not() {
         // Supply the existing Auto Original policy input to the real pure recovery machine.
         // Only media evidence comes from this actual engine/callback path; no network is run.
         facts.auto_original = true;
-        let mut recovery = OpenRecovery::new(std::sync::Arc::new(plx_platform::devcaps::Caps::assumed()));
+        let mut recovery = OpenRecovery::new(std::sync::Arc::new(ott_platform::devcaps::Caps::assumed()));
         let mut effects = Vec::new();
         let _ = recovery.step(&RecoveryEvent::Refused { refusal: LoadRefusal::SourceFailed, facts }, &mut effects);
         if produced {

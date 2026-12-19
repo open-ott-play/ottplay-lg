@@ -30,7 +30,7 @@
 # struct it names) is refused unless ci/allow/statics.txt lists it by path and NAME with a reason.
 # Such a static is replaced, cleared or inserted into, and that frees memory, so two threads that
 # do it to the one static free each other's data; `cargo test` runs tests on parallel threads, so
-# the bug is a random crash in a stranger's run (`plx_ui`'s TAB_CACHE, 2026-10-20). A frame-loop
+# the bug is a random crash in a stranger's run (`ott_ui`'s TAB_CACHE, 2026-10-20). A frame-loop
 # cache is a `thread_local!`; a heap static that is genuinely process-wide earns a named entry
 # that says which single thread owns it or what serialises it (`ci/check-ledger-ratchet.py` fails a
 # PR that grows ci/allow/statics.txt, so a new entry is the owner's call). Plain Copy statics (GL object

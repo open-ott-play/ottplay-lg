@@ -52,7 +52,7 @@
 //! it is on screen. `Dispatcher::held_page_image` says whether the page shown is an image and at
 //! what alpha. The sentinel does NOT survive an image: it is blended at the dip alpha, and it never
 //! carried a caption, so the pixel oracle cannot see a placeholder inside an image and the counter
-//! alone vouches for those frames. **In a frame dump no image is held** (`plx_gfx::dump`): every frame
+//! alone vouches for those frames. **In a frame dump no image is held** (`ott_gfx::dump`): every frame
 //! of the dip re-captures the page live (`PageImage::step_filmed`), so the capture's own draw is
 //! the frame's debt, counted directly, and the page is live the frame the dip ends.
 //!
@@ -64,7 +64,7 @@
 //! 2. **A held page image is a fact, not debt.** The image carries its capture's placeholders,
 //!    re-noted by [`renote`], so a spinner captured into it still holds the frame through the
 //!    counter. The driver does not hold on `Dispatcher::held_page_image` itself: it re-captures on
-//!    each repeat until the count is 0 (`plx_gfx::dump::held_repeat`), then writes the frame. A
+//!    each repeat until the count is 0 (`ott_gfx::dump::held_repeat`), then writes the frame. A
 //!    dump holds no image at all, so a push films as a live page under the dip. Keep a negative test that delays
 //!    `/library/metadata/<rk>` by 3 s across a push and asserts no written frame contains the
 //!    spinner or the "Loading" title.
@@ -786,7 +786,7 @@ mod tests {
     #[cfg(not(feature = "placeholder-sentinel"))]
     #[test]
     fn the_non_sentinel_colour_constants_are_unchanged() {
-        use plx_gfx::gfx::tokens::rgb8;
+        use ott_gfx::gfx::tokens::rgb8;
         assert_eq!(theme::CARD_PLACEHOLDER, rgb8(0x1f, 0x21, 0x29));
         assert_eq!(theme::SKELETON_TOP, rgb8(0x1f, 0x21, 0x29));
         assert_eq!(theme::SKELETON_BOT, rgb8(0x14, 0x17, 0x1c));
@@ -801,7 +801,7 @@ mod tests {
         for c in [theme::CARD_PLACEHOLDER, theme::SKELETON_TOP, theme::SKELETON_BOT] {
             assert_eq!(c, theme::PLACEHOLDER_SENTINEL);
         }
-        assert_eq!(theme::CARD_ABSENT, plx_gfx::gfx::tokens::rgb8(0x1f, 0x21, 0x29), "absence is never sentinel");
+        assert_eq!(theme::CARD_ABSENT, ott_gfx::gfx::tokens::rgb8(0x1f, 0x21, 0x29), "absence is never sentinel");
         let faded = Painter::root().alpha(0.35).rgb(0.5);
         assert_eq!((painter(faded).opacity(), painter(faded).scale()), (1.0, 1.0));
     }

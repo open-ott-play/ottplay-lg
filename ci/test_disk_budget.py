@@ -488,13 +488,13 @@ NOW_REAL = __import__("time").time()
 
 def cargo_tree(path, ours=True, incr=0, size=64 * 1024, hours=5):
     """A cargo target dir: CACHEDIR.TAG, debug/{deps,.fingerprint,incremental}, PlxNative-named artifacts."""
-    prefix = "libplx_base" if ours else "librs_matter"
+    prefix = "libott_base" if ours else "librs_matter"
     write(os.path.join(path, "CACHEDIR.TAG"), 16)
     write(os.path.join(path, "debug", "deps", prefix + "-aaaa.rlib"), size, None)
     write(os.path.join(path, "debug", "deps", prefix + "-aaaa.d"), 4096, None)
     write(os.path.join(path, "debug", ".fingerprint", prefix + "-aaaa", "lib"), 4096, None)
     for i in range(incr):
-        write(os.path.join(path, "debug", "incremental", "plx_ui-x", "s-%d" % i, "q.bin"), size, None)
+        write(os.path.join(path, "debug", "incremental", "ott_ui-x", "s-%d" % i, "q.bin"), size, None)
     age_all(path, hours)
 
 
@@ -710,8 +710,8 @@ class Inventory(Repo):
         ours, theirs = os.path.join(self.tmpr, "ours"), os.path.join(self.tmpr, "deep", "er", "theirs")
         cargo_tree(ours)
         cargo_tree(theirs, ours=False)
-        self.assertTrue(db.has_plx_marker(ours))
-        self.assertFalse(db.has_plx_marker(theirs), "a CACHEDIR.TAG tree of another project is not ours")
+        self.assertTrue(db.has_ott_marker(ours))
+        self.assertFalse(db.has_ott_marker(theirs), "a CACHEDIR.TAG tree of another project is not ours")
         self.assertEqual(db.discover_tmp_trees([self.tmpr], []), sorted([ours, theirs]))
         self.assertEqual(db.discover_tmp_trees([self.tmpr], [theirs]), [ours])
 

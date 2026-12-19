@@ -1,16 +1,16 @@
 //! Controlled-bootstrap host boundaries. The production SDL boot/loop is additionally exercised
 //! by the fresh-root simulator artifact; these tests do not claim native rendering or network.
 use super::*;
-use plx_data::stores::tape;
+use ott_data::stores::tape;
 use crate::app::adapters::stores::StoreRunner;
 
 /// One controlled Hubs step as the Bridge's controlled arm runs it: the store's step against an
 /// empty Browse directory and the registry's keys (`cmd: None` is the tick), then every job it
 /// emitted started through the run's admission ledger.
-fn controlled_hubs(io: &mut HomeIo, runner: &mut StoreRunner, hubs: &mut plx_data::stores::hubs::HubsStore,
-    cmd: Option<plx_data::stores::hubs::HubsCmd>, dt: f32) -> plx_data::stores::StoreOutcome {
-    let directory = plx_data::stores::browse::DirectorySnapshot::default();
-    let mut keys = plx_plex::plex::ClientKeys::default();
+fn controlled_hubs(io: &mut HomeIo, runner: &mut StoreRunner, hubs: &mut ott_data::stores::hubs::HubsStore,
+    cmd: Option<ott_data::stores::hubs::HubsCmd>, dt: f32) -> ott_data::stores::StoreOutcome {
+    let directory = ott_data::stores::browse::DirectorySnapshot::default();
+    let mut keys = ott_plex::plex::ClientKeys::default();
     crate::app::adapters::stores::refill_client_keys(&mut keys);
     let outcome = match cmd {
         Some(cmd) => hubs.run_with_directory(cmd, directory.view(), &keys),
@@ -24,11 +24,11 @@ fn controlled_hubs(io: &mut HomeIo, runner: &mut StoreRunner, hubs: &mut plx_dat
 
 /// One controlled discovery step as the Bridge's controlled arm runs it: the registry's keys, the
 /// store's step, then every job it emitted started through the run's admission ledger.
-fn controlled_discovery(io: &mut HomeIo, runner: &mut StoreRunner, stores: &mut plx_data::stores::Stores) {
-    let mut keys = plx_plex::plex::ClientKeys::default();
+fn controlled_discovery(io: &mut HomeIo, runner: &mut StoreRunner, stores: &mut ott_data::stores::Stores) {
+    let mut keys = ott_plex::plex::ClientKeys::default();
     crate::app::adapters::stores::refill_client_keys(&mut keys);
     stores.browse_controlled_discover(&keys);
-    for job in stores.take_jobs_of(plx_data::stores::StoreId::Browse) {
+    for job in stores.take_jobs_of(ott_data::stores::StoreId::Browse) {
         runner.start_admitted(job, Some(io));
     }
 }
@@ -49,7 +49,7 @@ fn filmography_initial_requires_complete_typed_inputs() {
 
 #[test]
 fn content_resources_deny_execution_and_require_exact_admissions() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let initial = Initial::synthetic_home(1, 32498, None).unwrap();
     tape::init(initial.person_credits(), true);
     let request = serde_json::json!({"store":"metadata","sid":0,"rk":"1001","gen":1,"client":1});
@@ -75,8 +75,8 @@ fn content_resources_deny_execution_and_require_exact_admissions() {
 
 #[test]
 fn controlled_script_input_roundtrips_without_claiming_a_physical_key() {
-    for event in super::super::bridge::script_key(plx_machine::machine::Key::Down,
-        plx_machine::machine::Tick { ms:646, dt_us:0 }) {
+    for event in super::super::bridge::script_key(ott_machine::machine::Key::Down,
+        ott_machine::machine::Tick { ms:646, dt_us:0 }) {
         let value = effects::input(&event).unwrap();
         assert_eq!(effects::input(&effects::decode_input(&value).unwrap()).unwrap(), value);
         let mut wrong = value;
@@ -110,7 +110,7 @@ fn settings_initial_is_typed_hashed_and_bound_to_its_trigger() {
     let plain = Initial::synthetic_home(17, 32517, None).unwrap();
     assert_ne!(plain.hash(), initial.hash());
 }
-use plx_machine::machine::{InputEvent, InputKind, Key, Edge, Source, Tick};
+use ott_machine::machine::{InputEvent, InputKind, Key, Edge, Source, Tick};
 use serde_json::json;
 
 #[test]
@@ -139,7 +139,7 @@ fn typed_initial_roundtrip_and_hidden_input_hash_are_complete() {
     changed.consent.errors = true;
     changed.validate().unwrap();
     assert_ne!(changed.hash(), initial.hash(), "automation hides the prompt, not its logical initial decision");
-    let press = plx_ui::press::Press::new();
+    let press = ott_ui::press::Press::new();
     assert_ne!(super::super::recorder::state_hash(&press,"home","","",0,0,0,initial.hash()),
         super::super::recorder::state_hash(&press,"home","","",0,0,0,changed.hash()));
     assert!(Initial::decode(serde_json::to_value(&changed).unwrap(),initial.hash()).is_err());
@@ -216,23 +216,23 @@ fn screen_input_codec_retains_full_time_source_edge_and_hit_identity() {
 }
 
 fn activate(bridge: &mut super::super::bridge::Bridge) {
-    let mut dispatcher = plx_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
-    super::super::bridge::execute_session_command(&mut dispatcher,plx_session::auth::SessionCmd::ActivateDevBootstrap);
-    dispatcher.frame_with(bridge,Tick::default(),Vec::new(),Vec::new(),&mut plx_ui::dispatch::NoTap,false);
+    let mut dispatcher = ott_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
+    super::super::bridge::execute_session_command(&mut dispatcher,ott_session::auth::SessionCmd::ActivateDevBootstrap);
+    dispatcher.frame_with(bridge,Tick::default(),Vec::new(),Vec::new(),&mut ott_ui::dispatch::NoTap,false);
     assert!(bridge.take_session_ready().is_some());
 }
 
 #[test]
 fn normal_and_controlled_activation_publish_the_owner_supplied_scope() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("controlled-profile-boundary");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("controlled-profile-boundary");
     session.assert_only_target();
     let before = std::fs::read(session.path()).unwrap();
     struct RegistryCleanup;
-    impl Drop for RegistryCleanup { fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); } }
+    impl Drop for RegistryCleanup { fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); } }
     let _cleanup = RegistryCleanup;
-    plx_plex::plex::reset_servers_for_test();
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    ott_plex::plex::reset_servers_for_test();
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = Initial::synthetic_home(19,9,None).unwrap();
     let mut live = super::super::bridge::Bridge::new(
         ||0, initial.session.clone(), initial.consent.clone(), &mt);
@@ -241,9 +241,9 @@ fn normal_and_controlled_activation_publish_the_owner_supplied_scope() {
     let live_owner = live.snapshot_session_init();
     assert_eq!(live_view.generation,live_owner.profile_scope.0);
     assert_ne!(live_view.generation,0);
-    let ambient = plx_plex::plex::session::current_snapshot();
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::Client::restore_generation_seed(initial.primary_client).unwrap();
+    let ambient = ott_plex::plex::session::current_snapshot();
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::Client::restore_generation_seed(initial.primary_client).unwrap();
     let mut controlled = super::super::bridge::Bridge::controlled_home(||0,&initial,&mt,true);
     let retained = controlled.profile_resource_view().unwrap();
     activate(&mut controlled);
@@ -252,7 +252,7 @@ fn normal_and_controlled_activation_publish_the_owner_supplied_scope() {
     assert_eq!(scoped.generation,live_view.generation);
     assert_eq!(serde_json::to_value(&scoped.user).unwrap(),serde_json::to_value(&live_view.user).unwrap());
     assert_eq!(retained.generation,0,"old scoped resource read remains immutable");
-    assert!(std::sync::Arc::ptr_eq(&ambient,&plx_plex::plex::session::current_snapshot()),"scoped replay never replaces ambient publication");
+    assert!(std::sync::Arc::ptr_eq(&ambient,&ott_plex::plex::session::current_snapshot()),"scoped replay never replaces ambient publication");
     assert_eq!(std::fs::read(session.path()).unwrap(),before);
     controlled.bind_primary(initial.primary_client).unwrap();
     let client = controlled.recorded_client(initial.primary_client).unwrap();
@@ -264,7 +264,7 @@ fn normal_and_controlled_activation_publish_the_owner_supplied_scope() {
 }
 
 /// **Stage B regression, device-affecting.** Before `0d466527` (stage B), `tape::init` ended
-/// with `plx_data::metadata::record::reset(initial.content.is_some())`, arming the crate-global
+/// with `ott_data::metadata::record::reset(initial.content.is_some())`, arming the crate-global
 /// `Tracker` for controlled-content recording of detail terminals. Stage B deleted that line with
 /// the static and nothing armed the per-owner replacement in production, so a `Bridge` built by
 /// `controlled_home` carried a permanently-disabled Tracker (`Tracker::new(false)`, `MetadataStore`'s
@@ -274,42 +274,42 @@ fn normal_and_controlled_activation_publish_the_owner_supplied_scope() {
 /// arming its own `MetadataStore`'s Tracker from `initial.content.is_some()`.
 #[test]
 fn controlled_home_arms_the_detail_tracker_when_content_initial_is_present() {
-    let _serial = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    let _serial = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     let mut initial = Initial::synthetic_home(41, 17, None).unwrap();
     initial.content = Some(ContentInitial {
         detail: "show".into(), detailsec: 0, detailok: true,
         filmography: false, personcredits: 0, nowan: false,
     });
-    plx_data::stores::tape::init(initial.person_credits(), false);
-    plx_machine::landgate::arm_recording();
+    ott_data::stores::tape::init(initial.person_credits(), false);
+    ott_machine::landgate::arm_recording();
     let mut bridge = super::super::bridge::Bridge::controlled_home(||0,&initial,&mt,false);
-    let sid = plx_plex::plex::ServerId::UNSET;
-    plx_data::stores::tape::begin(Default::default(), Default::default());
-    let gen = plx_data::metadata::begin_detail_for_test(bridge.metadata_mut().adapter_ref(), sid, "show");
+    let sid = ott_plex::plex::ServerId::UNSET;
+    ott_data::stores::tape::begin(Default::default(), Default::default());
+    let gen = ott_data::metadata::begin_detail_for_test(bridge.metadata_mut().adapter_ref(), sid, "show");
     {
         let store = bridge.metadata_mut();
         let (state, adapter) = store.split_for_test();
-        plx_data::metadata::land_detail_for_test(state, adapter, sid, "show", gen,
-            Some(plx_data::metadata::Detail { sid, rk: "show".into(), ..Default::default() }));
+        ott_data::metadata::land_detail_for_test(state, adapter, sid, "show", gen,
+            Some(ott_data::metadata::Detail { sid, rk: "show".into(), ..Default::default() }));
     }
-    let results = plx_data::stores::tape::take_results();
+    let results = ott_data::stores::tape::take_results();
     assert_eq!(results.len(), 1,
         "controlled_home must arm this Bridge's own MetadataStore Tracker from initial.content, \
          or a controlled-content detail landing never reaches stores::tape at all");
-    plx_data::stores::tape::finish();
-    plx_machine::landgate::disarm();
-    plx_data::stores::tape::reset_for_test();
-    plx_plex::plex::reset_servers_for_test();
+    ott_data::stores::tape::finish();
+    ott_machine::landgate::disarm();
+    ott_data::stores::tape::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 fn recording(initial: &Initial) -> Recording {
-    let mut header = plx_ui::rec::Header::new(super::super::recorder::state_fp(),initial);
+    let mut header = ott_ui::rec::Header::new(super::super::recorder::state_fp(),initial);
     header.init_data = serde_json::to_value(initial).unwrap();
     header.features = super::super::recorder::features();
     header.triggers = initial.triggers.clone();
-    Recording { header,frames:vec![plx_ui::rec::Frame { f:0,tick:Some(Tick::default()),st:Some(0),..Default::default() }],
+    Recording { header,frames:vec![ott_ui::rec::Frame { f:0,tick:Some(Tick::default()),st:Some(0),..Default::default() }],
         metrics:Default::default(),stopped_at:None }
 }
 
@@ -321,10 +321,10 @@ fn whole_record_preflight_rejects_bad_late_results_and_markers_without_resources
     record.frames[0].st = None;
     assert!(super::super::recorder::validate_controlled(&record,&initial).is_err(),"missing state grades cannot produce an empty SAME");
     record.frames[0].st = Some(0);
-    record.frames.push(plx_ui::rec::Frame { f:1,tick:Some(Tick {ms:16,dt_us:16000}),
+    record.frames.push(ott_ui::rec::Frame { f:1,tick:Some(Tick {ms:16,dt_us:16000}),
         results:vec![json!({"f":1,"t":"async","to":"store:1","req":1,"payload":{
             "kind":"hubs","version":1,"gen":1,"seq":1,"sid":0,"client":1,"token_gen":1,"build":null}})],
-        lands:vec![(1,1,1)],st:Some(0),present:Some(false),readiness:Some(plx_ui::rec::Readiness { snapshot: true, text: false }),..Default::default() });
+        lands:vec![(1,1,1)],st:Some(0),present:Some(false),readiness:Some(ott_ui::rec::Readiness { snapshot: true, text: false }),..Default::default() });
     super::super::recorder::validate_controlled(&record,&initial).unwrap();
     record.frames[1].present = None;
     assert!(super::super::recorder::validate_controlled(&record,&initial).is_err());
@@ -345,16 +345,16 @@ fn whole_record_preflight_rejects_bad_late_results_and_markers_without_resources
 
 #[test]
 fn controlled_hubs_commands_preserve_normal_store_notice_bookkeeping() {
-    let _serial = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+    let _serial = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     let mut io = HomeIo { replay:true,preferences:Default::default(),requests:Vec::new(),admissions:Default::default(),
         failure:None,profile:publisher.snapshot() };
-    let mut hubs = plx_data::stores::hubs::HubsStore::default();
+    let mut hubs = ott_data::stores::hubs::HubsStore::default();
     let mut runner = StoreRunner::live();
-    for command in [plx_data::stores::hubs::HubsCmd::Reset,plx_data::stores::hubs::HubsCmd::RefetchHubs,
-        plx_data::stores::hubs::HubsCmd::Retry] {
+    for command in [ott_data::stores::hubs::HubsCmd::Reset,ott_data::stores::hubs::HubsCmd::RefetchHubs,
+        ott_data::stores::hubs::HubsCmd::Retry] {
         let before = hubs.gen();
         let normal = hubs.run(command.clone());
         let delta = hubs.gen().wrapping_sub(before);
@@ -368,39 +368,39 @@ fn controlled_hubs_commands_preserve_normal_store_notice_bookkeeping() {
 
 #[test]
 fn controlled_admission_records_real_discovery_spawn_refusal() {
-    let _serial = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("s00000001", "127.0.0.1", 9, "s00000002", "s00000003");
-    assert!(plx_plex::plex::set_current(sid));
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+    let _serial = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("s00000001", "127.0.0.1", 9, "s00000002", "s00000003");
+    assert!(ott_plex::plex::set_current(sid));
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     let mut io = HomeIo { replay:false,preferences:Default::default(),requests:Vec::new(),admissions:Default::default(),
         failure:None,profile:publisher.snapshot() };
-    let mut stores = plx_data::stores::Stores::default();
+    let mut stores = ott_data::stores::Stores::default();
     let mut runner = StoreRunner::live();
     crate::app::adapters::stores::with_refused_hubs_launches_for_test(|| {
         controlled_discovery(&mut io, &mut runner, &mut stores);
     });
     assert_eq!(io.requests.len(), 1);
     assert_eq!(io.requests[0]["admitted"], serde_json::json!(false), "real refusal must be recorded");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn controlled_admission_records_real_hubs_spawn_refusal() {
-    let _serial = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let mut hubs = plx_data::stores::hubs::HubsStore::default();
-    assert!(hubs.run(plx_data::stores::hubs::HubsCmd::Reset).changed);
-    let sid = plx_plex::plex::register_for_test("s00000001", "127.0.0.1", 9, "s00000002", "s00000003");
-    assert!(plx_plex::plex::set_current(sid));
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+    let _serial = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let mut hubs = ott_data::stores::hubs::HubsStore::default();
+    assert!(hubs.run(ott_data::stores::hubs::HubsCmd::Reset).changed);
+    let sid = ott_plex::plex::register_for_test("s00000001", "127.0.0.1", 9, "s00000002", "s00000003");
+    assert!(ott_plex::plex::set_current(sid));
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     let mut io = HomeIo { replay:false,preferences:Default::default(),requests:Vec::new(),admissions:Default::default(),
         failure:None,profile:publisher.snapshot() };
     let mut runner = StoreRunner::live();
     assert!(crate::app::adapters::stores::with_refused_hubs_launches_for_test(|| controlled_hubs(
-        &mut io, &mut runner, &mut hubs, Some(plx_data::stores::hubs::HubsCmd::RefetchHubs), 0.0)).changed);
+        &mut io, &mut runner, &mut hubs, Some(ott_data::stores::hubs::HubsCmd::RefetchHubs), 0.0)).changed);
     assert_eq!(io.requests.len(), 1);
     assert_eq!(io.requests[0]["admitted"], serde_json::json!(false), "real refusal must be recorded");
     assert!(!hubs.owed(), "a launch the system refused holds no claim");
@@ -410,42 +410,42 @@ fn controlled_admission_records_real_hubs_spawn_refusal() {
         "the next step finds the refusal and asks for the endpoint again");
     assert!(hubs.source_settled(sid));
     assert_eq!(io.requests.len(), 1, "settling a refusal asks nothing new");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn controlled_hubs_replays_refusal_retry_and_success() {
-    let _serial = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("s00000001", "127.0.0.1", 9, "s00000002", "s00000003");
-    assert!(plx_plex::plex::set_current(sid));
-    let client = plx_plex::plex::client_for(sid).unwrap();
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let initial = plx_data::pms::initial::Initial::fresh();
+    let _serial = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("s00000001", "127.0.0.1", 9, "s00000002", "s00000003");
+    assert!(ott_plex::plex::set_current(sid));
+    let client = ott_plex::plex::client_for(sid).unwrap();
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let initial = ott_data::pms::initial::Initial::fresh();
     let mut transcript: Vec<Vec<serde_json::Value>> = Vec::new();
     let mut states = Vec::new();
     let mut completion = None;
-    let mut parsed: Option<plx_ui::rec::Recording> = None;
+    let mut parsed: Option<ott_ui::rec::Recording> = None;
     for replay in [false, true] {
         let (state, adapter) = initial.restore(&mt).unwrap();
-        let mut hubs = plx_data::stores::hubs::HubsStore::from_parts(state, adapter, &Default::default());
-        let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+        let mut hubs = ott_data::stores::hubs::HubsStore::from_parts(state, adapter, &Default::default());
+        let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
         let mut io = HomeIo { replay,preferences:Default::default(),requests:Vec::new(),
             admissions:Default::default(),failure:None,profile:publisher.snapshot() };
         // The runner parks every Hubs job it launches, so the test reads the request and fabricates
         // its answer; the first launch is refused by the system instead.
         let mut runner = StoreRunner::held_all();
         let mut launches = 0;
-        let sink = plx_ui::rec::MemSink::default();
+        let sink = ott_ui::rec::MemSink::default();
         let bytes = sink.segments.clone();
-        let header = plx_ui::rec::Header::new(17,&plx_ui::press::Press::new());
-        let mut writer = plx_ui::rec::Writer::open(Box::new(sink),&header,0).unwrap();
+        let header = ott_ui::rec::Header::new(17,&ott_ui::press::Press::new());
+        let mut writer = ott_ui::rec::Writer::open(Box::new(sink),&header,0).unwrap();
         for frame in 0..160 {
             if replay {
                 io.admissions = parsed.as_ref().unwrap().frames[frame].effects.iter()
                     .map(|effect| effect["payload"].clone()).collect();
             }
-            let command = (frame == 0).then_some(plx_data::stores::hubs::HubsCmd::RefetchHubs);
+            let command = (frame == 0).then_some(ott_data::stores::hubs::HubsCmd::RefetchHubs);
             let outcome = if frame == 0 && !replay {
                 crate::app::adapters::stores::with_refused_hubs_launches_for_test(||
                     controlled_hubs(&mut io, &mut runner, &mut hubs, command, 0.05))
@@ -454,7 +454,7 @@ fn controlled_hubs_replays_refusal_retry_and_success() {
             };
             for job in runner.take_held() {
                 assert!(!replay, "no live executor during replay");
-                let plx_data::stores::StoreJob::Hubs(job, _) = job else { panic!("another store's job on the Hubs outbox") };
+                let ott_data::stores::StoreJob::Hubs(job, _) = job else { panic!("another store's job on the Hubs outbox") };
                 launches += 1;
                 let (epoch,req,sid,instance,token_gen) = job.req.descriptor();
                 completion = Some((frame,serde_json::json!({"kind":"hubs","version":1,
@@ -463,21 +463,21 @@ fn controlled_hubs_replays_refusal_retry_and_success() {
             }
             if let Some((at,wire)) = &completion {
                 if *at == frame {
-                    let result = plx_data::pms::record::decode(wire.clone(), |id|
+                    let result = ott_data::pms::record::decode(wire.clone(), |id|
                         (id == client.instance_gen()).then_some(client)).unwrap();
                     let adapter = hubs.adapter();
-                    assert!(plx_data::pms::land(hubs.state_mut(), &adapter, &result).endpoints.iter().next().is_none());
+                    assert!(ott_data::pms::land(hubs.state_mut(), &adapter, &result).endpoints.iter().next().is_none());
                 }
             }
             let adapter = hubs.adapter_for_test();
-            let state = serde_json::to_value(plx_data::pms::initial::Initial::capture(hubs.state(), &adapter)).unwrap();
+            let state = serde_json::to_value(ott_data::pms::initial::Initial::capture(hubs.state(), &adapter)).unwrap();
             assert!(io.failure.is_none() && io.admissions.is_empty());
             let requests = std::mem::take(&mut io.requests);
             if replay {
                 assert_eq!(requests,transcript[frame]);
                 assert!(state == states[frame], "real Home retry and result state diverged at {frame}");
             } else {
-                writer.tick(frame as u64,plx_machine::machine::Tick {ms:frame as u32 * 50,dt_us:50_000});
+                writer.tick(frame as u64,ott_machine::machine::Tick {ms:frame as u32 * 50,dt_us:50_000});
                 for request in &requests { writer.effect_payload(frame as u64,"Cache","Request",request.clone()); }
                 writer.flush_frame().unwrap();
                 transcript.push(requests); states.push(state);
@@ -490,13 +490,13 @@ fn controlled_hubs_replays_refusal_retry_and_success() {
         writer.finish().unwrap();
         if !replay {
             let bytes = bytes.borrow();
-            parsed = Some(plx_ui::rec::Recording::parse(&header.to_json().to_string(),
+            parsed = Some(ott_ui::rec::Recording::parse(&header.to_json().to_string(),
                 &bytes.iter().map(Vec::as_slice).collect::<Vec<_>>(),17).unwrap());
         }
     }
     assert_eq!(transcript[0][0]["admitted"],serde_json::json!(false));
     assert_eq!(transcript.iter().flatten().filter(|r| r["admitted"] == true).count(),1);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Section/page/directory discovery's refusal -> backoff -> retry -> success, recorded through the real
@@ -504,33 +504,33 @@ fn controlled_hubs_replays_refusal_retry_and_success() {
 /// drives `HomeIo` and the recording format: the data layer's own tests name neither.
 #[test]
 fn controlled_discovery_replays_refusal_retry_and_success_with_exact_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // The one registered, current source the discovery runs against. This is the fixture
     // `browse`'s own tests call `registered_source` (private to that module), minus its table.
     struct ResetServers;
     impl Drop for ResetServers {
-        fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); }
+        fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); }
     }
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "old", "cid");
-    assert!(plx_plex::plex::set_current(sid));
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "old", "cid");
+    assert!(ott_plex::plex::set_current(sid));
     let _cleanup = ResetServers;
-    let client = plx_plex::plex::client_for(sid).unwrap();
-    let mut stores = plx_data::stores::Stores::default();
+    let client = ott_plex::plex::client_for(sid).unwrap();
+    let mut stores = ott_data::stores::Stores::default();
     // Two independent executions start from this pre-request store value (the epoch a freshly
     // reset table starts from). No worker is running: the test runner parks the one admitted launch
     // and the OS refusing the first thread is substituted, below the real discovery policy.
     let initial_epoch = stores.browse.borrow().table_epoch_for_test().wrapping_add(1);
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     let mut transcript: Vec<std::collections::VecDeque<serde_json::Value>> = Vec::new();
     let mut states = Vec::new();
     let mut successful_result = None;
-    let mut parsed: Option<plx_ui::rec::Recording> = None;
+    let mut parsed: Option<ott_ui::rec::Recording> = None;
     for replay in [false, true] {
         // seed_sources is a reset fixture; restore the same pre-execution epoch on each
         // independent run, never to cancel or bypass a guard during either history.
         stores.browse.borrow_mut().prepare_discovery_replay_for_test(sid, initial_epoch);
-        let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+        let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
         let mut io = HomeIo {
             replay,
             preferences: Default::default(),
@@ -541,10 +541,10 @@ fn controlled_discovery_replays_refusal_retry_and_success_with_exact_identity() 
         };
         let mut runner = StoreRunner::held_all();
         let mut parked = 0;
-        let sink = plx_ui::rec::MemSink::default();
+        let sink = ott_ui::rec::MemSink::default();
         let bytes = sink.segments.clone();
-        let header = plx_ui::rec::Header::new(17, &plx_ui::press::Press::new());
-        let mut writer = plx_ui::rec::Writer::open(Box::new(sink), &header, 0).unwrap();
+        let header = ott_ui::rec::Header::new(17, &ott_ui::press::Press::new());
+        let mut writer = ott_ui::rec::Writer::open(Box::new(sink), &header, 0).unwrap();
         for frame in 0..=602 {
             if replay {
                 io.admissions = parsed.as_ref().unwrap().frames[frame]
@@ -563,7 +563,7 @@ fn controlled_discovery_replays_refusal_retry_and_success_with_exact_identity() 
             }
             for job in runner.take_held() {
                 assert!(!replay, "replay must never execute live admission");
-                let plx_data::stores::StoreJob::BrowseDiscovery(job, _port) = job
+                let ott_data::stores::StoreJob::BrowseDiscovery(job, _port) = job
                     else { panic!("only the discovery read is parked") };
                 parked += 1;
                 let descriptor = job.req.admission();
@@ -574,7 +574,7 @@ fn controlled_discovery_replays_refusal_retry_and_success_with_exact_identity() 
             }
             if frame == 600 {
                 let result =
-                    plx_data::browse::record::decode(successful_result.clone().expect("retry admitted"), |id| {
+                    ott_data::browse::record::decode(successful_result.clone().expect("retry admitted"), |id| {
                         (id == client.instance_gen()).then_some(client)
                     })
                     .unwrap();
@@ -606,7 +606,7 @@ fn controlled_discovery_replays_refusal_retry_and_success_with_exact_identity() 
             } else {
                 writer.tick(
                     frame as u64,
-                    plx_machine::machine::Tick {
+                    ott_machine::machine::Tick {
                         ms: frame as u32 * 16,
                         dt_us: 16_000,
                     },
@@ -628,7 +628,7 @@ fn controlled_discovery_replays_refusal_retry_and_success_with_exact_identity() 
         if !replay {
             let bytes = bytes.borrow();
             parsed = Some(
-                plx_ui::rec::Recording::parse(
+                ott_ui::rec::Recording::parse(
                     &header.to_json().to_string(),
                     &bytes.iter().map(Vec::as_slice).collect::<Vec<_>>(),
                     17,
@@ -645,9 +645,9 @@ fn controlled_discovery_replays_refusal_retry_and_success_with_exact_identity() 
 }
 #[test]
 fn admission_replay_requires_full_request_identity_and_boolean_outcome() {
-    let _serial = plx_base::testlock::serial();
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+    let _serial = ott_base::testlock::serial();
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     let request = serde_json::json!({"kind":"hubs","epoch":u32::MAX,"req":u32::MAX,
         "sid":0,"client":u32::MAX,"token_gen":u32::MAX});
     let mut recorded = request.clone(); recorded["admitted"] = serde_json::json!(false);

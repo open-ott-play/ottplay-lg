@@ -6,7 +6,7 @@
 //! row (the partition by `SCOPE`): a live setting that stayed `Install` would be restored from
 //! nobody's seat.
 use super::*;
-use plx_plex::plex::session::{self as session, prefs::DESCRIPTORS, stored_effective, UnderPostersDetails};
+use ott_plex::plex::session::{self as session, prefs::DESCRIPTORS, stored_effective, UnderPostersDetails};
 use std::collections::{BTreeMap, BTreeSet};
 
 fn declared_by_plex() -> BTreeMap<&'static str, bool> {
@@ -40,7 +40,7 @@ fn t_live_media_rows_equal_the_settings_plex_declares_live() {
 /// be restored from nobody's seat. The descriptors that are NOT live are the ones that stay out.
 #[test]
 fn t_live_every_live_row_is_a_profile_row() {
-    use plx_plex::plex::session::prefs::Scope;
+    use ott_plex::plex::session::prefs::Scope;
     for d in DESCRIPTORS.iter().filter(|d| d.live) {
         assert_eq!(d.scope, Scope::Profile, "`{}` is live, so the seat restores it: it must be a Profile row", d.key);
     }
@@ -91,7 +91,7 @@ fn stored_prefs() -> Preferences {
 const TOKEN: &str = "acct-token";
 
 fn stamp() -> String {
-    plx_plex::plex::grant::account_key(TOKEN)
+    ott_plex::plex::grant::account_key(TOKEN)
 }
 
 fn seat(user: &str) -> Seat {
@@ -183,7 +183,7 @@ fn scramble() {
 /// the record keeps it absent (restore writes nothing).
 #[test]
 fn restore_profile_rows_unseated_reads_the_legacy_keys_and_never_an_own_value() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("restore-unseated");
     let _restore = Put::back(cells());
     let own = vec![picked("u1", &stamp(), serde_json::json!({"subtitle_size": "extra_large", "skip_interval": "60s"}))];
@@ -216,7 +216,7 @@ fn restore_profile_rows_unseated_reads_the_legacy_keys_and_never_an_own_value() 
 /// the owner (`""`) has a record of its own, and a record under another sign-in's stamp is not read.
 #[test]
 fn restore_profile_rows_seated_reads_the_own_value_and_falls_back_per_setting() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("restore-seated");
     let _restore = Put::back(cells());
     let own = vec![
@@ -263,7 +263,7 @@ fn restore_profile_rows_seated_reads_the_own_value_and_falls_back_per_setting() 
 #[test]
 fn restore_profile_rows_trailer_autoplay_follows_the_seat_and_falls_back_to_the_tv() {
     use crate::player::preview::enabled;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("restore-trailer");
     let _restore = Put::back(cells());
     let tv_off: session::Session = serde_json::from_value(serde_json::json!({
@@ -294,7 +294,7 @@ fn restore_profile_rows_trailer_autoplay_follows_the_seat_and_falls_back_to_the_
 #[test]
 fn trailer_pick_is_the_seated_profiles_own() {
     use crate::player::preview::enabled;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("trailer-pick");
     let _restore = Put::back(cells());
     let mut base: session::Session = serde_json::from_value(serde_json::json!({"account_token": TOKEN})).unwrap();
@@ -333,7 +333,7 @@ fn own_of_trailer(records: &[ProfilePrefsRecord], user: &str) -> Option<bool> {
 /// the one-publish tests count).
 #[test]
 fn restore_profile_rows_publishes_each_live_cell_once() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _restore = Put::back(cells());
     let before = (publishes_for_test::<QualityPref>(), publishes_for_test::<SubtitleTonePref>(),
         publishes_for_test::<SubtitleSizePref>());
@@ -350,7 +350,7 @@ fn restore_profile_rows_publishes_each_live_cell_once() {
 /// seeded under the same tenure and stamp, is kept.
 #[test]
 fn restore_profile_rows_reads_the_mirror_because_the_file_is_write_after() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("restore-mirror");
     let _restore = Put::back(cells());
     let stale = record(Preferences::default(), vec![]);
@@ -370,7 +370,7 @@ fn restore_profile_rows_reads_the_mirror_because_the_file_is_write_after() {
 /// the frozen top-level keys are byte for byte what they were, and the cell holds the pick.
 #[test]
 fn every_live_setting_is_picked_into_the_seated_profiles_record() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("pick-every-row");
     let _restore = Put::back(cells());
     session.seated("u1", TOKEN);
@@ -414,7 +414,7 @@ fn every_live_setting_is_picked_into_the_seated_profiles_record() {
 /// Optimistic shows the value for this seat only and replies false; neither writes the file.
 #[test]
 fn profile_write_while_unseated_is_refused() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("pick-unseated");
     let _restore = Put::back(cells());
     restore_subtitle_size(SubtitleSize::Medium);
@@ -434,7 +434,7 @@ fn profile_write_while_unseated_is_refused() {
     assert_eq!(subtitle_size(), SubtitleSize::Large, "an optimistic pick still shows, for this seat only");
     assert!(!rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap(), "but it was not saved");
 
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(serde_json::to_value(session::load()).unwrap(), before, "and the file is untouched");
 }
 
@@ -466,7 +466,7 @@ fn confirm_pick_then_switch(session: &session::TempSession) -> ProfileWrite {
 /// the cell is published only while the profile that picked is still the seated one.
 #[test]
 fn confirm_reply_after_switch_publishes_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("confirm-after-switch");
     let _restore = Put::back(cells());
     let write = confirm_pick_then_switch(&session);
@@ -485,7 +485,7 @@ fn confirm_reply_after_switch_publishes_nothing() {
 /// back to u1 shows it (a restore reads the mirror, never the possibly older file).
 #[test]
 fn confirm_after_switch_updates_the_mirror_of_the_picking_profile() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("confirm-after-switch-mirror");
     let _restore = Put::back(cells());
     let write = confirm_pick_then_switch(&session);
@@ -513,7 +513,7 @@ fn gate_closed(q: Quality) -> Quality {
 /// both halves of the door: the Confirm persist and the Optimistic publish-then-persist.
 #[test]
 fn normalize_runs_before_persist_so_the_stored_value_is_the_clamped_one() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = session::TempSession::new("normalize-before-persist");
     let _restore = Put::back(cells());
     session::save(&session::Session { client_id: "cid".into(), account_token: TOKEN.into(), ..Default::default() });
@@ -621,7 +621,7 @@ impl Drop for UnderPostersBack {
 /// own and never a legacy key; another profile keeps reading the default; the cell holds the pick.
 #[test]
 fn under_posters_is_picked_into_the_seated_profiles_record_and_follows_the_seat() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = session::TempSession::new("under-posters");
     let _restore = Put::back(cells());
     let _back = UnderPostersBack;

@@ -216,7 +216,7 @@ Other subsystems the plan touches
   (`CTRL_RIGHT`/`CTRL_Y`/`CTRL_H`, `:224-245`), `appkit/src/skip_pill.rs` (`ctrl_slot`, `:78-79`) and
   `src/app/overscan_audit_tests.rs`.
 - F36. Icons are an `Icon` enum compiled in by `include_str!` (`ui/src/icons.rs:3`, `:299-312`), rasterized
-  by `plx_gfx::svg::rasterize` (nanosvg, `gfx/src/svg.rs:13`, `src/svg.c`), cached in a `thread_local!`
+  by `ott_gfx::svg::rasterize` (nanosvg, `gfx/src/svg.rs:13`, `src/svg.c`), cached in a `thread_local!`
   (`icons.rs:364-365`); the authoring contract is a white mask, one `<path>` per mark, subpaths clockwise
   (`:7-25`). No gear, list, equalizer or numbered seek glyph is built in (`:296-330`).
 - F37. Widgets: `TransportButton` (`ui/src/widgets.rs:4881-4970`) has no bare-glyph rest face;
@@ -241,9 +241,9 @@ Other subsystems the plan touches
   `PUBLIC_MAX_REDIRECTS = 5` (`:146`); curl 7.53.1 (`:2098`). App text entry is `src/textinput.rs`; a QR
   encoder is `ui/src/qr.rs`. The site is static GitHub Pages (`site/CNAME`, `.github/workflows/pages.yml`).
 - F41. Crypto and parsing: no signature crate (`grep ed25519|minisign|ring =|signature` over every
-  `Cargo.toml` prints nothing); `plx_base` has `sha256`, `b64`, `spki`; a duplicate-key-preserving JSON
+  `Cargo.toml` prints nothing); `ott_base` has `sha256`, `b64`, `spki`; a duplicate-key-preserving JSON
   reader exists, private (`ui/src/rec/strict_json.rs`, `mod strict_json;` at `ui/src/rec.rs:40`); no JSON
-  Schema crate (`grep -c 'name = "schemars"\|name = "jsonschema"' Cargo.lock` prints 0); `plx_ui` already
+  Schema crate (`grep -c 'name = "schemars"\|name = "jsonschema"' Cargo.lock` prints 0); `ott_ui` already
   depends on `serde_json` (`ui/Cargo.toml:50`). The lint host is the existing `plxnative-sim` bin
   (`Cargo.toml:64-67`, `required-features = ["hostsim"]`); dev triggers are the default `devtriggers`
   feature, absent from the shipping `--no-default-features` set (`Cargo.toml:73`, `:88`).
@@ -388,7 +388,7 @@ ui/popover               the shared anchored placer (D9), used by the player men
 - Layers (F30): `hud_format` is in appkit because the vocabulary (`ControlSlot`, the Up Next pair, the
   commands) is defined there and a ui copy would be a second definition. `data::hudpacks` is added to
   `[data] members` with a `docs/module-layers.md` line. It never parses: it hashes the bytes itself and asks
-  for the verdict with a `HudEffect::Validate`; the runner calls `plx_appkit::hud_format::{parse, compile}`
+  for the verdict with a `HudEffect::Validate`; the runner calls `ott_appkit::hud_format::{parse, compile}`
   and answers `HudEvent::Validated { tag, sha, verdict }`, with the data-owned `Verdict { Loadable(Meta),
   Unloadable(Meta, Unloadable), Invalid }` (`Meta` is id, name, version, format; `Unloadable` is
   `NewerFormat`, `OlderFormat` or `AppRange`). The supported format range stays with the runner, which owns the
@@ -396,7 +396,7 @@ ui/popover               the shared anchored placer (D9), used by the player men
 - Per frame the renderer walks a flat `Vec<DrawOp>` and reads `HudModel` fields: no parsing, allocation or
   hashing; all text goes through `measure` (`draw_tabs`' doc: "measures none" when not drawn,
   `player_hud.rs:2160-2162`).
-- Package icons are rasterized through the same `plx_gfx::svg::rasterize` (F36); their textures belong to
+- Package icons are rasterized through the same `ott_gfx::svg::rasterize` (F36); their textures belong to
   the `CompiledHud` instance `App` hands the player screen and are released when the HUD changes. The
   icon draw API takes `IconRef { Builtin(Icon), Pack(PackIcon) }`; no second cache, no new global.
 
@@ -404,7 +404,7 @@ ui/popover               the shared anchored placer (D9), used by the player men
 
 One UTF-8 JSON file, `*.plxhud.json`, assets inline, no archive (so no zip or tar parser on untrusted
 input). Parsed strictly: unknown keys and duplicate keys are errors, through the duplicate-key-preserving
-reader of F41, made a shared `pub` module of `plx_ui`. Coordinates are on the logical 1920x1080 canvas
+reader of F41, made a shared `pub` module of `ott_ui`. Coordinates are on the logical 1920x1080 canvas
 (`base/src/surface.rs:47-48`); the existing scaling to the drawable size applies unchanged.
 
 Top level: `format`, `id` (reverse-DNS, `[a-z0-9.-]`; the built-in's own file is the one other id that parses, `builtin:classic`, which proves nothing about where a file came from: a store that takes files from outside refuses it), `version` (semver), `name`, `author`, `license`,
@@ -1200,7 +1200,7 @@ this session, no network).
   redirect-following request may carry no headers (F40); the URL is pinned to the host that serves it, and a
   3xx is an error. It refreshes only when HUD settings open, at most once per 24 h, never at boot or during
   playback, with backoff. The 24 h rule lives in the HudStore machine, which reads no clock (F31): the runner
-  hands `now` in on the event that opens HUD settings (PR13 adds the field to `Refresh`). A package is fetched by hash and checked with `plx_base::sha256` before
+  hands `now` in on the event that opens HUD settings (PR13 adds the field to `Refresh`). A package is fetched by hash and checked with `ott_base::sha256` before
   it is written. Offline, installed HUDs keep working; the gallery shows the cached index with its date.
 - Why: TVs reading GitHub directly hit API rate limits (UNVERIFIED figure: 60 unauthenticated requests per
   hour per IP) and need tree walks; a bespoke backend means hosting and moderation for no gain over static
@@ -1371,7 +1371,7 @@ PR2. HUD split (no behaviour change).
 - Files: `appkit/src/player_hud.rs` -> `player_hud/{state,model,motion,geometry,classic}.rs`;
   `appkit/src/{up_next,skip_pill}.rs`; `screens/src/player/{mod,input}.rs`; `src/app/{run,playback}.rs`;
   `src/app/overscan_audit_tests.rs`; the rest of the 28 files of F35 are import moves (the list goes in the PR body).
-- Verify: `make test-crate C=plx_appkit` and `C=plx_screens` (hit census included), classic's Up/Down sequences
+- Verify: `make test-crate C=ott_appkit` and `C=ott_screens` (hit census included), classic's Up/Down sequences
   pinned, captures pixel-identical, `make check`, `make check-nodef`. Size by content, not diff stat (AGENTS.md).
 - Risks: per-frame snapshot cost (`Copy` plus borrowed strings); replay `measure` keys moving.
 
@@ -1393,7 +1393,7 @@ PR4. Caption band as a value.
   body).
 - Verify: the tie test and `ass/tests/synth.rs:445` for `CLASSIC`, a non-classic band test, the
   `MIN_CONTROLS_TOP_Y` test (a band exactly at the bound keeps the largest block on screen through
-  `caption_geometry_for`, `hud_lift` and the libass lift); `make test-hostsim C=plx_media` if a hostsim test reads it.
+  `caption_geometry_for`, `hud_lift` and the libass lift); `make test-hostsim C=ott_media` if a hostsim test reads it.
 
 PR5. `appkit::hud_format`.
 - Also: the text-fit and SVG lint codes (`HUD-E0601`, `HUD-W0602`, `HUD-E0701`, `HUD-E0702`), and the compile result
@@ -1401,7 +1401,7 @@ PR5. `appkit::hud_format`.
 - Files: `appkit/src/hud_format/{schema,parse,svg_subset,compile,lint}.rs`, `appkit/src/lib.rs`, `ui/src/rec.rs` and
   `ui/src/rec/strict_json.rs` (made a shared `pub` module, not a second duplicate-key parser), the sim's argument
   parsing (`--hud-lint`, no new `[[bin]]`, no Cargo change).
-- Verify: goldens (valid and invalid fixtures, one per invariant and per command), `make test-crate C=plx_appkit
+- Verify: goldens (valid and invalid fixtures, one per invariant and per command), `make test-crate C=ott_appkit
   T=hud_format` with a nonzero count, seeded mutation tests, `make check`. Risk: schema churn before PR7 proves
   classic; mitigated by reviewing PR5 with PR7 and by `builtin_classic_passes_every_invariant` here.
 
@@ -1493,7 +1493,7 @@ the curl or crypto path and get `fw-compat-reviewer`. Each PR runs `doc-claim-au
 
 ## Verification summary
 
-- Host: `make check` per PR; `make test-crate` loops; `make test-hostsim C=plx_media` for the caption readers;
+- Host: `make check` per PR; `make test-crate` loops; `make test-hostsim C=ott_media` for the caption readers;
   `make check-nodef` after Rust edits.
 - Goldens: `builtin_classic_passes_every_invariant`, `classic_is_pixel_identical`,
   `reference_passes_every_invariant`, one invalid fixture per invariant, the schema drift test, the agreement test.

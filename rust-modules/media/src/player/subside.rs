@@ -99,7 +99,7 @@ pub fn raise_failure() {
 /// holds no non-negative number. Read at each playback start (a live trigger: no relaunch needed).
 /// Always `None` in a build without the dev triggers.
 pub fn dev_armed_ordinal() -> Option<i32> {
-    plx_base::devtrig::read("subside")?.trim().parse::<i32>().ok().filter(|n| *n >= 0)
+    ott_base::devtrig::read("subside")?.trim().parse::<i32>().ok().filter(|n| *n >= 0)
 }
 
 /// The reader's [`Spec`] for a route's [`crate::route::SideReaderTarget`]: the fresh-session URL
@@ -107,7 +107,7 @@ pub fn dev_armed_ordinal() -> Option<i32> {
 /// the remux runs). It carries the token and is handed to the reader, never logged. `None` when the
 /// target's server is gone.
 pub fn spec_for(target: &crate::route::SideReaderTarget, text_style: super::text_style::TextStyle) -> Option<Spec> {
-    let client = plx_plex::plex::client_for(target.sid)?;
+    let client = ott_plex::plex::client_for(target.sid)?;
     let su = client.direct_play_url(&target.part, &format!("{}-subs", target.session));
     Some(Spec {
         text_style,
@@ -139,8 +139,8 @@ fn start_locked(spec: Spec) -> bool {
     super::request_subtitle(spec.ordinal);
     let ordinal = spec.ordinal;
     let thread_stop = Arc::clone(&stop_handle);
-    // `plx_base::task::spawn` hands back std's handle, whose `thread()` is what `stop` unparks.
-    let Some(handle) = plx_base::task::spawn("subside", move || run(spec, thread_stop)) else {
+    // `ott_base::task::spawn` hands back std's handle, whose `thread()` is what `stop` unparks.
+    let Some(handle) = ott_base::task::spawn("subside", move || run(spec, thread_stop)) else {
         crate::player::SHARED.side_subs_owner.store(false, Ordering::Release);
         super::request_subtitle(prev_selection);
         return false;
@@ -174,7 +174,7 @@ fn stop_locked(reason: &str, keep_anchor: bool) -> Option<i64> {
     let started = Instant::now();
     r.stop.trigger(); // flag, then the socket / curl wake
     r.thread.unpark(); // a reader parked on pacing or the anchor wait
-    plx_base::task::join("subside", r.handle);
+    ott_base::task::join("subside", r.handle);
     ACTIVE.store(false, Ordering::Release);
     // A failure the stopped reader raised and nobody has polled yet belongs to it, not to the
     // reader (or the sidecar) that replaces it.
@@ -187,7 +187,7 @@ fn stop_locked(reason: &str, keep_anchor: bool) -> Option<i64> {
         super::request_subtitle(r.prev_selection);
     }
     crate::player::SHARED.sub_bitmaps.lock().unwrap_or_else(|e| e.into_inner()).clear();
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "subside: stop reason={reason} join_ms={}",
         started.elapsed().as_millis()
     ));
@@ -230,7 +230,7 @@ fn kick_worker() {
     if SYNC_WORKER.swap(true, Ordering::AcqRel) {
         return; // the running worker takes the newer request on its next turn
     }
-    let spawned = plx_base::task::spawn("subside-sync", || loop {
+    let spawned = ott_base::task::spawn("subside-sync", || loop {
         let want = WANT.lock().unwrap_or_else(|e| e.into_inner()).take();
         match want {
             Some((epoch, desired)) => apply(epoch, desired),
@@ -247,7 +247,7 @@ fn kick_worker() {
     });
     if spawned.is_none() {
         SYNC_WORKER.store(false, Ordering::Release);
-        plx_base::eventlog::log("subside: could not start the sync worker");
+        ott_base::eventlog::log("subside: could not start the sync worker");
     }
 }
 
@@ -267,7 +267,7 @@ fn apply(epoch: u64, desired: Option<Spec>) {
                 spec.delta = delta;
                 *LAST_DELTA.lock().unwrap_or_else(|e| e.into_inner()) = delta;
                 if !start_locked(spec) {
-                    plx_base::eventlog::log("subside: could not start the reader thread");
+                    ott_base::eventlog::log("subside: could not start the reader thread");
                     FAILED.store(true, Ordering::Release);
                 }
             }
@@ -327,18 +327,18 @@ fn run(spec: Spec, stop: Arc<SideStop>) {
         match end {
             RunEnd::Stopped => return,
             RunEnd::Unusable => {
-                plx_base::eventlog::log("subside: failed");
+                ott_base::eventlog::log("subside: failed");
                 FAILED.store(true, Ordering::Release);
                 return;
             }
             RunEnd::Failed => {
                 reopens += 1;
                 if reopens > MAX_REOPENS {
-                    plx_base::eventlog::log("subside: failed");
+                    ott_base::eventlog::log("subside: failed");
                     FAILED.store(true, Ordering::Release);
                     return;
                 }
-                plx_base::eventlog::log(&format!("subside: reopen n={reopens}"));
+                ott_base::eventlog::log(&format!("subside: reopen n={reopens}"));
                 nap(&stop, BACKOFF);
             }
         }
@@ -365,8 +365,8 @@ mod tests {
     /// whether the reader is parked waiting for the anchor or blocked reading the open's headers.
     #[test]
     fn start_then_stop_joins_promptly_with_a_stalled_server() {
-        let _g = plx_base::testlock::serial();
-        plx_base::eventlog::with_private_log(|| {
+        let _g = ott_base::testlock::serial();
+        ott_base::eventlog::with_private_log(|| {
             let (srv, port) = stalled_server();
             srv.set_nonblocking(true).unwrap();
             // 1. no anchor yet: the reader parks in its anchor wait
@@ -383,7 +383,7 @@ mod tests {
             // wait until the reader has actually connected, so the stop lands on a blocked read
             let mut conn = None;
             while conn.is_none() {
-                match plx_base::testnet::accept(&srv) {
+                match ott_base::testnet::accept(&srv) {
                     Ok((s, _)) => conn = Some(s),
                     Err(_) => std::thread::yield_now(),
                 }
@@ -392,7 +392,7 @@ mod tests {
             assert!(!active());
             assert!(!take_failure(), "a stop is not a failure");
             drop(conn);
-            let log = std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default();
+            let log = std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default();
             assert!(log.contains("subside: stop reason=test-stalled"), "{log}");
             for banned in ["http://", "127.0.0.1", "token", "Token", "/library"] {
                 assert!(!log.contains(banned), "the log names {banned:?}: {log}");
@@ -406,8 +406,8 @@ mod tests {
     /// before an engine start/stop is dropped as stale.
     #[test]
     fn a_synced_pick_switches_then_stops_the_reader_and_a_stale_one_is_dropped() {
-        let _g = plx_base::testlock::serial();
-        plx_base::eventlog::with_private_log(|| {
+        let _g = ott_base::testlock::serial();
+        ott_base::eventlog::with_private_log(|| {
             let (_srv, port) = stalled_server();
             let anchor = || *crate::player::SHARED.side_anchor.lock().unwrap();
             *crate::player::SHARED.side_anchor.lock().unwrap() = Some(Anchor::of(0, &[1, 2, 3]));
@@ -438,8 +438,8 @@ mod tests {
     /// against whatever the viewer selects next.
     #[test]
     fn a_pending_failure_is_retired_with_its_reader() {
-        let _g = plx_base::testlock::serial();
-        plx_base::eventlog::with_private_log(|| {
+        let _g = ott_base::testlock::serial();
+        ott_base::eventlog::with_private_log(|| {
             let (_srv, port) = stalled_server();
             *crate::player::SHARED.side_anchor.lock().unwrap() = None;
             // engine stop, with and without a reader still registered
@@ -463,20 +463,20 @@ mod tests {
 
     #[test]
     fn stop_without_a_reader_is_a_no_op() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         stop("nothing");
         assert!(!active());
     }
 
     #[test]
     fn an_unarmed_trigger_asks_for_no_track() {
-        plx_base::devtrig::with_private_triggers(|| {
+        ott_base::devtrig::with_private_triggers(|| {
             assert_eq!(dev_armed_ordinal(), None, "no file, no reader");
-            std::fs::write(plx_base::devtrig::path("subside"), "2\n").unwrap();
+            std::fs::write(ott_base::devtrig::path("subside"), "2\n").unwrap();
             assert_eq!(dev_armed_ordinal(), Some(2));
-            std::fs::write(plx_base::devtrig::path("subside"), "-1").unwrap();
+            std::fs::write(ott_base::devtrig::path("subside"), "-1").unwrap();
             assert_eq!(dev_armed_ordinal(), None);
-            std::fs::write(plx_base::devtrig::path("subside"), "").unwrap();
+            std::fs::write(ott_base::devtrig::path("subside"), "").unwrap();
             assert_eq!(dev_armed_ordinal(), None, "an empty trigger names no track");
         });
     }

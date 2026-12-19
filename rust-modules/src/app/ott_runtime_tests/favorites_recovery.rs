@@ -6,7 +6,7 @@ fn setup() -> (App, Runtime) {
     let app = run::lifecycle_regression_tests::app();
     let mut runtime = runtime_fixture();
     runtime.clock_sample =
-        Some(plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
+        Some(ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
     (app, runtime)
 }
 fn request(runtime: &mut Runtime, id: u32, action: &str, params: Value) -> Invocation {
@@ -35,7 +35,7 @@ fn run(app: &mut App, runtime: &mut Runtime, invocation: Invocation) -> Value {
 
 #[test]
 fn recovery_advertises_its_exact_additive_marker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = setup();
     let invocation = request(&mut runtime, 1, "capabilities", json!({}));
     let result = run(&mut app, &mut runtime, invocation);
@@ -49,7 +49,7 @@ fn recovery_advertises_its_exact_additive_marker() {
 
 #[test]
 fn unreadable_and_busy_native_state_are_never_an_empty_recovery_success() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = setup();
     let parameters = json!({"op":"inspect","runtime":"fixture","subject":"global","cursor":null});
     let invocation = request(
@@ -75,7 +75,7 @@ fn unreadable_and_busy_native_state_are_never_an_empty_recovery_success() {
 
 #[test]
 fn well_formed_acknowledgement_is_explicitly_unsupported_and_writes_nothing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = setup();
     let before = serde_json::to_value(&runtime.saved).unwrap();
     let mut params = json!({"op":"acknowledge","runtime":"fixture","subject":"global",
@@ -97,14 +97,14 @@ fn well_formed_acknowledgement_is_explicitly_unsupported_and_writes_nothing() {
     ];
     let mut ack = vec![json!("ottplay-favorites-global-recovery-ack-v1")];
     ack.extend(values.iter().cloned());
-    params["acknowledgement_id"] = json!(plx_data::ott::favorites_wire::hash(
+    params["acknowledgement_id"] = json!(ott_data::ott::favorites_wire::hash(
         json!(ack).to_string().as_bytes()
     ));
     let mut plan = vec![json!("ottplay-favorites-global-recovery-plan-v1")];
     plan.extend(values);
     plan.push(params["acknowledgement_id"].clone());
     plan.push(params["after_ledger_sha256"].clone());
-    params["plan_sha256"] = json!(plx_data::ott::favorites_wire::hash(
+    params["plan_sha256"] = json!(ott_data::ott::favorites_wire::hash(
         json!(plan).to_string().as_bytes()
     ));
     let invocation = request(&mut runtime, 1, "favorites_global_recovery", params);
@@ -122,7 +122,7 @@ fn well_formed_acknowledgement_is_explicitly_unsupported_and_writes_nothing() {
 
 #[test]
 fn unknown_request_fields_and_duplicate_raw_keys_never_reach_inspection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = setup();
     let invocation = request(
         &mut runtime,

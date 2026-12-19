@@ -17,9 +17,9 @@
 //! in phase 10 and needs the same cadence, and a screen may not name a sibling family for a shared
 //! word (§2.1).
 
-use plx_appkit::held_key::HeldKey;
-use plx_appkit::player_hud::geometry::{GROUP_ROW, GROUP_SCRUB, GROUP_TABS};
-use plx_machine::machine::GroupId;
+use ott_appkit::held_key::HeldKey;
+use ott_appkit::player_hud::geometry::{GROUP_ROW, GROUP_SCRUB, GROUP_TABS};
+use ott_machine::machine::GroupId;
 use std::os::raw::c_int;
 
 /// Is the transport HUD on screen? Its timer is live, OR playback is paused, OR the pipeline is
@@ -39,9 +39,9 @@ use std::os::raw::c_int;
 /// trap with a friendlier name on it — seven call sites, no compiler help, and "shown" is the
 /// obvious one to reach for. One predicate, no wrong choice.
 #[inline]
-pub fn hud_visible(ps: &plx_media::route::PlaybackSession, now: u32, until: u32, is_paused: bool, dismissed: bool) -> bool {
+pub fn hud_visible(ps: &ott_media::route::PlaybackSession, now: u32, until: u32, is_paused: bool, dismissed: bool) -> bool {
     ((now < until || is_paused) && !dismissed)
-        || (plx_media::player::loading(ps) && !super::seek_jump::seek_stays_hidden(ps, dismissed))
+        || (ott_media::player::loading(ps) && !super::seek_jump::seek_stays_hidden(ps, dismissed))
 }
 
 // (A different `struct HeldKey` stood here, unrelated to `appkit::held_key::HeldKey` — WHICH key the remote is holding, as one value: the sym the
@@ -151,7 +151,7 @@ impl Scrub {
     /// `sibling` gate forbids that module from naming `crate::player` to reach it here.
     /// Every call site in this file is unchanged.
     pub fn clamp_target(ns: i64, duration_ns: i64) -> i64 {
-        plx_appkit::player_hud::scrub_clamp_target(ns, duration_ns)
+        ott_appkit::player_hud::scrub_clamp_target(ns, duration_ns)
     }
 }
 /// The player HUD's focus cursor: WHICH row owns focus, plus the index WITHIN each of the
@@ -246,7 +246,7 @@ pub struct HudState {
     /// arms that need it cannot answer the question differently.
     pub visible_at_press: bool,
     /// The last BACK that hid the transport did so WHILE the pipeline was busy
-    /// (`plx_media::player::loading`), so the hide could not take effect: the transport stays up
+    /// (`ott_media::player::loading`), so the hide could not take effect: the transport stays up
     /// until the pipeline settles ([`hud_visible`] ORs the busy state in). The next BACK should then
     /// leave. SET only by [`hide`](Self::hide); [`note_fresh_press`](Self::note_fresh_press)
     /// spends it on the very next bound press, whatever that press is, and
@@ -265,7 +265,7 @@ pub struct HudState {
     /// The last SEGMENT the control row offered. Sticky: it is never cleared back to None,
     /// so each segment raises the HUD exactly once per playback however often the row
     /// flickers.
-    pub last_offer: Option<(plx_data::metadata::MarkerKind, i64)>,
+    pub last_offer: Option<(ott_data::metadata::MarkerKind, i64)>,
     /// Did a stand-in own the control row last frame? The reset below is the EDGE of a
     /// stand-in vanishing under the focus ring — see `player_hud::standin_left_the_ring`,
     /// which is where that rule is written down and tested.
@@ -298,7 +298,7 @@ impl HudState {
 
     /// Is the transport on screen right now, by this HUD's own state?
     #[inline]
-    pub fn visible(&self, ps: &plx_media::route::PlaybackSession, now: u32, is_paused: bool) -> bool {
+    pub fn visible(&self, ps: &ott_media::route::PlaybackSession, now: u32, is_paused: bool) -> bool {
         hud_visible(ps, now, self.until, is_paused, self.dismissed)
     }
 
@@ -334,7 +334,7 @@ impl HudState {
     /// [`exit_armed`](Self::exit_armed) and `dismissed` BEFORE the clear below, and the press then
     /// spends the arming, so only a BACK that follows the arming BACK with nothing bound in between
     /// can leave.
-    pub fn note_fresh_press(&mut self, ps: &plx_media::route::PlaybackSession, now: u32, is_paused: bool) {
+    pub fn note_fresh_press(&mut self, ps: &ott_media::route::PlaybackSession, now: u32, is_paused: bool) {
         self.visible_at_press = self.visible(ps, now, is_paused);
         self.back_leaves_at_press = self.exit_armed && self.dismissed;
         self.exit_armed = false;
@@ -346,7 +346,7 @@ impl HudState {
 
     /// Dismiss the transport: it stays down until a bound key (or a segment offer) raises it.
     ///
-    /// `while_busy` is whether the pipeline is busy right now (`plx_media::player::loading`), and
+    /// `while_busy` is whether the pipeline is busy right now (`ott_media::player::loading`), and
     /// only a hide done in that state arms the next BACK to leave
     /// (see [`exit_armed`](Self::exit_armed)). Every dismissal goes through here, so a hide that is
     /// not an arming one also clears a stale arming instead of inheriting it.
@@ -355,7 +355,7 @@ impl HudState {
         self.exit_armed = while_busy;
     }
 
-    /// Once per frame, with whether the pipeline is busy right now (`plx_media::player::loading`):
+    /// Once per frame, with whether the pipeline is busy right now (`ott_media::player::loading`):
     /// drops the arming when it is not. The arming belongs to the busy window the hide was done in,
     /// where the transport could not come down and a second BACK is the only way out; if the
     /// pipeline settles and nothing is pressed, that window is over, and a rebuffer much later is
@@ -377,7 +377,7 @@ impl HudState {
     /// nothing carried that dismissal into the credits, and the Up Next tile was offered to a HUD
     /// that `draw_hud` was never called for. Being invisible it then lost its ring to the auto-hide
     /// re-park at the bottom of the same block, which the NEXT frame's steady-state cancel rule
-    /// (`plx_appkit::up_next::countdown_may_run`) read as the user walking away — latching the
+    /// (`ott_appkit::up_next::countdown_may_run`) read as the user walking away — latching the
     /// countdown off for the whole segment. The tile appeared only if the HUD was raised by hand,
     /// with its auto-advance already dead: exactly as reported. A dismissal is a "not now" that any
     /// key the app BINDS clears (an unsupported one clears nothing — `note_global_press`); a
@@ -388,7 +388,7 @@ impl HudState {
     /// Parking is only ever from REST: a user who walked to the Subtitles disc or an Info tab keeps
     /// their spot (and for Up Next thereby declines the countdown — the same one rule, read as a
     /// steady state one block below). `primary` is the occupant's own
-    /// ([`plx_appkit::player_hud::ControlSlot::primary_btn`]) — item 0 for a Skip pill, the
+    /// ([`ott_appkit::player_hud::ControlSlot::primary_btn`]) — item 0 for a Skip pill, the
     /// RIGHT-hand one for Up Next, where parking on item 0 would disarm the timer on the frame
     /// after it armed.
     pub fn raise_for_offer(&mut self, now: u32, primary: c_int) {
@@ -403,13 +403,13 @@ impl HudState {
 // scrub tuning: a press jumps scrub_step_ns() (the Skip interval); holding engages a continuous scrub stepping
 // up via `appkit::player_hud::scrub_speed` (playback-seconds per real-second, doubling every
 // `SCRUB_STEP_MS`). Only the press hop is re-exported here; the ramp and the key-bounce constants
-// are reached through `plx_appkit` — the trailer transport's own hold-to-scrub
+// are reached through `ott_appkit` — the trailer transport's own hold-to-scrub
 // (`screens::detail::trailer`) shares them and cannot name this module (`ci/check-deps.sh`'s `sibling` gate).
 // (There is no tap debounce here: the keys only move the target and OK commits it, so a burst of
 // taps is one seek because the viewer confirmed one, not because a timer coalesced them.)
-pub use plx_appkit::player_hud::scrub_step_ns;
+pub use ott_appkit::player_hud::scrub_step_ns;
 // Fixed legacy hold for segment offers and passive notices; ordinary input uses InfoTimeout.
-pub const HUD_LINGER_MS: u32 = plx_appkit::player_hud::LINGER_MS; // fixed offer/notice hold
+pub const HUD_LINGER_MS: u32 = ott_appkit::player_hud::LINGER_MS; // fixed offer/notice hold
 pub const HUD_MENU_MS: u32 = 8000; // a modal menu is up (track/chapter nav) — longer read time
 pub const HUD_HEADLESS_MS: u32 = 60_000; // autoplay/headless runs pin the HUD up for capture
 
@@ -511,15 +511,15 @@ mod failed_player_input_tests {
 #[cfg(test)]
 mod hud_visibility_tests {
     use super::*;
-    use plx_media::player::PlaybackState;
+    use ott_media::player::PlaybackState;
 
     /// Drive the derived playback state through the field the pump owns. Crate-global, so the whole
     /// body holds `testlock::serial()` — `state()` is read by other modules' tests too.
     fn with_state<T>(s: PlaybackState, f: impl FnOnce() -> T) -> T {
-        let _g = plx_base::testlock::serial();
-        let prev = plx_media::player::swap_state_for_test(s);
+        let _g = ott_base::testlock::serial();
+        let prev = ott_media::player::swap_state_for_test(s);
         let out = f();
-        plx_media::player::restore_state_for_test(prev);
+        ott_media::player::restore_state_for_test(prev);
         out
     }
 
@@ -529,7 +529,7 @@ mod hud_visibility_tests {
     /// the `…` disc cannot be reached in the one state worth reporting.
     #[test]
     fn a_stalled_pipeline_keeps_the_transport_reachable_after_the_linger_expires() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         with_state(PlaybackState::Buffering, || {
             // the timer alone would say hidden — 9 s past the linger, nothing paused
             let (now, expired) = (10_000u32, 1_000u32);
@@ -544,7 +544,7 @@ mod hud_visibility_tests {
     /// would never auto-hide at all.
     #[test]
     fn a_healthy_playing_pipeline_still_auto_hides() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         with_state(PlaybackState::Playing, || {
             assert!(!hud_visible(&ps, 10_000, 1_000, false, false));
             assert!(hud_visible(&ps, 500, 1_000, false, false), "inside the linger");
@@ -586,7 +586,7 @@ mod hud_visibility_tests {
     /// hidden geometry while an otherwise-live linger timer is still counting down.
     #[test]
     fn a_hand_hidden_hud_still_takes_the_press_that_wakes_it() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         with_state(PlaybackState::Playing, || {
             let mut hud = HudState { until: 20_000, dismissed: true, ..HudState::IDLE };
             hud.note_fresh_press(&ps, 10_000, false);
@@ -600,7 +600,7 @@ mod hud_visibility_tests {
     /// stands. A hide done in normal play, or any other writer of `dismissed`, arms nothing.
     #[test]
     fn the_exit_arming_is_sampled_before_the_clear_and_spent_by_the_next_press() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         with_state(PlaybackState::Buffering, || {
             let mut hud = HudState::IDLE;
             hud.hide(true);
@@ -648,7 +648,7 @@ mod hud_visibility_tests {
     /// Dismissal outranks healthy playback, but never the stalled pipeline read-out.
     #[test]
     fn dismiss_wins_while_healthy_and_loses_while_stalled() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         with_state(PlaybackState::Playing, || {
             assert!(!hud_visible(&ps, 10_000, 20_000, true, true));
         });
@@ -674,19 +674,19 @@ mod hud_visibility_tests {
     /// screen", which is the half that was missing.
     #[test]
     fn a_fresh_offer_puts_the_transport_up_and_parks_the_ring_on_the_primary() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         with_state(PlaybackState::Playing, || {
             let now = 10_000u32;
             let mut hud = HudState::IDLE;
             hud.dismissed = true; // UP-hidden mid-episode, exactly as reported
-            hud.raise_for_offer(now, plx_appkit::up_next::PRIMARY_BTN);
+            hud.raise_for_offer(now, ott_appkit::up_next::PRIMARY_BTN);
             assert!(hud.visible(&ps, now, false), "an offer clears a hand dismissal");
             assert_eq!(
                 hud.nav.focus, GROUP_ROW,
                 "on the control row, so the auto-hide re-park leaves it"
             );
             assert!(
-                plx_appkit::up_next::countdown_may_run(true, hud.nav.focus == GROUP_ROW, hud.nav.btn == plx_appkit::up_next::BTN_NEXT),
+                ott_appkit::up_next::countdown_may_run(true, hud.nav.focus == GROUP_ROW, hud.nav.btn == ott_appkit::up_next::BTN_NEXT),
                 "…and RESTING on the primary, which is what the next frame's cancel rule asks"
             );
         });
@@ -698,7 +698,7 @@ mod hud_visibility_tests {
     /// countdown, since the cancel rule reads the ring as a steady state rather than as an edge.
     #[test]
     fn an_offer_leaves_a_user_who_walked_off_the_scrubber_where_they_are() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         with_state(PlaybackState::Playing, || {
             let now = 10_000u32;
             // parked on the Chapters tab, which is only reachable by pressing DOWN twice
@@ -710,11 +710,11 @@ mod hud_visibility_tests {
                 },
                 ..HudState::IDLE
             };
-            hud.raise_for_offer(now, plx_appkit::up_next::PRIMARY_BTN);
+            hud.raise_for_offer(now, ott_appkit::up_next::PRIMARY_BTN);
             assert!(hud.visible(&ps, now, false), "the offer is still shown");
             assert_eq!((hud.nav.focus, hud.nav.tab), (GROUP_TABS, 1), "their spot is theirs");
             assert!(
-                !plx_appkit::up_next::countdown_may_run(true, hud.nav.focus == GROUP_ROW, hud.nav.btn == plx_appkit::up_next::BTN_NEXT),
+                !ott_appkit::up_next::countdown_may_run(true, hud.nav.focus == GROUP_ROW, hud.nav.btn == ott_appkit::up_next::BTN_NEXT),
                 "engaging the transport is not consent to be pulled into the next episode"
             );
         });

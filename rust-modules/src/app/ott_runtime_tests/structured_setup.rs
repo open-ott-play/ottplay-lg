@@ -1,7 +1,7 @@
 //! Setup crosses the real OTT dispatcher and scalar editor. Storage outcomes
 //! are injected; no provider, protected-state or decoder worker is started.
 use super::*;
-use plx_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
+use ott_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
 
 fn mount(app: &mut App) {
     app.ott.as_mut().unwrap().loaded = true;
@@ -57,7 +57,7 @@ fn visible(app: &App) -> bool {
         .screen
         .as_any()
         .unwrap()
-        .downcast_ref::<plx_screens::ott::OttScreen>()
+        .downcast_ref::<ott_screens::ott::OttScreen>()
         .unwrap()
         .handles_private_text()
 }
@@ -119,7 +119,7 @@ fn job(app: &mut App, result: Job) {
 
 #[test]
 fn structured_fields_use_real_scalar_save_and_keep_secrets_out_of_overview() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for provider in ["xtream", "stalker"] {
         let mut app = app_fixture();
         mount(&mut app);
@@ -154,7 +154,7 @@ fn structured_fields_use_real_scalar_save_and_keep_secrets_out_of_overview() {
 
 #[test]
 fn structured_first_field_arrow_navigation_and_back_keep_staged_value() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     mount(&mut app);
     open(&mut app, "xtream");
@@ -188,7 +188,7 @@ fn structured_first_field_arrow_navigation_and_back_keep_staged_value() {
 
 #[test]
 fn structured_invalid_or_unready_save_retains_every_field_for_correction() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for provider in ["xtream", "stalker"] {
         let mut app = app_fixture();
         mount(&mut app);
@@ -240,7 +240,7 @@ fn structured_invalid_or_unready_save_retains_every_field_for_correction() {
 
 #[test]
 fn structured_cancel_rejects_old_field_submit_after_reopening_same_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     mount(&mut app);
     open(&mut app, "xtream");
@@ -285,7 +285,7 @@ fn structured_cancel_rejects_old_field_submit_after_reopening_same_provider() {
 
 #[test]
 fn structured_completion_retains_failed_draft_and_retires_only_verified_current_save() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for outcome in ["success", "failed", "uncertain"] {
         let mut app = app_fixture();
         mount(&mut app);
@@ -331,7 +331,7 @@ fn structured_completion_retains_failed_draft_and_retires_only_verified_current_
 
 #[test]
 fn structured_old_completion_cannot_retire_replacement_draft() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (provider, kind) in [
         ("stalker", ProviderKind::Stalker),
         ("xtream", ProviderKind::Xtream),
@@ -369,7 +369,7 @@ fn structured_old_completion_cannot_retire_replacement_draft() {
 
 #[test]
 fn structured_target_change_during_edit_cannot_overwrite_another_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     mount(&mut app);
     fill(&mut app, "xtream");
@@ -398,7 +398,7 @@ fn structured_target_change_during_edit_cannot_overwrite_another_profile() {
 
 #[test]
 fn structured_refresh_preserves_draft_and_current_field_without_catalogue_reload() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     mount(&mut app);
     fill(&mut app, "xtream");
@@ -426,7 +426,7 @@ fn structured_refresh_preserves_draft_and_current_field_without_catalogue_reload
 
 #[test]
 fn structured_verified_write_with_apply_error_retains_correctable_own_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     mount(&mut app);
     fill(&mut app, "xtream");

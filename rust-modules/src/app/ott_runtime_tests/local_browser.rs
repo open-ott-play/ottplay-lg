@@ -76,7 +76,7 @@ fn reject(app: &mut App, params: Value, expired: bool, code: &str) {
 
 #[test]
 fn local_browser_unknown_paths_and_fields_cannot_grant_receiver_access() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for fields in [
         json!({"path":"/tmp/usb/fixture/Movies"}),
         json!({"source":"/private/Movies"}),
@@ -96,7 +96,7 @@ fn local_browser_unknown_paths_and_fields_cannot_grant_receiver_access() {
 
 #[test]
 fn local_browser_list_requires_exactly_one_issued_entry_or_cursor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for fields in [
         json!({}),
         json!({"entry_id":"a".repeat(64),"cursor":"b".repeat(64)}),
@@ -115,7 +115,7 @@ fn local_browser_list_requires_exactly_one_issued_entry_or_cursor() {
 
 #[test]
 fn local_browser_wrong_runtime_and_expired_request_cannot_start_discovery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     reject(
         &mut app,
@@ -134,7 +134,7 @@ fn local_browser_wrong_runtime_and_expired_request_cannot_start_discovery() {
 
 #[test]
 fn local_browser_roots_does_not_interrupt_an_unrelated_catalogue_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     reject(
         &mut app,
@@ -146,7 +146,7 @@ fn local_browser_roots_does_not_interrupt_an_unrelated_catalogue_worker() {
 
 #[test]
 fn local_browser_unloaded_receiver_does_not_advertise_browser_capability() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let mut runtime = app.ott.take().unwrap();
     runtime.loaded = false;
@@ -169,11 +169,11 @@ impl Disk {
         std::fs::create_dir(&path).unwrap();
         Self(std::fs::canonicalize(path).unwrap(), false)
     }
-    fn mount(&self) -> plx_platform::tv::removable::MountCandidate {
-        use plx_platform::tv::removable::{identity, MountCandidate};
+    fn mount(&self) -> ott_platform::tv::removable::MountCandidate {
+        use ott_platform::tv::removable::{identity, MountCandidate};
         let file = std::fs::File::open(&self.0).unwrap();
         let device =
-            identity::directory_device(&plx_base::task::OffFrame::for_test(), &file).unwrap();
+            identity::directory_device(&ott_base::task::OffFrame::for_test(), &file).unwrap();
         MountCandidate::directory_device_for_test(self.0.to_str().unwrap(), 8, device).unwrap()
     }
     fn execute(
@@ -182,12 +182,12 @@ impl Disk {
         cancel: &AtomicBool,
     ) -> Result<crate::app::ott_usb::Answer, crate::app::ott_usb::Error> {
         crate::app::ott_usb::execute_with_identity(
-            &plx_base::task::OffFrame::for_test(),
+            &ott_base::task::OffFrame::for_test(),
             task,
             cancel,
             &mut |_, _| Ok(vec![self.mount()]),
             &mut |_, _, _| {
-                use plx_platform::tv::removable::identity::{
+                use ott_platform::tv::removable::identity::{
                     IdentityError, IdentityObservation, StableIdentity,
                 };
                 if self.1 {
@@ -205,7 +205,7 @@ impl Disk {
 }
 impl Drop for Disk {
     fn drop(&mut self) {
-        plx_base::testscratch::remove_tree(&self.0);
+        ott_base::testscratch::remove_tree(&self.0);
     }
 }
 fn ready() -> App {
@@ -273,7 +273,7 @@ fn selected(app: &mut App, disk: &Disk) -> Value {
 }
 #[test]
 fn local_browser_pages_are_bounded_opaque_and_never_silent_rescans() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let disk = Disk::new();
     for n in 0..130 {
         std::fs::create_dir(disk.0.join(format!("Folder {n:03}"))).unwrap();
@@ -327,7 +327,7 @@ fn local_browser_pages_are_bounded_opaque_and_never_silent_rescans() {
 }
 #[test]
 fn local_browser_select_is_ephemeral_and_survives_browser_replacement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let disk = Disk::new();
     let mut app = ready();
     let result = selected(&mut app, &disk);
@@ -352,7 +352,7 @@ fn local_browser_select_is_ephemeral_and_survives_browser_replacement() {
 }
 #[test]
 fn local_handle_detached_during_passive_preflight_cannot_stop_or_replace_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let disk = Disk::new();
     let mut app = ready();
     let selected = selected(&mut app, &disk);
@@ -386,7 +386,7 @@ fn local_handle_detached_during_passive_preflight_cannot_stop_or_replace_playbac
 }
 #[test]
 fn local_handle_unknown_replaced_and_expired_requests_fail_before_effects() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let disk = Disk::new();
     let mut app = ready();
     let selected = selected(&mut app, &disk);
@@ -434,7 +434,7 @@ fn local_handle_unknown_replaced_and_expired_requests_fail_before_effects() {
 #[test]
 fn local_handle_connect_preserves_binding_and_requires_verified_saved_completion() {
     use crate::app::ott_local_session as local;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for saved in [false, true] {
         let mut disk = Disk::new();
         disk.1 = true;
@@ -466,7 +466,7 @@ fn local_handle_connect_preserves_binding_and_requires_verified_saved_completion
         }
         r.transient.candidate = Some(transient::Candidate::Local(transient::LocalCandidate {
             inventory: r.local_inventory.sources.clone(),
-            admission_ticket: plx_media::route::play_request_ticket(),
+            admission_ticket: ott_media::route::play_request_ticket(),
             owner: local::OwnerToken(r.generation),
             pending: local::PendingLocal::new(
                 request.clone(),
@@ -505,7 +505,7 @@ fn local_handle_connect_preserves_binding_and_requires_verified_saved_completion
 
 #[test]
 fn local_browser_explicit_more_is_required_for_a_partial_scan() {
-    let _serial=plx_base::testlock::serial();let disk=Disk::new();
+    let _serial=ott_base::testlock::serial();let disk=Disk::new();
     for n in 0..4100 {std::fs::write(disk.0.join(format!("{n:05}.mp4")),b"").unwrap();}
     let mut app=ready();let roots=browse(&mut app,&disk,1,json!({"version":1,"runtime":"browser-fixture","op":"roots"}));
     let first=browse(&mut app,&disk,2,json!({"version":1,"runtime":"browser-fixture","op":"list","generation":roots["data"]["generation"],"entry_id":roots["data"]["entries"][0]["id"]}));
@@ -517,7 +517,7 @@ fn local_browser_explicit_more_is_required_for_a_partial_scan() {
 
 #[test]
 fn local_handle_preflight_completion_is_fenced_by_current_catalogue_owner() {
-    let _serial=plx_base::testlock::serial();let disk=Disk::new();let mut app=ready();let selected=selected(&mut app,&disk);let handle=selected["data"]["source"]["handle"].as_str().unwrap();
+    let _serial=ott_base::testlock::serial();let disk=Disk::new();let mut app=ready();let selected=selected(&mut app,&disk);let handle=selected["data"]["source"]["handle"].as_str().unwrap();
     let mut r=app.ott.take().unwrap();let inv=invocation(&mut r,4,"local_media",json!({"runtime":"browser-fixture","op":"play","source_handle":handle}));
     let source=r.usb_remote_handle(handle).unwrap();r.usb_handle_prepare_for_test(&inv,source).unwrap();let ott_catalog::Task::UsbRemote{serial,task,cancel}=r.take_usb_remote_task().unwrap() else {panic!()};
     let checked=disk.execute(task,&cancel);r.generation+=1;let before=state(&r);r.usb_remote_result(&mut app,serial,checked);
@@ -526,7 +526,7 @@ fn local_handle_preflight_completion_is_fenced_by_current_catalogue_owner() {
 
 #[test]
 fn local_browser_async_stale_owner_keeps_original_request_and_runtime_correlation() {
-    let _serial=plx_base::testlock::serial();let disk=Disk::new();let mut app=ready();let mut r=app.ott.take().unwrap();
+    let _serial=ott_base::testlock::serial();let disk=Disk::new();let mut app=ready();let mut r=app.ott.take().unwrap();
     let inv=invocation(&mut r,7,"local_browser",json!({"version":1,"runtime":"browser-fixture","op":"roots"}));
     r.usb_browser_prepare_for_test(&inv).unwrap();let ott_catalog::Task::UsbRemote{serial,task,cancel}=r.take_usb_remote_task().unwrap() else {panic!()};
     // A newer accepted owner invalidates this completed scan, but the reply is
@@ -538,7 +538,7 @@ fn local_browser_async_stale_owner_keeps_original_request_and_runtime_correlatio
 
 #[test]
 fn local_browser_respects_the_live_ui_root_picker_after_discovery_completes() {
-    let _serial=plx_base::testlock::serial();let disk=Disk::new();let mut app=ready();let mut r=app.ott.take().unwrap();
+    let _serial=ott_base::testlock::serial();let disk=Disk::new();let mut app=ready();let mut r=app.ott.take().unwrap();
     r.catalog_done.store(false,Ordering::Release);
     r.usb_action(&app,"local.usb").unwrap().unwrap();let generation=r.generation;
     let ott_catalog::Task::Usb(task)=r.take_usb_task().unwrap() else {panic!()};
@@ -554,7 +554,7 @@ fn local_browser_respects_the_live_ui_root_picker_after_discovery_completes() {
 
 #[test]
 fn local_handle_does_not_schedule_failed_cleanup_before_passive_verification() {
-    let _serial=plx_base::testlock::serial();let disk=Disk::new();let mut app=ready();let response=selected(&mut app,&disk);let handle=response["data"]["source"]["handle"].as_str().unwrap();let mut r=app.ott.take().unwrap();
+    let _serial=ott_base::testlock::serial();let disk=Disk::new();let mut app=ready();let response=selected(&mut app,&disk);let handle=response["data"]["source"]["handle"].as_str().unwrap();let mut r=app.ott.take().unwrap();
     r.local_inventory.proof_cleanup=transient::ProofCleanup::Failed;
     r.catalog_done.store(false,Ordering::Release);
     let inv=invocation(&mut r,4,"local_media",json!({"runtime":"browser-fixture","op":"play","source_handle":handle}));
@@ -568,14 +568,14 @@ fn local_handle_does_not_schedule_failed_cleanup_before_passive_verification() {
 
 #[test]
 fn local_browser_runtime_drop_cancels_its_private_worker_token() {
-    let _serial=plx_base::testlock::serial();let mut app=ready();let mut r=app.ott.take().unwrap();let inv=invocation(&mut r,8,"local_browser",json!({"version":1,"runtime":"browser-fixture","op":"roots"}));
+    let _serial=ott_base::testlock::serial();let mut app=ready();let mut r=app.ott.take().unwrap();let inv=invocation(&mut r,8,"local_browser",json!({"version":1,"runtime":"browser-fixture","op":"roots"}));
     r.usb_browser_prepare_for_test(&inv).unwrap();let ott_catalog::Task::UsbRemote{cancel,..}=r.take_usb_remote_task().unwrap() else {panic!()};
     assert!(!cancel.load(Ordering::Acquire));drop(r);assert!(cancel.load(Ordering::Acquire));
 }
 
 #[test]
 fn local_handle_early_errors_echo_requested_runtime() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     for expired in [false,true] {
         let mut app=ready();let mut r=app.ott.take().unwrap();
         let mut inv=invocation(&mut r,4,"local_media",json!({"runtime":"old-runtime","op":"play","source_handle":"old-handle"}));
@@ -586,11 +586,11 @@ fn local_handle_early_errors_echo_requested_runtime() {
 }
 
 struct NativeReset;
-impl Drop for NativeReset {fn drop(&mut self){plx_media::player::SHARED.reset_session();plx_media::player::TX.reset();plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);}}
+impl Drop for NativeReset {fn drop(&mut self){ott_media::player::SHARED.reset_session();ott_media::player::TX.reset();ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);}}
 
 #[test]
 fn local_handle_observed_detach_stays_withdrawn_after_directory_returns() {
-    let _serial=plx_base::testlock::serial();let _reset=NativeReset;
+    let _serial=ott_base::testlock::serial();let _reset=NativeReset;
     for stable in [false,true] {
         let mut disk=Disk::new();disk.1=stable;std::fs::create_dir(disk.0.join("Movies")).unwrap();let mut app=ready();
         let roots=browse(&mut app,&disk,1,json!({"version":1,"runtime":"browser-fixture","op":"roots"}));
@@ -599,7 +599,7 @@ fn local_handle_observed_detach_stays_withdrawn_after_directory_returns() {
         let selected=browse(&mut app,&disk,4,json!({"version":1,"runtime":"browser-fixture","op":"select","generation":movies["data"]["generation"],"select_id":movies["data"]["select_id"]}));
         let handle=selected["data"]["source"]["handle"].as_str().unwrap();
         super::local_integration::install(&mut app,None,"live");
-        let identity=plx_media::route::playback_identity(&app.player.session);let native_source=plx_media::route::external_source(&app.player.session);let ticket=plx_media::route::play_request_ticket();
+        let identity=ott_media::route::playback_identity(&app.player.session);let native_source=ott_media::route::external_source(&app.player.session);let ticket=ott_media::route::play_request_ticket();
         let mut r=app.ott.take().unwrap();let before=state(&r);let playing=r.playing.clone().unwrap();
         let inv=invocation(&mut r,5,"local_media",json!({"runtime":"browser-fixture","op":"play","source_handle":handle}));let source=r.usb_remote_handle(handle).unwrap();
         r.usb_handle_prepare_for_test(&inv,source).unwrap();let ott_catalog::Task::UsbRemote{serial,task,cancel}=r.take_usb_remote_task().unwrap() else{panic!()};
@@ -607,7 +607,7 @@ fn local_handle_observed_detach_stays_withdrawn_after_directory_returns() {
         let result=disk.execute(task,&cancel);assert!(matches!(&result,Ok(crate::app::ott_usb::Answer::SourceLost(_))));r.usb_remote_result(&mut app,serial,result);
         std::fs::rename(disk.0.join("Away"),disk.0.join("Movies")).unwrap();
         assert!(r.usb_remote_handle(handle).is_err());assert!(!r.local_inventory.sources[0].is_live());assert_eq!(state(&r),before);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session),identity);assert_eq!(plx_media::route::external_source(&app.player.session),native_source);assert!(plx_media::route::play_request_is_current(ticket));assert_eq!(r.playing.as_ref().unwrap().identity,playing.identity);assert_eq!(r.playing.as_ref().unwrap().selection_id,playing.selection_id);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session),identity);assert_eq!(ott_media::route::external_source(&app.player.session),native_source);assert!(ott_media::route::play_request_is_current(ticket));assert_eq!(r.playing.as_ref().unwrap().identity,playing.identity);assert_eq!(r.playing.as_ref().unwrap().selection_id,playing.selection_id);
     }
 }
 
@@ -619,13 +619,13 @@ fn selected_movies(app:&mut App,disk:&Disk)->Value {
 }
 #[test]
 fn local_handle_old_loss_cannot_withdraw_a_replacement_or_cancelled_grant() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     for replace in [false,true] {
         let disk=Disk::new();std::fs::create_dir(disk.0.join("Movies")).unwrap();let mut app=ready();let response=selected_movies(&mut app,&disk);let handle=response["data"]["source"]["handle"].as_str().unwrap();let mut r=app.ott.take().unwrap();
         let inv=invocation(&mut r,5,"local_media",json!({"runtime":"browser-fixture","op":"shuffle","source_handle":handle}));let source=r.usb_remote_handle(handle).unwrap();r.usb_handle_prepare_for_test(&inv,source.clone()).unwrap();let ott_catalog::Task::UsbRemote{serial,task,cancel}=r.take_usb_remote_task().unwrap() else{panic!()};
         std::fs::rename(disk.0.join("Movies"),disk.0.join("Away")).unwrap();let result=disk.execute(task,&cancel);assert!(matches!(&result,Ok(crate::app::ott_usb::Answer::SourceLost(_))));std::fs::rename(disk.0.join("Away"),disk.0.join("Movies")).unwrap();
         if replace {
-            let replacement=crate::app::ott_local_root::LocalSource::acquire_authorized(&plx_base::task::OffFrame::for_test(),source.descriptor().clone(),&mut||true).unwrap().with_usb_witness(source.usb_witness().unwrap().clone());assert!(!replacement.same_grant(&source));r.local_inventory.sources[0]=replacement;
+            let replacement=crate::app::ott_local_root::LocalSource::acquire_authorized(&ott_base::task::OffFrame::for_test(),source.descriptor().clone(),&mut||true).unwrap().with_usb_witness(source.usb_witness().unwrap().clone());assert!(!replacement.same_grant(&source));r.local_inventory.sources[0]=replacement;
         } else {cancel.store(true,Ordering::Release);}
         r.usb_remote_result(&mut app,serial,result);assert!(r.local_inventory.sources[0].is_live());assert_eq!(r.remote.response_for_id_for_test(&inv.id).unwrap()["status"],"rejected");
         if replace {assert!(r.usb_remote_handle(handle).is_err());}else{assert!(r.usb_remote_handle(handle).is_ok());}
@@ -633,24 +633,24 @@ fn local_handle_old_loss_cannot_withdraw_a_replacement_or_cancelled_grant() {
 }
 #[test]
 fn local_handle_native_playback_replacement_invalidates_completed_preflight() {
-    let _serial=plx_base::testlock::serial();let _reset=NativeReset;let disk=Disk::new();let mut app=ready();let response=selected(&mut app,&disk);let handle=response["data"]["source"]["handle"].as_str().unwrap();let mut r=app.ott.take().unwrap();
+    let _serial=ott_base::testlock::serial();let _reset=NativeReset;let disk=Disk::new();let mut app=ready();let response=selected(&mut app,&disk);let handle=response["data"]["source"]["handle"].as_str().unwrap();let mut r=app.ott.take().unwrap();
     let inv=invocation(&mut r,4,"local_media",json!({"runtime":"browser-fixture","op":"play","source_handle":handle}));let source=r.usb_remote_handle(handle).unwrap();r.usb_handle_prepare_for_test(&inv,source).unwrap();let ott_catalog::Task::UsbRemote{serial,task,cancel}=r.take_usb_remote_task().unwrap() else{panic!()};let result=disk.execute(task,&cancel);
-    app.ott=Some(r);super::local_integration::install(&mut app,None,"new-native");let identity=plx_media::route::playback_identity(&app.player.session);r=app.ott.take().unwrap();let before=state(&r);r.usb_remote_result(&mut app,serial,result);
-    assert_eq!(r.remote.response_for_id_for_test(&inv.id).unwrap()["data"]["error"],"runtime_changed");assert_eq!(state(&r),before);assert_eq!(plx_media::route::playback_identity(&app.player.session),identity);assert!(r.transient.candidate.is_none());
+    app.ott=Some(r);super::local_integration::install(&mut app,None,"new-native");let identity=ott_media::route::playback_identity(&app.player.session);r=app.ott.take().unwrap();let before=state(&r);r.usb_remote_result(&mut app,serial,result);
+    assert_eq!(r.remote.response_for_id_for_test(&inv.id).unwrap()["data"]["error"],"runtime_changed");assert_eq!(state(&r),before);assert_eq!(ott_media::route::playback_identity(&app.player.session),identity);assert!(r.transient.candidate.is_none());
 }
 
 
 #[test]
 fn local_handle_expiry_poll_keeps_current_loss_evidence_but_never_admits_playback() {
-    let _serial=plx_base::testlock::serial(); let _reset=NativeReset;
+    let _serial=ott_base::testlock::serial(); let _reset=NativeReset;
     for loss in [false,true] {
         let disk=Disk::new(); std::fs::create_dir(disk.0.join("Movies")).unwrap();
         let mut app=ready(); let selected=selected_movies(&mut app,&disk);
         let handle=selected["data"]["source"]["handle"].as_str().unwrap();
         super::local_integration::install(&mut app,None,"live");
-        let identity=plx_media::route::playback_identity(&app.player.session);
-        let native_source=plx_media::route::external_source(&app.player.session);
-        let ticket=plx_media::route::play_request_ticket();
+        let identity=ott_media::route::playback_identity(&app.player.session);
+        let native_source=ott_media::route::external_source(&app.player.session);
+        let ticket=ott_media::route::play_request_ticket();
         let mut r=app.ott.take().unwrap(); let before=state(&r);
         let inv=invocation(&mut r,5,"local_media",json!({"runtime":"browser-fixture","op":"play","source_handle":handle}));
         let source=r.usb_remote_handle(handle).unwrap();r.usb_handle_prepare_for_test(&inv,source).unwrap();
@@ -669,15 +669,15 @@ fn local_handle_expiry_poll_keeps_current_loss_evidence_but_never_admits_playbac
         assert_eq!(r.remote.response_for_id_for_test(&inv.id).unwrap(),expired);
         assert!(!r.usb_remote_waiting_result()); assert!(r.transient.candidate.is_none());
         assert_eq!(state(&r),before);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session),identity);
-        assert_eq!(plx_media::route::external_source(&app.player.session),native_source);
-        assert!(plx_media::route::play_request_is_current(ticket));
+        assert_eq!(ott_media::route::playback_identity(&app.player.session),identity);
+        assert_eq!(ott_media::route::external_source(&app.player.session),native_source);
+        assert!(ott_media::route::play_request_is_current(ticket));
     }
 }
 
 #[test]
 fn local_handle_queued_expiry_does_not_start_or_retain_a_worker() {
-    let _serial=plx_base::testlock::serial();let disk=Disk::new();let mut app=ready();
+    let _serial=ott_base::testlock::serial();let disk=Disk::new();let mut app=ready();
     let selected=selected(&mut app,&disk);let handle=selected["data"]["source"]["handle"].as_str().unwrap();
     let mut r=app.ott.take().unwrap();let before=state(&r);
     let inv=invocation(&mut r,4,"local_media",json!({"runtime":"browser-fixture","op":"shuffle","source_handle":handle}));
@@ -690,7 +690,7 @@ fn local_handle_queued_expiry_does_not_start_or_retain_a_worker() {
 
 #[test]
 fn local_handle_expired_observation_cannot_withdraw_a_replacement() {
-    let _serial=plx_base::testlock::serial();let disk=Disk::new();std::fs::create_dir(disk.0.join("Movies")).unwrap();let mut app=ready();
+    let _serial=ott_base::testlock::serial();let disk=Disk::new();std::fs::create_dir(disk.0.join("Movies")).unwrap();let mut app=ready();
     let selected=selected_movies(&mut app,&disk);let handle=selected["data"]["source"]["handle"].as_str().unwrap();let mut r=app.ott.take().unwrap();
     let inv=invocation(&mut r,5,"local_media",json!({"runtime":"browser-fixture","op":"shuffle","source_handle":handle}));
     let source=r.usb_remote_handle(handle).unwrap();r.usb_handle_prepare_for_test(&inv,source.clone()).unwrap();
@@ -699,7 +699,7 @@ fn local_handle_expired_observation_cannot_withdraw_a_replacement() {
     assert!(matches!(&result,Ok(crate::app::ott_usb::Answer::SourceLost(_))));
     r.expire_usb_handle_for_test();r.usb_remote_poll();let response=r.remote.response_for_id_for_test(&inv.id).unwrap();
     std::fs::rename(disk.0.join("Away"),disk.0.join("Movies")).unwrap();
-    let replacement=crate::app::ott_local_root::LocalSource::acquire_authorized(&plx_base::task::OffFrame::for_test(),source.descriptor().clone(),&mut||true).unwrap().with_usb_witness(source.usb_witness().unwrap().clone());
+    let replacement=crate::app::ott_local_root::LocalSource::acquire_authorized(&ott_base::task::OffFrame::for_test(),source.descriptor().clone(),&mut||true).unwrap().with_usb_witness(source.usb_witness().unwrap().clone());
     assert!(!replacement.same_grant(&source));r.local_inventory.sources[0]=replacement;
     r.usb_remote_poll();assert!(cancel.load(Ordering::Acquire));
     r.usb_remote_result(&mut app,serial,result);assert!(r.local_inventory.sources[0].is_live());
@@ -709,24 +709,24 @@ fn local_handle_expired_observation_cannot_withdraw_a_replacement() {
 
 #[test]
 fn local_handle_play_and_shuffle_use_exact_grant_and_never_persist_temporary_progress() {
-    let _serial=plx_base::testlock::serial();let _reset=NativeReset;
+    let _serial=ott_base::testlock::serial();let _reset=NativeReset;
     for operation in ["play","shuffle"] {
         let disk=Disk::new();for name in ["one.mp4","two.mp4","three.mp4"] {std::fs::write(disk.0.join(name),b"listing-only fixture").unwrap();}
         let mut app=ready();let selected=selected(&mut app,&disk);
         let handle=selected["data"]["source"]["handle"].as_str().unwrap();
         super::local_integration::install(&mut app,None,"previous-live");
-        let old_identity=plx_media::route::playback_identity(&app.player.session);
+        let old_identity=ott_media::route::playback_identity(&app.player.session);
         let mut r=app.ott.take().unwrap();
         // Existing permanent offsets must neither select a file nor leak into
         // the independently admitted one-shot Local command.
         let active=r.active().unwrap().clone();
         r.saved.resume.insert(active.id.clone(),SavedResume{entry_id:"old-file".into(),position_ms:47000,source_fingerprint:profile_fingerprint(&active)});
-        let favorite=plx_data::ott::favorites::Favorite {
+        let favorite=ott_data::ott::favorites::Favorite {
             title:"Saved film".into(),
-            origin:plx_data::ott::favorites::Origin{provider:"plex".into(),profile:"Home".into(),subprofile:None,source_alias:"Fixture".into()},
-            locator:plx_data::ott::favorites::Locator::Plex{server_id:"synthetic-server".into(),rating_key:"123".into()},
+            origin:ott_data::ott::favorites::Origin{provider:"plex".into(),profile:"Home".into(),subprofile:None,source_alias:"Fixture".into()},
+            locator:ott_data::ott::favorites::Locator::Plex{server_id:"synthetic-server".into(),rating_key:"123".into()},
         };
-        let identity=plx_data::ott::favorites_wire::hash(favorite.identity().as_bytes());
+        let identity=ott_data::ott::favorites_wire::hash(favorite.identity().as_bytes());
         r.saved.favorites.toggle(favorite).unwrap();
         r.saved.favorite_items=Some(serde_json::from_value(json!({"version":1,"rows":[{"identity":identity,"id":"11111111-1111-4111-8111-111111111111"}]})).unwrap());
         assert_eq!(favorite_item_ids::ordered(&r.saved).unwrap().len(),1);
@@ -742,10 +742,10 @@ fn local_handle_play_and_shuffle_use_exact_grant_and_never_persist_temporary_pro
         r.catalog_done.store(false,Ordering::Release);
         r.usb_remote_result(&mut app,serial,result);
         assert!(r.transient.candidate.is_some());assert_eq!(serde_json::to_value(&r.saved).unwrap(),saved);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session),old_identity);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session),old_identity);
         let ott_catalog::Task::LocalBindings(request)=transient::take_binding_task(&mut r).unwrap() else{panic!()};
         assert!(!request.allow_new && !request.allow_reconnect && !request.restore_remembered);
-        let off=plx_base::task::OffFrame::for_test();let mut observations=0;
+        let off=ott_base::task::OffFrame::for_test();let mut observations=0;
         let binding=ott_catalog::validate_local_bindings_observed_for_test(&off,request,&r.cancel,&mut|_,_|{observations+=1;Ok(vec![disk.mount()])}).unwrap();
         assert_eq!(observations,1);assert!(binding.operation_error.is_none());
         assert!(binding.sources.iter().any(|root|root.same_grant(&original)));
@@ -761,12 +761,12 @@ fn local_handle_play_and_shuffle_use_exact_grant_and_never_persist_temporary_pro
         assert_eq!(request.position_ms,0);assert!(request.kiosk_selection.is_none());assert!(request.transient_owner.is_some());
         let (profile,entry)=transient::staged_native_binding(&r,&request).unwrap().unwrap();
         let MediaLocator::Local{relative_path,..}=&entry.media else{panic!("held Local file expected")};
-        let external=plx_media::ff::ExternalSource::Local(disk.0.join(relative_path));
+        let external=ott_media::ff::ExternalSource::Local(disk.0.join(relative_path));
         assert!(transient::before_native(&mut r,&app).is_ok());
         let mut info=unsupported_info();info.video_codec="h264".into();info.audio_codec="aac".into();info.audio_channels=2;info.audio_sample_rate=48000;info.audio_bit_depth=16;
-        assert_eq!(plx_media::route::playback_identity(&app.player.session),old_identity);
-        assert!(plx_media::route::has_url(&app.player.session));
-        let before=plx_media::route::play_request_ticket();
+        assert_eq!(ott_media::route::playback_identity(&app.player.session),old_identity);
+        assert!(ott_media::route::has_url(&app.player.session));
+        let before=ott_media::route::play_request_ticket();
         // Match start_resolved_with: admission preserves the old playback until
         // this accepted successor retires it through the production seam.
         playback::replace_player_in_place(
@@ -775,10 +775,10 @@ fn local_handle_play_and_shuffle_use_exact_grant_and_never_persist_temporary_pro
             &mut app.repause_at,
             &mut app.pages,
         );
-        assert!(!plx_media::route::has_url(&app.player.session));
-        plx_media::route::request_external_source(&mut app.player.session,&info,external.clone(),"fixture","Local videos",plx_platform::devcaps::assumed_shared()).unwrap();
-        let after=plx_media::route::play_request_ticket();assert_ne!(before,after);
-        r.playing=Some(Playing{channel_capture:None,archive:None,kiosk_selection:None,transient_owner:request.transient_owner,local_selection:request.local_selection,identity:plx_media::route::playback_identity(&app.player.session),profile,entry,selection_id:request.id.clone(),source:Some(external),advance_on_failure:false,requires_server_lease:false});
+        assert!(!ott_media::route::has_url(&app.player.session));
+        ott_media::route::request_external_source(&mut app.player.session,&info,external.clone(),"fixture","Local videos",ott_platform::devcaps::assumed_shared()).unwrap();
+        let after=ott_media::route::play_request_ticket();assert_ne!(before,after);
+        r.playing=Some(Playing{channel_capture:None,archive:None,kiosk_selection:None,transient_owner:request.transient_owner,local_selection:request.local_selection,identity:ott_media::route::playback_identity(&app.player.session),profile,entry,selection_id:request.id.clone(),source:Some(external),advance_on_failure:false,requires_server_lease:false});
         let native=NativeStartReceipt{generation:r.play_generation,before,after};
         let response=transient::finish_native(&mut r,&mut app,Ok(()),Some(&native)).unwrap();
         assert_eq!(response["status"],"ok");assert_eq!(response["data"]["state"],"ready");assert_eq!(response["data"]["source_handle"],handle);
@@ -786,7 +786,7 @@ fn local_handle_play_and_shuffle_use_exact_grant_and_never_persist_temporary_pro
         assert!(r.transient.candidate.is_none());assert!(r.transient.accepted.is_some());
         let owner=r.playing.as_ref().unwrap().transient_owner.unwrap();
         r.play_target=None;r.resolver_next=None;r.resolver_busy=false;
-        plx_media::player::SHARED.playpos_ns.store(31_000_000_000,Ordering::Relaxed);
+        ott_media::player::SHARED.playpos_ns.store(31_000_000_000,Ordering::Relaxed);
         r.checkpoint(&app,true);
         assert_eq!(serde_json::to_value(&r.saved).unwrap(),saved);assert_eq!(serde_json::to_value(&r.checkpoints).unwrap(),serde_json::to_value(&checkpoints).unwrap());
         assert_eq!(r.provider,provider);assert_eq!(r.remote.runtime(),receiver);assert!(!r.saving);
@@ -813,7 +813,7 @@ fn connect_completion(app:&mut App,handle:&str,id:u64,saved:bool)->Value {
     // Storage's protected write/ACK is tested separately. Deliver only its
     // terminal result at the actual Local connection owner boundary here.
     r.transient.candidate=Some(transient::Candidate::Local(transient::LocalCandidate{
-        inventory:r.local_inventory.sources.clone(),admission_ticket:plx_media::route::play_request_ticket(),owner:local::OwnerToken(r.generation),
+        inventory:r.local_inventory.sources.clone(),admission_ticket:ott_media::route::play_request_ticket(),owner:local::OwnerToken(r.generation),
         pending:local::PendingLocal::new(request.clone(),local::OwnerToken(r.generation),inv.deadline_ms),purpose:transient::LocalPurpose::Remote(inv.clone()),request,
         interrupted:transient::InterruptedScan{owner:None,profile:r.effective_profile().cloned(),restart:false},phase:transient::CandidatePhase::SavingConnection(source.descriptor().clone())}));
     if saved {candidate.put_into(&mut r.saved.settings).unwrap();}
@@ -822,7 +822,7 @@ fn connect_completion(app:&mut App,handle:&str,id:u64,saved:bool)->Value {
 
 #[test]
 fn local_handle_reselection_and_connect_keep_one_identity_and_do_not_activate() {
-    let _serial=plx_base::testlock::serial();let mut disk=Disk::new();disk.1=true;
+    let _serial=ott_base::testlock::serial();let mut disk=Disk::new();disk.1=true;
     let mut app=ready();let initial=select_root_again(&mut app,&disk,1);assert_eq!(initial["status"],"ok");
     let handle=initial["data"]["source"]["handle"].as_str().unwrap().to_owned();
     let source=app.ott.as_ref().unwrap().usb_remote_handle(&handle).unwrap();
@@ -863,7 +863,7 @@ fn local_handle_reselection_and_connect_keep_one_identity_and_do_not_activate() 
 
 #[test]
 fn local_select_expiry_keeps_observed_old_grant_loss_without_installing_a_replacement() {
-    let _serial=plx_base::testlock::serial();let mut disk=Disk::new();disk.1=true;
+    let _serial=ott_base::testlock::serial();let mut disk=Disk::new();disk.1=true;
     std::fs::create_dir(disk.0.join("Movies")).unwrap();let mut app=ready();let initial=selected_movies(&mut app,&disk);
     let handle=initial["data"]["source"]["handle"].as_str().unwrap().to_owned();assert_eq!(connect_completion(&mut app,&handle,5,true)["status"],"ok");
     std::fs::rename(disk.0.join("Movies"),disk.0.join("Away")).unwrap();std::fs::create_dir(disk.0.join("Movies")).unwrap();
@@ -885,7 +885,7 @@ fn local_select_expiry_keeps_observed_old_grant_loss_without_installing_a_replac
 
 #[test]
 fn local_handle_moved_mount_uses_receipt_scoped_binding_input_for_every_mutation() {
-    let _serial=plx_base::testlock::serial();let _reset=NativeReset;
+    let _serial=ott_base::testlock::serial();let _reset=NativeReset;
     for operation in ["connect","play","shuffle"] {
         for stale_saved in [false,true] {
             let mut old_disk=Disk::new();old_disk.1=true;let mut app=ready();
@@ -901,7 +901,7 @@ fn local_handle_moved_mount_uses_receipt_scoped_binding_input_for_every_mutation
                 crate::app::ott_local_sources::RememberedFolders::default().with_connected(row).unwrap().put_into(&mut r.saved.settings).unwrap();
             }
             super::local_integration::install(&mut app,None,"previous-live");
-            let identity=plx_media::route::playback_identity(&app.player.session);let ticket=plx_media::route::play_request_ticket();
+            let identity=ott_media::route::playback_identity(&app.player.session);let ticket=ott_media::route::play_request_ticket();
             let mut r=app.ott.take().unwrap();let before=state(&r);let saved=serde_json::to_value(&r.saved).unwrap();
             let inv=invocation(&mut r,13,"local_media",json!({"runtime":"browser-fixture","op":operation,"source_handle":handle}));
             let source=r.usb_remote_handle(handle).unwrap();r.usb_handle_prepare_for_test(&inv,source.clone()).unwrap();
@@ -914,10 +914,10 @@ fn local_handle_moved_mount_uses_receipt_scoped_binding_input_for_every_mutation
                 let ott_catalog::Task::LocalBindings(request)=transient::take_binding_task(&mut r).unwrap() else{panic!()};
                 assert_eq!(request.remembered.len(),1);assert_eq!(request.remembered[0].path,moved_disk.0.to_str().unwrap());
                 let remembered=crate::app::ott_local_sources::RememberedFolders::read(&r.saved.settings).unwrap();assert_eq!(remembered.folders()[0].path,old_disk.0.to_str().unwrap());
-                let validated=ott_catalog::validate_local_bindings_observed_for_test(&plx_base::task::OffFrame::for_test(),request,&r.cancel,&mut|_,_|Ok(vec![moved_disk.mount()])).unwrap();
+                let validated=ott_catalog::validate_local_bindings_observed_for_test(&ott_base::task::OffFrame::for_test(),request,&r.cancel,&mut|_,_|Ok(vec![moved_disk.mount()])).unwrap();
                 assert!(validated.operation_error.is_none());assert_eq!(validated.sources.len(),1);assert!(validated.sources[0].same_grant(&source));
             }
-            assert_eq!(serde_json::to_value(&r.saved).unwrap(),saved);assert_eq!(plx_media::route::playback_identity(&app.player.session),identity);assert!(plx_media::route::play_request_is_current(ticket));
+            assert_eq!(serde_json::to_value(&r.saved).unwrap(),saved);assert_eq!(ott_media::route::playback_identity(&app.player.session),identity);assert!(ott_media::route::play_request_is_current(ticket));
         }
     }
 }
@@ -928,7 +928,7 @@ mod controller252;
 
 #[test]
 fn local_browser_pump_ignores_stale_serial_before_current_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let mut runtime = app.ott.take().unwrap();
     let inv = invocation(&mut runtime, 901, "local_browser",

@@ -3,7 +3,7 @@
 //! roster has no captions, no hold menu and no paging, so it is `Focusable` geometry plus a
 //! spring cache and the two tile bodies, kept here so the picker names no L0 primitive.
 
-use plx_machine::machine::{EntryId, GroupId, Measure};
+use ott_machine::machine::{EntryId, GroupId, Measure};
 
 use crate::card_row::{self, CardRow, RowStyle, TileLabel};
 use crate::geom::Shelf;

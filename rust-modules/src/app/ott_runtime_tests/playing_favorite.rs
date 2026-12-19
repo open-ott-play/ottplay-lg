@@ -7,9 +7,9 @@ use crate::app::ott_runtime::playing_favorite as action;
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -31,7 +31,7 @@ fn ready(
         local_integration::install(&mut app, None, "playing-selection");
         let runtime = app.ott.as_mut().unwrap();
         let playing = runtime.playing.as_ref().unwrap();
-        let complete_source = plx_data::ott::Catalog { hierarchy: None, entries: vec![playing.entry.clone()] };
+        let complete_source = ott_data::ott::Catalog { hierarchy: None, entries: vec![playing.entry.clone()] };
         let bindings = selection::SelectionBindings::profiles_only(&runtime.saved.profiles);
         let proof = selection::capture_channel(&bindings, selection::SelectionOwner::Profile(&playing.profile),
             &complete_source.entries, &playing.entry).unwrap();
@@ -76,14 +76,14 @@ fn install_local(app: &mut App, root: &crate::app::ott_local_session::BoundSourc
     let selection = r.bind_local_selection(root).unwrap();
     let read = r.capture_local_source(&selection).unwrap();
     let source = transient::open_video_source(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         Some(&read),
         &profile,
         &entry,
         &AtomicBool::new(false),
     )
     .unwrap();
-    assert!(matches!(&source, plx_media::ff::ExternalSource::HeldLocal(held) if held.is_live()));
+    assert!(matches!(&source, ott_media::ff::ExternalSource::HeldLocal(held) if held.is_live()));
     let mut info = unsupported_info();
     info.video_codec = "h264".into();
     info.audio_codec = "aac".into();
@@ -98,20 +98,20 @@ fn install_local(app: &mut App, root: &crate::app::ott_local_session::BoundSourc
         &mut app.repause_at,
         &mut app.pages,
     );
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    plx_media::route::request_external_source(
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::route::request_external_source(
         &mut app.player.session,
         &info,
         source.clone(),
         "local-playing",
         "Movies",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     assert!(identity.is_some());
     assert_eq!(
-        plx_media::route::external_source(&app.player.session),
+        ott_media::route::external_source(&app.player.session),
         Some(source.clone())
     );
     let r = app.ott.as_mut().unwrap();
@@ -147,7 +147,7 @@ fn ready_file() -> (
     root.name = "first.mp4".into();
     root.canonical_path = Some(path.to_str().unwrap().into());
     let source = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         root.clone(),
         &mut || true,
     )
@@ -197,7 +197,7 @@ fn deliver(app: &mut App, result: Result<Saved, &'static str>) {
 
 #[test]
 fn fullscreen_uses_admitted_m3u_item_not_selected_local_browse_row() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
     let r = app.ott.as_mut().unwrap();
@@ -218,7 +218,7 @@ fn fullscreen_uses_admitted_m3u_item_not_selected_local_browse_row() {
 
 #[test]
 fn local_toggle_retains_global_other_provider_entries_and_captures_exact_root_proof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = ready(false);
     let r = app.ott.as_mut().unwrap();
@@ -258,7 +258,7 @@ fn local_toggle_retains_global_other_provider_entries_and_captures_exact_root_pr
 
 #[test]
 fn withdrawn_local_grant_and_wrong_named_profile_cannot_capture_playing_path() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(true);
     let r = app.ott.as_mut().unwrap();
@@ -278,10 +278,10 @@ fn withdrawn_local_grant_and_wrong_named_profile_cannot_capture_playing_path() {
 
 #[test]
 fn saved_completion_updates_once_without_changing_provider_category_or_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
-    let old_identity = plx_media::route::playback_identity(&app.player.session);
+    let old_identity = ott_media::route::playback_identity(&app.player.session);
     let old_profiles = app.ott.as_ref().unwrap().saved.profiles.clone();
     let candidate = stage(&mut app);
     deliver(&mut app, Ok(candidate.clone()));
@@ -291,7 +291,7 @@ fn saved_completion_updates_once_without_changing_provider_category_or_playback(
     assert_eq!(r.saved.category, candidate.category);
     assert!(!r.saving && r.pending_playing_favorite.is_none());
     assert_eq!(
-        plx_media::route::playback_identity(&app.player.session),
+        ott_media::route::playback_identity(&app.player.session),
         old_identity
     );
     let removed = stage(&mut app);
@@ -310,7 +310,7 @@ fn saved_completion_updates_once_without_changing_provider_category_or_playback(
 
 #[test]
 fn refused_write_never_publishes_the_optimistic_favorite() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
     stage(&mut app);
@@ -322,14 +322,14 @@ fn refused_write_never_publishes_the_optimistic_favorite() {
 
 #[test]
 fn same_url_new_native_identity_cannot_receive_old_favorite_notice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
     let candidate = stage(&mut app);
-    let old_identity = plx_media::route::playback_identity(&app.player.session);
+    let old_identity = ott_media::route::playback_identity(&app.player.session);
     local_integration::install(&mut app, None, "replacement-selection");
     assert_ne!(
-        plx_media::route::playback_identity(&app.player.session),
+        ott_media::route::playback_identity(&app.player.session),
         old_identity
     );
     let mut r = app.ott.take().unwrap();
@@ -341,7 +341,7 @@ fn same_url_new_native_identity_cannot_receive_old_favorite_notice() {
 
 #[test]
 fn leaving_video_cannot_receive_old_favorite_notice_or_new_toggle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
     let candidate = stage(&mut app);
@@ -357,7 +357,7 @@ fn leaving_video_cannot_receive_old_favorite_notice_or_new_toggle() {
 
 #[test]
 fn stopped_application_cannot_toggle_an_admitted_favorite() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
     app.running = false;
@@ -369,7 +369,7 @@ fn stopped_application_cannot_toggle_an_admitted_favorite() {
 
 #[test]
 fn no_native_identity_or_invalid_kiosk_policy_cannot_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
     app.ott.as_mut().unwrap().playing.as_mut().unwrap().identity = None;
@@ -389,7 +389,7 @@ fn no_native_identity_or_invalid_kiosk_policy_cannot_write() {
 
 #[test]
 fn protected_playing_source_without_a_pin_grant_is_not_favorited() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
     // Existing valid record fixture: parsing only, no key derivation or grant.
@@ -404,7 +404,7 @@ fn protected_playing_source_without_a_pin_grant_is_not_favorited() {
 
 #[test]
 fn matching_saved_completion_opens_one_bounded_notice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
     let candidate = stage(&mut app);
@@ -420,7 +420,7 @@ fn matching_saved_completion_opens_one_bounded_notice() {
 
 #[test]
 fn candidate_preserves_portal_and_plex_identity_in_one_global_document() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = ready(false);
     let r = app.ott.as_mut().unwrap();
@@ -459,14 +459,14 @@ fn candidate_preserves_portal_and_plex_identity_in_one_global_document() {
     assert_eq!(plex.origin.profile, "Plex");
     assert_eq!(plex.origin.source_alias, "server-123");
     assert!(
-        matches!(&plex.locator, plx_data::ott::favorites::Locator::Plex { rating_key, .. } if rating_key == "42")
+        matches!(&plex.locator, ott_data::ott::favorites::Locator::Plex { rating_key, .. } if rating_key == "42")
     );
     // This case tests the shared pure capture, not a synthetic native Plex admission.
 }
 
 #[test]
 fn retained_file_grant_survives_new_inventory_receipt_but_not_same_path_reacquisition() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = ready_file();
     let r = app.ott.as_mut().unwrap();
@@ -484,7 +484,7 @@ fn retained_file_grant_survives_new_inventory_receipt_but_not_same_path_reacquis
         "same retained handle permits fresh receipt"
     );
     let new_grant = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         root.clone(),
         &mut || true,
     )
@@ -497,7 +497,7 @@ fn retained_file_grant_survives_new_inventory_receipt_but_not_same_path_reacquis
             .is_ok()
     );
     assert!(
-        matches!(playing.source.as_ref(), Some(plx_media::ff::ExternalSource::HeldLocal(held)) if !held.is_live())
+        matches!(playing.source.as_ref(), Some(ott_media::ff::ExternalSource::HeldLocal(held)) if !held.is_live())
     );
     assert!(
         action::candidate(r, &playing).is_err(),
@@ -509,7 +509,7 @@ fn retained_file_grant_survives_new_inventory_receipt_but_not_same_path_reacquis
 
 #[test]
 fn accepted_folder_grant_survives_clone_refresh_but_replacement_retires_held_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = ready(true);
     let r = app.ott.as_mut().unwrap();
@@ -518,7 +518,7 @@ fn accepted_folder_grant_survives_clone_refresh_but_replacement_retires_held_med
         .install(r.local_inventory.sources.clone(), 8);
     assert!(action::candidate(r, &playing).is_ok());
     let reopened = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         root,
         &mut || true,
     )
@@ -526,13 +526,13 @@ fn accepted_folder_grant_survives_clone_refresh_but_replacement_retires_held_med
     r.local_inventory.install(vec![reopened], 8);
     assert!(action::candidate(r, &playing).is_err());
     assert!(
-        matches!(playing.source.as_ref(), Some(plx_media::ff::ExternalSource::HeldLocal(held)) if !held.is_live())
+        matches!(playing.source.as_ref(), Some(ott_media::ff::ExternalSource::HeldLocal(held)) if !held.is_live())
     );
 }
 
 #[test]
 fn non_session_folder_uses_original_media_withdrawal_fence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = ready(true);
     let r = app.ott.as_mut().unwrap();
@@ -542,7 +542,7 @@ fn non_session_folder_uses_original_media_withdrawal_fence() {
         .install(r.local_inventory.sources.clone(), 8);
     assert!(action::candidate(r, &playing).is_ok());
     let reopened = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         root,
         &mut || true,
     )
@@ -553,7 +553,7 @@ fn non_session_folder_uses_original_media_withdrawal_fence() {
 
 #[test]
 fn incomplete_m3u_capture_becomes_available_after_its_catalogue_finishes() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_dir, mut app, _) = ready(false);
     let r = app.ott.as_mut().unwrap();
     let playing = r.playing.as_ref().unwrap().clone();
@@ -575,7 +575,7 @@ fn incomplete_m3u_capture_becomes_available_after_its_catalogue_finishes() {
 
 #[test]
 fn source_replacement_rejects_retained_channel_capture_without_a_write() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_dir, mut app, _) = ready(false);
     let r = app.ott.as_mut().unwrap(); let playing = r.playing.as_ref().unwrap().clone();
     let original = r.saved.favorites.clone();
@@ -587,7 +587,7 @@ fn source_replacement_rejects_retained_channel_capture_without_a_write() {
 
 #[test]
 fn selection_id_alone_cannot_attest_an_imported_playing_favorite() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_dir, mut app, _) = ready(false);
     let r = app.ott.as_mut().unwrap();
     let favorite = action::capture(r, r.playing.as_ref().unwrap()).unwrap();
@@ -627,18 +627,18 @@ fn ready_numbered_file() -> (
 
 #[test]
 fn numbered_file_current_and_toggle_use_root_identity_without_rewriting_profile() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_dir, mut app, root) = ready_numbered_file();
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
     let mut r = app.ott.take().unwrap();
     let before = serde_json::to_value(&r.saved).unwrap();
     let expected = Favorite {
         title: "first".into(),
-        origin: plx_data::ott::favorites::Origin {
+        origin: ott_data::ott::favorites::Origin {
             provider: "local".into(), profile: "Local videos".into(),
             subprofile: None, source_alias: root.name.clone(),
         },
-        locator: plx_data::ott::favorites::Locator::Local {
+        locator: ott_data::ott::favorites::Locator::Local {
             root_alias: root.name.clone(), relative_path: "first.mp4".into(),
         },
     };
@@ -684,7 +684,7 @@ fn numbered_file_current_and_toggle_use_root_identity_without_rewriting_profile(
 
 #[test]
 fn numbered_file_capture_refuses_changed_or_ambiguous_saved_profile() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     for mutation in ["removed", "disabled", "renamed", "path", "duplicate", "kind"] {
         let (_dir, mut app, _) = ready_numbered_file();
         let r = app.ott.as_mut().unwrap();
@@ -709,7 +709,7 @@ fn numbered_file_capture_refuses_changed_or_ambiguous_saved_profile() {
 
 #[test]
 fn numbered_file_capture_keeps_original_handle_and_locator_authority() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (_dir, mut app, root) = ready_numbered_file();
     let r = app.ott.as_mut().unwrap();
     let playing = r.playing.as_ref().unwrap().clone();
@@ -720,7 +720,7 @@ fn numbered_file_capture_keeps_original_handle_and_locator_authority() {
     r.local_inventory.install(r.local_inventory.sources.clone(), 8);
     assert!(action::candidate(r, &playing).is_ok(), "same retained handle permits receipt refresh");
     let reopened = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(), root, &mut || true,
+        &ott_base::task::OffFrame::for_test(), root, &mut || true,
     ).unwrap();
     r.local_inventory.install(vec![reopened], 9);
     assert!(action::capture(r, &playing).is_err(), "reopening same path cannot revive original handle");

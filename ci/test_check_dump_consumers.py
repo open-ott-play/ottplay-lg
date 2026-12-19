@@ -13,7 +13,7 @@ _spec = importlib.util.spec_from_file_location('check_dump_consumers', Path(__fi
 gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)
 
-USES = 'pub fn f() -> bool {\n    plx_gfx::dump::armed()\n}\n'
+USES = 'pub fn f() -> bool {\n    ott_gfx::dump::armed()\n}\n'
 
 
 def tree(files, allow):
@@ -52,20 +52,20 @@ class NewConsumers(unittest.TestCase):
         self.assertIn('dump.rs', out[0])
 
     def test_every_name_of_the_switch_is_watched(self):
-        for line in ('plx_gfx::dump::armed()', 'plx_gfx::dump::held_repeat()', 'plx_gfx::dump::set_held_repeat(true)',
-                     'plx_gfx::dump::arm()', 'plx_gfx::dump::disarm()', 'let _g = plx_gfx::dump::Armed::new();',
-                     'let _r = plx_gfx::dump::HeldRepeat::new();', 'use plx_gfx::dump::{armed, Armed};',
-                     'use plx_gfx::dump::*;', 'use plx_gfx::dump as d;', 'crate::dump::armed()'):
+        for line in ('ott_gfx::dump::armed()', 'ott_gfx::dump::held_repeat()', 'ott_gfx::dump::set_held_repeat(true)',
+                     'ott_gfx::dump::arm()', 'ott_gfx::dump::disarm()', 'let _g = ott_gfx::dump::Armed::new();',
+                     'let _r = ott_gfx::dump::HeldRepeat::new();', 'use ott_gfx::dump::{armed, Armed};',
+                     'use ott_gfx::dump::*;', 'use ott_gfx::dump as d;', 'crate::dump::armed()'):
             with self.subTest(line=line):
                 out = tree({'ui/src/x.rs': f'fn f() {{ {line} }}\n'}, [])
                 self.assertEqual(len(out), 1, out)
 
     def test_a_test_in_an_unlisted_file_that_arms_the_switch_fails_too(self):
-        src = '#[cfg(test)]\nmod t {\n    #[test]\n    fn a() { let _g = plx_gfx::dump::Armed::new(); }\n}\n'
+        src = '#[cfg(test)]\nmod t {\n    #[test]\n    fn a() { let _g = ott_gfx::dump::Armed::new(); }\n}\n'
         self.assertEqual(len(tree({'ui/src/t.rs': src}, [])), 1)
 
     def test_comments_strings_and_a_similar_name_are_not_uses(self):
-        src = ('// plx_gfx::dump::armed() is read here\n/// [`plx_gfx::dump::held_repeat`]\n/* dump::arm() */\n'
+        src = ('// ott_gfx::dump::armed() is read here\n/// [`ott_gfx::dump::held_repeat`]\n/* dump::arm() */\n'
                'fn f() { let s = "dump::armed()"; let _ = placeholder::armed(); glassload::armed(); '
                'dump::armed_never(); }\n')
         self.assertEqual(tree({'ui/src/c.rs': src}, []), [])

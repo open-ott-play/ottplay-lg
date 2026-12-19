@@ -3,7 +3,7 @@
 //! One immutable entrypoint authority is shared with storage workers; no screen or
 //! machine consults it. The held lock excludes a second process until process exit.
 use super::{Backend, Namespace, Sealed};
-use plx_base::{
+use ott_base::{
     b64,
     sha256::{ct_eq, hmac_sha256},
 };
@@ -100,14 +100,14 @@ pub fn validate_plex_profile(path: &Path, bytes: &[u8]) -> Result<(), &'static s
 }
 
 /// Synthetic observations exist only inside the explicit, held HostFixture authority.
-pub fn local_mounts(off: &plx_base::task::OffFrame, check: &mut dyn FnMut() -> bool)
+pub fn local_mounts(off: &ott_base::task::OffFrame, check: &mut dyn FnMut() -> bool)
     -> Option<Result<Vec<crate::tv::removable::MountCandidate>, crate::tv::removable::ReadError>>
 {
     let context = ACTIVE.get()?;
     let local = context.local.as_ref()?;
     Some(if context.check().is_err() { Err(crate::tv::removable::ReadError::Unavailable) } else { local.mounts(off, check) })
 }
-pub fn local_identities(off: &plx_base::task::OffFrame, mounts: &[crate::tv::removable::MountCandidate], check: &mut dyn FnMut() -> bool)
+pub fn local_identities(off: &ott_base::task::OffFrame, mounts: &[crate::tv::removable::MountCandidate], check: &mut dyn FnMut() -> bool)
     -> Option<Result<Vec<crate::tv::removable::identity::IdentityObservation>, crate::tv::removable::identity::IdentityError>>
 {
     let context = ACTIVE.get()?;
@@ -154,7 +154,7 @@ pub fn activate_from_args(args: &[String]) -> Result<Option<Vec<String>>, &'stat
     }
     // The host normally offers legacy candidates as well. Never read one in this
     // mode, even if the host has a /media tree from another installation.
-    for path in plx_base::paths::session_migration_candidates() {
+    for path in ott_base::paths::session_migration_candidates() {
         if !path.starts_with(&runtime) && !path.starts_with(&assets) {
             match std::fs::symlink_metadata(path) {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -162,7 +162,7 @@ pub fn activate_from_args(args: &[String]) -> Result<Option<Vec<String>>, &'stat
             }
         }
     }
-    let mut context = Context::prepare(root, directory, plx_base::paths::app_id(), create)?;
+    let mut context = Context::prepare(root, directory, ott_base::paths::app_id(), create)?;
     if let Some((path, origin)) = ca {
         context.install_ca(&path, origin)?;
     }

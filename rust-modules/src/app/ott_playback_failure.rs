@@ -1,8 +1,8 @@
 //! One passive, process-local failure observation after native admission.
 //! Private playback ownership never enters the live command reply.
 //! Details are captured with the cause, never sampled from a later playback during a read.
-use plx_media::{player::{report::{FailureDetails, IoFailureDetails}, FailureKind}, route::PlaybackIdentity};
-use plx_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome};
+use ott_media::{player::{report::{FailureDetails, IoFailureDetails}, FailureKind}, route::PlaybackIdentity};
+use ott_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome};
 use serde::Serialize;
 
 // No Debug or Serialize: ownership is internal, not remote metadata.

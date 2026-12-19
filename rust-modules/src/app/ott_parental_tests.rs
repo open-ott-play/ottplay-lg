@@ -116,7 +116,7 @@ fn classic_bootstrap_record_verifies_the_public_default_without_a_settings_write
     let ctx = context(&map);
     let mut gate = gate();
     let work = gate.verify(&ctx, Pin::parse("1234").unwrap(), 0).unwrap();
-    let completion = work.run(&plx_base::task::OffFrame::for_test());
+    let completion = work.run(&ott_base::task::OffFrame::for_test());
     assert!(matches!(gate.complete(&ctx, completion, 1), Outcome::Granted));
     assert!(map.is_empty(), "unlocking must not persist the public PIN in plaintext");
     assert_eq!(gate.access(&ctx, Target::Channel { marked: true }, 2), Access::Allowed);

@@ -2,8 +2,8 @@
 //! no network, decoder, protected storage or real session worker is started.
 use super::*;
 use crate::app::{bridge, run};
-use plx_machine::machine::Tick;
-use plx_screens::registry::AppArg;
+use ott_machine::machine::Tick;
+use ott_screens::registry::AppArg;
 
 fn profile() -> ProviderProfile {
     ProviderProfile { id:"quality-fixture".into(), name:"Quality fixture".into(), kind:ProviderKind::VPortal,
@@ -15,7 +15,7 @@ fn entry() -> CatalogEntry {
         provider_id:Some("film".into()), provider_id_field:Some("id".into()), live:None }
 }
 fn tick(app: &mut App) {
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     super::super::tick(app, clock);
 }
 fn settle(app: &mut App) {
@@ -94,7 +94,7 @@ fn pending_save(app: &mut App) -> Saved {
 
 #[test]
 fn local_prepared_choices_are_opaque_context_scoped_and_do_not_change_saved() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let generation = local_play(&mut app); prepared(&mut app, generation, Vec::new());
@@ -108,12 +108,12 @@ fn local_prepared_choices_are_opaque_context_scoped_and_do_not_change_saved() {
         assert_ne!(&row.id, variant); assert!(!row.detail.contains("https:"));
     }
     assert_eq!(serde_json::to_value(&r.saved).unwrap(), before);
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
 }
 
 #[test]
 fn late_a_result_preserves_b_intent_and_b_can_open_the_picker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let a = local_play(&mut app); let b = local_play(&mut app); assert_ne!(a,b);
     let token = app.ott.as_ref().unwrap().quality.intent.as_ref().unwrap().token.clone();
@@ -129,7 +129,7 @@ fn late_a_result_preserves_b_intent_and_b_can_open_the_picker() {
 
 #[test]
 fn back_releases_all_prepared_sessions_without_any_next_play_or_tick() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(); let generation = local_play(&mut app);
     let (a, ar, _ad) = Lease::pending_for_test(); let (b, br, _bd) = Lease::pending_for_test();
     prepared(&mut app, generation, vec![a,b]);
@@ -144,14 +144,14 @@ fn back_releases_all_prepared_sessions_without_any_next_play_or_tick() {
 
 #[test]
 fn automatic_request_and_kiosk_never_install_interactive_intent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let mut r = app.ott.take().unwrap();
     // The same ordinary API is used by remote, startup and continuity callers.
     r.play_request_with_policy(&mut app, PlaybackRequest::ordinary(&entry().id,0)).unwrap();
     assert!(r.quality.intent.is_none()); assert!(r.resolver_next.take().is_some());
     r.cancel_play_request();
-    let origin = plx_data::ott::favorites::Origin { provider:"vportal".into(), profile:profile().name,
+    let origin = ott_data::ott::favorites::Origin { provider:"vportal".into(), profile:profile().name,
         source_alias:"Quality fixture".into(), subprofile:None };
     let stored = crate::app::ott_kiosk_stored::Stored::armed(origin, false).unwrap();
     r.saved.settings.insert(crate::app::ott_kiosk_stored::KEY.into(), stored.encode().unwrap());
@@ -162,7 +162,7 @@ fn automatic_request_and_kiosk_never_install_interactive_intent() {
 
 #[test]
 fn old_choice_owner_navigation_ticket_and_catalog_changes_are_refused_before_save() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in 0..5 {
         let mut app = fixture(); let generation = local_play(&mut app);
         prepared(&mut app,generation,Vec::new());
@@ -201,7 +201,7 @@ fn old_choice_owner_navigation_ticket_and_catalog_changes_are_refused_before_sav
 
 #[test]
 fn failed_and_uncertain_writer_events_never_start_selected_probe() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for uncertain in [false,true] {
         let mut app = fixture(); let generation = local_play(&mut app);
         let (lease,release,_done) = Lease::pending_for_test();
@@ -210,7 +210,7 @@ fn failed_and_uncertain_writer_events_never_start_selected_probe() {
             else { Job::Saved(Err("fixture write rejected"),None,false,ok(json!({}))) };
         app.ott.as_ref().unwrap().tx.send(job).ok().unwrap(); tick(&mut app);
         let r = app.ott.as_ref().unwrap();
-        assert!(!r.resolver_busy); assert!(!plx_media::route::has_url(&app.player.session));
+        assert!(!r.resolver_busy); assert!(!ott_media::route::has_url(&app.player.session));
         assert_eq!(preference(&r.saved,&profile()),None);
         if uncertain { assert!(r.quality.pending.is_none()); assert_eq!(release.try_recv(),Ok(())); }
         else { assert!(!r.quality.pending.as_ref().unwrap().saving); assert!(release.try_recv().is_err()); }
@@ -219,7 +219,7 @@ fn failed_and_uncertain_writer_events_never_start_selected_probe() {
 
 #[test]
 fn back_during_save_allows_durable_preference_but_never_reopens_or_plays() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture(); let generation = local_play(&mut app);
     let (lease,release,_done) = Lease::pending_for_test(); prepared(&mut app,generation,vec![lease]);
     let candidate = pending_save(&mut app);
@@ -229,7 +229,7 @@ fn back_during_save_allows_durable_preference_but_never_reopens_or_plays() {
     let r = app.ott.as_ref().unwrap(); assert_eq!(r.page,"channels");
     assert!(r.quality.pending.is_none() && r.play_target.is_none() && !r.resolver_busy);
     assert_eq!(preference(&r.saved,&profile()).as_deref(),Some("Low"));
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
 }
 
 #[test]
@@ -248,7 +248,7 @@ fn preference_roundtrip_is_exact_and_bound_to_effective_profile_and_source() {
 
 #[test]
 fn modal_picker_back_returns_to_channels_without_closing_or_retargeting_the_surface() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     crate::app::playback::enter_player(&mut app.pages, &mut app.bridge,
         crate::app::playback::Origin::Here, None);
@@ -275,7 +275,7 @@ fn modal_picker_back_returns_to_channels_without_closing_or_retargeting_the_surf
 
 #[test]
 fn unrelated_catalogue_append_preserves_preparing_and_prepared_quality_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for already_prepared in [false, true] {
         let mut app = fixture();
         app.ott.as_mut().unwrap().catalog_loading = true;
@@ -303,13 +303,13 @@ fn unrelated_catalogue_append_preserves_preparing_and_prepared_quality_selection
         let r = app.ott.as_ref().unwrap();
         assert_eq!(r.page, "vportal-quality");
         assert!(current(r, &app, &r.quality.pending.as_ref().unwrap().context));
-        assert!(!plx_media::route::has_url(&app.player.session));
+        assert!(!ott_media::route::has_url(&app.player.session));
     }
 }
 
 #[test]
 fn accepted_metadata_enrichment_preserves_preparing_and_prepared_quality_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for already_prepared in [false, true] {
         let mut app = fixture();
         let generation = local_play(&mut app);
@@ -340,13 +340,13 @@ fn accepted_metadata_enrichment_preserves_preparing_and_prepared_quality_selecti
         let r = app.ott.as_ref().unwrap();
         assert_eq!(r.page, "vportal-quality");
         assert!(current(r, &app, &r.quality.pending.as_ref().unwrap().context));
-        assert!(!plx_media::route::has_url(&app.player.session));
+        assert!(!ott_media::route::has_url(&app.player.session));
     }
 }
 
 #[test]
 fn changed_selected_source_or_owner_still_retires_preparing_and_prepared_quality() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for already_prepared in [false, true] {
         for change in 0..9 {
             let mut app = fixture();
@@ -379,7 +379,7 @@ fn changed_selected_source_or_owner_still_retires_preparing_and_prepared_quality
             assert!(cancel.load(Ordering::Acquire), "change {change}, prepared {already_prepared}");
             assert!(r.play_target.is_none() && r.quality.intent.is_none() && r.quality.pending.is_none());
             assert_eq!(preference(&r.saved, &profile()), None);
-            assert!(!plx_media::route::has_url(&app.player.session));
+            assert!(!ott_media::route::has_url(&app.player.session));
             app.ott = Some(r);
         }
     }
@@ -388,7 +388,7 @@ fn changed_selected_source_or_owner_still_retires_preparing_and_prepared_quality
 
 #[test]
 fn preplay_quality_wait_and_back_preserve_the_attempt_and_release_behavior() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(fixture());
     let generation = local_play(&mut app);
     let r = app.ott.as_ref().unwrap();
@@ -414,7 +414,7 @@ fn preplay_quality_wait_and_back_preserve_the_attempt_and_release_behavior() {
 
 #[test]
 fn preplay_quality_owner_change_reports_the_actual_cancel_decision() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(fixture());
     let generation = local_play(&mut app);
     prepared(&mut app, generation, Vec::new());
@@ -430,7 +430,7 @@ fn preplay_quality_owner_change_reports_the_actual_cancel_decision() {
 
 #[test]
 fn preplay_retired_quality_result_cannot_publish_waiting_for_a_new_attempt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(fixture());
     let a = local_play(&mut app);
     let b = local_play(&mut app);

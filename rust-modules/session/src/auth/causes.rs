@@ -6,7 +6,7 @@
 //! was [`Cause::TlsUntrusted`] and the X509 verify result each one carried. The machine id is the
 //! server's identity within this process and its events line never carries it: [`FailureCauses::log_line`]
 //! names counts and verify numbers only.
-use plx_plex::plex::probe::Cause;
+use ott_plex::plex::probe::Cause;
 
 /// One server's cause.
 #[derive(Clone, Debug, PartialEq, Eq)]

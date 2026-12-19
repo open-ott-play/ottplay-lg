@@ -519,7 +519,7 @@ pub fn playback_url(config: &Config, data: &Value) -> Result<String, &'static st
     }
     let url = resolve_http_url(&config.portal, raw).ok_or("Invalid Stalker playback address")?;
     let origin =
-        plx_net::net::origin::Origin::parse(&url).ok_or("Invalid Stalker playback address")?;
+        ott_net::net::origin::Origin::parse(&url).ok_or("Invalid Stalker playback address")?;
     let host = origin.host().trim_end_matches('.');
     if host.eq_ignore_ascii_case("localhost")
         || host

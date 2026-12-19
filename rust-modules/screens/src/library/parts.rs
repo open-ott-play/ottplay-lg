@@ -1,5 +1,5 @@
 //! The concrete master/detail pair: A–Z rail (master) and portrait or episode listing (detail).
-//! The listing is a `plx_ui::cards::Grid` in external-scroll mode: the pop, caption bands, draw,
+//! The listing is a `ott_ui::cards::Grid` in external-scroll mode: the pop, caption bands, draw,
 //! stops, placement and neighbours are the component's, over a `CardSource` read off the published
 //! items. This part keeps the publication (element identities, indexes, the known-place memory),
 //! the target-layout `SpringTarget` placement, `groups` and `seat`, which describe where the page
@@ -11,18 +11,18 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use crate::registry::{merged_ranges, row_neighbourhood, tile_facts, LibraryIdentity, LibraryLike, LibrarySectionIdentity};
-use plx_ui::caption_policy::CaptionPolicy;
-use plx_ui::cards as ui_cards;
-use plx_ui::cards::{CardSource, Grid, GridSpec, Tile};
-use plx_ui::consts::{MARGIN_X, SCR_H};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{Cx, Effects, EntryId, FocusKey, GroupId, Host, Measure, ScreenEvent};
-use plx_ui::screen::{
+use ott_ui::caption_policy::CaptionPolicy;
+use ott_ui::cards as ui_cards;
+use ott_ui::cards::{CardSource, Grid, GridSpec, Tile};
+use ott_ui::consts::{MARGIN_X, SCR_H};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{Cx, Effects, EntryId, FocusKey, GroupId, Host, Measure, ScreenEvent};
+use ott_ui::screen::{
     At, AxisMask, Dir, EdgeRule, ElemKind, Focusable, GroupKind, GroupSpec, Part, Placed, Seat,
     Step,
 };
-use plx_ui::widgets::Art;
-use plx_ui::{Painter, Rect};
+use ott_ui::widgets::Art;
+use ott_ui::{Painter, Rect};
 
 use super::identity::KeyRegistry;
 use super::layout::{GridBand, Layout, CONTENT_TOP, GRID_RIGHT, MAX_GRID_BANDS};
@@ -31,7 +31,7 @@ pub(super) const GRID_GROUP: GroupId = GroupId(0x4c49_4201);
 pub(super) const RAIL_GROUP: GroupId = GroupId(0x4c49_4202);
 const NO_HOLES: &[(usize, usize)] = &[];
 
-pub(super) fn grid_art(item: &plx_data::pms::PmsMovie) -> Art<'_> {
+pub(super) fn grid_art(item: &ott_data::pms::PmsMovie) -> Art<'_> {
     if item.kind == 3 { Art::Still(Some(tile_facts::of(item))) } else { Art::Poster(Some(tile_facts::of(item))) }
 }
 
@@ -42,7 +42,7 @@ pub(super) fn caption_policy() -> CaptionPolicy { crate::registry::captions::pol
 /// posters setting chose, for every POSTER (a season is named for its show by the one builder, like
 /// a season on Home; a collection's details line is its size, and a name its face cuts rides it). An episode is a landscape still, not a poster, and keeps its own block in the
 /// legacy band ([`captions::still_label`](crate::registry::captions::still_label)).
-pub(super) fn grid_label(item: &plx_data::pms::PmsMovie, policy: &CaptionPolicy) -> ui_cards::TileLabel {
+pub(super) fn grid_label(item: &ott_data::pms::PmsMovie, policy: &CaptionPolicy) -> ui_cards::TileLabel {
     if item.kind == 3 { return crate::registry::captions::still_label(item, false, ""); }
     crate::registry::captions::label(policy, &tile_facts::caption_facts(item), None, false)
 }
@@ -103,7 +103,7 @@ struct Window {
 /// invalidates formatting; walking focus only changes the shared component's presentation.
 #[derive(Default)]
 struct CaptionCache {
-    language: Option<plx_platform::i18n::Language>,
+    language: Option<ott_platform::i18n::Language>,
     format: String,
     sort: String,
     labels: HashMap<usize, (usize, ui_cards::TileLabel)>,
@@ -123,12 +123,12 @@ pub(super) struct GridPart {
     /// The focused and remembered grid keys, which a prune never drops.
     pins: Vec<u32>,
     known: Vec<(u32, usize)>,
-    identity: Option<(u32, plx_plex::plex::ServerId, i64, u32)>,
+    identity: Option<(u32, ott_plex::plex::ServerId, i64, u32)>,
     layout: Layout,
     scroll: f32,
     target_layout: Layout,
     scroll_target: f32,
-    /// The poster wall (`ui::cards::Grid`, [`ScrollMode::External`](plx_ui::cards::ScrollMode)):
+    /// The poster wall (`ui::cards::Grid`, [`ScrollMode::External`](ott_ui::cards::ScrollMode)):
     /// the focused cell's pop and the let-gos of the cells it left, the caption bands, drawing, stops,
     /// placement and neighbours. The page scroll is the Library's; the grid is handed it
     /// (`Grid::set_page`) before every call. A pop starts from REST when a deliberate move arms it
@@ -139,7 +139,7 @@ pub(super) struct GridPart {
     /// by `LibraryScreen`) is not put to sleep, so its poster comes back lifted, as it was left
     /// (`Grid::dormant`).
     grid: Grid,
-    snapshot: Option<plx_data::stores::browse::ListingSnapshot>,
+    snapshot: Option<ott_data::stores::browse::ListingSnapshot>,
     indexes: GridIndexes,
     /// Render history for the at-rest poster lookahead (`lookahead.rs`); never logical state.
     rest: super::lookahead::Rest,
@@ -160,7 +160,7 @@ impl GridPart {
 
     pub(super) const SHAPE: &'static str = "LibraryGrid{group:u32,total:u32,windows:[(first:u32,elems:[u32])],known:[(elem:u32,index:u32)],identity:Option<(epoch:u32,sid:u32,section:u64,query:u32)>,layout:LibraryLayout,scroll:f32,target_layout:LibraryLayout,scroll_target:f32,pop:(index:Option<u32>,sp:Spring{pos:f32,vel:f32}),let_gos:[(index:u32,sp:Spring{pos:f32,vel:f32})],bands:{focus:Option<u32>,slots:[(row:u32,sp:Spring{pos:f32,vel:f32},card:Option<u32>)]}}";
 
-    pub(super) fn write(&self, c: &mut plx_machine::machine::Canon) {
+    pub(super) fn write(&self, c: &mut ott_machine::machine::Canon) {
         // The retained snapshot is a read-publication cache, not another cursor. Its placement
         // projection and identity are traversed below; its Arc address never enters logical state.
         let Self { entry: _, group, total, windows, applied: _, pins: _, known, identity, layout, scroll, target_layout,
@@ -306,7 +306,7 @@ impl GridPart {
         self.project(view, keys, ranges);
     }
 
-    fn project(&mut self, view: plx_data::stores::browse::ListingView<'_>, keys: &mut KeyRegistry,
+    fn project(&mut self, view: ott_data::stores::browse::ListingView<'_>, keys: &mut KeyRegistry,
         ranges: Vec<Range<usize>>) {
         let Some(id) = view.id() else {
             if self.identity.is_some() { self.grid.forget_pop(); }
@@ -373,7 +373,7 @@ impl GridPart {
         self.elem_at(index)
     }
 
-    fn publish_slot(&mut self, view: plx_data::stores::browse::ListingView<'_>,
+    fn publish_slot(&mut self, view: ott_data::stores::browse::ListingView<'_>,
         section: &LibrarySectionIdentity, query: u32, index: usize, keys: &mut KeyRegistry) -> u32 {
         #[cfg(test)] { self.test_ops.slot_visits += 1; }
         keys.register(item_identity(view, section, query, index), self.group, index)
@@ -399,18 +399,18 @@ impl GridPart {
     /// quiet it warms ONE not-yet-held card of the rows just beyond the painted window, nearest
     /// first, through the key the card's own draw resolves, so a later draw is a hit.
     pub(super) fn prepare_ahead<H: LibraryLike>(&mut self, ahead: usize, cx: &Cx<'_, H>) {
-        use plx_ui::tex::Warm;
+        use ott_ui::tex::Warm;
         if ahead == 0 { return; }
         let resting = self.rest.observe(self.scroll, self.scroll_target);
-        if !resting || self.total == 0 || !plx_ui::tex::source_idle() { return; }
+        if !resting || self.total == 0 || !ott_ui::tex::source_idle() { return; }
         let view = H::listing(cx);
         let (len, cols) = (self.total, self.layout.cols());
         let painted = self.painted();
         let rows = len.div_ceil(cols).min(self.layout.rows);
         for index in super::lookahead::candidates(painted, cols, rows, len, ahead, self.rest.forward()) {
             let Some(item) = view.item(index) else { continue };
-            let Some((srv, path, w, h)) = plx_ui::widgets::card_art_request(&grid_art(item)) else { continue };
-            if plx_ui::tex::warm_ahead_on(srv, path, w, h, false) != Warm::Known { return; }
+            let Some((srv, path, w, h)) = ott_ui::widgets::card_art_request(&grid_art(item)) else { continue };
+            if ott_ui::tex::warm_ahead_on(srv, path, w, h, false) != Warm::Known { return; }
         }
     }
 
@@ -438,7 +438,7 @@ impl GridPart {
 
     /// Card `i`'s settled cell, the focused band folded in (see [`Grid::cell_probe`]).
     #[cfg(any(test, feature = "test-support"))]
-    pub(super) fn probe_cell(&self, i: usize) -> plx_ui::Rect { self.grid.cell_probe(i) }
+    pub(super) fn probe_cell(&self, i: usize) -> ott_ui::Rect { self.grid.cell_probe(i) }
 
     #[cfg(test)]
     pub(super) fn publication_ops(&self) -> (usize, usize) {
@@ -455,19 +455,19 @@ impl GridPart {
 
     /// The painter the grid draws and registers stops through: the page's alpha, and the stops
     /// clipped to the content panel so a row scrolled up under the heading cannot be hit there.
-    fn painter<H: LibraryLike>(f: &plx_ui::screen::DrawFrame<'_, '_, H>) -> Painter {
+    fn painter<H: LibraryLike>(f: &ott_ui::screen::DrawFrame<'_, '_, H>) -> Painter {
         f.painter.alpha(f.page_alpha).clipped(grid_clip())
     }
 
     #[cfg(test)]
-    pub(super) fn record_stops<H: LibraryLike>(&self, f: &mut plx_ui::screen::DrawFrame<'_, '_, H>) {
+    pub(super) fn record_stops<H: LibraryLike>(&self, f: &mut ott_ui::screen::DrawFrame<'_, '_, H>) {
         let p = Self::painter(f);
         let src = self.source(f.cx);
         self.grid.record_stops(f, p, &src);
     }
 
     /// The opener redraw: the focused card alone, popped and captioned exactly as in-page.
-    pub(super) fn draw_focused<H: LibraryLike>(&self, f: &mut plx_ui::screen::DrawFrame<'_, '_, H>, focus: Option<FocusKey<u32>>) {
+    pub(super) fn draw_focused<H: LibraryLike>(&self, f: &mut ott_ui::screen::DrawFrame<'_, '_, H>, focus: Option<FocusKey<u32>>) {
         let p = f.painter.alpha(f.page_alpha);
         let src = self.source(f.cx);
         self.grid.redraw_focused(f, p, &src, focus);
@@ -512,7 +512,7 @@ struct GridSrc<'a, 'v> {
     total: usize,
     windows: &'a [Window],
     indexes: &'a GridIndexes,
-    view: plx_data::stores::browse::ListingView<'v>,
+    view: ott_data::stores::browse::ListingView<'v>,
     policy: CaptionPolicy,
     persistent: bool,
     captions: &'a std::cell::RefCell<CaptionCache>,
@@ -521,20 +521,20 @@ struct GridSrc<'a, 'v> {
 impl GridSrc<'_, '_> {
     /// The listing is the section's collections: the Collections page's tiles (caption "N films",
     /// smart mark) rather than the library's.
-    fn collections(&self) -> bool { self.view.library_type() == plx_data::browse::LibraryType::Collections }
+    fn collections(&self) -> bool { self.view.library_type() == ott_data::browse::LibraryType::Collections }
 
     /// The label the grid draws under tile `i`: the one [`CardSource::label`] answers.
     fn with_tile_label<R>(&self, i: usize, read: impl FnOnce(&ui_cards::TileLabel) -> R) -> R {
         let Some(item) = self.view.item(i) else { return read(&ui_cards::TileLabel::default()) };
         if self.persistent {
             let key = self.view.sorts().get(self.view.sort_index()).map_or("", |sort| sort.key.as_str());
-            let locale = plx_platform::i18n::current();
+            let locale = ott_platform::i18n::current();
             let mut cache = self.captions.borrow_mut();
             if cache.language != Some(locale.language()) || cache.format != locale.format_locale() || cache.sort != key {
                 cache.labels.clear(); cache.language = Some(locale.language());
                 cache.format = locale.format_locale().to_owned(); cache.sort = key.to_owned();
             }
-            let owner = item as *const plx_data::pms::PmsMovie as usize;
+            let owner = item as *const ott_data::pms::PmsMovie as usize;
             if let Some((_, label)) = cache.labels.get(&i).filter(|(old, _)| *old == owner) {
                 return read(label);
             }
@@ -561,11 +561,11 @@ impl<H: Host<Elem = u32>> CardSource<H> for GridSrc<'_, '_> {
     fn overlay(&self, p: Painter, i: usize, tile: &Tile, measure: &dyn Measure) {
         #[cfg(test)] OVERLAID.with(|seen| seen.borrow_mut().push((i, tile.scale)));
         if let Some(item) = self.view.item(i).filter(|item| item.kind == 3) {
-            plx_ui::widgets::still_overlay(p, &tile_facts::of(item), tile.rect, tile.radius, false, measure);
+            ott_ui::widgets::still_overlay(p, &tile_facts::of(item), tile.rect, tile.radius, false, measure);
         }
         // A smart collection wears its mark, focused or not, on the popped tile's rect.
         if self.collections() && self.view.item(i).is_some_and(|item| item.smart) {
-            plx_ui::collection_tile::draw_smart_mark(p, tile.rect);
+            ott_ui::collection_tile::draw_smart_mark(p, tile.rect);
         }
     }
     // Metadata still pages ahead via `LibraryWork::Want`; a slot whose page has not landed draws
@@ -579,7 +579,7 @@ fn window_elem(windows: &[Window], index: usize) -> Option<u32> {
 }
 
 fn item_identity(
-    view: plx_data::stores::browse::ListingView<'_>,
+    view: ott_data::stores::browse::ListingView<'_>,
     section: &LibrarySectionIdentity,
     query: u32,
     index: usize,
@@ -680,7 +680,7 @@ impl<H: LibraryLike> Focusable<H> for GridPart {
 impl<H: LibraryLike> Part<H> for GridPart {
     fn prepare(&mut self, _budget: &mut Budget, cx: &Cx<'_, H>) { self.prepare_ahead(super::lookahead::rows(), cx); }
 
-    fn draw(&mut self, f: &mut plx_ui::screen::DrawFrame<'_, '_, H>, _rect: Rect) {
+    fn draw(&mut self, f: &mut ott_ui::screen::DrawFrame<'_, '_, H>, _rect: Rect) {
         // Metadata still pages ahead via LibraryWork::Want. Hidden artwork waits until visible
         // (`Grid` paints only cards `paint_visible`): repeated warms recycle cold cache slots and
         // keep idle uploading. The one exception is the at-rest lookahead (`prepare`, on by
@@ -695,14 +695,14 @@ impl<H: LibraryLike> Part<H> for GridPart {
 #[cfg(test)]
 mod caption_cache_review_tests {
     use super::*;
-    use plx_data::{browse::view::ListingSnapshot, pms::PmsMovie};
-    use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
+    use ott_data::{browse::view::ListingSnapshot, pms::PmsMovie};
+    use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
 
     #[test]
     fn review_caption_cache_borrows_words_and_invalidates_stale_publications() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let _locale = language_on_this_thread_for_test(Preference::En);
-        let listing = ListingSnapshot::fixture(plx_plex::plex::ServerId::from_raw(0),
+        let listing = ListingSnapshot::fixture(ott_plex::plex::ServerId::from_raw(0),
             vec![Some(PmsMovie { title: "Original".into(), year: 1997, ..Default::default() })], vec![]);
         let cache = std::cell::RefCell::new(CaptionCache::default());
         let indexes = GridIndexes::default();
@@ -719,7 +719,7 @@ mod caption_cache_review_tests {
         {
             let _ru = language_on_this_thread_for_test(Preference::Ru);
             src.with_tile_label(0, |_| {});
-            assert_eq!(cache.borrow().language, Some(plx_platform::i18n::current().language()));
+            assert_eq!(cache.borrow().language, Some(ott_platform::i18n::current().language()));
         }
         let changed = listing.clone().with_page(0, vec![PmsMovie { title: "Replaced".into(), ..Default::default() }]);
         src.view = changed.view();

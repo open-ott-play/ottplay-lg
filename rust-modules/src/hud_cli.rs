@@ -21,17 +21,17 @@
 //! and `--hud-export` never touch a font. [`main_from`] is the thin process shell and the ONLY IO here:
 //! it wires `std::fs`, the real measurer and the two standard streams.
 //!
-//! **The real measurer** is [`plx_gfx::text::TtfMeasure`] over the shipped `appfont*.ttf` faces from
-//! `PLXNATIVE_APP_DIR` (the simulator's `plx_base::paths::app_dir`), opened by
-//! [`plx_gfx::text::init_fonts_headless`] with no window and no GL context. There is no unmeasured
+//! **The real measurer** is [`ott_gfx::text::TtfMeasure`] over the shipped `appfont*.ttf` faces from
+//! `PLXNATIVE_APP_DIR` (the simulator's `ott_base::paths::app_dir`), opened by
+//! [`ott_gfx::text::init_fonts_headless`] with no window and no GL context. There is no unmeasured
 //! fallback: when the faces cannot be opened the run is a usage error, `cannot load fonts: ...`.
 //! The simulator measures with the host's SDL_ttf, which sums fractional advances, where the
-//! television's 2.0.x sums whole-pixel ones (`plx_base::fontcov::advances`), so a width here can be
+//! television's 2.0.x sums whole-pixel ones (`ott_base::fontcov::advances`), so a width here can be
 //! a few pixels off the television's: the TV's own compile decides (`docs/hud-plugins.md`, "Text fit").
 
-use plx_appkit::hud_format::lint::{lint, LintLang};
-use plx_appkit::hud_format::{report, schema, schema_emit, BUILTIN_CLASSIC};
-use plx_machine::machine::Measure;
+use ott_appkit::hud_format::lint::{lint, LintLang};
+use ott_appkit::hud_format::{report, schema, schema_emit, BUILTIN_CLASSIC};
+use ott_machine::machine::Measure;
 
 /// The three flags that make the simulator binary run a HUD tool instead of the application.
 const LINT: &str = "--hud-lint";
@@ -214,10 +214,10 @@ pub fn run(
 
 /// The real text measurer: the shipped faces opened without a window, then [`TtfMeasure`] over them.
 ///
-/// [`TtfMeasure`]: plx_gfx::text::TtfMeasure
+/// [`TtfMeasure`]: ott_gfx::text::TtfMeasure
 fn ttf_measure() -> Result<Box<dyn Measure>, String> {
-    plx_gfx::text::init_fonts_headless().map_err(|reason| format!("cannot load fonts: {reason}"))?;
-    Ok(Box::new(plx_gfx::text::TtfMeasure))
+    ott_gfx::text::init_fonts_headless().map_err(|reason| format!("cannot load fonts: {reason}"))?;
+    Ok(Box::new(ott_gfx::text::TtfMeasure))
 }
 
 /// A package file as UTF-8 text, with the reason as a short string when it is not one.
@@ -244,7 +244,7 @@ pub fn main_from(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
     use std::cell::Cell;
     use std::ffi::CStr;
     use std::rc::Rc;
@@ -542,7 +542,7 @@ mod tests {
     fn the_headless_fonts_measure_and_lint_the_classic_without_a_gl_context() {
         const NAME: &str = "the_headless_fonts_measure_and_lint_the_classic_without_a_gl_context";
         let pkg = concat!(env!("CARGO_MANIFEST_DIR"), "/../pkg");
-        if !plx_base::testlock::fresh_process_with_env(module_path!(), NAME, &[("PLXNATIVE_APP_DIR", pkg)]) {
+        if !ott_base::testlock::fresh_process_with_env(module_path!(), NAME, &[("PLXNATIVE_APP_DIR", pkg)]) {
             return;
         }
         // Only ever reached in the child: nothing here has opened a font, and no GL context exists.

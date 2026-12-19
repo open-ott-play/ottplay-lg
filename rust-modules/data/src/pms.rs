@@ -1,6 +1,6 @@
 //! Plex library fetch/parse into the private catalog (was src/pms.c), read by the UI
 //! via the retained publication (`hubs_snapshot()` → `HubsView`) and movie()/hub_item().
-//! The fetch + JSON parse go through the typed `plx_plex::plex` client (serde DTOs) — no
+//! The fetch + JSON parse go through the typed `ott_plex::plex` client (serde DTOs) — no
 //! hand-built paths or `Value` scraping here.
 //!
 //! **This is the data module `stores::hubs` (`docs/stores-as-machines.md`) is a machine over** —
@@ -17,7 +17,7 @@
 //! enforceable, and is: (1) anything with no caller outside this file at all — `hub_state` — is
 //! plain private, not `pub`; (2) every mutator `stores::hubs` (or a test) can reach —
 //! `request_refetch_hubs`, `edit_item`, `tick`, `apply_landing`, `reset`, and the `_for_test`
-//! seeds — asserts `plx_base::testlock::held()` under `#[cfg(test)]` before it touches the
+//! seeds — asserts `ott_base::testlock::held()` under `#[cfg(test)]` before it touches the
 //! crate-wide test-only state those seeds still share (see `lib.rs::testlock` and D5), which is the
 //! runtime half of the same contract a compile-time visibility keyword cannot express across two
 //! sibling modules. `ci/allow/mutators.txt`'s `# count: 0` already proves no PRODUCTION line
@@ -25,9 +25,9 @@
 //! keyword-level `pub(super)` genuinely cannot add on top of that count.
 use crate::stores::{deck, paging};
 use crate::viewstate::{ViewAt, ViewEdit};
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::{ClientKey, ClientKeys, ServerId};
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::{ClientKey, ClientKeys, ServerId};
 use std::os::raw::c_int;
 use std::panic::catch_unwind;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -37,9 +37,9 @@ pub mod record;
 pub mod initial;
 
 /// The rows a paged store keeps cards for, and the cut applied to what a screen asks: defined in
-/// `plx_base::hold`, because `ui::cards::HoldBand` applies the very same cut to know what the
+/// `ott_base::hold`, because `ui::cards::HoldBand` applies the very same cut to know what the
 /// store kept (the store and `ui` cannot name each other).
-pub(crate) use plx_base::hold::{clamp_hold, HOLD_ROWS};
+pub(crate) use ott_base::hold::{clamp_hold, HOLD_ROWS};
 
 /// Cards one shelf holds at once: the size of a WINDOW over the row's listing, which the grid can
 /// address (the owned Home's `MAX_ITEMS` is this constant). It is not a limit on the row: past it
@@ -75,7 +75,7 @@ pub struct PmsMovie {
     /// WHICH SERVER this row came from. Every other identity on it — `rk`, `show_rk`, `part` — is a
     /// server-local key that a second server reuses from 1 (docs/shared-servers.md §2 measured the
     /// collision), so the row is only addressable as the PAIR `(sid, rk)`; see
-    /// [`plx_plex::plex::same_item`]. Stamped by [`parse_item`] from a value the SPAWNING thread
+    /// [`ott_plex::plex::same_item`]. Stamped by [`parse_item`] from a value the SPAWNING thread
     /// captured, never from `plex::current_server()` inside the worker — `parse_item` runs on the
     /// hub, page and person workers, and by the time one of them parses, "the current server" may
     /// already be a different machine than the one whose bytes it is holding.
@@ -133,14 +133,14 @@ pub struct PmsMovie {
     /// `originallyAvailableAt`, verbatim (`YYYY-MM-DD`) or empty — the RELEASE DATE an episode
     /// shelf trails under a focused tile (`Library Screens.dc.html` E: "focus adds the episode's
     /// name and its one trailing fact — time left on Continue Watching, release date on Recently
-    /// Released"). Formatted by `plx_ui::fmt::pretty_date`, which already takes `year` as the
+    /// Released"). Formatted by `ott_ui::fmt::pretty_date`, which already takes `year` as the
     /// fallback for an item the server dated only to a year.
     pub aired: String,
     /// A collection's member count (`childCount`) — its tile's caption, "12 items". 0 on every
     /// other kind, where the listing's count fields mean leaves rather than members.
     pub child_count: i64,
     // ---- CONTRACT FREEZE (library/collections redesign, P2 fills the parse in `parse_item`) ----
-    // The facts the "Under posters" caption reads (`plx_ui::caption_policy`) and the collection
+    // The facts the "Under posters" caption reads (`ott_ui::caption_policy`) and the collection
     // tile's caption. All default to "unknown"; `child_count` above is generalised by P2 to a
     // show's season count as well (a season-count reader checks `kind`).
     /// `subtype` verbatim (a collection's `movie` / `show` / `episode` …), or `None`.
@@ -214,7 +214,7 @@ pub struct SortInfo {
 }
 
 impl SortInfo {
-    fn of(it: &plx_plex::plex::Metadata) -> Self {
+    fn of(it: &ott_plex::plex::Metadata) -> Self {
         let score = |n: f64| (n.is_finite() && n > 0.0 && n <= 10.0).then_some(n);
         let media = it.media_version(None).map(|(_, media)| media);
         Self {
@@ -233,10 +233,10 @@ fn is_false(b: &bool) -> bool { !*b }
 
 /// **One version of an item, as the version picker describes it**: the facts a listing carries
 /// for each `Media[]` entry, keyed by the identity a play is asked for by
-/// ([`plx_plex::plex::MediaId`], never a position).
+/// ([`ott_plex::plex::MediaId`], never a position).
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MediaVersion {
-    pub id: plx_plex::plex::MediaId,
+    pub id: ott_plex::plex::MediaId,
     /// Whole-file bitrate, kbps.
     pub kbps: i64,
     /// PMS's resolution class (`4k`, `1080`), with the frame size as its fallback.
@@ -256,7 +256,7 @@ pub struct MediaVersion {
 
 /// The versions worth a picker: every `Media[]` entry with an id when there are at least two,
 /// else none.
-pub fn versions_of(it: &plx_plex::plex::Metadata) -> Vec<MediaVersion> {
+pub fn versions_of(it: &ott_plex::plex::Metadata) -> Vec<MediaVersion> {
     if it.media.len() < 2 || it.media.iter().any(|m| m.id.0 == 0) {
         return Vec::new();
     }
@@ -479,7 +479,7 @@ pub fn hub_gen_for_test(state: &PmsState) -> u32 { state.hub_gen }
 
 /// Is a worker the runner launched ([`launch_hubs_job`]) still owing this adapter a landing? Read by the
 /// landing gate's dump mode, which delivers the answer a request it issued owes
-/// (`plx_machine::landgate::Gate::take_all_owed`): the blocking dump waits for it, the paced dump
+/// (`ott_machine::landgate::Gate::take_all_owed`): the blocking dump waits for it, the paced dump
 /// (the frame dump's) returns nothing and names the store until it is in.
 pub fn owed(adapter: &PmsAdapter) -> bool {
     adapter.owed.load(Ordering::SeqCst) > 0
@@ -527,7 +527,7 @@ pub fn movie(state: &PmsState, i: usize) -> Option<&PmsMovie> {
 pub fn index_of_rk(state: &PmsState, sid: ServerId, rk: &str) -> c_int {
     catalog(state)
         .iter()
-        .position(|m| plx_plex::plex::same_item((m.sid, &m.rk), (sid, rk)))
+        .position(|m| ott_plex::plex::same_item((m.sid, &m.rk), (sid, rk)))
         .map(|i| i as c_int)
         .unwrap_or(-1)
 }
@@ -542,7 +542,7 @@ pub(crate) fn clean(s: &str) -> String {
 
 /// The facts the "Under posters" caption reads, lifted off the wire row: unknown stays `None` /
 /// `false` rather than a zero a reader could mistake for a value.
-fn fill_caption_facts(m: &mut PmsMovie, it: &plx_plex::plex::Metadata) {
+fn fill_caption_facts(m: &mut PmsMovie, it: &ott_plex::plex::Metadata) {
     let some = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_owned());
     m.subtype = some(&it.subtype);
     m.smart = m.kind == KIND_COLLECTION && it.smart;
@@ -566,7 +566,7 @@ fn fill_caption_facts(m: &mut PmsMovie, it: &plx_plex::plex::Metadata) {
 /// outright) is that a worker reads no statics. It is also the only correct answer — the current
 /// server can change while a page fetch is in flight, and the rows in hand belong to the machine
 /// that was asked, not to whichever one is current when they finish parsing.
-pub fn parse_item(it: &plx_plex::plex::Metadata, sid: ServerId) -> PmsMovie {
+pub fn parse_item(it: &ott_plex::plex::Metadata, sid: ServerId) -> PmsMovie {
     let mut m = PmsMovie {
         sid,
         sec: it.library_section_id,
@@ -793,7 +793,7 @@ pub struct HubRef<'a> {
     pub offset: usize,
     pub more: bool,
     /// Page reads landed on this row, one that changed nothing included: what tells the screen an
-    /// ask was answered when `items` and `more` did not move (`plx_ui::cards::CardSource::page_epoch`).
+    /// ask was answered when `items` and `more` did not move (`ott_ui::cards::CardSource::page_epoch`).
     pub epoch: u32,
 }
 
@@ -847,7 +847,7 @@ impl<'a> HubsView<'a> {
     /// Server-scoped catalog lookup by `(sid, rk)`, over the retained publication rather than a
     /// global — see [`index_of_rk`]'s doc for why the scan must not compare `rk` alone.
     pub fn find(self, sid: ServerId, rk: &str) -> Option<&'a PmsMovie> {
-        self.data.items.iter().find(|m| plx_plex::plex::same_item((m.sid, &m.rk), (sid, rk))).map(|m| &**m)
+        self.data.items.iter().find(|m| ott_plex::plex::same_item((m.sid, &m.rk), (sid, rk))).map(|m| &**m)
     }
 }
 
@@ -904,10 +904,10 @@ pub fn hub_item(state: &PmsState, hub: usize, col: usize) -> Option<&PmsMovie> {
 /// repaint itself, at the only moment the catalog those surfaces index into actually moves.
 fn request_refetch_hubs_with_scope(state: &mut PmsState, adapter: &Arc<PmsAdapter>, scope: &BrowseScope,
     launch: &mut dyn FnMut(HubRequest)) -> crate::stores::EndpointRefreshSet {
-    // A test reaching this outside `plx_base::testlock::serial()` races some other module's test — see
+    // A test reaching this outside `ott_base::testlock::serial()` races some other module's test — see
     // `lib.rs::testlock`.
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the pms hub catalog (request_refetch_hubs)");
+    ott_base::testlock::assert_held("the pms hub catalog (request_refetch_hubs)");
     state.hub_gen = state.hub_gen.wrapping_add(1); // supersede every retry already in flight
     sync_roster_with_scope(state, scope);
     let gen = state.hub_gen;
@@ -961,7 +961,7 @@ fn edit_item_with_scope(
     // Same test-only catalog guard as `request_refetch_hubs` — the catalog is `PmsState`, a
     // field of the per-`Bridge` `HubsStore`, not a crate-global; see `lib.rs::testlock` and D5.
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the pms hub catalog (edit_item)");
+    ott_base::testlock::assert_held("the pms hub catalog (edit_item)");
     let mut hit = false;
     for s in state.srcs.iter_mut() {
         if let Some(b) = s.last.as_mut() {
@@ -1138,7 +1138,7 @@ struct PageQuery {
 /// Whether a hub's listing is one the pager reads: every row whose key [`is_pageable_hub_key`]
 /// admits pages, whatever it is called. A row whose key is not admitted keeps its preview.
 fn pages(key: &str) -> bool {
-    plx_plex::plex::is_pageable_hub_key(key)
+    ott_plex::plex::is_pageable_hub_key(key)
 }
 
 fn find_shelf<'a>(shelves: &'a [Shelf], id: &str, key: &str) -> Option<&'a Shelf> {
@@ -1225,13 +1225,13 @@ fn hidden_sections(scope: &BrowseScope, sid: ServerId) -> Vec<i64> {
         .map(|(_, section, _)| *section).collect()
 }
 
-fn fetch_page(client: &plx_plex::plex::Client, sid: ServerId, page: &PageQuery, minimum_end: usize) -> Option<SourceBuild> {
+fn fetch_page(client: &ott_plex::plex::Client, sid: ServerId, page: &PageQuery, minimum_end: usize) -> Option<SourceBuild> {
     fetch_row(sid, page, None, minimum_end, |start, size| client.hub_items_paged(&page.key, start as i64, size as i64),
         |keys| many_items(client, keys))
 }
 
 /// The batch read the ledger re-materialises a window through: one row per key, in request order.
-fn many_items(client: &plx_plex::plex::Client, keys: &[String]) -> Option<plx_plex::plex::MediaContainer> {
+fn many_items(client: &ott_plex::plex::Client, keys: &[String]) -> Option<ott_plex::plex::MediaContainer> {
     client.metadata_many(&keys.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
@@ -1244,8 +1244,8 @@ fn shelf_window(shelf: &Shelf) -> (Vec<paging::Row>, paging::PageInfo) {
 /// One ask against a row's window; see [`paging::read_row`]. `list(start, size)` is one page of the
 /// row's listing and `many(keys)` a batch read of items by rating key.
 fn fetch_row(sid: ServerId, page: &PageQuery, current: Option<&Shelf>, minimum_end: usize,
-    list: impl FnMut(usize, usize) -> Option<plx_plex::plex::MediaContainer>,
-    many: impl FnMut(&[String]) -> Option<plx_plex::plex::MediaContainer>) -> Option<SourceBuild> {
+    list: impl FnMut(usize, usize) -> Option<ott_plex::plex::MediaContainer>,
+    many: impl FnMut(&[String]) -> Option<ott_plex::plex::MediaContainer>) -> Option<SourceBuild> {
     let ask = paging::Ask { start: page.start, before: page.before, hidden: &page.hidden };
     let state = current.map(|shelf| shelf.row.clone()).unwrap_or_default();
     let (rows, info, state) = paging::read_row(sid, &ask, current.map(shelf_window), state, minimum_end, list, many)?;
@@ -1259,7 +1259,7 @@ fn fetch_row(sid: ServerId, page: &PageQuery, current: Option<&Shelf>, minimum_e
 /// A released row read again by the rating keys it showed (`RowState::kept`): the same cards in the
 /// same order, in one batch read, wherever they came from.
 fn fetch_kept(sid: ServerId, page: &PageQuery, shelf: &Shelf,
-    many: &mut impl FnMut(&[String]) -> Option<plx_plex::plex::MediaContainer>) -> Option<SourceBuild> {
+    many: &mut impl FnMut(&[String]) -> Option<ott_plex::plex::MediaContainer>) -> Option<SourceBuild> {
     let items = paging::kept_cards(sid, &shelf.row.kept, &page.hidden, many)?;
     let positions = (shelf.offset..shelf.offset + items.len()).collect();
     Some(SourceBuild { cw: Vec::new(), lane: Default::default(), shelves: vec![Shelf { epoch: 0,
@@ -1273,7 +1273,7 @@ fn fetch_kept(sid: ServerId, page: &PageQuery, shelf: &Shelf,
 /// characterisation tests of that window run against.
 #[cfg(test)]
 fn fetch_window(sid: ServerId, page: &PageQuery, current: Option<&Shelf>, minimum_end: usize,
-    fetch: impl FnMut(usize, usize) -> Option<plx_plex::plex::MediaContainer>) -> Option<SourceBuild> {
+    fetch: impl FnMut(usize, usize) -> Option<ott_plex::plex::MediaContainer>) -> Option<SourceBuild> {
     let ask = paging::Ask { start: page.start, before: page.before, hidden: &page.hidden };
     let current = current.map(shelf_window);
     let (rows, info) = paging::fetch_window(sid, &ask, current.as_ref().map(|(rows, info)| (rows.as_slice(), *info)),
@@ -1881,7 +1881,7 @@ fn keep_heroes(items: &[Arc<PmsMovie>], heroes: &[HeroSlot], build: &mut HubBuil
 fn place_heroes(pool: Vec<(Arc<PmsMovie>, String, usize)>, build: &mut HubBuild) {
     build.2.clear();
     for (item, source, held) in pool {
-        let same = |row: &Arc<PmsMovie>| plx_plex::plex::same_item((row.sid, &row.rk), (item.sid, &item.rk));
+        let same = |row: &Arc<PmsMovie>| ott_plex::plex::same_item((row.sid, &row.rk), (item.sid, &item.rk));
         let idx = build.0.get(held).filter(|row| same(row)).map(|_| held)
             .or_else(|| build.0.iter().position(|row| same(row)))
             .unwrap_or_else(|| { build.0.push(Arc::clone(&item)); build.0.len() - 1 });
@@ -1904,12 +1904,12 @@ fn place_heroes(pool: Vec<(Arc<PmsMovie>, String, usize)>, build: &mut HubBuild)
 /// descriptors from the moment they are parsed (see [`Projection`]).
 ///
 /// The Continue Watching hub needs nothing from the hub list, so it is asked for beside it rather
-/// than after it (`plx_base::task::beside`). The read-ahead behind its preview is NOT: it starts
+/// than after it (`ott_base::task::beside`). The read-ahead behind its preview is NOT: it starts
 /// once both answered, so a source whose hub list fails costs one extra request (the deck's), not
 /// the deck's and its look-ahead pages on every retry.
-fn fetch_source(c: &plx_plex::plex::Client, sid: ServerId, held: &[(String, String)]) -> Option<SourceBuild> {
+fn fetch_source(c: &ott_plex::plex::Client, sid: ServerId, held: &[(String, String)]) -> Option<SourceBuild> {
     let (build, cw) = std::thread::scope(|s| {
-        let cw = plx_base::task::beside(s, "hubs-deck", move || c.continue_watching(HUB_FETCH_COUNT));
+        let cw = ott_base::task::beside(s, "hubs-deck", move || c.continue_watching(HUB_FETCH_COUNT));
         let build = project_hubs(sid, held, |req| match req {
             Some(req) => c.home_hubs_page(HUB_FETCH_COUNT, req),
             None => c.home_hubs(HUB_FETCH_COUNT),
@@ -1929,7 +1929,7 @@ fn fetch_source(c: &plx_plex::plex::Client, sid: ServerId, held: &[(String, Stri
 /// server holds a newer card past its preview: one more page per server makes it so. A failed read
 /// leaves the preview, and the lane reads on when the user asks.
 fn with_lookahead(build: &mut SourceBuild, sid: ServerId,
-    list: impl FnMut(usize, usize) -> Option<plx_plex::plex::MediaContainer>) {
+    list: impl FnMut(usize, usize) -> Option<ott_plex::plex::MediaContainer>) {
     if build.cw.is_empty() || build.lane.done { return; }
     build.lane.rows = build.cw.clone();
     let _ = deck::read_ahead(sid, &mut build.lane, MAX_SHELF_ITEMS, &[], list);
@@ -1941,8 +1941,8 @@ fn with_lookahead(build: &mut SourceBuild, sid: ServerId,
 /// whole-answer form, the refresh itself reads windows through [`project_hubs`].
 #[cfg(test)]
 fn project(
-    mc:&plx_plex::plex::MediaContainer,
-    cw: &plx_plex::plex::MediaContainer,
+    mc:&ott_plex::plex::MediaContainer,
+    cw: &ott_plex::plex::MediaContainer,
     sid: ServerId,
 ) -> SourceBuild {
     let mut projection = Projection::new(sid, None);
@@ -1962,14 +1962,14 @@ fn project(
 /// season "Specials" or "Season N", an episode its address or "Episode", a movie "Movie"). Dropping
 /// the row for want of a title made an untitled season vanish from "Recently Added Seasons" and
 /// reappear the moment it was titled.
-pub(crate) fn shelf_card(it: &plx_plex::plex::Metadata, sid: ServerId) -> Option<PmsMovie> {
+pub(crate) fn shelf_card(it: &ott_plex::plex::Metadata, sid: ServerId) -> Option<PmsMovie> {
     if !listable(&it.kind) { return None; }
     let m = parse_item(it, sid);
     (!m.thumb.is_empty()).then_some(m)
 }
 
 /// The Continue Watching deck of `out`, from the dedicated hub.
-fn project_deck(out: &mut SourceBuild, cw: &plx_plex::plex::MediaContainer, sid: ServerId) {
+fn project_deck(out: &mut SourceBuild, cw: &ott_plex::plex::MediaContainer, sid: ServerId) {
     // Continue Watching comes from the **dedicated** `/hubs/continueWatching` hub, and `/hubs`'s own
     // `home.continue` / `home.ondeck` pair is skipped entirely. It used to merge that pair by hand
     // (in-progress items unified with next-up episodes, deduped by ratingKey) to reproduce the
@@ -1997,7 +1997,7 @@ fn project_deck(out: &mut SourceBuild, cw: &plx_plex::plex::MediaContainer, sid:
         if !out.cw.is_empty() {
             // The preview is the head of the listing behind `/hubs/continueWatching/items`; the
             // lane remembers where it ends so the deck can read on from there.
-            let key = |it: Option<&plx_plex::plex::Metadata>| it.map_or_else(String::new, |it| clean(&it.rating_key));
+            let key = |it: Option<&ott_plex::plex::Metadata>| it.map_or_else(String::new, |it| clean(&it.rating_key));
             let more = hub.more || hub.total() > hub.metadata.len() || hub.metadata.len() >= HUB_FETCH_COUNT as usize;
             out.lane = deck::Lane::preview(&key(hub.metadata.first()), &key(hub.metadata.last()),
                 hub.metadata.len(), hub.total(), !more);
@@ -2012,7 +2012,7 @@ fn project_deck(out: &mut SourceBuild, cw: &plx_plex::plex::MediaContainer, sid:
 /// parsed, so a long list never holds more than the held rows and one window of previews. The
 /// Continue Watching deck is not part of the list: [`project_deck`] reads it from its own hub.
 fn project_hubs(sid: ServerId, held: &[(String, String)],
-    read: impl FnMut(Option<plx_plex::plex::PageReq>) -> Option<plx_plex::plex::MediaContainer>) -> Option<SourceBuild> {
+    read: impl FnMut(Option<ott_plex::plex::PageReq>) -> Option<ott_plex::plex::MediaContainer>) -> Option<SourceBuild> {
     paging::read_hub_list(read, || Projection::new(sid, Some(held)), Projection::take).map(Projection::finish)
 }
 
@@ -2058,7 +2058,7 @@ impl<'a> Projection<'a> {
     }
 
     /// One run of the hub list, in list order.
-    fn take(&mut self, hubs: &[plx_plex::plex::Hub]) {
+    fn take(&mut self, hubs: &[ott_plex::plex::Hub]) {
         for hub in hubs { *self.counts.entry(hub.hub_identifier.clone()).or_insert(0) += 1; }
         let mut window = Vec::new();
         for hub in hubs {
@@ -2083,8 +2083,8 @@ impl<'a> Projection<'a> {
                 .find(|m| !m.library_section_title.is_empty())
                 .map(|m| m.library_section_title.clone())
                 .unwrap_or_default();
-            if !plx_plex::plex::is_pageable_hub_key(&hub.key) && (hub.more || hub.total() > hub.metadata.len()) {
-                if let Some(line) = paging::unpaged_line(&hub.hub_identifier, &hub.key) { plx_base::eventlog::log(&line); }
+            if !ott_plex::plex::is_pageable_hub_key(&hub.key) && (hub.more || hub.total() > hub.metadata.len()) {
+                if let Some(line) = paging::unpaged_line(&hub.hub_identifier, &hub.key) { ott_base::eventlog::log(&line); }
             }
             window.push((Shelf { epoch: 0,
                 title: String::new(),
@@ -2126,8 +2126,8 @@ impl<'a> Projection<'a> {
         // neither hub can tell that from itself alone.
         for (shelf, (library, heading)) in self.out.shelves.iter_mut().zip(&self.titled) {
             let identifier_is_unique = self.counts.get(shelf.hub_id.as_str()).copied().unwrap_or(0) <= 1;
-            shelf.title = plx_plex::plex::hub_title::localized_hub_title(
-                plx_plex::plex::hub_title::Scope::Home { library, identifier_is_unique },
+            shelf.title = ott_plex::plex::hub_title::localized_hub_title(
+                ott_plex::plex::hub_title::Scope::Home { library, identifier_is_unique },
                 &shelf.hub_id,
                 heading,
             );
@@ -2291,7 +2291,7 @@ fn merge_with_scope(srcs: &[Src], scope: &BrowseScope) -> HubBuild {
         new_hubs.push(HubRow {
             // the hub id the rest of the module matches on (hero-pool eligibility,
             // `hub_is_continue`), rather than the dedicated hub's own "continueWatching"
-            title: plx_platform::i18n::msg::browse_home_continue_watching().to_string(),
+            title: ott_platform::i18n::msg::browse_home_continue_watching().to_string(),
             hub_id: "home.continue".to_string(),
             key: String::new(),
             source: String::new(),
@@ -2377,7 +2377,7 @@ fn merge_with_scope(srcs: &[Src], scope: &BrowseScope) -> HubBuild {
             // NB the pool holds `HeroSlot`s, so the index is `s.idx` — unit 12's hero-ordering work
             // and unit 3's identity work landed in this same expression from opposite directions.
             if new_pool.iter().any(|s| {
-                plx_plex::plex::same_item((new_cat[s.idx].sid, &new_cat[s.idx].rk), (m.sid, &m.rk))
+                ott_plex::plex::same_item((new_cat[s.idx].sid, &new_cat[s.idx].rk), (m.sid, &m.rk))
             }) {
                 continue;
             }
@@ -2658,12 +2658,12 @@ fn refresh_src_lifecycle(s: &mut Src, clients: &ClientKeys) -> bool {
 struct LandingClient {
     /// Logical identity in the recording's process, preserved when replay binds another resource.
     instance: u32,
-    resource: &'static plx_plex::plex::Client,
+    resource: &'static ott_plex::plex::Client,
 }
 
 #[cfg(test)]
 impl LandingClient {
-    fn live(resource: &'static plx_plex::plex::Client) -> Self {
+    fn live(resource: &'static ott_plex::plex::Client) -> Self {
         Self { instance: resource.instance_gen(), resource }
     }
 }
@@ -2714,7 +2714,7 @@ impl HubRequest {
 
     /// The request's IO body: read the server through `client`, which is the registry's object for
     /// [`HubRequest::server`]'s key. `None` is a failed read, never "the server returned nothing".
-    fn fetch(&self, client: &'static plx_plex::plex::Client) -> Option<SourceBuild> {
+    fn fetch(&self, client: &'static ott_plex::plex::Client) -> Option<SourceBuild> {
         match &self.page {
             Some(page) if page.id == DECK_ID => {
                 let (mut lane, hidden) = self.lane.clone()?;
@@ -2771,7 +2771,7 @@ impl HubRequest {
 
     /// The request's answer. `client` is the object [`HubRequest::fetch`] read through; the landing
     /// carries the logical identity the step decided on (`key`), which is what a recording writes.
-    fn complete(self, client: &'static plx_plex::plex::Client, build: Option<SourceBuild>) -> Landing {
+    fn complete(self, client: &'static ott_plex::plex::Client, build: Option<SourceBuild>) -> Landing {
         Landing { gen: self.gen, seq: self.seq, sid: self.sid,
             client: Some(LandingClient { instance: self.key.instance, resource: client }),
             token_gen: self.key.token, build }
@@ -2793,8 +2793,8 @@ impl HubRequest {
     /// worker the client its key resolved at the launch; a test that re-registers the slot after
     /// the request was made passes the original to [`HubRequest::fetch`] / [`HubRequest::complete`]
     /// itself.
-    fn client_for_test(&self) -> &'static plx_plex::plex::Client {
-        plx_plex::plex::client_for(self.sid).expect("the registry holds a client for this request's server")
+    fn client_for_test(&self) -> &'static ott_plex::plex::Client {
+        ott_plex::plex::client_for(self.sid).expect("the registry holds a client for this request's server")
     }
 
     /// TEST ONLY: [`HubRequest::fetch`] through that client.
@@ -2837,9 +2837,9 @@ impl Landing {
 // The backoff ladder (`backoff_secs`: 2s, 4s, 8s, 16s, then 30s forever) and its ends live in
 // `plex::retry` — the plaintext grant's upgrade retry steps the same ladder, and `plex` cannot name
 // this module. Home's fetch and Browse's section hubs keep reading it through here.
-pub use plx_plex::plex::retry::backoff_secs;
+pub use ott_plex::plex::retry::backoff_secs;
 #[cfg(test)]
-use plx_plex::plex::retry::RETRY_MIN_S;
+use ott_plex::plex::retry::RETRY_MIN_S;
 
 /// Home's fetch state, folded from every source — what the loading / empty / error read-out reads.
 ///
@@ -2959,8 +2959,8 @@ impl<'a> BrowseScope<'a> {
 /// call and hands it in. Test code only, so it is no read of the registry by a machine.
 #[cfg(any(test, feature = "test-support"))]
 pub fn registry_keys_for_test() -> ClientKeys {
-    ClientKeys::of(plx_plex::plex::server_ids()
-        .filter_map(|sid| plx_plex::plex::client_for(sid).map(|client| (sid, client))))
+    ClientKeys::of(ott_plex::plex::server_ids()
+        .filter_map(|sid| ott_plex::plex::client_for(sid).map(|client| (sid, client))))
 }
 
 /// May this row appear on Home? **Per LIBRARY, which is the grain the switch offers.**
@@ -3014,11 +3014,11 @@ fn roster_with_scope(scope: &BrowseScope) -> Vec<(ServerId, String)> {
     let (pinned, known) = home_server_sets(&scope.pins);
     let mut own: Vec<(ServerId, String)> = Vec::new();
     let mut shared: Vec<(ServerId, String)> = Vec::new();
-    for sid in plx_plex::plex::server_ids() {
+    for sid in ott_plex::plex::server_ids() {
         if scope.clients.key(sid).is_none() || !feeds_home(sid, &pinned, &known) {
             continue;
         }
-        let handle = plx_plex::plex::server_facts(sid)
+        let handle = ott_plex::plex::server_facts(sid)
             .map(|f| f.handle.clone())
             .unwrap_or_default();
         if handle.is_empty() {
@@ -3047,7 +3047,7 @@ fn roster_key() -> u64 {
 }
 
 fn roster_key_with_scope(scope: &BrowseScope) -> u64 {
-    ((plx_plex::plex::server_roster_gen() as u64) << 32) | u64::from(scope.cache_key())
+    ((ott_plex::plex::server_roster_gen() as u64) << 32) | u64::from(scope.cache_key())
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -3080,7 +3080,7 @@ fn adopt_browse_scope(state: &mut PmsState, scope: &BrowseScope) {
 /// copy onto every shelf and hero row, so a credit re-graded by a roster refresh is exactly a
 /// change this table must rebuild for — and the roster epoch alone cannot see one.
 fn facts_key() -> u32 {
-    plx_plex::plex::server_facts_gen()
+    ott_plex::plex::server_facts_gen()
 }
 
 /// Bring the source table in line with the roster: a surviving source keeps everything it has
@@ -3175,7 +3175,7 @@ fn commit(state: &mut PmsState, build: HubBuild) -> c_int {
     let n = new_cat.len();
     state.published = Some(Arc::new(HomeCatalog { items: new_cat, hubs: new_hubs, heroes: new_pool }));
     state.catalog_gen = state.catalog_gen.wrapping_add(1);
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     n as c_int
 }
 
@@ -3187,7 +3187,7 @@ fn landed_ok(s: &mut Src, b: SourceBuild) {
     // nothing after it says only that the step emitted the request: the runner may still have
     // parked it, or refused a quiet or page read, which logs no follow-up. The SLOT, never the
     // handle (a plex.tv username is the friend's, and the event log is what users send us).
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "hubs: source {} ok — {} shelves, {} in CW",
         s.sid.raw(),
         b.shelves.len(),
@@ -3216,14 +3216,14 @@ fn landed_fail(s: &mut Src) -> crate::stores::EndpointRefresh {
         if let Some(page) = s.page.take().filter(|page| page.reload) { s.stalled.push((page.id, page.key)); }
         s.page = None;
         s.retry_s = 0.0;
-        plx_base::eventlog::log(&format!("hubs: source {} page failed after {} attempts", s.sid.raw(), s.retry_n));
+        ott_base::eventlog::log(&format!("hubs: source {} page failed after {} attempts", s.sid.raw(), s.retry_n));
         return crate::stores::EndpointRefresh { sid: s.sid };
     }
     if s.page.is_none() { s.state = HubState::Failed; }
     // the ONE line that says a dead source is dead ON PURPOSE and is coming back — without it the
     // whole recovery is invisible in the event log. The SLOT, never the handle: a plex.tv username
     // is the friend's, and the event log is what users send us.
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "hubs: source {} FAILED (attempt {}) — retrying in {:.0}s",
         s.sid.raw(),
         s.retry_n,
@@ -3269,7 +3269,7 @@ fn kick_with(gen: u32, adapter: &PmsAdapter, s: &mut Src, scope: &BrowseScope, l
         || adapter.next_request.fetch_add(1, Ordering::Relaxed)) else { return None };
     for (window, _, _) in &mut request.windows { window.hidden = hidden_sections(scope, request.sid); }
     if let Some((_, hidden)) = &mut request.lane { *hidden = hidden_sections(scope, request.sid); }
-    plx_base::eventlog::log(&format!("hubs: source {} fetching (off-thread)", request.sid.raw()));
+    ott_base::eventlog::log(&format!("hubs: source {} fetching (off-thread)", request.sid.raw()));
     launch(request);
     None
 }
@@ -3317,7 +3317,7 @@ fn settle_refused(state: &mut PmsState, adapter: &PmsAdapter) -> crate::stores::
         }
         endpoints.insert(landed_fail(s));
     }
-    if settled { plx_machine::idle::invalidate(); }
+    if settled { ott_machine::idle::invalidate(); }
     endpoints
 }
 
@@ -3371,7 +3371,7 @@ impl Port<Landing> for HubsPort {
 /// The fetch's IO body and its completion: read the server through `client` (the registry's object
 /// for the job's key) and post the answer to `port`. A read that unwinds still answers (with a
 /// failure), so the claim is always released by the take of its answer.
-pub fn finish_hubs_job(job: Job<HubRequest>, client: &'static plx_plex::plex::Client, port: &HubsPort) {
+pub fn finish_hubs_job(job: Job<HubRequest>, client: &'static ott_plex::plex::Client, port: &HubsPort) {
     let Job { addr, req } = job;
     let build = catch_unwind(std::panic::AssertUnwindSafe(|| req.fetch(client))).ok().flatten();
     // Outside the panic guard: every launched fetch answers, including a panicking one.
@@ -3382,7 +3382,7 @@ pub fn finish_hubs_job(job: Job<HubRequest>, client: &'static plx_plex::plex::Cl
 /// anything was started. The claim ([`owed`]) is raised here, on the calling (main) thread, before
 /// the worker exists, and given back if `spawn` starts nothing. True when the worker was started;
 /// on false the caller owes the port its refusal ([`Port::refused`]), exactly one answer per job.
-pub fn launch_hubs_job(job: Job<HubRequest>, port: HubsPort, client: &'static plx_plex::plex::Client,
+pub fn launch_hubs_job(job: Job<HubRequest>, port: HubsPort, client: &'static ott_plex::plex::Client,
     spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> bool) -> bool {
     launch_with(job, port, spawn, move |job, port| finish_hubs_job(job, client, port))
 }
@@ -3402,7 +3402,7 @@ fn launch_with(job: Job<HubRequest>, port: HubsPort, spawn: impl FnOnce(Box<dyn 
 /// times so its post lands at a varying point of the poll loop of a take that does. Both waits are
 /// counts, never clocks, and bounded.
 #[cfg(any(test, feature = "test-support"))]
-pub fn launch_late_hubs_job_for_test(job: Job<HubRequest>, port: HubsPort, client: &'static plx_plex::plex::Client,
+pub fn launch_late_hubs_job_for_test(job: Job<HubRequest>, port: HubsPort, client: &'static ott_plex::plex::Client,
     spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> bool, extra: u32, items: usize) -> bool {
     let takes_at_launch = port.0.takes.load(Ordering::SeqCst);
     launch_with(job, port, spawn, move |job, port| {
@@ -3497,7 +3497,7 @@ pub fn tick(state: &mut PmsState, adapter: &Arc<PmsAdapter>, dt: f32) -> crate::
     // Same test-only catalog guard as `request_refetch_hubs` — the catalog is `PmsState`, a
     // field of the per-`Bridge` `HubsStore`, not a crate-global; see `lib.rs::testlock` and D5.
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the pms hub catalog (tick)");
+    ott_base::testlock::assert_held("the pms hub catalog (tick)");
     pump_with_landings(state, adapter, dt, Vec::new)
 }
 
@@ -3511,7 +3511,7 @@ pub fn tick_with_directory(
     clients: &ClientKeys,
 ) -> crate::stores::EndpointRefreshSet {
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the pms hub catalog (owned tick)");
+    ott_base::testlock::assert_held("the pms hub catalog (owned tick)");
     emitting(state, adapter, |state, launch| step_landings_with_scope(state, adapter, Some(dt), Vec::new,
         &BrowseScope::retained(directory, clients), launch))
 }
@@ -3521,7 +3521,7 @@ pub fn tick_with_directory(
 #[cfg(any(test, feature = "test-support"))]
 fn apply_landing(state: &mut PmsState, adapter: &Arc<PmsAdapter>, landing: &Landing) -> crate::stores::EndpointRefreshSet {
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the pms hub catalog (apply_landing)");
+    ott_base::testlock::assert_held("the pms hub catalog (apply_landing)");
     step_landings(state, adapter, None, || vec![landing.clone()])
 }
 
@@ -3807,13 +3807,13 @@ fn step_landings_with_scope(state: &mut PmsState, adapter: &PmsAdapter, dt: Opti
         // A landing that COMMITS repaints from inside `commit`; this is the one that does not —
         // a failure rewrites no shelf but does change the status caption, under a Home screen that
         // may have gone idle with nothing else on it to move.
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     if let Some((build, took)) = build {
         let bytes = catalog_bytes(&build.0);
         let n = commit(state, build);
         // The harness (`tests/mock_fps.py`) reads the first two numbers; new fields go AFTER them.
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "hubs: landed — {n} items, {} shelves (merge {} us, catalog ~{} KB)",
             hub_count(state),
             took.as_micros(),
@@ -3863,7 +3863,7 @@ fn build_test(n: usize) -> SourceBuild {
 /// cannot reach for real (a live server answering, or refusing) are exactly the ones worth pinning.
 #[cfg(any(test, feature = "test-support"))]
 pub fn seed_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, items: usize, hub_state: HubState) {
-    plx_base::testlock::assert_held("the pms hub catalog (seed_for_test)");
+    ott_base::testlock::assert_held("the pms hub catalog (seed_for_test)");
     seed_with_scope_for_test(state, adapter, ServerId::UNSET, items, hub_state, &BrowseScope::standalone());
 }
 
@@ -3878,7 +3878,7 @@ pub fn seed_for_directory_test(
     hub_state: HubState,
     directory: crate::stores::browse::DirectoryView<'_>,
 ) {
-    plx_base::testlock::assert_held("the pms hub catalog (seed_for_directory_test)");
+    ott_base::testlock::assert_held("the pms hub catalog (seed_for_directory_test)");
     assert!(directory.sections().iter().any(|section| section.sid == Some(sid)),
         "a directory-scoped Hubs fixture requires its server in the retained Browse directory");
     seed_with_scope_for_test(state, adapter, sid, items, hub_state, &BrowseScope::retained(directory, &registry_keys_for_test()));
@@ -3892,7 +3892,7 @@ pub fn seed_two_library_home_for_test(
     sid: ServerId,
     directory: crate::stores::browse::DirectoryView<'_>,
 ) {
-    plx_base::testlock::assert_held("the two-library pms home fixture");
+    ott_base::testlock::assert_held("the two-library pms home fixture");
     let sections = directory.sections();
     assert!(
         sections.len() >= 2 && sections[..2].iter().all(|section| section.sid == Some(sid)),
@@ -3934,7 +3934,7 @@ pub fn seed_two_library_home_for_test(
 #[cfg(any(test, feature = "test-support"))]
 fn seed_with_scope_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, sid: ServerId, items: usize, hub_state: HubState, scope: &BrowseScope) {
     reset_with_scope(state, adapter, scope);
-    let handle = plx_plex::plex::server_facts(sid)
+    let handle = ott_plex::plex::server_facts(sid)
         .map(|facts| facts.handle.clone())
         .unwrap_or_default();
     let mut s = Src::new(sid, handle, &scope.clients);
@@ -3980,7 +3980,7 @@ fn reset_with_scope(state: &mut PmsState, adapter: &Arc<PmsAdapter>, scope: &Bro
     // Same test-only catalog guard as `request_refetch_hubs` — the catalog is `PmsState`, a
     // field of the per-`Bridge` `HubsStore`, not a crate-global; see `lib.rs::testlock` and D5.
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::testlock::assert_held("the pms hub catalog (reset)");
+    ott_base::testlock::assert_held("the pms hub catalog (reset)");
     let _ = adapter; // every HubsStore command path rotates before applying `HubsCmd::Reset`
     state.hub_gen = state.hub_gen.wrapping_add(1); // a worker still running belongs to the old identity
     state.srcs = Vec::new();
@@ -4001,7 +4001,7 @@ fn reset_with_scope(state: &mut PmsState, adapter: &Arc<PmsAdapter>, scope: &Bro
 // ---------------------------------------------------------------------------------------
 #[cfg(any(test, feature = "test-support"))]
 pub fn queue_test_landing(state: &PmsState, adapter: &PmsAdapter, items: Option<usize>) -> u32 {
-    plx_base::testlock::assert_held("the pms hub catalog (queue_test_landing)");
+    ott_base::testlock::assert_held("the pms hub catalog (queue_test_landing)");
     let source = &state.srcs[0];
     let seq = source.seq;
     let landing = Landing {
@@ -4014,7 +4014,7 @@ pub fn queue_test_landing(state: &PmsState, adapter: &PmsAdapter, items: Option<
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn reverse_test_shelves(state: &mut PmsState) {
-    plx_base::testlock::assert_held("the pms hub catalog (reverse_test_shelves)");
+    ott_base::testlock::assert_held("the pms hub catalog (reverse_test_shelves)");
     for source in state.srcs.iter_mut() {
         if let Some(build) = source.last.as_mut() {
             for shelf in &mut build.shelves { shelf.items.reverse(); }
@@ -4028,7 +4028,7 @@ pub fn reverse_test_shelves(state: &mut PmsState) {
 /// (an item landing above the focus, or a reorder that moves a card by one place).
 #[cfg(any(test, feature = "test-support"))]
 pub fn rotate_test_shelves_right(state: &mut PmsState) {
-    plx_base::testlock::assert_held("the pms hub catalog (rotate_test_shelves_right)");
+    ott_base::testlock::assert_held("the pms hub catalog (rotate_test_shelves_right)");
     for source in state.srcs.iter_mut() {
         if let Some(build) = source.last.as_mut() {
             for shelf in &mut build.shelves { shelf.items.rotate_right(1); }
@@ -4040,7 +4040,7 @@ pub fn rotate_test_shelves_right(state: &mut PmsState) {
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn seed_grid_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, rows: usize, items: usize) {
-    plx_base::testlock::assert_held("the pms hub catalog (seed_grid_for_test)");
+    ott_base::testlock::assert_held("the pms hub catalog (seed_grid_for_test)");
     seed_for_test(state, adapter, items, HubState::Ready);
     let source = state.srcs[0].last.as_mut().unwrap();
     source.shelves = (0..rows).map(|row| {
@@ -4059,7 +4059,7 @@ pub fn seed_grid_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, rows:
 #[cfg(any(test, feature = "test-support"))]
 pub fn seed_ring_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, rows: usize, items: usize,
     salt: &dyn Fn(usize) -> usize, hold: (usize, usize)) {
-    plx_base::testlock::assert_held("the pms hub catalog (seed_ring_for_test)");
+    ott_base::testlock::assert_held("the pms hub catalog (seed_ring_for_test)");
     seed_for_test(state, adapter, items, HubState::Ready);
     state.hold = hold;
     let source = state.srcs[0].last.as_mut().unwrap();
@@ -4086,7 +4086,7 @@ pub fn seed_ring_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, rows:
 /// with [`land_kept_rows_for_test`]. Returns whether the band moved.
 #[cfg(any(test, feature = "test-support"))]
 pub fn hold_for_test(state: &mut PmsState, lo: usize, hi: usize) -> bool {
-    plx_base::testlock::assert_held("the pms hub catalog (hold_for_test)");
+    ott_base::testlock::assert_held("the pms hub catalog (hold_for_test)");
     apply_hold(state, &BrowseScope::standalone(), lo, hi)
 }
 
@@ -4096,7 +4096,7 @@ pub fn hold_for_test(state: &mut PmsState, lo: usize, hi: usize) -> bool {
 /// landed.
 #[cfg(any(test, feature = "test-support"))]
 pub fn land_ring_rows_for_test(state: &mut PmsState, items: usize, salt: &dyn Fn(usize) -> usize) -> bool {
-    plx_base::testlock::assert_held("the pms hub catalog (land_ring_rows_for_test)");
+    ott_base::testlock::assert_held("the pms hub catalog (land_ring_rows_for_test)");
     let scope = BrowseScope::standalone();
     let wanted = wanted_reloads(&state.srcs, &scope.pins, published_home(state).hubs.len(), state.hold);
     let mut srcs = std::mem::take(&mut state.srcs);
@@ -4134,7 +4134,7 @@ pub fn land_ring_rows_for_test(state: &mut PmsState, items: usize, salt: &dyn Fn
 /// has its cards back within a few frames of holding the row again. Returns whether a row landed.
 #[cfg(any(test, feature = "test-support"))]
 pub fn land_kept_rows_for_test(state: &mut PmsState) -> bool {
-    plx_base::testlock::assert_held("the pms hub catalog (land_kept_rows_for_test)");
+    ott_base::testlock::assert_held("the pms hub catalog (land_kept_rows_for_test)");
     let scope = BrowseScope::standalone();
     let wanted = wanted_reloads(&state.srcs, &scope.pins, published_home(state).hubs.len(), state.hold);
     let mut srcs = std::mem::take(&mut state.srcs);
@@ -4173,7 +4173,7 @@ pub fn seed_named_hubs_for_test(
     items: usize,
     rows: &[(&str, &str, &str)],
 ) {
-    plx_base::testlock::assert_held("the pms hub catalog (seed_named_hubs_for_test)");
+    ott_base::testlock::assert_held("the pms hub catalog (seed_named_hubs_for_test)");
     seed_for_test(state, adapter, items, HubState::Ready);
     let source = state.srcs[0].last.as_mut().unwrap();
     source.shelves = rows.iter().map(|(hub_id, key, title)| {
@@ -4254,7 +4254,7 @@ pub fn seed_continue_window_for_test(state: &mut PmsState, adapter: &Arc<PmsAdap
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn reverse_test_hubs(state: &mut PmsState) {
-    plx_base::testlock::assert_held("the pms hub catalog (reverse_test_hubs)");
+    ott_base::testlock::assert_held("the pms hub catalog (reverse_test_hubs)");
     for source in state.srcs.iter_mut() {
         if let Some(build) = source.last.as_mut() { build.shelves.reverse(); }
     }
@@ -4264,7 +4264,7 @@ pub fn reverse_test_hubs(state: &mut PmsState) {
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn remove_test_item(state: &mut PmsState, rk: &str) {
-    plx_base::testlock::assert_held("the pms hub catalog (remove_test_item)");
+    ott_base::testlock::assert_held("the pms hub catalog (remove_test_item)");
     for source in state.srcs.iter_mut() {
         if let Some(build) = source.last.as_mut() {
             for shelf in &mut build.shelves {
@@ -4286,7 +4286,7 @@ pub fn remove_test_item(state: &mut PmsState, rk: &str) {
 /// (`has_actions`) — the one Home card whose hold the app DECLINES.
 #[cfg(any(test, feature = "test-support"))]
 pub fn retag_test_item_as_collection(state: &mut PmsState, rk: &str) {
-    plx_base::testlock::assert_held("the pms hub catalog (retag_test_item_as_collection)");
+    ott_base::testlock::assert_held("the pms hub catalog (retag_test_item_as_collection)");
     for source in state.srcs.iter_mut() {
         if let Some(build) = source.last.as_mut() {
             for shelf in &mut build.shelves {
@@ -4304,7 +4304,7 @@ pub fn retag_test_item_as_collection(state: &mut PmsState, rk: &str) {
 /// or server) and republish: the server answering a finished episode with the show's next one.
 #[cfg(any(test, feature = "test-support"))]
 pub fn edit_test_item(state: &mut PmsState, rk: &str, edit: &dyn Fn(&mut PmsMovie)) {
-    plx_base::testlock::assert_held("the pms hub catalog (edit_test_item)");
+    ott_base::testlock::assert_held("the pms hub catalog (edit_test_item)");
     for source in state.srcs.iter_mut() {
         if let Some(build) = source.last.as_mut() {
             for shelf in &mut build.shelves {
@@ -4323,7 +4323,7 @@ pub fn edit_test_item(state: &mut PmsState, rk: &str, edit: &dyn Fn(&mut PmsMovi
 /// row 0), above one Recently Added shelf (row 1). Settled and published.
 #[cfg(any(test, feature = "test-support"))]
 pub fn seed_deck_home_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, items: usize) {
-    plx_base::testlock::assert_held("the pms hub catalog (seed_deck_home_for_test)");
+    ott_base::testlock::assert_held("the pms hub catalog (seed_deck_home_for_test)");
     seed_with_scope_for_test(state, adapter, ServerId::UNSET, 0, HubState::Ready, &BrowseScope::standalone());
     let card = |rk: String| Arc::new(PmsMovie {
         art: format!("/art/{rk}"), thumb: format!("/t/{rk}"), title: rk.clone(), kind: 3,
@@ -4353,8 +4353,8 @@ pub fn seed_deck_home_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, 
 /// household would, and not what a hand-built row would. `seed_deck_home_for_test` and the rest build
 /// their rows by hand and so can never observe a row the projection drops.
 #[cfg(any(test, feature = "test-support"))]
-pub fn seed_hubs_response_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, mc: &plx_plex::plex::MediaContainer) {
-    plx_base::testlock::assert_held("the pms hub catalog (seed_hubs_response_for_test)");
+pub fn seed_hubs_response_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, mc: &ott_plex::plex::MediaContainer) {
+    ott_base::testlock::assert_held("the pms hub catalog (seed_hubs_response_for_test)");
     seed_with_scope_for_test(state, adapter, ServerId::UNSET, 0, HubState::Ready, &BrowseScope::standalone());
     let mut projection = Projection::new(ServerId::UNSET, None);
     projection.take(&mc.hub);
@@ -4373,7 +4373,7 @@ pub fn seed_hubs_response_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapte
 /// [`HubsCmd::Publish`](crate::stores::hubs::HubsCmd) to land. Publishes nothing.
 #[cfg(any(test, feature = "test-support"))]
 pub fn stage_test_item(state: &mut PmsState, rk: &str, edit: &dyn Fn(&mut PmsMovie)) {
-    plx_base::testlock::assert_held("the pms hub catalog (stage_test_item)");
+    ott_base::testlock::assert_held("the pms hub catalog (stage_test_item)");
     let source = state.srcs.first_mut().expect("a seeded source");
     let mut staged = source.last.clone().expect("a source that has answered");
     staged.lane = Default::default(); // a fresh answer has not had the deck placed on it
@@ -4389,7 +4389,7 @@ pub fn stage_test_item(state: &mut PmsState, rk: &str, edit: &dyn Fn(&mut PmsMov
 /// is ordered by last viewed, so the next episode of a show just watched arrives in column 0.
 #[cfg(any(test, feature = "test-support"))]
 pub fn promote_test_item(state: &mut PmsState, rk: &str) {
-    plx_base::testlock::assert_held("the pms hub catalog (promote_test_item)");
+    ott_base::testlock::assert_held("the pms hub catalog (promote_test_item)");
     for source in state.srcs.iter_mut() {
         if let Some(build) = source.last.as_mut() {
             for shelf in &mut build.shelves {
@@ -4408,7 +4408,7 @@ pub fn promote_test_item(state: &mut PmsState, rk: &str) {
 /// cards it held), republished.
 #[cfg(any(test, feature = "test-support"))]
 pub fn slide_test_window(state: &mut PmsState, offset: usize) {
-    plx_base::testlock::assert_held("the pms hub catalog (slide_test_window)");
+    ott_base::testlock::assert_held("the pms hub catalog (slide_test_window)");
     for source in state.srcs.iter_mut() {
         if let Some(build) = source.last.as_mut() {
             for shelf in &mut build.shelves {
@@ -4463,7 +4463,7 @@ mod held_keys_tests;
 
 /// The library's tile abstraction (restructure spec §10) over a catalog row: the one place a
 /// `PmsMovie` becomes a `Tile`, so a widget that draws a tile asks the trait and never this type.
-impl plx_base::tile::Tile for PmsMovie {
+impl ott_base::tile::Tile for PmsMovie {
     fn title(&self) -> &str {
         &self.title
     }
@@ -4502,7 +4502,7 @@ mod caption_fact_tests {
     use super::*;
 
     fn row(json: &str) -> PmsMovie {
-        let it: plx_plex::plex::Metadata = serde_json::from_str(json).expect("fixture parses");
+        let it: ott_plex::plex::Metadata = serde_json::from_str(json).expect("fixture parses");
         parse_item(&it, ServerId::UNSET)
     }
 
@@ -4566,7 +4566,7 @@ mod sort_info_tests {
     use super::*;
     #[test]
     fn listing_keeps_distinct_scores_and_default_version_without_a_detail_request() {
-        let it: plx_plex::plex::Metadata = serde_json::from_value(serde_json::json!({
+        let it: ott_plex::plex::Metadata = serde_json::from_value(serde_json::json!({
             "type":"movie","ratingKey":"7","title":"Film","contentRating":"PG-13",
             "rating":10.0,"ratingImage":"rottentomatoes://image.rating.ripe",
             "audienceRating":8.5,"audienceRatingImage":"rottentomatoes://image.rating.spilled",

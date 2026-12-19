@@ -1,6 +1,6 @@
 //! The addressed exit question belongs to the current catalogue presentation.
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 #[derive(Default)]
 pub(super) struct State {
@@ -89,7 +89,7 @@ fn current(runtime: &Runtime, app: &App, pending: &Pending) -> bool {
 fn withdraw(runtime: &mut Runtime, app: &mut App) {
     if let Some(pending) = runtime.exit_confirmation.pending.take() {
         app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(pending.owner),
-            Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttExitDismiss { token: pending.token }))));
+            Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttExitDismiss { token: pending.token }))));
     }
 }
 
@@ -125,8 +125,8 @@ pub(super) fn action(runtime: &mut Runtime, app: &mut App, action: &OttAction)
         if !valid { return Some(Err("Exit confirmation is no longer current")); }
         if *accept {
             runtime.accepted_navigation(false);
-            app.pages.emit(MachineId::Nav, Fx::App(plx_screens::registry::AppFx::Loop(
-                plx_screens::registry::LoopReq::BackAtRoot)));
+            app.pages.emit(MachineId::Nav, Fx::App(ott_screens::registry::AppFx::Loop(
+                ott_screens::registry::LoopReq::BackAtRoot)));
         }
         return Some(Ok(()));
     }
@@ -149,7 +149,7 @@ pub(super) fn action(runtime: &mut Runtime, app: &mut App, action: &OttAction)
         navigation: runtime.navigation_epoch, generation: runtime.generation, mode: runtime.interface_mode(),
     });
     app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(owner),
-        Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttExitPrompt { token, page_id }))));
+        Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttExitPrompt { token, page_id }))));
     Some(Ok(()))
 }
 

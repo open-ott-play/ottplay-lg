@@ -1,11 +1,11 @@
 //! Immediate FF/REW taps and optional hidden-HUD D-pad jumps, sharing one seek path.
 use super::*;
-use plx_plex::plex::session::InstantDpadSeeking;
+use ott_plex::plex::session::InstantDpadSeeking;
 
 /// Dismissed immediate seeks stay bare through the first new picture. Ordinary buffering and
 /// failures retain the shared read-out policy, independently of the D-pad preference.
-pub(super) fn seek_stays_hidden(ps: &plx_media::route::PlaybackSession, dismissed: bool) -> bool {
-    use plx_media::player::{self, PlaybackState};
+pub(super) fn seek_stays_hidden(ps: &ott_media::route::PlaybackSession, dismissed: bool) -> bool {
+    use ott_media::player::{self, PlaybackState};
     if !dismissed { return false; }
     let state = player::state(ps);
     state == PlaybackState::Seeking
@@ -34,7 +34,7 @@ impl PlayerScreen {
         }
     }
 
-    fn commit_jump<H: AppLike>(&mut self, ps: &plx_media::route::PlaybackSession,
+    fn commit_jump<H: AppLike>(&mut self, ps: &ott_media::route::PlaybackSession,
         forward: bool, now: u32, fx: &mut Effects<'_, H>) {
         if let Some(target) = self.jump_by(ps, signed_step(forward), false, now) {
             Self::ask(fx, PlayerReq::CommitSeek(target));
@@ -48,11 +48,11 @@ impl PlayerScreen {
     /// `keep_hud` is the one difference between the two callers. A jump KEY on a hidden transport
     /// is a tap that dismisses it again (`hide`), and a seek CONTROL pressed on a visible one keeps
     /// it up and extends its linger. Both share the burst: presses inside
-    /// [`BURST_GAP_MS`](plx_appkit::player_hud::seek_jump::BURST_GAP_MS) accumulate into one target, so keyframe rounding never eats the requested travel.
-    pub fn jump_by(&mut self, ps: &plx_media::route::PlaybackSession, step_ns: i64, keep_hud: bool, now: u32) -> Option<i64> {
-        let duration = plx_media::player::duration_ns();
+    /// [`BURST_GAP_MS`](ott_appkit::player_hud::seek_jump::BURST_GAP_MS) accumulate into one target, so keyframe rounding never eats the requested travel.
+    pub fn jump_by(&mut self, ps: &ott_media::route::PlaybackSession, step_ns: i64, keep_hud: bool, now: u32) -> Option<i64> {
+        let duration = ott_media::player::duration_ns();
         if duration <= 0 { return None; }
-        let target = self.seek_burst.jump(now, plx_media::player::intended_pos_ns(ps), step_ns, duration);
+        let target = self.seek_burst.jump(now, ott_media::player::intended_pos_ns(ps), step_ns, duration);
         self.scrub.cancel();
         if keep_hud {
             self.hud.extend_default(now);
@@ -63,7 +63,7 @@ impl PlayerScreen {
         Some(target)
     }
 
-    pub(super) fn jump_key<H: AppLike>(&mut self, ps: &plx_media::route::PlaybackSession,
+    pub(super) fn jump_key<H: AppLike>(&mut self, ps: &ott_media::route::PlaybackSession,
         key: consts::Key, edge: Edge, now: u32, fx: &mut Effects<'_, H>) -> bool {
         let (forward, transport) = match key {
             consts::Key::Left { alt } => (false, alt),
@@ -71,7 +71,7 @@ impl PlayerScreen {
             _ => return false,
         };
         if transport {
-            if plx_media::player::duration_ns() <= 0 {
+            if ott_media::player::duration_ns() <= 0 {
                 self.transport_tap = false;
                 self.scrub.cancel();
                 return true;
@@ -83,7 +83,7 @@ impl PlayerScreen {
                     // No seek is sent on Down: a hold must never begin with a committed jump.
                     let seed = if self.scrub.is_live() && !self.scrub.reveal && !self.scrub.drag {
                         self.scrub.ns
-                    } else { plx_media::player::intended_pos_ns(ps) };
+                    } else { ott_media::player::intended_pos_ns(ps) };
                     self.transport_tap = true;
                     self.scrub.cancel();
                     self.scrub.begin(now, forward);
@@ -95,7 +95,7 @@ impl PlayerScreen {
                 }
                 Edge::Repeat => {
                     if self.transport_tap && self.hud.visible_at_press {
-                        self.scrub.ns = Scrub::clamp_target(self.scrub.ns.saturating_add(signed_step(forward)), plx_media::player::duration_ns());
+                        self.scrub.ns = Scrub::clamp_target(self.scrub.ns.saturating_add(signed_step(forward)), ott_media::player::duration_ns());
                         self.scrub.reveal = false;
                     }
                     self.hud.dismissed = false;
@@ -117,7 +117,7 @@ impl PlayerScreen {
             return true;
         }
         if edge == Edge::Down { self.drop_transport_tap(); }
-        if plx_media::route::instant_dpad_seeking() != InstantDpadSeeking::On || self.hud.visible_at_press {
+        if ott_media::route::instant_dpad_seeking() != InstantDpadSeeking::On || self.hud.visible_at_press {
             self.seek_burst.reset();
             return false;
         }
@@ -132,9 +132,9 @@ mod tests {
     use super::super::travel_rig::Rig;
     use super::super::*;
     use crate::player::overlay_tests::TestHost;
-    use plx_machine::machine::{InputEvent, InputOwner, MachineId, Source, Tick};
-    use plx_plex::plex::session::InstantDpadSeeking;
-    use plx_ui::fixture::FixtureMeasure;
+    use ott_machine::machine::{InputEvent, InputOwner, MachineId, Source, Tick};
+    use ott_plex::plex::session::InstantDpadSeeking;
+    use ott_ui::fixture::FixtureMeasure;
     use std::sync::atomic::Ordering::Relaxed;
 
     struct PlaybackFixture {
@@ -148,39 +148,39 @@ mod tests {
     impl PlaybackFixture {
         fn new() -> Self {
             let saved = Self {
-                duration: plx_media::player::SHARED
+                duration: ott_media::player::SHARED
                     .duration_ns
                     .swap(100_000_000_000, Relaxed),
-                position: plx_media::player::SHARED
+                position: ott_media::player::SHARED
                     .playpos_ns
                     .swap(40_000_000_000, Relaxed),
-                dpad_seeking: plx_media::route::instant_dpad_seeking(),
-                state: plx_media::player::swap_state_for_test(
-                    plx_media::player::PlaybackState::Playing,
+                dpad_seeking: ott_media::route::instant_dpad_seeking(),
+                state: ott_media::player::swap_state_for_test(
+                    ott_media::player::PlaybackState::Playing,
                 ),
-                rebuffering: plx_media::player::SHARED
+                rebuffering: ott_media::player::SHARED
                     .hls_rebuffering
                     .swap(false, Relaxed),
-                seek_display: plx_media::player::SHARED.seek_display_ns.swap(-1, Relaxed),
+                seek_display: ott_media::player::SHARED.seek_display_ns.swap(-1, Relaxed),
             };
-            plx_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::On);
+            ott_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::On);
             saved
         }
     }
     impl Drop for PlaybackFixture {
         fn drop(&mut self) {
-            plx_media::player::SHARED
+            ott_media::player::SHARED
                 .duration_ns
                 .store(self.duration, Relaxed);
-            plx_media::player::SHARED
+            ott_media::player::SHARED
                 .playpos_ns
                 .store(self.position, Relaxed);
-            plx_media::route::restore_instant_dpad_seeking(self.dpad_seeking);
-            plx_media::player::restore_state_for_test(self.state);
-            plx_media::player::SHARED
+            ott_media::route::restore_instant_dpad_seeking(self.dpad_seeking);
+            ott_media::player::restore_state_for_test(self.state);
+            ott_media::player::SHARED
                 .hls_rebuffering
                 .store(self.rebuffering, Relaxed);
-            plx_media::player::SHARED
+            ott_media::player::SHARED
                 .seek_display_ns
                 .store(self.seek_display, Relaxed);
         }
@@ -196,13 +196,13 @@ mod tests {
             owner: InputOwner::Entry(EntryId(9)),
         };
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         page.step(
             &ScreenEvent::<TestHost>::Input(InputEvent {
                 at: Tick { ms: now, dt_us: 0 },
                 source: Source::Sdl,
                 kind: InputKind::Key {
-                    key: plx_machine::machine::Key::Other,
+                    key: ott_machine::machine::Key::Other,
                     sym,
                     wcode: 0,
                     edge,
@@ -222,10 +222,10 @@ mod tests {
 
     #[test]
     fn transport_ff_tap_jumps_without_the_dpad_option_or_hud() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
-        plx_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::Off);
-        let _interval = player_hud::SkipIntervalGuard::set(plx_media::route::SkipInterval::Seconds10);
+        ott_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::Off);
+        let _interval = player_hud::SkipIntervalGuard::set(ott_media::route::SkipInterval::Seconds10);
         let mut page = PlayerScreen::new(EntryId(9));
         page.hud.dismissed = true;
         assert!(key(&mut page, consts::WCODE_FASTFORWARD, Edge::Down, 1_000).is_empty());
@@ -236,25 +236,25 @@ mod tests {
 
     #[test]
     fn seek_jump_ff_burst_accumulates_and_rew_reverses_with_dpad_off() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
-        plx_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::Off);
-        let _interval = player_hud::SkipIntervalGuard::set(plx_media::route::SkipInterval::Seconds10);
+        ott_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::Off);
+        let _interval = player_hud::SkipIntervalGuard::set(ott_media::route::SkipInterval::Seconds10);
         let mut page = PlayerScreen::new(EntryId(9));
         for (sym, at, target) in [(consts::WCODE_FASTFORWARD, 1_000, 50_000_000_000),
             (consts::WCODE_FASTFORWARD, 1_300, 60_000_000_000),
             (consts::WCODE_REWIND, 1_600, 50_000_000_000)] {
             assert!(key(&mut page, sym, Edge::Down, at).is_empty());
             assert_eq!(key(&mut page, sym, Edge::Up, at + 40), vec![PlayerReq::CommitSeek(target)]);
-            plx_media::player::SHARED.playpos_ns.store(40_000_000_000, Relaxed);
+            ott_media::player::SHARED.playpos_ns.store(40_000_000_000, Relaxed);
         }
     }
 
     #[test]
     fn seek_jump_ff_hold_scrubs_and_waits_for_ok_without_an_initial_seek() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
-        plx_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::Off);
+        ott_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::Off);
         let mut page = PlayerScreen::new(EntryId(9));
         page.hud.dismissed = true;
         assert!(key(&mut page, consts::WCODE_FASTFORWARD, Edge::Down, 1_000).is_empty());
@@ -270,9 +270,9 @@ mod tests {
 
     #[test]
     fn episode_row_focus_uses_engine_and_skips_disabled_or_absent_controls() {
-        use plx_ui::focus::{FocusEngine, Outcome};
-        use plx_ui::screen::By;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::focus::{FocusEngine, Outcome};
+        use ott_ui::screen::By;
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
         let mut page = PlayerScreen::new(EntryId(9));
         let cx: Cx<'_, TestHost> = Cx { views: (), tick: Tick::default(), measure: &FixtureMeasure,
@@ -300,7 +300,7 @@ mod tests {
                 let Outcome::Moved { from, to, by } = outcome else { panic!("{outcome:?}") };
                 assert_eq!(to.elem, player_hud::ELEM_CONTROL_BASE + expected as u32);
                 let mut out = Vec::new();
-                let mut present = plx_machine::present::Present::new();
+                let mut present = ott_machine::present::Present::new();
                 page.step(&ScreenEvent::FocusMoved { from, to, by }, &cx,
                     &mut Effects::new(&mut out, MachineId::Instance(InstanceId(3)), &mut present));
                 assert_eq!(page.hud.nav.btn, expected);
@@ -314,10 +314,10 @@ mod tests {
 
     #[test]
     fn seek_jump_rapid_taps_accumulate_past_an_earlier_keyframe_landing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
         let _interval =
-            player_hud::SkipIntervalGuard::set(plx_media::route::SkipInterval::Seconds10);
+            player_hud::SkipIntervalGuard::set(ott_media::route::SkipInterval::Seconds10);
         let mut page = PlayerScreen::new(EntryId(9));
         page.hud.dismissed = true;
         // A +10s request lands on the preceding keyframe at 40s again. A second tap must
@@ -332,10 +332,10 @@ mod tests {
                 vec![PlayerReq::CommitSeek(target)]
             );
             assert!(key(&mut page, sym, Edge::Up, at + 20).is_empty());
-            plx_media::player::SHARED
+            ott_media::player::SHARED
                 .seek_display_ns
                 .store(target, Relaxed);
-            plx_media::player::SHARED
+            ott_media::player::SHARED
                 .playpos_ns
                 .store(40_000_000_000, Relaxed);
         }
@@ -343,17 +343,17 @@ mod tests {
 
     #[test]
     fn seek_jump_burst_expires_and_other_controls_clear_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
         let _interval =
-            player_hud::SkipIntervalGuard::set(plx_media::route::SkipInterval::Seconds10);
+            player_hud::SkipIntervalGuard::set(ott_media::route::SkipInterval::Seconds10);
         let mut page = PlayerScreen::new(EntryId(9));
         let right = consts::SDLK_RIGHT;
         assert_eq!(
             key(&mut page, right, Edge::Down, 1_000),
             vec![PlayerReq::CommitSeek(50_000_000_000)]
         );
-        plx_media::player::SHARED
+        ott_media::player::SHARED
             .playpos_ns
             .store(43_000_000_000, Relaxed);
         assert_eq!(
@@ -379,10 +379,10 @@ mod tests {
 
     #[test]
     fn seek_jump_burst_survives_a_seek_reload_but_not_an_item_change() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
         let _interval =
-            player_hud::SkipIntervalGuard::set(plx_media::route::SkipInterval::Seconds10);
+            player_hud::SkipIntervalGuard::set(ott_media::route::SkipInterval::Seconds10);
         let mut page = PlayerScreen::new(EntryId(9));
         assert_eq!(
             key(&mut page, consts::SDLK_RIGHT, Edge::Down, 1_000),
@@ -402,10 +402,10 @@ mod tests {
 
     #[test]
     fn seek_jump_hidden_press_seeks_immediately_without_raising_the_hud() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
         let _interval =
-            player_hud::SkipIntervalGuard::set(plx_media::route::SkipInterval::Seconds10);
+            player_hud::SkipIntervalGuard::set(ott_media::route::SkipInterval::Seconds10);
         for (sym, target) in [
             (consts::SDLK_RIGHT, 50_000_000_000),
             (consts::SDLK_LEFT, 30_000_000_000),
@@ -428,10 +428,10 @@ mod tests {
 
     #[test]
     fn seek_jump_visible_seek_still_waits_for_confirmation() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
         let _interval =
-            player_hud::SkipIntervalGuard::set(plx_media::route::SkipInterval::Seconds10);
+            player_hud::SkipIntervalGuard::set(ott_media::route::SkipInterval::Seconds10);
         let mut page = PlayerScreen::new(EntryId(9));
         page.hud.visible_at_press = true;
         assert!(key(&mut page, consts::SDLK_RIGHT, Edge::Down, 1_000).is_empty());
@@ -445,21 +445,21 @@ mod tests {
 
     #[test]
     fn seek_jump_do_not_raise_the_hud_during_seeking_but_buffering_still_does() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Seeking);
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Seeking);
         assert!(!input::hud_visible(&ps, 1_000, 0, false, true));
         assert!(input::hud_visible(&ps, 1_000, 2_000, false, false));
-        plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Buffering);
+        ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Buffering);
         assert!(input::hud_visible(&ps, 1_000, 0, false, true));
         // Play has been issued after seeking, but its first new picture has not arrived yet.
         // The derived state briefly becomes Buffering; that must not flash the transport.
-        plx_media::player::SHARED
+        ott_media::player::SHARED
             .seek_display_ns
             .store(50_000_000_000, Relaxed);
         assert!(!input::hud_visible(&ps, 1_000, 0, false, true));
-        plx_media::player::SHARED
+        ott_media::player::SHARED
             .hls_rebuffering
             .store(true, Relaxed);
         assert!(
@@ -470,9 +470,9 @@ mod tests {
 
     #[test]
     fn seek_jump_off_keeps_the_reveal_first_behavior() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
-        plx_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::Off);
+        ott_media::route::restore_instant_dpad_seeking(InstantDpadSeeking::Off);
         let mut page = PlayerScreen::new(EntryId(9));
         assert!(key(&mut page, consts::SDLK_RIGHT, Edge::Down, 1_000).is_empty());
         assert!(page.scrub.reveal);
@@ -481,10 +481,10 @@ mod tests {
 
     #[test]
     fn seek_jump_hidden_jumps_clamp_and_repeats_do_not_create_a_scrub() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
         let _interval =
-            player_hud::SkipIntervalGuard::set(plx_media::route::SkipInterval::Seconds60);
+            player_hud::SkipIntervalGuard::set(ott_media::route::SkipInterval::Seconds60);
         for (sym, target) in [(consts::SDLK_RIGHT, 97_000_000_000), (consts::SDLK_LEFT, 0)] {
             let mut page = PlayerScreen::new(EntryId(9));
             assert_eq!(
@@ -499,9 +499,9 @@ mod tests {
 
     #[test]
     fn a_seek_control_press_keeps_the_hud_up_where_a_hidden_tap_takes_it_down() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut page = PlayerScreen::new(EntryId(9));
         assert_eq!(page.jump_by(&ps, 10_000_000_000, true, 1_000), Some(50_000_000_000));
         assert!(!page.hud.dismissed, "a control pressed on a visible transport does not hide it");
@@ -514,9 +514,9 @@ mod tests {
 
     #[test]
     fn seek_control_presses_and_jump_keys_share_one_burst() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut page = PlayerScreen::new(EntryId(9));
         let step = 10_000_000_000;
         assert_eq!(page.jump_by(&ps, step, true, 1_000), Some(50_000_000_000));
@@ -527,10 +527,10 @@ mod tests {
 
     #[test]
     fn a_jump_with_no_known_duration_has_no_target() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
-        plx_media::player::SHARED.duration_ns.store(0, Relaxed);
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        ott_media::player::SHARED.duration_ns.store(0, Relaxed);
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut page = PlayerScreen::new(EntryId(9));
         assert_eq!(page.jump_by(&ps, 10_000_000_000, true, 1_000), None);
         assert!(page.hud.until == 0, "nothing to clamp against: the HUD is left alone");
@@ -544,14 +544,14 @@ mod tests {
     #[test]
     fn two_ok_presses_on_a_seek_control_inside_one_burst_give_one_target() {
         use player_hud::command::{HudCommand, SeekBy, SeekDir};
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _playback = PlaybackFixture::new();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let step = 10_000_000_000;
         let seek = Some(HudCommand::Seek(SeekBy::Setting(SeekDir::Forward)));
         let ok_down = |page: &mut PlayerScreen, command: Option<HudCommand>, now: u32| {
             let mut out = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             page.hud.visible_at_press = true;
             page.handle_key::<TestHost>(
                 &ps,
@@ -562,7 +562,7 @@ mod tests {
                 Some(player_hud::control_elem(player_hud::BTN_MORE)),
                 command,
                 &mut Effects::new(&mut out, MachineId::Instance(InstanceId(3)), &mut present),
-                plx_data::stores::metadata::MetadataStore::default().view(),
+                ott_data::stores::metadata::MetadataStore::default().view(),
             )
         };
         let mut page = PlayerScreen::new(EntryId(9));

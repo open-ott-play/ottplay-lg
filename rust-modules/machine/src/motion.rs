@@ -97,7 +97,7 @@ pub fn sin_cos(x: f32) -> (f32, f32) {
 
 // --- the integrators, reporting through the present handle ---------------------------------------
 
-/// The rest test (`plx_machine::idle`'s, verbatim): magnitude-relative, capped under a quarter pixel, the
+/// The rest test (`ott_machine::idle`'s, verbatim): magnitude-relative, capped under a quarter pixel, the
 /// velocity judged as the travel this frame.
 const REST_REL: f32 = 1e-3;
 const REST_CAP: f32 = 0.25;

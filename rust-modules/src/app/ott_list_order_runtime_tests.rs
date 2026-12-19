@@ -2,7 +2,7 @@
 //! fixture. Durable outcomes are explicitly modeled after a revoked writer.
 use super::*;
 use crate::app::ott_runtime::tests::local_integration;
-use plx_data::ott::{catalog_from_local_files, LocalFile};
+use ott_data::ott::{catalog_from_local_files, LocalFile};
 
 fn fixture(permanent: bool) -> (local_integration::TempDir, Box<App>) {
     let (directory, mut app, _) = local_integration::setup();
@@ -13,7 +13,7 @@ fn fixture(permanent: bool) -> (local_integration::TempDir, Box<App>) {
         bridge::frame(
             &mut app.pages,
             &mut app.bridge,
-            plx_machine::machine::Tick {
+            ott_machine::machine::Tick {
                 ms: app.loop_t,
                 dt_us: 16_000,
             },
@@ -152,7 +152,7 @@ fn deliver(app: &mut App, result: Result<Saved, &'static str>) {
             ok(json!({"persisted":true})),
         ))
         .unwrap();
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     crate::app::ott_runtime::tick(app, sample);
 }
 // Use the same dispatch and receipt path as an authenticated read request;
@@ -199,10 +199,10 @@ fn channel_ids(response: &Value) -> Vec<String> {
 }
 #[test]
 fn temporary_reorder_updates_ui_controls_and_catalog_fence_without_touching_saved_or_native() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = fixture(false);
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
-    let native = plx_media::route::play_request_ticket();
+    let native = ott_media::route::play_request_ticket();
     let generation = app.ott.as_ref().unwrap().play_generation;
     let before_catalog = categories(&mut app, 1);
     assert_eq!(before_catalog["status"], "ok");
@@ -220,12 +220,12 @@ fn temporary_reorder_updates_ui_controls_and_catalog_fence_without_touching_save
     assert_eq!(channel_ids(&controls), runtime.ordered_ids());
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);
     assert_eq!(runtime.play_generation, generation);
-    assert!(plx_media::route::play_request_ticket() == native);
+    assert!(ott_media::route::play_request_ticket() == native);
     assert!(!runtime.saving);
 }
 #[test]
 fn close_actions_and_stale_menu_do_not_restart_or_replace_temporary_session() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = fixture(false);
     let original = app.ott.as_ref().unwrap().ordered_ids();
     let revision = open(&mut app);
@@ -240,7 +240,7 @@ fn close_actions_and_stale_menu_do_not_restart_or_replace_temporary_session() {
 }
 #[test]
 fn withdrawn_root_and_favorites_do_not_offer_or_apply_local_order() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = fixture(false);
     let revision = open(&mut app);
     app.ott.as_mut().unwrap().local_inventory.sources[0].withdraw();
@@ -251,11 +251,11 @@ fn withdrawn_root_and_favorites_do_not_offer_or_apply_local_order() {
 }
 #[test]
 fn durable_shuffle_publishes_only_after_saved_ack_and_preserves_profile_and_route() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = fixture(true);
     let before = app.ott.as_ref().unwrap().saved.clone();
     let order = app.ott.as_ref().unwrap().ordered_ids();
-    let native = plx_media::route::play_request_ticket();
+    let native = ott_media::route::play_request_ticket();
     let revision = open(&mut app);
     let saved = candidate(app.ott.as_ref().unwrap(), revision);
     action(&mut app, OttAction::ShuffleOrder(revision)).unwrap();
@@ -269,11 +269,11 @@ fn durable_shuffle_publishes_only_after_saved_ack_and_preserves_profile_and_rout
     assert_eq!(runtime.saved.category, before.category);
     assert_eq!(runtime.page, "channels");
     assert_eq!(rows(runtime), runtime.ordered_ids());
-    assert!(plx_media::route::play_request_ticket() == native);
+    assert!(ott_media::route::play_request_ticket() == native);
 }
 #[test]
 fn failed_saved_ack_keeps_order_and_menu_retryable_and_late_ack_keeps_new_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = fixture(true);
     let original = app.ott.as_ref().unwrap().ordered_ids();
     let revision = open(&mut app);
@@ -300,13 +300,13 @@ fn failed_saved_ack_keeps_order_and_menu_retryable_and_late_ack_keeps_new_page()
 }
 #[test]
 fn same_descriptor_new_root_grant_rejects_captured_order_action() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = fixture(true);
     let revision = open(&mut app);
     let runtime = app.ott.as_mut().unwrap();
     let descriptor = runtime.local_inventory.sources[0].descriptor().clone();
     let replacement = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         descriptor,
         &mut || true,
     )
@@ -319,7 +319,7 @@ fn same_descriptor_new_root_grant_rejects_captured_order_action() {
 
 #[test]
 fn remote_catalog_uses_reordered_indices_and_rejects_the_old_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = fixture(false);
     let original = categories(&mut app, 1)["data"]["catalog"].clone();
     assert!(original.is_string());
@@ -357,7 +357,7 @@ fn saved_provider_fixture(kind: ProviderKind) -> (local_integration::TempDir, Bo
     let mut parser_profile = profile.clone();
     parser_profile.kind = ProviderKind::M3u;
     parser_profile.source = "https://fixture.invalid/list.m3u".into();
-    let mut catalog = plx_data::ott::parse_m3u(
+    let mut catalog = ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1 group-title=\"Group\",One\nhttps://fixture.invalid/one\n\
          #EXTINF:-1 group-title=\"Group\",Two\nhttps://fixture.invalid/two\n\
          #EXTINF:-1 group-title=\"Group\",Three\nhttps://fixture.invalid/three\n\
@@ -395,7 +395,7 @@ fn saved_provider_fixture(kind: ProviderKind) -> (local_integration::TempDir, Bo
 
 #[test]
 fn saved_provider_shuffle_and_reset_commit_only_after_ack_without_changing_source_or_membership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in [ProviderKind::M3u, ProviderKind::Xtream, ProviderKind::Stalker,
         ProviderKind::Plex, ProviderKind::VPortal] {
         let (_directory, mut app) = saved_provider_fixture(kind);
@@ -444,7 +444,7 @@ fn saved_provider_shuffle_and_reset_commit_only_after_ack_without_changing_sourc
 
 #[test]
 fn saved_provider_menu_rejects_replaced_source_catalog_owner_and_overlay_before_writing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for case in 0..8 {
         let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
         let revision = open(&mut app);
@@ -478,7 +478,7 @@ fn saved_provider_menu_rejects_replaced_source_catalog_owner_and_overlay_before_
 
 #[test]
 fn saved_provider_actions_require_ready_saved_catalog_and_exclude_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for case in 0..9 {
         let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
         assert!(app.ott.as_ref().unwrap().local_order_key().is_some());
@@ -500,7 +500,7 @@ fn saved_provider_actions_require_ready_saved_catalog_and_exclude_favorites() {
 
 #[test]
 fn saved_provider_failed_write_remains_retryable_and_late_ack_cannot_navigate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let original = app.ott.as_ref().unwrap().ordered_ids();
     let revision = open(&mut app);
@@ -522,13 +522,13 @@ fn saved_provider_failed_write_remains_retryable_and_late_ack_cannot_navigate() 
 
 #[test]
 fn saved_provider_reorder_preserves_an_installed_playback_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {
-            plx_media::player::SHARED.reset_session();
-            plx_media::player::TX.reset();
-            plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+            ott_media::player::SHARED.reset_session();
+            ott_media::player::TX.reset();
+            ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
         }
     }
     let _reset = Reset;
@@ -538,12 +538,12 @@ fn saved_provider_reorder_preserves_an_installed_playback_owner() {
     for _ in 0..24 {
         app.loop_t += 16;
         bridge::frame(&mut app.pages, &mut app.bridge,
-            plx_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 }, Vec::new());
+            ott_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 }, Vec::new());
     }
     app.ott.as_mut().unwrap().reply = app.pages.top_page();
     let before = app.ott.as_ref().unwrap().playing.clone().unwrap();
     assert!(playing_matches(&before, &app));
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let generation = app.ott.as_ref().unwrap().play_generation;
     let revision = open(&mut app);
     let saved = candidate(app.ott.as_ref().unwrap(), revision);
@@ -558,12 +558,12 @@ fn saved_provider_reorder_preserves_an_installed_playback_owner() {
     assert_eq!(after.entry, before.entry);
     assert_eq!(after.selection_id, before.selection_id);
     assert_eq!(runtime.play_generation, generation);
-    assert!(plx_media::route::play_request_ticket() == ticket);
+    assert!(ott_media::route::play_request_ticket() == ticket);
 }
 
 #[test]
 fn saved_provider_menu_is_retired_by_an_actual_transient_source_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let revision = open(&mut app);
     let mut runtime = app.ott.take().unwrap();
@@ -587,7 +587,7 @@ fn saved_provider_menu_is_retired_by_an_actual_transient_source_request() {
 
 #[test]
 fn saved_provider_pending_ack_cannot_reopen_an_aba_source_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for persisted in [false, true] {
         let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
         let revision = open(&mut app);
@@ -637,7 +637,7 @@ fn classic_actions(app: &mut App) -> OttAction {
     let runtime = app.ott.as_mut().unwrap();
     runtime.public_preferences.accept(None);
     runtime.saved.settings.insert("interfaceMode".into(), json!(0));
-    app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Classic);
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
     open(app);
     app.ott.as_ref().unwrap().local_order_view().rows.into_iter()
         .find(|row| row.id == "order.search" && row.enabled).expect("Classic Actions Search").action
@@ -645,7 +645,7 @@ fn classic_actions(app: &mut App) -> OttAction {
 
 #[test]
 fn classic_actions_search_uses_the_captured_list_without_mutating_saved_or_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in [ProviderKind::M3u, ProviderKind::Plex, ProviderKind::VPortal] {
         let (_directory, mut app) = saved_provider_fixture(kind);
         let search = classic_actions(&mut app);
@@ -653,7 +653,7 @@ fn classic_actions_search_uses_the_captured_list_without_mutating_saved_or_media
         let before = serde_json::to_value(&runtime.saved).unwrap();
         let catalog = runtime.catalog.clone();
         let generation = runtime.play_generation;
-        let ticket = plx_media::route::play_request_ticket();
+        let ticket = ott_media::route::play_request_ticket();
         let mut runtime = app.ott.take().unwrap();
         apply_ui_action(&mut runtime, &mut app, search, true, false, false);
         app.ott = Some(runtime);
@@ -665,14 +665,14 @@ fn classic_actions_search_uses_the_captured_list_without_mutating_saved_or_media
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);
         assert_eq!(runtime.catalog, catalog);
         assert_eq!(runtime.play_generation, generation);
-        assert_eq!(plx_media::route::play_request_ticket(), ticket);
+        assert_eq!(ott_media::route::play_request_ticket(), ticket);
         assert!(!runtime.saving);
     }
 }
 
 #[test]
 fn classic_actions_search_rejects_stale_nonce_source_navigation_and_mode_before_page_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in 0..6 {
         let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
         let mut search = classic_actions(&mut app);
@@ -684,8 +684,8 @@ fn classic_actions_search_rejects_stale_nonce_source_navigation_and_mode_before_
             3 => { runtime.saved.settings.insert("interfaceMode".into(), json!(1)); }
             4 => runtime.saving = true,
             _ => runtime.saved = menu_visibility::candidate(&runtime.saved,
-                plx_appkit::menu_visibility::Change::Set {
-                    item: plx_appkit::menu_visibility::Item::Search, visible: false,
+                ott_appkit::menu_visibility::Change::Set {
+                    item: ott_appkit::menu_visibility::Item::Search, visible: false,
                 }).unwrap(),
         }
         let before = serde_json::to_value(&runtime.saved).unwrap();
@@ -700,7 +700,7 @@ fn classic_actions_search_rejects_stale_nonce_source_navigation_and_mode_before_
 
 #[test]
 fn classic_actions_search_failed_editor_admission_keeps_its_menu_and_transient_search_stays_available() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, mut app) = saved_provider_fixture(ProviderKind::M3u);
     let search = classic_actions(&mut app);
     let runtime = app.ott.as_mut().unwrap();
@@ -745,7 +745,7 @@ fn classic_actions_search_failed_editor_admission_keeps_its_menu_and_transient_s
 
 #[test]
 fn classic_actions_hidden_search_is_not_reintroduced_for_any_list_size() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for count in [1, 3] {
         let (_directory, mut app) = fixture(false);
         let runtime = app.ott.as_mut().unwrap();
@@ -754,8 +754,8 @@ fn classic_actions_hidden_search_is_not_reintroduced_for_any_list_size() {
         runtime.public_preferences.accept(None);
         runtime.saved.settings.insert("interfaceMode".into(), json!(0));
         runtime.saved = menu_visibility::candidate(&runtime.saved,
-            plx_appkit::menu_visibility::Change::Set {
-                item: plx_appkit::menu_visibility::Item::Search, visible: false,
+            ott_appkit::menu_visibility::Change::Set {
+                item: ott_appkit::menu_visibility::Item::Search, visible: false,
             }).unwrap();
         if count == 1 {
             assert!(runtime.local_order_key().is_none());

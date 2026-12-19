@@ -1,7 +1,7 @@
 //! Fixture admission tests: no server, credential publication or worker is started.
 use super::*;
 use super::super::plex;
-use plx_base::sha256::sha256;
+use ott_base::sha256::sha256;
 
 const VALID: &[u8] = br#"{"baseUrl":"http://127.0.0.1:32401","token":"ott-fixture-plex-token","serverId":"ott-fixture-plex","name":"Fixture Plex","allowInsecureHttp":true}"#;
 

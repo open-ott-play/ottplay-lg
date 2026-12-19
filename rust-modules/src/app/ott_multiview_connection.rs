@@ -3,7 +3,7 @@ use super::multiview_service::{
     Capabilities, ServiceBinding, ServiceClient, ServiceError, ServiceRequest, Transport,
     VerifiedHttpsTransport,
 };
-use plx_base::task::{self, time::Deadline, OffFrame};
+use ott_base::task::{self, time::Deadline, OffFrame};
 use serde_json::Value;
 use std::{
     sync::{

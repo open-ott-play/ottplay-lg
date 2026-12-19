@@ -1,9 +1,9 @@
 use super::super::*;
 use super::*;
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::focus::{FocusEngine, Outcome};
-use plx_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
-use plx_ui::screen::ScreenArg;
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::focus::{FocusEngine, Outcome};
+use ott_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
+use ott_ui::screen::ScreenArg;
 include!("query_tests.rs");
 
 #[derive(Clone)]
@@ -13,11 +13,11 @@ impl LogicalState for Arg {
     fn probe(&self, _: &mut String) {}
 }
 impl ScreenArg for Arg {
-    fn chrome(&self) -> plx_machine::machine::Chrome {
-        plx_machine::machine::Chrome::None
+    fn chrome(&self) -> ott_machine::machine::Chrome {
+        ott_machine::machine::Chrome::None
     }
-    fn id(&self) -> plx_machine::machine::ScreenId {
-        plx_machine::machine::ScreenId(1)
+    fn id(&self) -> ott_machine::machine::ScreenId {
+        ott_machine::machine::ScreenId(1)
     }
     fn title(&self) -> Option<&str> {
         None
@@ -29,9 +29,9 @@ impl ScreenArg for Arg {
 struct HostFixture;
 #[derive(Clone, Copy)]
 struct Views<'a> {
-    listing: plx_data::stores::browse::ListingView<'a>,
-    directory: plx_data::stores::browse::DirectoryView<'a>,
-    hubs: plx_data::stores::browse::HubsView<'a>,
+    listing: ott_data::stores::browse::ListingView<'a>,
+    directory: ott_data::stores::browse::DirectoryView<'a>,
+    hubs: ott_data::stores::browse::HubsView<'a>,
 }
 impl Host for HostFixture {
     type Arg = Arg;
@@ -43,13 +43,13 @@ impl Host for HostFixture {
     type Memory = PageMemory;
 }
 impl LibraryLike for HostFixture {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> {
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> {
         cx.views.listing
     }
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> {
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> {
         cx.views.directory
     }
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> {
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> {
         cx.views.hubs
     }
 }
@@ -57,19 +57,19 @@ const ENTRY: EntryId = EntryId(81);
 const OWNER: InputOwner = InputOwner::Entry(ENTRY);
 
 struct Fixture {
-    listing: plx_data::stores::browse::ListingSnapshot,
-    directory: plx_data::stores::browse::DirectorySnapshot,
-    hubs: plx_data::stores::browse::HubsSnapshot,
+    listing: ott_data::stores::browse::ListingSnapshot,
+    directory: ott_data::stores::browse::DirectorySnapshot,
+    hubs: ott_data::stores::browse::HubsSnapshot,
     measure: FixtureMeasure,
 }
 impl Fixture {
     fn new() -> Self {
-        let sid = plx_plex::plex::ServerId::from_raw(0);
-        let listing = plx_data::stores::browse::ListingSnapshot::fixture(
+        let sid = ott_plex::plex::ServerId::from_raw(0);
+        let listing = ott_data::stores::browse::ListingSnapshot::fixture(
             sid,
             (0..36)
                 .map(|i| {
-                    Some(plx_data::pms::PmsMovie {
+                    Some(ott_data::pms::PmsMovie {
                         sid,
                         rk: format!("{}", i + 1),
                         title: format!("s{i:04x}"),
@@ -79,14 +79,14 @@ impl Fixture {
                 .collect(),
             vec![("A".into(), 18), ("Z".into(), 18)],
         );
-        let directory = plx_data::stores::browse::DirectorySnapshot::fixture(
+        let directory = ott_data::stores::browse::DirectorySnapshot::fixture(
             1,
             0,
-            vec![plx_data::stores::browse::SectionView {
+            vec![ott_data::stores::browse::SectionView {
                 sid: Some(sid),
                 key: 1,
                 kind: SecKind::Movie,
-                row: plx_data::stores::browse::SrcRow {
+                row: ott_data::stores::browse::SrcRow {
                     section: 0,
                     title: "Cinema".into(),
                     pinned: true,
@@ -98,7 +98,7 @@ impl Fixture {
         Self {
             listing,
             directory,
-            hubs: plx_data::stores::browse::HubsSnapshot::empty(),
+            hubs: ott_data::stores::browse::HubsSnapshot::empty(),
             measure: FixtureMeasure,
         }
     }
@@ -128,7 +128,7 @@ impl Fixture {
 
 #[test]
 fn fresh_bookmarks_follow_stable_items_then_slots_and_keep_the_returned_card_visible() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for scenario in 0..4 {
         let mut fixture = Fixture::new();
         let original = fixture.screen();
@@ -154,14 +154,14 @@ fn fresh_bookmarks_follow_stable_items_then_slots_and_keep_the_returned_card_vis
                 34
             }
         };
-        fixture.listing = plx_data::stores::browse::ListingSnapshot::fixture(
-            plx_plex::plex::ServerId::from_raw(0),
+        fixture.listing = ott_data::stores::browse::ListingSnapshot::fixture(
+            ott_plex::plex::ServerId::from_raw(0),
             items,
             vec![("A".into(), 18), ("Z".into(), 18)],
         )
-        .with_cursor(plx_data::stores::browse::Cursor {
-            at: plx_data::stores::browse::CursorAt::ItemKey {
-                sid: plx_plex::plex::ServerId::from_raw(if scenario == 3 { 1 } else { 0 }),
+        .with_cursor(ott_data::stores::browse::Cursor {
+            at: ott_data::stores::browse::CursorAt::ItemKey {
+                sid: ott_plex::plex::ServerId::from_raw(if scenario == 3 { 1 } else { 0 }),
                 rk: if scenario == 2 { "36" } else { "18" }.into(),
                 slot,
             },
@@ -170,7 +170,7 @@ fn fresh_bookmarks_follow_stable_items_then_slots_and_keep_the_returned_card_vis
         let mut page = fixture.screen();
         let mut engine = FocusEngine::new();
         let mut output = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         assert!(page.seed_cursor(
             &fixture.cx(None),
             &mut Effects::new(
@@ -220,7 +220,7 @@ fn fresh_bookmarks_follow_stable_items_then_slots_and_keep_the_returned_card_vis
 
 #[test]
 fn leaving_with_a_foreign_frame_snapshot_cannot_bookmark_that_section() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     let mut engine = FocusEngine::new();
@@ -236,8 +236,8 @@ fn leaving_with_a_foreign_frame_snapshot_cannot_bookmark_that_section() {
         fixture.listing = if sid == 0 {
             original.clone().with_section(epoch, section)
         } else {
-            plx_data::stores::browse::ListingSnapshot::fixture(
-                plx_plex::plex::ServerId::from_raw(sid),
+            ott_data::stores::browse::ListingSnapshot::fixture(
+                ott_plex::plex::ServerId::from_raw(sid),
                 vec![None; 36],
                 Vec::new(),
             )
@@ -246,9 +246,9 @@ fn leaving_with_a_foreign_frame_snapshot_cannot_bookmark_that_section() {
         let mut cx = fixture.cx(Some(grid));
         cx.focus = engine.read(OWNER);
         let mut output = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         page.step(
-            &ScreenEvent::WillLeave(plx_machine::machine::Leave::ForGood),
+            &ScreenEvent::WillLeave(ott_machine::machine::Leave::ForGood),
             &cx,
             &mut Effects::new(
                 &mut output,
@@ -265,10 +265,10 @@ fn leaving_with_a_foreign_frame_snapshot_cannot_bookmark_that_section() {
 
 #[test]
 fn live_engine_memory_wins_over_a_stale_store_bookmark_and_saves_from_toolbar() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    fixture.listing = fixture.listing.clone().with_cursor(plx_data::stores::browse::Cursor {
-        at: plx_data::stores::browse::CursorAt::SlotIndex(17),
+    fixture.listing = fixture.listing.clone().with_cursor(ott_data::stores::browse::Cursor {
+        at: ott_data::stores::browse::CursorAt::SlotIndex(17),
         scroll: 900.0,
     });
     let mut page = fixture.screen();
@@ -284,7 +284,7 @@ fn live_engine_memory_wins_over_a_stale_store_bookmark_and_saves_from_toolbar() 
     let mut cx = fixture.cx(engine.current(OWNER));
     cx.focus = engine.read(OWNER);
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     assert!(page.seed_cursor(
         &cx,
         &mut Effects::new(
@@ -306,29 +306,29 @@ fn live_engine_memory_wins_over_a_stale_store_bookmark_and_saves_from_toolbar() 
         ),
     );
     assert!(output.iter().any(|effect| matches!(&effect.fx,
-        Fx::App(AppFx::Store(_, plx_data::stores::StoreCmd::Browse(BrowseCmd::Addressed {
-            work: LibraryWork::SaveCursor { cursor: plx_data::stores::browse::Cursor {
-                at: plx_data::stores::browse::CursorAt::ItemKey { rk, slot: 5, .. }, ..
+        Fx::App(AppFx::Store(_, ott_data::stores::StoreCmd::Browse(BrowseCmd::Addressed {
+            work: LibraryWork::SaveCursor { cursor: ott_data::stores::browse::Cursor {
+                at: ott_data::stores::browse::CursorAt::ItemKey { rk, slot: 5, .. }, ..
             }, .. }, ..
         }))) if rk == "6")));
 }
 
 #[test]
 fn a_late_listing_keeps_its_bookmark_seed_pending_until_the_card_is_placeable() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for fetch in [SecFetch::Loading, SecFetch::Failed] {
         let mut fixture = Fixture::new();
-        let saved = plx_data::stores::browse::Cursor {
-            at: plx_data::stores::browse::CursorAt::ItemKey {
-                sid: plx_plex::plex::ServerId::from_raw(0),
+        let saved = ott_data::stores::browse::Cursor {
+            at: ott_data::stores::browse::CursorAt::ItemKey {
+                sid: ott_plex::plex::ServerId::from_raw(0),
                 rk: "18".into(),
                 slot: 17,
             },
             scroll: 900.0,
         };
         let loaded = fixture.listing.clone().with_cursor(saved.clone());
-        fixture.listing = plx_data::stores::browse::ListingSnapshot::fixture(
-            plx_plex::plex::ServerId::from_raw(0),
+        fixture.listing = ott_data::stores::browse::ListingSnapshot::fixture(
+            ott_plex::plex::ServerId::from_raw(0),
             Vec::new(),
             Vec::new(),
         )
@@ -336,21 +336,21 @@ fn a_late_listing_keeps_its_bookmark_seed_pending_until_the_card_is_placeable() 
         .with_fetch(fetch, -1);
         // Two favorite rows make the document's first block available before its grid arrives.
         let mut sections = fixture.directory.view().sections().to_vec();
-        sections.push(plx_data::stores::browse::SectionView {
-            sid: Some(plx_plex::plex::ServerId::from_raw(1)),
+        sections.push(ott_data::stores::browse::SectionView {
+            sid: Some(ott_plex::plex::ServerId::from_raw(1)),
             key: 2,
             kind: SecKind::Movie,
-            row: plx_data::stores::browse::SrcRow {
+            row: ott_data::stores::browse::SrcRow {
                 section: 1,
                 title: "Shared".into(),
                 pinned: true,
                 ..Default::default()
             },
         });
-        fixture.directory = plx_data::stores::browse::DirectorySnapshot::fixture(1, 0, sections);
+        fixture.directory = ott_data::stores::browse::DirectorySnapshot::fixture(1, 0, sections);
         let mut page = fixture.screen();
         let mut output = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         page.step(
             &ScreenEvent::Tick(Tick::default()),
             &fixture.cx(None),
@@ -382,25 +382,25 @@ fn a_late_listing_keeps_its_bookmark_seed_pending_until_the_card_is_placeable() 
 
 #[test]
 fn switch_diagnostic_requests_type_sort_filter_and_rail_actions() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut sections = fixture.directory.view().sections().to_vec();
-    sections.push(plx_data::stores::browse::SectionView {
-        sid: Some(plx_plex::plex::ServerId::from_raw(0)),
+    sections.push(ott_data::stores::browse::SectionView {
+        sid: Some(ott_plex::plex::ServerId::from_raw(0)),
         key: 2,
         kind: SecKind::Show,
-        row: plx_data::stores::browse::SrcRow {
+        row: ott_data::stores::browse::SrcRow {
             section: 1,
             title: "Series".into(),
             pinned: true,
             ..Default::default()
         },
     });
-    fixture.directory = plx_data::stores::browse::DirectorySnapshot::fixture(1, 0, sections);
+    fixture.directory = ott_data::stores::browse::DirectorySnapshot::fixture(1, 0, sections);
     let mut page = fixture.screen();
     let cx = fixture.cx(None);
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.command(
         LibraryCmd::SwitchStep(0),
         &cx,
@@ -452,7 +452,7 @@ fn switch_diagnostic_requests_type_sort_filter_and_rail_actions() {
 
 #[test]
 fn rail_keyboard_ok_and_back_return_the_exact_engine_remembered_item() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for key in [Key::Ok, Key::Back] {
         let fixture = Fixture::new();
         let mut page = fixture.screen();
@@ -472,7 +472,7 @@ fn rail_keyboard_ok_and_back_return_the_exact_engine_remembered_item() {
             panic!("enter rail")
         };
         let mut output = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         page.step(
             &ScreenEvent::FocusMoved { from, to, by },
             &fixture.cx(Some(to)),
@@ -484,9 +484,9 @@ fn rail_keyboard_ok_and_back_return_the_exact_engine_remembered_item() {
         );
         assert!(output.iter().all(|e| !matches!(e.fx, Fx::Remember { .. })));
         output.clear();
-        let event = ScreenEvent::Input(plx_machine::machine::InputEvent {
+        let event = ScreenEvent::Input(ott_machine::machine::InputEvent {
             at: Tick::default(),
-            source: plx_machine::machine::Source::Script,
+            source: ott_machine::machine::Source::Script,
             kind: InputKind::Key {
                 key,
                 sym: 0,
@@ -523,7 +523,7 @@ fn rail_keyboard_ok_and_back_return_the_exact_engine_remembered_item() {
 
 #[test]
 fn rapid_filter_activations_invert_the_pending_desired_value() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut menu = LibraryMenu::new(
         EntryId(99),
@@ -532,7 +532,7 @@ fn rapid_filter_activations_invert_the_pending_desired_value() {
             kind: LibraryMenuKind::Filter,
             target: SectionAddress {
                 epoch: 1,
-                sid: plx_plex::plex::ServerId::from_raw(0),
+                sid: ott_plex::plex::ServerId::from_raw(0),
                 section: 1,
             },
             anchor: [0; 4],
@@ -549,7 +549,7 @@ fn rapid_filter_activations_invert_the_pending_desired_value() {
         .unwrap()
         .0;
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     for _ in 0..2 {
         menu.step(
             &ScreenEvent::Activate(elem),
@@ -592,7 +592,7 @@ fn rapid_filter_activations_invert_the_pending_desired_value() {
     }
     let mut commits = Vec::new();
     page.step(
-        &ScreenEvent::WillLeave(plx_machine::machine::Leave::Deeper),
+        &ScreenEvent::WillLeave(ott_machine::machine::Leave::Deeper),
         &cx,
         &mut Effects::new(
             &mut commits,

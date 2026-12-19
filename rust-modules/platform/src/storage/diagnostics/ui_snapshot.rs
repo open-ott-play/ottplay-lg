@@ -79,7 +79,7 @@ mod implementation {
                     || image.png[16..20] != image.width.to_be_bytes()
                     || image.png[20..24] != image.height.to_be_bytes()
                 { return Err(io::Error::from_raw_os_error(libc::EINVAL)); }
-                let digest = plx_base::sha256::sha256(image.png);
+                let digest = ott_base::sha256::sha256(image.png);
                 let sha256 = digest.iter().map(|byte| format!("{byte:02x}")).collect();
                 Status::Captured { sha256, width: image.width, height: image.height,
                     source_ticks: image.source_ticks }
@@ -100,7 +100,7 @@ mod implementation {
         let _block = guard();
         let parent = developer_export::shared_parent()?;
         let version = crate::storage::diagnostics::VERSION.get().copied().unwrap_or("unknown");
-        publish_at(&parent, plx_base::paths::app_id(), version, request_id, result, || Ok(()))
+        publish_at(&parent, ott_base::paths::app_id(), version, request_id, result, || Ok(()))
     }
 
     fn publish_at(parent: &File, app_id: &str, version: &str, request_id: &str,
@@ -146,7 +146,7 @@ mod implementation {
     pub(super) fn clear() -> io::Result<()> {
         let _block = guard();
         match developer_export::shared_parent() {
-            Ok(parent) => clear_at(&parent, plx_base::paths::app_id()),
+            Ok(parent) => clear_at(&parent, ott_base::paths::app_id()),
             Err(error) if error.raw_os_error() == Some(libc::ENOENT) => Ok(()),
             Err(error) => Err(error),
         }
@@ -187,10 +187,10 @@ mod implementation {
                 Self { root, disabled }
             }
             fn parent(&self) -> File { directory(&self.root).unwrap() }
-            fn slot(&self) -> PathBuf { self.root.join(format!("{}-storage-diagnostics", plx_base::paths::STABLE_APP_ID)) }
+            fn slot(&self) -> PathBuf { self.root.join(format!("{}-storage-diagnostics", ott_base::paths::STABLE_APP_ID)) }
             fn leaf(&self, artifact: Artifact) -> PathBuf { self.slot().join(artifact.name().to_str().unwrap()) }
             fn publish(&self, id: &str, result: Result<Image<'_>, Failure>) -> io::Result<()> {
-                publish_at(&self.parent(), plx_base::paths::STABLE_APP_ID, FIXTURE_VERSION, id, result, || Ok(()))
+                publish_at(&self.parent(), ott_base::paths::STABLE_APP_ID, FIXTURE_VERSION, id, result, || Ok(()))
             }
             fn record(&self) -> serde_json::Value {
                 serde_json::from_slice(&std::fs::read(self.leaf(Artifact::UiSnapshotMetadata)).unwrap()).unwrap()
@@ -205,15 +205,15 @@ mod implementation {
 
         #[test]
         fn pair_correlates_exact_pixels_request_and_hash_without_overwriting_other_evidence() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let f = Fixture::new();
-            developer_export::owned_directory(&f.parent(), plx_base::paths::STABLE_APP_ID, true).unwrap();
+            developer_export::owned_directory(&f.parent(), ott_base::paths::STABLE_APP_ID, true).unwrap();
             std::fs::write(f.slot().join(NAME), b"ordinary").unwrap();
             std::fs::write(f.leaf(Artifact::Canary), b"canary").unwrap();
             f.publish(REQUEST, Ok(image())).unwrap();
             assert_eq!(std::fs::read(f.leaf(Artifact::UiSnapshotPng)).unwrap(), PNG);
             assert_eq!(f.record(), serde_json::json!({"schema":1,
-                "app_id":plx_base::paths::STABLE_APP_ID,"version":FIXTURE_VERSION,"request_id":REQUEST,
+                "app_id":ott_base::paths::STABLE_APP_ID,"version":FIXTURE_VERSION,"request_id":REQUEST,
                 "pid":std::process::id(),"status":{"state":"captured","width":1,"height":1,
                 "source_ticks":123,"sha256":"b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"}}));
             assert_eq!(std::fs::read(f.slot().join(NAME)).unwrap(), b"ordinary");
@@ -228,7 +228,7 @@ mod implementation {
 
         #[test]
         fn every_closed_failure_retires_previous_pixels_and_has_no_image_fields() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let f = Fixture::new();
             for reason in [Failure::Timeout, Failure::VideoBound, Failure::SensitiveUi,
                 Failure::UnsupportedUi, Failure::Background, Failure::InvalidViewport,
@@ -237,14 +237,14 @@ mod implementation {
                 f.publish(NEXT, Err(reason)).unwrap();
                 assert!(!f.leaf(Artifact::UiSnapshotPng).exists());
                 assert_eq!(f.record(), serde_json::json!({"schema":1,
-                    "app_id":plx_base::paths::STABLE_APP_ID,"version":FIXTURE_VERSION,"request_id":NEXT,
+                    "app_id":ott_base::paths::STABLE_APP_ID,"version":FIXTURE_VERSION,"request_id":NEXT,
                     "pid":std::process::id(),"status":{"state":"unavailable","reason":reason}}));
             }
         }
 
         #[test]
         fn rejects_noncanonical_request_ids_and_inconsistent_image_without_new_publication() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let f = Fixture::new();
             f.publish(REQUEST, Ok(image())).unwrap();
             let previous = f.record();
@@ -262,9 +262,9 @@ mod implementation {
 
         #[test]
         fn png_cap_is_separate_from_small_metadata_cap_and_oversize_is_rejected() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let f = Fixture::new();
-            let dir = developer_export::owned_directory(&f.parent(), plx_base::paths::STABLE_APP_ID, true).unwrap();
+            let dir = developer_export::owned_directory(&f.parent(), ott_base::paths::STABLE_APP_ID, true).unwrap();
             let _publication = PUBLICATION.lock().unwrap_or_else(|e| e.into_inner());
             let bytes = vec![0u8; 16 * 1024 + 1];
             publish_artifact_in(&dir, Artifact::UiSnapshotPng, &bytes, || Ok(())).unwrap();
@@ -272,7 +272,7 @@ mod implementation {
             assert_eq!(publish_artifact_in(&dir, Artifact::UiSnapshotMetadata, &bytes, || Ok(()))
                 .unwrap_err().raw_os_error(), Some(libc::EFBIG));
             let oversized = vec![0u8; 8 * 1024 * 1024 + 1];
-            assert_eq!(metadata(plx_base::paths::STABLE_APP_ID, FIXTURE_VERSION, NEXT, &Ok(Image { png: &oversized, ..image() }))
+            assert_eq!(metadata(ott_base::paths::STABLE_APP_ID, FIXTURE_VERSION, NEXT, &Ok(Image { png: &oversized, ..image() }))
                 .unwrap_err().raw_os_error(), Some(libc::EFBIG));
             assert_eq!(publish_artifact_in(&dir, Artifact::UiSnapshotPng, &oversized, || Ok(()))
                 .unwrap_err().raw_os_error(), Some(libc::EFBIG));
@@ -280,10 +280,10 @@ mod implementation {
 
         #[test]
         fn failed_second_publication_leaves_no_stale_metadata_or_uncommitted_pixels() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let f = Fixture::new();
             f.publish(REQUEST, Ok(image())).unwrap();
-            let result = publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, FIXTURE_VERSION, NEXT, Ok(image()), || {
+            let result = publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, FIXTURE_VERSION, NEXT, Ok(image()), || {
                 assert!(!f.leaf(Artifact::UiSnapshotMetadata).exists());
                 assert_eq!(std::fs::read(f.leaf(Artifact::UiSnapshotPng)).unwrap(), PNG);
                 Err(io::Error::from_raw_os_error(libc::EIO))
@@ -295,9 +295,9 @@ mod implementation {
 
         #[test]
         fn symlink_and_hardlink_destinations_are_refused_without_touching_targets() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let f = Fixture::new();
-            developer_export::owned_directory(&f.parent(), plx_base::paths::STABLE_APP_ID, true).unwrap();
+            developer_export::owned_directory(&f.parent(), ott_base::paths::STABLE_APP_ID, true).unwrap();
             let target = f.root.join("sentinel");
             std::fs::write(&target, b"untouched").unwrap();
             for artifact in [Artifact::UiSnapshotMetadata, Artifact::UiSnapshotPng] {
@@ -306,7 +306,7 @@ mod implementation {
                     if hard { std::fs::hard_link(&target, &leaf).unwrap(); }
                     else { symlink(&target, &leaf).unwrap(); }
                     assert!(f.publish(REQUEST, Ok(image())).is_err());
-                    assert!(clear_at(&f.parent(), plx_base::paths::STABLE_APP_ID).is_err());
+                    assert!(clear_at(&f.parent(), ott_base::paths::STABLE_APP_ID).is_err());
                     assert_eq!(std::fs::read(&target).unwrap(), b"untouched");
                     assert!(std::fs::symlink_metadata(&leaf).is_ok());
                     std::fs::remove_file(leaf).unwrap();
@@ -316,7 +316,7 @@ mod implementation {
 
         #[test]
         fn public_directory_alias_or_widened_mode_is_never_accepted() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let f = Fixture::new();
             let outside = f.root.join("outside");
             std::fs::create_dir(&outside).unwrap();
@@ -324,7 +324,7 @@ mod implementation {
             assert!(f.publish(REQUEST, Ok(image())).is_err());
             assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0);
             std::fs::remove_file(f.slot()).unwrap();
-            developer_export::owned_directory(&f.parent(), plx_base::paths::STABLE_APP_ID, true).unwrap();
+            developer_export::owned_directory(&f.parent(), ott_base::paths::STABLE_APP_ID, true).unwrap();
             std::fs::set_permissions(f.slot(), std::fs::Permissions::from_mode(0o777)).unwrap();
             assert!(f.publish(REQUEST, Ok(image())).is_err());
             assert_eq!(std::fs::metadata(f.slot()).unwrap().mode() & 0o7777, 0o777);
@@ -332,13 +332,13 @@ mod implementation {
 
         #[test]
         fn clear_and_disabled_erase_remove_only_fixed_leaves_without_republication() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let f = Fixture::new();
             f.publish(REQUEST, Ok(image())).unwrap();
             std::fs::write(f.slot().join(NAME), b"ordinary").unwrap();
             std::fs::write(f.leaf(Artifact::Canary), b"canary").unwrap();
             std::fs::write(f.slot().join("unrelated"), b"keep").unwrap();
-            clear_at(&f.parent(), plx_base::paths::STABLE_APP_ID).unwrap();
+            clear_at(&f.parent(), ott_base::paths::STABLE_APP_ID).unwrap();
             assert!(!f.leaf(Artifact::UiSnapshotPng).exists());
             assert!(!f.leaf(Artifact::UiSnapshotMetadata).exists());
             assert_eq!(std::fs::read(f.slot().join(NAME)).unwrap(), b"ordinary");
@@ -347,14 +347,14 @@ mod implementation {
             DISABLED.store(true, Ordering::Release);
             {
                 let _publication = PUBLICATION.lock().unwrap_or_else(|e| e.into_inner());
-                developer_export::remove_at(&f.parent(), plx_base::paths::STABLE_APP_ID).unwrap();
+                developer_export::remove_at(&f.parent(), ott_base::paths::STABLE_APP_ID).unwrap();
             }
             for artifact in [Artifact::Snapshot, Artifact::Canary, Artifact::UiSnapshotPng, Artifact::UiSnapshotMetadata] {
                 assert!(!f.leaf(artifact).exists());
             }
             assert_eq!(std::fs::read(f.slot().join("unrelated")).unwrap(), b"keep");
             assert_eq!(f.publish(REQUEST, Ok(image())).unwrap_err().raw_os_error(), Some(libc::ECANCELED));
-            clear_at(&f.parent(), plx_base::paths::STABLE_APP_ID).unwrap();
+            clear_at(&f.parent(), ott_base::paths::STABLE_APP_ID).unwrap();
         }
 
         #[test]

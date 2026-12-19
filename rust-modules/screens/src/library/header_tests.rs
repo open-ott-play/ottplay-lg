@@ -2,7 +2,7 @@
 // "focus never switches the library" rule. Included from `navigation_tests` for its `Fixture`.
 use super::*;
 use super::header::pack_names;
-use plx_machine::machine::{InputEvent, InputKind, Source};
+use ott_machine::machine::{InputEvent, InputKind, Source};
 
 fn key_press(key: Key) -> ScreenEvent<TestHost> {
     ScreenEvent::Input(InputEvent {
@@ -29,11 +29,11 @@ fn at(engine: &FocusEngine<u32>) -> u32 { engine.current(OWNER).unwrap().elem }
 
 #[test]
 fn the_header_row_stands_at_148_and_the_grid_starts_at_244() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, page, engine) = grid_page(2);
     let cx = fixture.cx(&engine);
     let control = <LibraryScreen as Focusable<TestHost>>::place(&page, &SORTFILTER, &cx, At::Drawn).unwrap().rect;
-    assert_eq!(control.y + control.h * 0.5, layout::HEADER_Y + plx_ui::page_header::HEIGHT * 0.5);
+    assert_eq!(control.y + control.h * 0.5, layout::HEADER_Y + ott_ui::page_header::HEIGHT * 0.5);
     assert_eq!(layout::HEADER_Y, 148.0);
     assert_eq!(layout::LIBRARY_GRID_TOP, 244.0);
     assert_eq!(page.layout.row_y(0, 0.0), layout::LIBRARY_GRID_TOP, "the first poster row's top sits 96 under the header row's top");
@@ -57,12 +57,12 @@ fn knows_collections(answers: &[(u32, Result<u32, crate::registry::Forbidden>)])
 /// whose first assertion was "an unknown count still shows the control".)
 #[test]
 fn the_collections_control_is_on_the_row_only_with_a_known_count_for_this_library() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     knows_collections(&[]);
     let (fixture, mut page, engine) = grid_page(1);
     assert_eq!(page.collections, CollectionsControl::Unknown, "premise: the probe has not answered");
     assert_eq!(page.toolbar_elems(), [RECOMMENDED, SORTFILTER], "an unknown count is not a control on the row");
-    let collections = plx_platform::i18n::msg::library_header_collections();
+    let collections = ott_platform::i18n::msg::library_header_collections();
     let labels = |page: &LibraryScreen| page.header.row().unwrap().page.spec().right.iter().map(|item| item.label.clone()).collect::<Vec<_>>();
     assert!(!labels(&page).iter().any(|label| label == collections), "and it is not laid out: {:?}", labels(&page));
     for (answer, control) in [
@@ -92,8 +92,8 @@ fn the_collections_control_is_on_the_row_only_with_a_known_count_for_this_librar
 /// budget the names pack into.)
 #[test]
 fn every_gap_of_the_right_cluster_is_one_gap_whatever_the_collections_count_is() {
-    use plx_ui::page_header::{Slot, GAP};
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::page_header::{Slot, GAP};
+    let _guard = ott_base::testlock::serial();
     for answer in [Ok(4), Ok(6), Ok(123), Ok(1_234), Ok(0)] {
         knows_collections(&[(1, answer)]);
         let (_, page, _) = grid_page(2);
@@ -106,13 +106,13 @@ fn every_gap_of_the_right_cluster_is_one_gap_whatever_the_collections_count_is()
             assert!((gap - GAP).abs() < 0.01, "{answer:?}: {} -> {} is {gap} apart, not {GAP}", pair[0].1.label, pair[1].1.label);
         }
         let last = cluster.last().unwrap().0.text;
-        assert!((last.x + last.w - plx_ui::page_header::TEXT_X1).abs() < 0.01, "{answer:?}: the cluster ends at the right text edge");
+        assert!((last.x + last.w - ott_ui::page_header::TEXT_X1).abs() < 0.01, "{answer:?}: the cluster ends at the right text edge");
     }
 }
 
 #[test]
 fn one_library_draws_no_names_and_two_draw_both() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     assert!(grid_page(1).1.libraries.is_empty(), "one library: only the three controls");
     assert_eq!(grid_page(2).1.libraries.len(), 2);
 }
@@ -121,7 +121,7 @@ fn one_library_draws_no_names_and_two_draw_both() {
 fn the_picked_library_takes_the_last_visible_slot() {
     let widths = [200.0, 180.0, 220.0, 160.0, 240.0];
     assert_eq!(pack_names(&widths, 0, 4000.0, 90.0, 8), [0, 1, 2, 3, 4], "everything fits: all names, in order");
-    let gap = plx_ui::page_header::GAP;
+    let gap = ott_ui::page_header::GAP;
     let tight = 200.0 + 180.0 + 220.0 + gap + gap + 90.0 + gap + 1.0;
     let cut = pack_names(&widths, 1, tight, 90.0, 8);
     assert_eq!(cut, [0, 1, 2], "a pick inside the cut keeps its place");
@@ -134,7 +134,7 @@ fn the_picked_library_takes_the_last_visible_slot() {
 
 #[test]
 fn focus_on_a_library_name_never_switches_the_library() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(3);
     let other = page.libraries.iter().find(|(_, index)| Some(*index) != page.view_section(&fixture.cx(&engine))).unwrap().0;
     let from = engine.current(OWNER);
@@ -151,7 +151,7 @@ fn focus_on_a_library_name_never_switches_the_library() {
 
 #[test]
 fn up_lands_on_the_selected_library_then_on_the_last_control_used() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     knows_collections(&[(1, Ok(3))]);
     let (fixture, mut page, mut engine) = grid_page(2);
     let selected = page.libraries.iter().find(|(_, index)| Some(*index) == page.view_section(&fixture.cx(&engine))).unwrap().0;
@@ -170,7 +170,7 @@ fn up_lands_on_the_selected_library_then_on_the_last_control_used() {
 
 #[test]
 fn back_walks_grid_to_header_to_nav_to_home_without_changing_the_library() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(2);
     let library = page.view_section(&fixture.cx(&engine));
     // Deep in the grid: to the top of the page, still on the grid.
@@ -183,7 +183,7 @@ fn back_walks_grid_to_header_to_nav_to_home_without_changing_the_library() {
     assert!(page.is_header_elem(at(&engine)), "the top of the page goes to the header");
     // Header: to the nav.
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&key_press(Key::Back), &fixture.cx(&engine),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     assert!(out.iter().any(|e| matches!(&e.fx,
@@ -195,15 +195,15 @@ fn back_walks_grid_to_header_to_nav_to_home_without_changing_the_library() {
 
 #[test]
 fn back_from_the_nav_leaves_for_home() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(2);
     // The nav holds focus: a strip key, which carries THIS page's entry (an empty engine, where
     // nothing of the page holds focus, is a different case and passed on a fiction).
-    let pill = FocusKey { entry: page.entry, elem: plx_ui::widgets::TAB_KEY_MOVIES };
+    let pill = FocusKey { entry: page.entry, elem: ott_ui::widgets::TAB_KEY_MOVIES };
     engine.set(OWNER, pill, Some(STRIP), By::Dir);
-    assert!(pill.elem >= plx_ui::dispatch::STRIP_BASE && engine.current(OWNER) == Some(pill));
+    assert!(pill.elem >= ott_ui::dispatch::STRIP_BASE && engine.current(OWNER) == Some(pill));
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&key_press(Key::Back), &fixture.cx(&engine),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     assert!(out.iter().any(|e| matches!(&e.fx, Fx::App(AppFx::Library(LibraryReq::BackToHome { .. })))),
@@ -215,18 +215,18 @@ fn back_from_the_nav_leaves_for_home() {
 /// language (measured with the device's whole-pixel advances).
 #[test]
 fn the_header_cluster_leaves_the_names_room_in_every_shipped_language() {
-    use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-    let _guard = plx_base::testlock::serial();
+    use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+    let _guard = ott_base::testlock::serial();
     let (fixture, page, engine) = grid_page(1);
-    let measure = plx_base::fontcov::advances::ShippedMeasure;
+    let measure = ott_base::fontcov::advances::ShippedMeasure;
     let mut cx = fixture.cx(&engine);
     cx.measure = &measure;
     let mut out = Vec::new();
     for language in SHIPPED {
         let _lang = language_on_this_thread_for_test(language);
         let (_, widest) = page.header_right(&cx);
-        let width = plx_ui::page_header::cluster_width(&widest, &measure);
-        let row = plx_ui::page_header::TEXT_X1 - plx_ui::page_header::TEXT_X0;
+        let width = ott_ui::page_header::cluster_width(&widest, &measure);
+        let row = ott_ui::page_header::TEXT_X1 - ott_ui::page_header::TEXT_X0;
         if width > row * 0.6 {
             out.push(format!("{}: right cluster {width:.0}px of a {row:.0}px row", language.tag()));
         }
@@ -245,13 +245,13 @@ fn the_header_cluster_leaves_the_names_room_in_every_shipped_language() {
 /// width the LIVE item was placed for.)
 #[test]
 fn the_collections_widest_case_reserves_three_digits_and_a_longer_count_widens_only_its_own() {
-    use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
-    let _guard = plx_base::testlock::serial();
+    use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
+    let _guard = ott_base::testlock::serial();
     let _en = language_on_this_thread_for_test(Preference::En);
     let (fixture, mut page, engine) = grid_page(1);
     let slots = |page: &LibraryScreen| {
         let (right, widest) = page.header_right(&fixture.cx(&engine));
-        let of = |items: &[plx_ui::page_header::HeaderItem]| items.iter().find_map(|i| i.value_slot.clone());
+        let of = |items: &[ott_ui::page_header::HeaderItem]| items.iter().find_map(|i| i.value_slot.clone());
         (of(&right), of(&widest))
     };
     let three = Some("999".to_string());
@@ -276,7 +276,7 @@ fn the_collections_widest_case_reserves_three_digits_and_a_longer_count_widens_o
 /// hide, and on the packing with a directory long enough to fold.
 #[test]
 fn the_names_do_not_repack_when_the_answer_arrives() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let packed = |answers: &[(u32, Result<u32, crate::registry::Forbidden>)]| {
         knows_collections(answers);
         let (_, page, _) = grid_page(12);
@@ -317,7 +317,7 @@ fn the_names_do_not_repack_when_the_answer_arrives() {
 /// (`a_switch_never_draws_the_count_of_the_library_it_left_as_the_new_ones`).
 #[test]
 fn a_known_count_stays_on_the_row_while_the_same_library_reads_unknown() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     knows_collections(&[(1, Ok(4))]);
     let (fixture, mut page, mut engine) = grid_page(2);
     assert_eq!(page.collections, CollectionsControl::Count(4), "premise: the count is known");
@@ -336,7 +336,7 @@ fn a_known_count_stays_on_the_row_while_the_same_library_reads_unknown() {
         let seen = <LibraryScreen as Focusable<TestHost>>::reconcile(&page, page.key(COLLECTIONS), &fixture.cx(&engine));
         assert_eq!(seen.elem, COLLECTIONS, "focus on the control is seated elsewhere");
         let built = page.header.row().unwrap().page.spec().right.iter()
-            .find(|item| item.label == plx_platform::i18n::msg::library_header_collections()).map(|item| item.value.clone());
+            .find(|item| item.label == ott_platform::i18n::msg::library_header_collections()).map(|item| item.value.clone());
         assert_eq!(built, Some(Some("4".to_string())), "the built row dropped the control");
     }
     // The answer that follows is the truth, whatever it says.
@@ -351,7 +351,7 @@ fn a_known_count_stays_on_the_row_while_the_same_library_reads_unknown() {
 /// fold the left group makes must not depend on which header stop holds focus.
 #[test]
 fn the_overflow_stays_visible_wherever_focus_is_in_the_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(12);
     assert!(page.libraries.iter().any(|(elem, _)| *elem == MORE), "twelve libraries fold into +N");
     let before = page.libraries.clone();
@@ -366,7 +366,7 @@ fn the_overflow_stays_visible_wherever_focus_is_in_the_row() {
 
 #[test]
 fn a_one_library_row_stands_at_y_158_and_a_multi_library_row_at_148() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (libraries, top) in [(1, 158.0), (2, 148.0)] {
         let (fixture, page, engine) = grid_page(libraries);
         let cx = fixture.cx(&engine);
@@ -377,7 +377,7 @@ fn a_one_library_row_stands_at_y_158_and_a_multi_library_row_at_148() {
 
 #[test]
 fn the_plus_n_list_holds_exactly_the_libraries_the_fold_hid() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, page, engine) = grid_page(12);
     let shown: Vec<u32> = page.libraries.iter().filter(|(elem, _)| *elem != MORE).map(|(_, index)| *index as u32).collect();
     let current = page.view_section(&fixture.cx(&engine)).unwrap() as u32;
@@ -391,18 +391,18 @@ fn the_plus_n_list_holds_exactly_the_libraries_the_fold_hid() {
 /// other focused control still does.
 #[test]
 fn a_control_its_menu_has_lifted_draws_no_focus_pill() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(2);
     let key = page.key(SORTFILTER);
     engine.set(OWNER, key, Some(page.pair.groups_config().detail), By::Restore);
     // The pill is the row's motion: it fades in under the focused control over a few frames.
     for frame in 1..=60 { fixture.step(&mut page, &mut engine, ScreenEvent::Tick(Tick { ms: frame * 16, dt_us: 16_667 })); }
-    let pill = plx_ui::widgets::focus_pill(page.header.row().unwrap().plate(SORTFILTER).unwrap());
+    let pill = ott_ui::widgets::focus_pill(page.header.row().unwrap().plate(SORTFILTER).unwrap());
     let drawn = |page: &LibraryScreen, lifted: Option<FocusKey<u32>>| {
         let cx = fixture.cx(&engine);
-        let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+        let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
         frame.lifted = lifted;
-        plx_ui::draw_census::capture(|| page.draw_header(&frame)).iter()
+        ott_ui::draw_census::capture(|| page.draw_header(&frame)).iter()
             .filter(|(_, rect)| (rect.w - pill.w).abs() < 0.5 && (rect.h - pill.h).abs() < 0.5).count()
     };
     assert_eq!(drawn(&page, None), 1, "a focused control wears the pill");
@@ -417,35 +417,35 @@ fn a_control_its_menu_has_lifted_draws_no_focus_pill() {
 /// above the scrim. The `+N` list used to keep the page's dimmed capsule under the scrim.
 #[test]
 fn every_header_opener_is_lit_by_the_lift_while_its_menu_is_open() {
-    use plx_ui::screen::Screen;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::screen::Screen;
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(12);
     for elem in [SORTFILTER, MORE] {
         let key = page.key(elem);
         engine.set(OWNER, key, Some(page.pair.groups_config().detail), By::Restore);
         for frame in 1..=60 { fixture.step(&mut page, &mut engine, ScreenEvent::Tick(Tick { ms: frame * 16, dt_us: 16_667 })); }
         let plate = page.header.row().unwrap().plate(elem).expect("the opener is a stop of the row");
-        let pill = plx_ui::widgets::focus_pill(plate);
-        let words = |rect: plx_ui::Rect| rect.cx() > plate.x && rect.cx() < plate.x + plate.w && rect.cy() > plate.y && rect.cy() < plate.y + plate.h;
+        let pill = ott_ui::widgets::focus_pill(plate);
+        let words = |rect: ott_ui::Rect| rect.cx() > plate.x && rect.cx() < plate.x + plate.w && rect.cy() > plate.y && rect.cy() < plate.y + plate.h;
 
         // the page's pass, with the opener lifted out of it, draws none of the control
         let cx = fixture.cx(&engine);
-        let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+        let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
         frame.lifted = Some(key);
-        let left = plx_ui::draw_census::capture_runs(|| page.draw_header(&frame));
+        let left = ott_ui::draw_census::capture_runs(|| page.draw_header(&frame));
         assert!(!left.iter().any(|run| words(run.at)), "elem {elem}: the page left words on the opener: {left:?}");
 
         // the lift paints it: one accent pill, the face in the focused ink
-        let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+        let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
         let mut pills = Vec::new();
-        let runs = plx_ui::draw_census::capture_runs(|| {
-            pills = plx_ui::draw_census::capture(|| Screen::<TestHost>::redraw_focused(&page, &mut frame, Some(key)));
+        let runs = ott_ui::draw_census::capture_runs(|| {
+            pills = ott_ui::draw_census::capture(|| Screen::<TestHost>::redraw_focused(&page, &mut frame, Some(key)));
         });
         let rects: Vec<_> = pills.iter().filter(|(tag, _)| *tag == 2).map(|(_, r)| *r).collect();
         assert!(rects.len() == 1 && (rects[0].x - pill.x).abs() < 0.5 && (rects[0].w - pill.w).abs() < 0.5 && (rects[0].h - pill.h).abs() < 0.5,
             "elem {elem}: one accent pill at {pill:?}, got {rects:?}");
         assert!(!runs.is_empty() && runs.iter().all(|run| words(run.at)
-            && run.ink.iter().zip(plx_ui::ACCENT_INK).all(|(a, b)| (a - b).abs() < 0.01)),
+            && run.ink.iter().zip(ott_ui::ACCENT_INK).all(|(a, b)| (a - b).abs() < 0.01)),
             "elem {elem}: the face is on the pill, in the focused ink: {runs:?}");
     }
 }
@@ -469,13 +469,13 @@ fn draw_kinds_at(fixture: &Fixture, page: &mut LibraryScreen, engine: &FocusEngi
 
 /// The kinds one descriptive draw of `page` declares, the page left as it is.
 fn draw_kinds_now(fixture: &Fixture, page: &mut LibraryScreen, engine: &FocusEngine<u32>) -> Vec<(String, [f32; 4])> {
-    use plx_ui::screen::Screen;
-    let sources = std::rc::Rc::new(std::cell::RefCell::new(plx_ui::frame::backdrop::Sources::default()));
+    use ott_ui::screen::Screen;
+    let sources = std::rc::Rc::new(std::cell::RefCell::new(ott_ui::frame::backdrop::Sources::default()));
     sources.borrow_mut().begin(vec![]);
     {
-        let _walk = plx_ui::frame::backdrop::discover(sources.clone());
+        let _walk = ott_ui::frame::backdrop::discover(sources.clone());
         let cx = fixture.cx(engine);
-        let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::root());
         page.draw(&mut frame);
     }
     let paints = sources.borrow().paints.iter().map(|p| (p.kind().to_owned(), p.placed())).collect();
@@ -484,23 +484,23 @@ fn draw_kinds_now(fixture: &Fixture, page: &mut LibraryScreen, engine: &FocusEng
 
 #[test]
 fn a_scrolled_page_wears_the_capsule_only_when_its_header_names_libraries() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut one, engine) = grid_page(1);
     let kinds = tucked_draw_kinds(&fixture, &mut one, &engine);
-    assert!(kinds.iter().any(|(k, r)| k == "rect" && r[0] == 0.0 && r[1] == 0.0 && r[3] == plx_ui::scroll_capsule::FADE_STEP), "the top fade stays");
+    assert!(kinds.iter().any(|(k, r)| k == "rect" && r[0] == 0.0 && r[1] == 0.0 && r[3] == ott_ui::scroll_capsule::FADE_STEP), "the top fade stays");
     assert!(kinds.iter().all(|(k, _)| k != "glass"), "one library: no names in the header, no capsule");
-    assert_eq!(kinds.iter().filter(|(k, r)| k == "rect" && r[0] == 0.0 && r[3] == plx_ui::scroll_capsule::FADE_STEP && r[1] < 200.0)
-        .map(|(_, r)| r[1] + r[3]).fold(0.0f32, f32::max), plx_ui::scroll_capsule::FADE_H, "and the fade stays the plain 72 deep");
+    assert_eq!(kinds.iter().filter(|(k, r)| k == "rect" && r[0] == 0.0 && r[3] == ott_ui::scroll_capsule::FADE_STEP && r[1] < 200.0)
+        .map(|(_, r)| r[1] + r[3]).fold(0.0f32, f32::max), ott_ui::scroll_capsule::FADE_H, "and the fade stays the plain 72 deep");
     let (fixture, mut two, engine) = grid_page(2);
     let kinds = tucked_draw_kinds(&fixture, &mut two, &engine);
-    assert!(kinds.iter().any(|(k, r)| k == "glass" && r[1] == plx_ui::scroll_capsule::Y), "two libraries: the capsule, as live glass");
+    assert!(kinds.iter().any(|(k, r)| k == "glass" && r[1] == ott_ui::scroll_capsule::Y), "two libraries: the capsule, as live glass");
     // the ground fade reaches through the capsule's band while the capsule shows, 12 px past the
     // capsule's own measured bottom, and only 72 deep on the one-library page that wears none
     let depth = |kinds: &[(String, [f32; 4])]| {
-        kinds.iter().filter(|(k, r)| k == "rect" && r[0] == 0.0 && r[2] == SCR_W && r[3] <= plx_ui::scroll_capsule::FADE_STEP && r[1] < 200.0)
+        kinds.iter().filter(|(k, r)| k == "rect" && r[0] == 0.0 && r[2] == SCR_W && r[3] <= ott_ui::scroll_capsule::FADE_STEP && r[1] < 200.0)
             .map(|(_, r)| r[1] + r[3]).fold(0.0f32, f32::max)
     };
-    assert_eq!(depth(&kinds), plx_ui::scroll_capsule::Y + plx_ui::scroll_capsule::H + plx_ui::scroll_capsule::FADE_BELOW_CAPSULE);
+    assert_eq!(depth(&kinds), ott_ui::scroll_capsule::Y + ott_ui::scroll_capsule::H + ott_ui::scroll_capsule::FADE_BELOW_CAPSULE);
     assert!(kinds.iter().all(|(k, _)| k != "glass_frozen"));
 }
 
@@ -515,7 +515,7 @@ fn a_scrolled_page_wears_the_capsule_only_when_its_header_names_libraries() {
 /// that has fully tucked declares exactly one live glass, at the capsule's place.
 #[test]
 fn a_two_library_page_declares_no_live_glass_while_its_chrome_is_still_on_screen() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(2);
     let pitch = page.layout.grid_pitch();
     let mut ms = 0;
@@ -526,7 +526,7 @@ fn a_two_library_page_declares_no_live_glass_while_its_chrome_is_still_on_screen
             ms += 16;
             fixture.step(page, engine, ScreenEvent::Tick(Tick { ms, dt_us: 16_667 }));
             let glass = draw_kinds_now(&fixture, page, engine).iter().filter(|(k, _)| k == "glass").count();
-            let tuck = <LibraryScreen as plx_ui::screen::Screen<TestHost>>::chrome_tuck(page);
+            let tuck = <LibraryScreen as ott_ui::screen::Screen<TestHost>>::chrome_tuck(page);
             if tuck < 1.0 {
                 chrome_frames += 1;
                 assert_eq!(glass, 0, "scroll {} -> {target}: the chrome is at tuck {tuck}, still on screen, so the capsule is not", page.scroll.pos);
@@ -541,25 +541,25 @@ fn a_two_library_page_declares_no_live_glass_while_its_chrome_is_still_on_screen
     let kinds = draw_kinds_now(&fixture, &mut page, &engine);
     let capsules: Vec<_> = kinds.iter().filter(|(k, _)| k == "glass").collect();
     assert_eq!(capsules.len(), 1, "fully tucked: exactly one live glass");
-    assert_eq!(capsules[0].1[1], plx_ui::scroll_capsule::Y, "and it is the capsule");
+    assert_eq!(capsules[0].1[1], ott_ui::scroll_capsule::Y, "and it is the capsule");
     let (returning, leaving) = run(&mut page, &mut engine, 0.0);
     assert!(leaving >= 4 && returning >= 4, "premise: Up has frames of each half ({leaving} with the capsule going, {returning} with the chrome coming back)");
     assert!(draw_kinds_now(&fixture, &mut page, &engine).iter().all(|(k, _)| k != "glass"), "back at the top: no capsule");
 }
 
 /// One frame of the page: its `Tick`, then the header drawn at that moment, as its rounded rects.
-fn header_rrects_after_a_frame(fixture: &Fixture, page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, ms: u32) -> Vec<plx_ui::Rect> {
+fn header_rrects_after_a_frame(fixture: &Fixture, page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, ms: u32) -> Vec<ott_ui::Rect> {
     fixture.step(page, engine, ScreenEvent::Tick(Tick { ms, dt_us: 16_667 }));
     let cx = fixture.cx(engine);
-    let frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
-    plx_ui::draw_census::capture(|| page.draw_header(&frame)).into_iter().filter(|(tag, _)| *tag == 2).map(|(_, rect)| rect).collect()
+    let frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
+    ott_ui::draw_census::capture(|| page.draw_header(&frame)).into_iter().filter(|(tag, _)| *tag == 2).map(|(_, rect)| rect).collect()
 }
 
 /// The focus pill (the one rounded rect taller than the 56 px plates, since it stands out by
 /// `PILL_FOCUS_OUTSET`) after one frame, as its centre x; `None` when no pill is drawn.
 fn pill_centre_after_a_frame(fixture: &Fixture, page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, ms: u32) -> Option<f32> {
     let pills: Vec<f32> = header_rrects_after_a_frame(fixture, page, engine, ms).iter()
-        .filter(|rect| rect.h > plx_ui::page_header::HEIGHT + 1.0 && rect.h < plx_ui::page_header::HEIGHT * 1.2)
+        .filter(|rect| rect.h > ott_ui::page_header::HEIGHT + 1.0 && rect.h < ott_ui::page_header::HEIGHT * 1.2)
         .map(|rect| rect.cx()).collect();
     assert!(pills.len() <= 1, "one focused control wears one pill: {pills:?}");
     pills.first().copied()
@@ -571,7 +571,7 @@ fn pill_centre_after_a_frame(fixture: &Fixture, page: &mut LibraryScreen, engine
 /// the new plate in a single frame.
 #[test]
 fn the_header_focus_pill_travels_to_the_next_name_instead_of_jumping() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(3);
     let (first, second) = (page.libraries[0].0, page.libraries[1].0);
     let key = page.key(first);
@@ -601,7 +601,7 @@ fn the_header_focus_pill_travels_to_the_next_name_instead_of_jumping() {
 /// from the left, nor fades, nor moves; the row is rebuilt for the new library and its motion state is not.
 #[test]
 fn a_library_switch_keeps_the_rows_pill_and_travels_the_plate_to_the_picked_name() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(3);
     let current = page.view_section(&fixture.cx(&engine));
     let other = page.libraries.iter().find(|(_, index)| Some(*index) != current).unwrap().0;
@@ -614,14 +614,14 @@ fn a_library_switch_keeps_the_rows_pill_and_travels_the_plate_to_the_picked_name
     let rest = rest.expect("a focused name wears the pill");
     let plate = page.header.row().unwrap().plate(other).unwrap();
     assert!((rest - plate.cx()).abs() < 0.5, "settled under the name that will be picked");
-    let selected_under = |rects: &[plx_ui::Rect]| rects.iter().any(|r| (r.h - plx_ui::page_header::HEIGHT).abs() < 0.01 && (r.cx() - plate.cx()).abs() < 1.0);
-    let plate_cx = |rects: &[plx_ui::Rect]| rects.iter().find(|r| (r.h - plx_ui::page_header::HEIGHT).abs() < 0.01).map(|r| r.cx());
+    let selected_under = |rects: &[ott_ui::Rect]| rects.iter().any(|r| (r.h - ott_ui::page_header::HEIGHT).abs() < 0.01 && (r.cx() - plate.cx()).abs() < 1.0);
+    let plate_cx = |rects: &[ott_ui::Rect]| rects.iter().find(|r| (r.h - ott_ui::page_header::HEIGHT).abs() < 0.01).map(|r| r.cx());
     let before_rects = header_rrects_after_a_frame(&fixture, &mut page, &mut engine, ms + 16);
     assert!(!selected_under(&before_rects), "premise: the old library wears the plate");
     let old_cx = plate_cx(&before_rects).expect("premise: the old library's plate is drawn");
 
     let motion = |page: &LibraryScreen| {
-        let mut canon = plx_machine::machine::Canon::new();
+        let mut canon = ott_machine::machine::Canon::new();
         page.header_capsules.write_motion(&mut canon);
         page.header_pop.write_motion(&mut canon);
         canon.finish()
@@ -632,7 +632,7 @@ fn a_library_switch_keeps_the_rows_pill_and_travels_the_plate_to_the_picked_name
     assert_eq!(motion(&page), before, "the switch itself touches no motion state: the row is rebuilt, its capsules are not");
     for frame in 1..=30 {
         let rects = header_rrects_after_a_frame(&fixture, &mut page, &mut engine, ms + 16 * (frame + 1));
-        let pill = rects.iter().filter(|r| r.h > plx_ui::page_header::HEIGHT + 1.0).map(|r| r.cx()).collect::<Vec<_>>();
+        let pill = rects.iter().filter(|r| r.h > ott_ui::page_header::HEIGHT + 1.0).map(|r| r.cx()).collect::<Vec<_>>();
         assert_eq!(pill.len(), 1, "frame {frame}: the pill stays drawn through the switch: {rects:?}");
         assert!((pill[0] - rest).abs() < 0.5, "frame {frame}: and stays where it was ({} vs {rest})", pill[0]);
         // Frame 5 is where `flush` hands the pick to the store and `pending` is consumed. The
@@ -655,22 +655,22 @@ fn a_library_switch_keeps_the_rows_pill_and_travels_the_plate_to_the_picked_name
 /// page must still draw it out: the control is lifted, the menu is its only copy.
 #[test]
 fn the_held_focus_pill_is_not_drawn_under_an_open_menu_and_is_still_up_when_it_closes() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (fixture, mut page, mut engine) = grid_page(2);
     let key = page.key(SORTFILTER);
     engine.set(OWNER, key, Some(page.pair.groups_config().detail), By::Restore);
     for frame in 1..=60 { fixture.step(&mut page, &mut engine, ScreenEvent::Tick(Tick { ms: frame * 16, dt_us: 16_667 })); }
-    let pill_w = page.header.row().unwrap().plate(SORTFILTER).unwrap().w + 2.0 * plx_ui::widgets::PILL_FOCUS_OUTSET;
+    let pill_w = page.header.row().unwrap().plate(SORTFILTER).unwrap().w + 2.0 * ott_ui::widgets::PILL_FOCUS_OUTSET;
     let pills = |page: &LibraryScreen, engine: &FocusEngine<u32>, lifted: Option<FocusKey<u32>>| {
         let cx = fixture.cx(engine);
-        let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+        let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
         frame.lifted = lifted;
-        plx_ui::draw_census::capture(|| page.draw_header(&frame)).iter()
+        ott_ui::draw_census::capture(|| page.draw_header(&frame)).iter()
             .filter(|(tag, rect)| *tag == 2 && (rect.w - pill_w).abs() < 0.5).count()
     };
     assert_eq!(pills(&page, &engine, None), 1, "premise: the focused control wears the pill");
     let motion = |page: &LibraryScreen| {
-        let mut canon = plx_machine::machine::Canon::new();
+        let mut canon = ott_machine::machine::Canon::new();
         page.header_capsules.write_motion(&mut canon);
         page.header_pop.write_motion(&mut canon);
         canon.finish()
@@ -691,10 +691,10 @@ fn the_held_focus_pill_is_not_drawn_under_an_open_menu_and_is_still_up_when_it_c
 /// **The header row is built once per key, not once per frame.** `sync` runs every frame; the row
 /// (text measurement, packing) is rebuilt only when something it is made of changed: a library
 /// switch builds exactly one, and the frames either side of it build none. The same rule holds the
-/// Recommended page's and the Watchlist's rows (`plx_ui::page_header::RowCache`).
+/// Recommended page's and the Watchlist's rows (`ott_ui::page_header::RowCache`).
 #[test]
 fn the_header_row_is_built_once_per_key_not_once_per_frame() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut fixture, mut page, engine) = grid_page(2);
     let built = page.header.builds();
     assert!(built >= 1, "premise: the row is built");
@@ -708,11 +708,11 @@ fn the_header_row_is_built_once_per_key_not_once_per_frame() {
 }
 
 /// One frame of the page, then every text run the header draws at that moment.
-fn header_runs_after_a_frame(fixture: &Fixture, page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, ms: u32) -> Vec<plx_ui::draw_census::Run> {
+fn header_runs_after_a_frame(fixture: &Fixture, page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, ms: u32) -> Vec<ott_ui::draw_census::Run> {
     fixture.step(page, engine, ScreenEvent::Tick(Tick { ms, dt_us: 16_667 }));
     let cx = fixture.cx(engine);
-    let frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
-    plx_ui::draw_census::capture_runs(|| page.draw_header(&frame))
+    let frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
+    ott_ui::draw_census::capture_runs(|| page.draw_header(&frame))
 }
 
 /// What one frame of the header shows of the Collections control, and what the built row says of it.
@@ -732,10 +732,10 @@ struct Frame {
 }
 
 /// The resting opacity of a label (its ink's alpha).
-fn rest_alpha() -> f32 { plx_ui::theme::CONTROL_TEXT_REST[3] }
+fn rest_alpha() -> f32 { ott_ui::theme::CONTROL_TEXT_REST[3] }
 
 fn watch_frame(fixture: &Fixture, page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, ms: u32, numbers: &[&str]) -> Frame {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     let runs = header_runs_after_a_frame(fixture, page, engine, ms);
     let collections = msg::library_header_collections();
     Frame {
@@ -784,7 +784,7 @@ fn switch_and_watch(from: u32, to: Result<u32, crate::registry::Forbidden>, warm
 /// was "the old count stays while the new one is unknown".)
 #[test]
 fn a_switch_never_draws_the_count_of_the_library_it_left_as_the_new_ones() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (rest, frames) = switch_and_watch(4, Ok(2), false, &["4", "2"]);
     assert_eq!(rest.built, Some(Some("4".to_string())), "premise: the first library's control is on the row");
     for (n, frame) in frames.iter().enumerate() {
@@ -810,7 +810,7 @@ fn a_switch_never_draws_the_count_of_the_library_it_left_as_the_new_ones() {
 /// its digit count, and the two numbers share frames with opacities that sum to one.
 #[test]
 fn a_switch_to_a_known_count_cross_fades_the_number_in_place() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (rest, frames) = switch_and_watch(4, Ok(2), true, &["4", "2"]);
     let label_x = rest.labels[0].0;
     let mut shared = 0;
@@ -834,9 +834,9 @@ fn a_switch_to_a_known_count_cross_fades_the_number_in_place() {
 /// `a_four_digit_count_widens_its_slot_once_and_holds`, which pinned the label in place.)
 #[test]
 fn a_count_of_another_width_dissolves_at_each_x_and_moves_nothing_else() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for to in [123, 1_234] {
-        let text = plx_platform::i18n::current().number(i64::from(to));
+        let text = ott_platform::i18n::current().number(i64::from(to));
         let (rest, frames) = switch_and_watch(4, Ok(to), true, &["4", text.as_str()]);
         let (from_x, to_x) = (rest.labels[0].0, frames.last().unwrap().labels[0].0);
         assert!(to_x < from_x - 1.0, "{to}: premise: the wider count moves the label left ({from_x} -> {to_x})");
@@ -866,7 +866,7 @@ fn a_count_of_another_width_dissolves_at_each_x_and_moves_nothing_else() {
 /// drawn for several frames.)
 #[test]
 fn a_library_without_collections_draws_no_control_from_the_press_on() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for warm in [true, false] {
         let (rest, frames) = switch_and_watch(4, Ok(0), warm, &["4", "0"]);
         assert_eq!(rest.labels.len(), 1, "warm {warm}: premise: the first library draws its control");
@@ -884,7 +884,7 @@ fn a_library_without_collections_draws_no_control_from_the_press_on() {
 /// frame with the label and no number.
 #[test]
 fn the_first_count_fades_the_whole_control_in() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     knows_collections(&[]);
     let (fixture, mut page, mut engine) = grid_page(2);
     let mut ms = 0;
@@ -939,7 +939,7 @@ fn enter_and_watch(from: usize, answer: Option<Result<u32, crate::registry::Forb
     let mut rest = None;
     for _ in 0..10 { ms += 16; rest = Some(watch_frame(&fixture, &mut page, &mut engine, ms, &["6"])); }
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.command(LibraryCmd::Enter(fixture.sections[to].kind), &fixture.cx(&engine),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
     let mut frames = Vec::new();
@@ -960,7 +960,7 @@ fn enter_and_watch(from: usize, answer: Option<Result<u32, crate::registry::Forb
 /// answer or after it, and focus never walks to it.
 #[test]
 fn entering_a_library_without_collections_never_builds_the_collections_control() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     knows_collections(&[(1, Ok(6))]);
     let (rest, frames) = enter_and_watch(0, Some(Ok(0)));
     assert_eq!(rest.built, Some(Some("6".to_string())), "premise: Movies draws its count");
@@ -981,7 +981,7 @@ fn entering_a_library_without_collections_never_builds_the_collections_control()
 /// arrives with the controls it has.
 #[test]
 fn entering_a_library_whose_count_is_known_has_the_control_from_its_first_frame() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     knows_collections(&[(1, Ok(6)), (2, Ok(0))]);
     let (rest, frames) = enter_and_watch(1, None);
     assert_eq!(rest.built, None, "premise: TV Shows has no control");
@@ -1005,7 +1005,7 @@ fn entering_a_library_whose_count_is_known_has_the_control_from_its_first_frame(
 /// the swap is on from its first frame with the face below full strength.
 #[test]
 fn entering_a_library_with_collections_fades_the_whole_control_in_when_its_count_lands() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     knows_collections(&[(2, Ok(0))]);
     let (rest, frames) = enter_and_watch(1, None);
     assert_eq!(rest.built, None, "premise: TV Shows has no control");
@@ -1020,7 +1020,7 @@ fn entering_a_library_with_collections_fades_the_whole_control_in_when_its_count
     for _ in 0..10 { ms += 16; watch_frame(&fixture, &mut page, &mut engine, ms, &["6"]); }
     let mut fixture = fixture;
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.command(LibraryCmd::Enter(SecKind::Movie), &fixture.cx(&engine),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
     for frame in 1..=40 {

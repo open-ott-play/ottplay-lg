@@ -6,7 +6,7 @@ non-test function. The doors are the request methods of the server client (`impl
 client.rs: `self.get_json(…)` and its siblings, called from any receiver), the request methods of
 `impl AccountClient` (plex.tv: `self.get(…)`, `self.get_evidence(…)`, `self.post_raw(…)`, called
 as `self.` inside that impl), and the transport calls the account code makes directly
-(`plx_net::net::request_evidence(…)`, `http::request_*`). A call from inside a door's own body is
+(`ott_net::net::request_evidence(…)`, `http::request_*`). A call from inside a door's own body is
 plumbing — the outer caller is the site — so a door is never a site for its own body.
 
 Each site is keyed by (file, enclosing function), and `ci/plex-requests.ini` has one section per

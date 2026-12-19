@@ -1,11 +1,11 @@
 //! Actual settings editor and Saved settlement with synthetic completion.
 //! The only admitted real writer has a revoked permit; it cannot access storage.
 use super::*;
-use plx_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
+use ott_machine::machine::{InputEvent, InputKind, Key, Source, TextEdit};
 
-struct Reset(plx_machine::machine::FontScale);
+struct Reset(ott_machine::machine::FontScale);
 impl Drop for Reset {
-    fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); }
+    fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); }
 }
 fn mounted() -> App {
     let mut app = app_fixture();
@@ -45,7 +45,7 @@ fn submit(app: &mut App, editor: &EditorSession, value: &str) -> Result<(), &'st
 }
 fn visible(app: &App) -> bool {
     app.pages.nav.top_page().unwrap().inst.as_ref().unwrap().screen
-        .as_any().unwrap().downcast_ref::<plx_screens::ott::OttScreen>()
+        .as_any().unwrap().downcast_ref::<ott_screens::ott::OttScreen>()
         .unwrap().handles_private_text()
 }
 
@@ -90,8 +90,8 @@ fn query(app: &mut App, id: u64, params: Value) -> Value {
 
 #[test]
 fn local_scale_row_defaults_to_100_and_cancel_never_changes_saved_state() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = mounted();
     let runtime = app.ott.as_ref().unwrap();
     assert_eq!(runtime.font_scale_percent(), 100);
@@ -122,8 +122,8 @@ fn local_scale_row_defaults_to_100_and_cancel_never_changes_saved_state() {
 
 #[test]
 fn scale_editor_rejects_invalid_values_and_retains_the_draft() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = mounted();
     let editor = open(&mut app);
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -140,8 +140,8 @@ fn scale_editor_rejects_invalid_values_and_retains_the_draft() {
 
 #[test]
 fn scale_submit_uses_the_sole_writer_and_failure_never_applies_the_draft() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = mounted();
     let editor = open(&mut app);
     submit(&mut app, &editor, "200").unwrap();
@@ -167,8 +167,8 @@ fn scale_submit_uses_the_sole_writer_and_failure_never_applies_the_draft() {
 
 #[test]
 fn saved_scale_boundaries_apply_without_changing_provider_or_waking_standby() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     for percent in [20, 200] {
         let mut app = mounted();
         let editor = open(&mut app);
@@ -203,8 +203,8 @@ fn saved_scale_boundaries_apply_without_changing_provider_or_waking_standby() {
 
 #[test]
 fn local_scale_aba_invalidates_an_old_remote_revision() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = mounted();
     let token = app.ott.as_ref().unwrap().remote.runtime().to_owned();
     let get = query(&mut app, 101, json!({"op":"get","runtime":token,"id":"uiFontScale"}));
@@ -224,8 +224,8 @@ fn local_scale_aba_invalidates_an_old_remote_revision() {
 
 #[test]
 fn saved_scale_restores_on_a_fresh_runtime_without_changing_the_default() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     for percent in [20, 200] {
         let mut app = mounted();
         let runtime = app.ott.as_mut().unwrap();
@@ -242,6 +242,6 @@ fn saved_scale_restores_on_a_fresh_runtime_without_changing_the_default() {
         runtime_tick(&mut reopened);
         assert_eq!(reopened.ott.as_ref().unwrap().font_scale_percent(), percent);
         assert_eq!(reopened.bridge.ui_font_scale_percent(), percent);
-        assert_eq!(plx_machine::machine::FontScale::DEFAULT.percent(), 100);
+        assert_eq!(ott_machine::machine::FontScale::DEFAULT.percent(), 100);
     }
 }

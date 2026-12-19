@@ -7,8 +7,8 @@
 //! The face tables and the flip geometry are pure functions of their arguments; [`Disc`] is the one
 //! stateful type, and the one place the "snap on a first answer, animate on a change" rule is written.
 
-use plx_data::catalog::Membership;
-use plx_ui::{Rect, Spring};
+use ott_data::catalog::Membership;
+use ott_ui::{Rect, Spring};
 
 /// The two faces the bookmark disc wears. Membership picks one; an UNKNOWN membership (the list has
 /// not landed, or plex.tv is unreachable) wears the outline, the Add face — the PUT is idempotent,
@@ -25,10 +25,10 @@ pub fn face(m: Membership) -> Face {
 }
 
 /// The glyph a face draws. The pair share one silhouette (`icons.rs`), so a flip never moves an edge.
-pub fn face_icon(f: Face) -> plx_ui::icons::Icon {
+pub fn face_icon(f: Face) -> ott_ui::icons::Icon {
     match f {
-        Face::Outline => plx_ui::icons::Icon::Bookmark,
-        Face::Filled => plx_ui::icons::Icon::BookmarkFill,
+        Face::Outline => ott_ui::icons::Icon::Bookmark,
+        Face::Filled => ott_ui::icons::Icon::BookmarkFill,
     }
 }
 
@@ -60,7 +60,7 @@ pub fn flip_frame(p: f32) -> FlipFrame {
 
 /// The glyph a disc at flip progress `p` draws, and the layered fill when `p` is mid-flip: at either
 /// rest the plain face (`None`), only a flip in flight layers the filled glyph over the outline.
-pub fn paint(p: f32) -> (plx_ui::icons::Icon, Option<FlipFrame>) {
+pub fn paint(p: f32) -> (ott_ui::icons::Icon, Option<FlipFrame>) {
     let icon = face_icon(if p >= 1.0 { Face::Filled } else { Face::Outline });
     let mid = (p > 0.0 && p < 1.0).then(|| flip_frame(p));
     (icon, mid)
@@ -87,7 +87,7 @@ const MOVING_VEL: f32 = 0.01;
 /// holds one, feeds it the application's membership answers, steps it each frame and paints from
 /// [`Self::pos`]; nothing about when to snap and when to animate is left to the screen.
 ///
-/// The flip is stepped at [`plx_ui::widgets::K_DISC_UNFURL`], the hero discs' unfurl stiffness.
+/// The flip is stepped at [`ott_ui::widgets::K_DISC_UNFURL`], the hero discs' unfurl stiffness.
 #[derive(Clone, Copy, Default)]
 pub struct Disc {
     /// The membership the disc is flipping toward; [`target`] is its face.
@@ -149,10 +149,10 @@ impl Disc {
     /// Decorative (`idle::decorative`): the flip moves no layout, so it never holds a page image.
     pub fn step(&mut self, dt: f32) -> bool {
         let to = target(self.m);
-        plx_machine::idle::decorative(|| self.flip.step(to, plx_ui::widgets::K_DISC_UNFURL, dt));
+        ott_machine::idle::decorative(|| self.flip.step(to, ott_ui::widgets::K_DISC_UNFURL, dt));
         // A spring idle has stopped asking frames for can rest a hair short of its target; land it
         // exactly so a settled disc draws the plain face, never a 99.9 % fill clip.
-        if plx_machine::idle::settled(self.flip.pos, to, self.flip.vel) {
+        if ott_machine::idle::settled(self.flip.pos, to, self.flip.vel) {
             self.flip.jump(to);
         }
         self.animating()
@@ -179,8 +179,8 @@ mod tests {
         assert_eq!(face(Membership::Off), Face::Outline);
         assert_eq!(face(Membership::Unknown), Face::Outline);
         assert_eq!(face(Membership::On), Face::Filled);
-        assert_eq!(face_icon(Face::Outline), plx_ui::icons::Icon::Bookmark);
-        assert_eq!(face_icon(Face::Filled), plx_ui::icons::Icon::BookmarkFill);
+        assert_eq!(face_icon(Face::Outline), ott_ui::icons::Icon::Bookmark);
+        assert_eq!(face_icon(Face::Filled), ott_ui::icons::Icon::BookmarkFill);
         assert_eq!((target(Membership::On), target(Membership::Off), target(Membership::Unknown)), (1.0, 0.0, 0.0));
     }
 
@@ -221,10 +221,10 @@ mod tests {
     /// A settled disc is the plain face; only the middle of a flip layers the fill.
     #[test]
     fn a_settled_disc_paints_the_plain_face() {
-        assert_eq!(paint(0.0), (plx_ui::icons::Icon::Bookmark, None));
-        assert_eq!(paint(1.0), (plx_ui::icons::Icon::BookmarkFill, None));
+        assert_eq!(paint(0.0), (ott_ui::icons::Icon::Bookmark, None));
+        assert_eq!(paint(1.0), (ott_ui::icons::Icon::BookmarkFill, None));
         let (icon, mid) = paint(0.4);
-        assert_eq!(icon, plx_ui::icons::Icon::Bookmark);
+        assert_eq!(icon, ott_ui::icons::Icon::Bookmark);
         assert_eq!(mid, Some(flip_frame(0.4)));
     }
 
@@ -234,7 +234,7 @@ mod tests {
     fn frames(d: &mut Disc, n: usize) -> Vec<f32> {
         (0..n)
             .map(|_| {
-                plx_machine::idle::frame_begin(DT);
+                ott_machine::idle::frame_begin(DT);
                 d.step(DT);
                 d.pos()
             })
@@ -249,7 +249,7 @@ mod tests {
     /// an already-listed title) snaps, and so does the `Unknown` to `Off` (nothing to flip to).
     #[test]
     fn an_unpressed_first_answer_snaps() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut d = Disc::new(Membership::Unknown);
         assert_eq!((d.pos(), d.membership()), (0.0, Membership::Unknown));
         assert!(d.set(Membership::On), "the answer changed the membership");
@@ -267,7 +267,7 @@ mod tests {
     /// user's own, so the flip UNFURLS over several frames instead of snapping.
     #[test]
     fn a_pressed_add_from_unknown_unfurls() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut d = Disc::new(Membership::Unknown);
         d.press();
         assert!(d.set(Membership::On));
@@ -286,7 +286,7 @@ mod tests {
     /// to `Off` both fall over several frames from the filled face, and settle EXACTLY on the outline.
     #[test]
     fn a_remove_drains() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for after in [Membership::Unknown, Membership::Off] {
             let mut d = Disc::new(Membership::On);
             assert_eq!(d.pos(), 1.0);
@@ -306,17 +306,17 @@ mod tests {
     /// reports that it is animating until then.
     #[test]
     fn a_flip_settles_exactly_and_reports_animating() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut d = Disc::new(Membership::Off);
         d.set(Membership::On);
-        plx_machine::idle::frame_begin(DT);
+        ott_machine::idle::frame_begin(DT);
         assert!(d.step(DT), "mid-flip");
         for _ in 0..600 {
-            plx_machine::idle::frame_begin(DT);
+            ott_machine::idle::frame_begin(DT);
             d.step(DT);
         }
         assert_eq!((d.flip.pos, d.flip.vel), (1.0, 0.0));
-        plx_machine::idle::frame_begin(DT);
+        ott_machine::idle::frame_begin(DT);
         assert!(!d.step(DT), "at rest");
     }
 
@@ -324,7 +324,7 @@ mod tests {
     /// press made on the title that left.
     #[test]
     fn a_reset_rests_on_the_new_face_and_forgets_the_press() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut d = Disc::new(Membership::Off);
         d.press();
         d.reset(Membership::On);

@@ -173,7 +173,7 @@ impl State {
 }
 pub(super) struct LocalCandidate {
     pub inventory: Vec<LocalSource>,
-    pub admission_ticket: plx_media::route::PlayRequestTicket,
+    pub admission_ticket: ott_media::route::PlayRequestTicket,
     pub owner: OwnerToken,
     pub purpose: local_remote::LocalPurpose,
     pub request: local::LocalRequest,
@@ -231,12 +231,12 @@ impl Runtime {
                     .is_some_and(HeldLease::is_playback)
         });
         if stale {
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-            plx_media::route::cancel_play(&mut app.player.session);
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            ott_media::route::cancel_play(&mut app.player.session);
             // cancel_play retires requests but intentionally preserves an installed
             // source for ordinary suspend. This exact owned lease has ended, so
             // its URL and playback identity must no longer be resumable.
-            plx_media::route::forget_external_source(&mut app.player.session);
+            ott_media::route::forget_external_source(&mut app.player.session);
             self.playing = None;
             self.continuity.stop(self.generation);
         }
@@ -286,7 +286,7 @@ impl Runtime {
                         && favorite.origin.profile == "Local videos"
                         && matches!(
                             favorite.locator,
-                            plx_data::ott::favorites::Locator::Local { .. }
+                            ott_data::ott::favorites::Locator::Local { .. }
                         )
                 })
             })
@@ -364,7 +364,7 @@ impl Runtime {
         })
     }
     pub(super) fn local_catalog_task(&self, profile: ProviderProfile) -> Result<ott_catalog::Task, &'static str> {
-        if profile.kind != ProviderKind::Local || plx_data::ott::http_url(&profile.source).is_some() {
+        if profile.kind != ProviderKind::Local || ott_data::ott::http_url(&profile.source).is_some() {
             return Ok(ott_catalog::Task::Provider(profile));
         }
         let sources = self.transient.local_candidate().and_then(|candidate| {
@@ -532,7 +532,7 @@ pub(super) fn staged_native_binding(runtime: &Runtime, request: &PlaybackRequest
 #[path = "ott_transient_plex.rs"]
 pub(super) mod plex_remote;
 
-fn capture_source_read(sources: &[LocalSource], profiles: &plx_data::ott::ProviderProfiles,
+fn capture_source_read(sources: &[LocalSource], profiles: &ott_data::ott::ProviderProfiles,
     generation: u64, source: &BoundSource) -> Option<LocalSourceRead> {
     let record = sources.iter().find(|row| row.descriptor().id == source.id)?;
     if !record.is_live() { return None; }
@@ -544,7 +544,7 @@ fn capture_source_read(sources: &[LocalSource], profiles: &plx_data::ott::Provid
         generation: source.generation, receipt,
     }, source: record.clone() })
 }
-fn capture_root_read(sources: &[LocalSource], profiles: &plx_data::ott::ProviderProfiles,
+fn capture_root_read(sources: &[LocalSource], profiles: &ott_data::ott::ProviderProfiles,
     generation: u64, source: &BoundSource) -> Option<LocalRootRead> {
     capture_source_read(sources, profiles, generation, source)?.folder_read()
 }

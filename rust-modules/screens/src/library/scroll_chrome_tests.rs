@@ -1,6 +1,6 @@
-//! The Library's use of the shared scroll chrome (`plx_ui::scroll_chrome`) and of the shared rest
+//! The Library's use of the shared scroll chrome (`ott_ui::scroll_chrome`) and of the shared rest
 //! rule (`poster_grid::rest_scroll`, through its layout), and what a tucked page declares.
-use plx_ui::scroll_capsule;
+use ott_ui::scroll_capsule;
 
 /// A focused row below the first settles with its poster top where the first row's is at rest
 /// (the grid top, y 244): focus reads on one line at the top of a library and deep in it. At the
@@ -31,15 +31,15 @@ fn a_settled_row_is_clear_of_the_capsule() {
 /// The paints one descriptive draw of `page` declares (`frame::backdrop::discover`: primitives are
 /// recorded, GL is never reached), as `popover_glass::tests::declared_all` records a menu's.
 fn declared_by_a_draw(fixture: &super::tests::Fixture, page: &mut crate::library::LibraryScreen)
-    -> Vec<std::rc::Rc<plx_ui::frame::backdrop::Paint>>
+    -> Vec<std::rc::Rc<ott_ui::frame::backdrop::Paint>>
 {
-    use plx_ui::screen::Screen;
-    let sources = std::rc::Rc::new(std::cell::RefCell::new(plx_ui::frame::backdrop::Sources::default()));
+    use ott_ui::screen::Screen;
+    let sources = std::rc::Rc::new(std::cell::RefCell::new(ott_ui::frame::backdrop::Sources::default()));
     sources.borrow_mut().begin(vec![]);
     {
-        let _walk = plx_ui::frame::backdrop::discover(sources.clone());
+        let _walk = ott_ui::frame::backdrop::discover(sources.clone());
         let cx = fixture.cx(None);
-        let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::root());
         page.draw(&mut frame);
     }
     let paints = sources.borrow().paints.clone();
@@ -51,11 +51,11 @@ fn declared_by_a_draw(fixture: &super::tests::Fixture, page: &mut crate::library
 /// alone could not see a page that never called it, or called it under the grid.
 #[test]
 fn a_tucked_page_draws_the_72px_top_fade_over_the_grid_and_under_the_capsule_and_a_resting_page_none() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let fixture = super::tests::Fixture::new();
     let mut page = fixture.screen();
     // the fade is abutting full-width strips (the eased ramp, `scroll_capsule::fade_strips`)
-    let is_fade = |p: &std::rc::Rc<plx_ui::frame::backdrop::Paint>| {
+    let is_fade = |p: &std::rc::Rc<ott_ui::frame::backdrop::Paint>| {
         let r = p.placed();
         p.kind() == "rect" && r[0] == 0.0 && r[2] == super::SCR_W && r[3] == scroll_capsule::FADE_STEP && r[1] < scroll_capsule::FADE_H
     };

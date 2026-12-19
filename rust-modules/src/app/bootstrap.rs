@@ -2,8 +2,8 @@
 //! Home, Settings and the typed filmography-detail-return scenario have controlled inputs.
 //! Other initial domains fail closed at preflight.
 
-use plx_machine::machine::{Canon, LogicalState};
-use plx_ui::rec::Recording;
+use ott_machine::machine::{Canon, LogicalState};
+use ott_ui::rec::Recording;
 use serde::{Deserialize, Serialize};
 pub(crate) const CONTENT_SHAPE: &str = "ContentInitialV1{detail:str,detailsec:u32,detailok:bool,filmography:bool,personcredits:u32,nowan:bool};ContentResourcesV2{admission:Metadata(sid,rk,gen,client)|MetadataCancel(boundary,retired:DetailBatch)|Person(slot,gen,arg,guid,local?,client?,sid?),admitted:bool;result:DetailBatch(seq,req,terminal,Data(key,Option<Detail>)|Dropped(req)|Refused(req))|Person(slot,Mail(gen,Resolve|Media|Profile|Credits|Roles));PersonTerminal:slot+gen+kind-bound;DetailFloats:bits;ContentEffectsV1:complete_nav_store_request_return_memory}";
 pub(crate) mod effects;
@@ -16,11 +16,11 @@ mod attachment_tests;
 /// admission answer (including refusal); only recorded ingress completes admitted work.
 pub(crate) struct HomeIo {
     pub replay: bool,
-    pub preferences: plx_plex::plex::session::Session,
+    pub preferences: ott_plex::plex::session::Session,
     pub requests: Vec<serde_json::Value>,
     pub admissions: std::collections::VecDeque<serde_json::Value>,
     pub failure: Option<&'static str>,
-    pub profile: std::sync::Arc<plx_plex::plex::session::CurrentProfile>,
+    pub profile: std::sync::Arc<ott_plex::plex::session::CurrentProfile>,
 }
 
 impl HomeIo {
@@ -136,9 +136,9 @@ pub(crate) enum Entropy {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Initial {
     pub version: u32,
-    pub session: plx_session::auth::SessionInit,
-    pub consent: plx_telemetry::telemetry::consent::Consent,
-    pub home: plx_data::pms::initial::Initial,
+    pub session: ott_session::auth::SessionInit,
+    pub consent: ott_telemetry::telemetry::consent::Consent,
+    pub home: ott_data::pms::initial::Initial,
     pub clock_start: u32,
     pub entropy: Entropy,
     pub primary_client: u32,
@@ -163,7 +163,7 @@ pub(crate) struct ContentInitial {
 
 impl Initial {
     /// The Filmography credit count the controlled content domain was booted with: what
-    /// `plx_data::stores::tape::init` is armed with (`None` outside the controlled content domain).
+    /// `ott_data::stores::tape::init` is armed with (`None` outside the controlled content domain).
     pub(crate) fn person_credits(&self) -> Option<u32> {
         self.content.as_ref().map(|v| v.personcredits)
     }
@@ -171,13 +171,13 @@ impl Initial {
     pub(crate) fn synthetic_home(seed: u32, port: u16, settings: Option<String>)
         -> Result<Self, &'static str> {
         if port == 0 { return Err("invalid synthetic port"); }
-        let saved = plx_plex::plex::session::Session { client_id:format!("s{seed:08x}"), ..Default::default() };
-        let origin = plx_plex::plex::Origin::http("127.0.0.1", i32::from(port));
-        let primary = plx_plex::plex::session::ServerRef { address:"127.0.0.1".into(), port:i64::from(port),
+        let saved = ott_plex::plex::session::Session { client_id:format!("s{seed:08x}"), ..Default::default() };
+        let origin = ott_plex::plex::Origin::http("127.0.0.1", i32::from(port));
+        let primary = ott_plex::plex::session::ServerRef { address:"127.0.0.1".into(), port:i64::from(port),
             origin_url:origin.base(),token:format!("s{:08x}",seed.wrapping_add(1)),
-            tier:Some(plx_plex::plex::probe::Location::Local), ..Default::default() };
-        let initial = Self { version:1, session:plx_session::auth::SessionInit::captured_boot(saved,Some(primary),Vec::new()),
-            consent:Default::default(),home:plx_data::pms::initial::Initial::fresh(),clock_start:0,
+            tier:Some(ott_plex::plex::probe::Location::Local), ..Default::default() };
+        let initial = Self { version:1, session:ott_session::auth::SessionInit::captured_boot(saved,Some(primary),Vec::new()),
+            consent:Default::default(),home:ott_data::pms::initial::Initial::fresh(),clock_start:0,
             entropy:Entropy::Seeded(seed),primary_client:1,automated:true,settings:settings.clone(),
             content:None, triggers:vec!["plxnative-app-init".into(),"plxnative-rec".into(),
                 "plxnative-focus".into(),"plxnative-noidle".into()] };
@@ -186,40 +186,40 @@ impl Initial {
         initial.validate()?;
         Ok(initial)
     }
-    pub(crate) fn capture_home(host: &str, port: i32) -> Result<(Self, Option<plx_plex::plex::session::DeferredLoad>), &'static str> {
+    pub(crate) fn capture_home(host: &str, port: i32) -> Result<(Self, Option<ott_plex::plex::session::DeferredLoad>), &'static str> {
         if let Some(value) = crate::dev::scenarios::app_init_value() {
             return Self::from_value(value?).map(|initial| (initial, None));
         }
         let token = crate::dev::scenarios::dev_token();
-        let (saved, entropy, deferred) = plx_plex::plex::session::load_capturing_entropy();
-        let primary = (!token.is_empty()).then(|| plx_plex::plex::session::ServerRef {
+        let (saved, entropy, deferred) = ott_plex::plex::session::load_capturing_entropy();
+        let primary = (!token.is_empty()).then(|| ott_plex::plex::session::ServerRef {
             address: host.into(), port: i64::from(port),
-            origin_url: plx_plex::plex::Origin::http(host, port).base(), token,
-            tier: Some(plx_plex::plex::probe::configured_tier(host)), ..Default::default()
+            origin_url: ott_plex::plex::Origin::http(host, port).base(), token,
+            tier: Some(ott_plex::plex::probe::configured_tier(host)), ..Default::default()
         });
         let initial = Self { version: 1,
-            session: plx_session::auth::SessionInit::captured_boot(saved, primary, Vec::new()),
-            consent: plx_telemetry::telemetry::capture_initial(), clock_start: 0, entropy: Entropy::Captured(entropy),
-            primary_client: plx_plex::plex::Client::capture_generation_seed(),
+            session: ott_session::auth::SessionInit::captured_boot(saved, primary, Vec::new()),
+            consent: ott_telemetry::telemetry::capture_initial(), clock_start: 0, entropy: Entropy::Captured(entropy),
+            primary_client: ott_plex::plex::Client::capture_generation_seed(),
             automated: crate::dev::any_trigger_present(),
             settings: crate::dev::scenarios::settings_boot_value(),
             content: None,
-            home: plx_data::pms::initial::Initial::fresh(),
+            home: ott_data::pms::initial::Initial::fresh(),
             triggers: crate::dev::armed_triggers(),
         };
         initial.validate()?;
         Ok((initial, Some(deferred)))
     }
     pub(crate) fn validate(&self) -> Result<(), &'static str> {
-        use plx_session::auth::owner::BootstrapAuthority;
+        use ott_session::auth::owner::BootstrapAuthority;
         let s = &self.session;
         if self.version != 1 { return Err("unsupported initial version"); }
         if self.primary_client == 0 { return Err("invalid primary client binding"); }
-        if plx_screens::consent::should_show(&self.consent, self.automated) {
+        if ott_screens::consent::should_show(&self.consent, self.automated) {
             return Err("unsupported initial consent route");
         }
         if !self.home.validate_boot() { return Err("unsupported populated Home initial state"); }
-        if s.phase != plx_session::auth::Phase::Idle || s.epoch != 1 || s.next_req != 0
+        if s.phase != ott_session::auth::Phase::Idle || s.epoch != 1 || s.next_req != 0
             || !s.pending.is_empty() || s.pending_commit.is_some() || s.pending_erase.is_some()
             || !s.inbox.is_empty() || s.pump_pending || s.signin_active || s.apply_pending
             || s.active_profile.is_some() || s.profile_scope.0 != 0 {
@@ -228,12 +228,12 @@ impl Initial {
         let BootstrapAuthority::DevPms { primary, extras } = &s.authority else {
             return Err("unsupported replay bootstrap authority");
         };
-        let reconstructed = plx_session::auth::SessionInit::captured_boot(s.persisted.clone(), Some(primary.clone()), extras.clone());
+        let reconstructed = ott_session::auth::SessionInit::captured_boot(s.persisted.clone(), Some(primary.clone()), extras.clone());
         if serde_json::to_value(&reconstructed).map_err(|_| "invalid initial Session")?
             != serde_json::to_value(s).map_err(|_| "invalid initial Session")? {
             return Err("incoherent initial Session");
         }
-        if plx_plex::plex::Origin::parse(&primary.origin_url).is_none() || primary.token.is_empty() || !extras.is_empty() {
+        if ott_plex::plex::Origin::parse(&primary.origin_url).is_none() || primary.token.is_empty() || !extras.is_empty() {
             return Err("unsupported Home server binding");
         }
         if s.persisted.client_id.is_empty() { return Err("missing initial identity"); }
@@ -242,7 +242,7 @@ impl Initial {
             return Err("unsupported initial Settings input");
         }
         if self.settings.is_some()
-            != plx_base::devtrig::listed(&self.triggers, "settings") {
+            != ott_base::devtrig::listed(&self.triggers, "settings") {
             return Err("incoherent initial Settings input");
         }
         let content_triggers = ["detail", "detailsec", "detailok", "filmography", "personcredits", "nowan"];
@@ -254,18 +254,18 @@ impl Initial {
             }
         }
         for name in content_triggers {
-            if self.content.is_some() != plx_base::devtrig::listed(&self.triggers, name) {
+            if self.content.is_some() != ott_base::devtrig::listed(&self.triggers, name) {
                 return Err("incoherent initial content input");
             }
         }
         match self.entropy {
-            Entropy::Captured(Some(bytes)) if plx_plex::plex::session::client_id_from_entropy(bytes) != s.persisted.client_id =>
+            Entropy::Captured(Some(bytes)) if ott_plex::plex::session::client_id_from_entropy(bytes) != s.persisted.client_id =>
                 return Err("initial entropy mismatch"),
             Entropy::Seeded(seed) if format!("s{seed:08x}") != s.persisted.client_id =>
                 return Err("initial seed mismatch"),
             _ => {}
         }
-        if !self.triggers.iter().all(|trigger| plx_base::devtrig::controlled_trigger(trigger)) {
+        if !self.triggers.iter().all(|trigger| ott_base::devtrig::controlled_trigger(trigger)) {
             return Err("unsupported initial developer input");
         }
         Ok(())

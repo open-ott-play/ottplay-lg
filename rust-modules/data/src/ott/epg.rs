@@ -162,8 +162,11 @@ fn parse(input: &str, wanted: Option<&str>) -> Result<Document, CatalogError> {
     read(input, wanted, false, &mut || false)?.ok_or(CatalogError::InvalidFormat)
 }
 
-/// The same structural reader, retaining titles and intervals but no descriptions.
-/// None means the supplied cancellation predicate fired; no partial result escapes.
+/// The same structural reader, retaining titles, intervals and the (bounded)
+/// synopsis. Description bytes were always charged to `MAX_METADATA_BYTES` here,
+/// so keeping the text costs the budget nothing and gives the Classic details
+/// panel its synopsis. None means the cancellation predicate fired; no partial
+/// result escapes.
 pub(super) fn compact(
     input: &str,
     cancelled: &mut dyn FnMut() -> bool,
@@ -188,7 +191,7 @@ fn append_text(
     }
     match field {
         Some("title") => row.title.push_str(text),
-        Some("desc") if !compact => row.description.push_str(text),
+        Some("desc") => row.description.push_str(text),
         _ => {}
     }
 }

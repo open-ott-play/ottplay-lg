@@ -1,6 +1,6 @@
 use super::*;
 use crate::ott::navigation;
-use plx_machine::machine::{FontScale, TypographyMeasure, UiMode};
+use ott_machine::machine::{FontScale, TypographyMeasure, UiMode};
 
 fn modern() -> OttScreen {
     let mut screen=OttScreen::new(EntryId(1),InstanceId(1));
@@ -8,8 +8,8 @@ fn modern() -> OttScreen {
     view.status="Loaded 2 / 2".into();
     screen.install(Arc::new(view));
     screen.classic_visible=true;
-    screen.refresh_presentation(UiMode::Modern,&plx_ui::fixture::FixtureMeasure);
-    screen.refresh_viewport(&plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Modern,&ott_ui::fixture::FixtureMeasure);
+    screen.refresh_viewport(&ott_ui::fixture::FixtureMeasure);
     screen
 }
 
@@ -17,7 +17,7 @@ fn modern() -> OttScreen {
 fn modern_preview_is_measured_before_source_or_ack_without_reserving_the_narrative() {
     let screen=modern();
     let target=screen.viewport_target().expect("eligible geometry must not wait for Source or ACK");
-    let plx_media::player::viewport::Target::Inline{rect,..}=target else {panic!("inline target")};
+    let ott_media::player::viewport::Target::Inline{rect,..}=target else {panic!("inline target")};
     let route=screen.route();
     assert_eq!(rect.x as f32,route.narrative.x);
     assert_eq!(rect.y as f32,route.narrative.y);
@@ -25,9 +25,9 @@ fn modern_preview_is_measured_before_source_or_ack_without_reserving_the_narrati
     assert!(rect.x+rect.width <= route.content.x as i32);
     assert!(screen.viewport_aperture().is_none(),"geometry is not a submitted lease");
     let row=&screen.snapshot.rows[0];
-    let unchanged=metadata::flow(row,&screen.status,&plx_ui::fixture::FixtureMeasure,route,screen.viewport_aperture(),None);
+    let unchanged=metadata::flow(row,&screen.status,&ott_ui::fixture::FixtureMeasure,route,screen.viewport_aperture(),None);
     assert!(unchanged.crumb.is_some());
-    assert_eq!(unchanged.title.y,route.narrative.y+plx_ui::route_screen::CRUMB_BAND+theme::space::LG);
+    assert_eq!(unchanged.title.y,route.narrative.y+ott_ui::route_screen::CRUMB_BAND+theme::space::LG);
 }
 
 #[test]
@@ -38,8 +38,8 @@ fn modern_preview_and_text_share_non_overlapping_geometry_and_leave_cards_unchan
     assert_eq!((route.content.x,route.content.y,route.content.w,route.content.h),
         (original.content.x,original.content.y,original.content.w,original.content.h));
     let row=&screen.snapshot.rows[0];
-    let rect=metadata::preview_rect(row,&screen.status,&plx_ui::fixture::FixtureMeasure,route,None).unwrap();
-    let flow=metadata::flow(row,&screen.status,&plx_ui::fixture::FixtureMeasure,route,Some(rect),None);
+    let rect=metadata::preview_rect(row,&screen.status,&ott_ui::fixture::FixtureMeasure,route,None).unwrap();
+    let flow=metadata::flow(row,&screen.status,&ott_ui::fixture::FixtureMeasure,route,Some(rect),None);
     assert!(flow.crumb.is_none());
     assert!(flow.title.y>=rect.y+rect.h+theme::space::MD);
     assert!(flow.detail.y>=flow.title.y+flow.title.h);
@@ -55,21 +55,21 @@ fn modern_preview_yields_to_large_type_short_bounds_and_loading_or_browse_pages(
     let mut screen=modern();
     let row=&screen.snapshot.rows[0];
     let mut short=screen.route();short.action.y=short.narrative.y+100.0;
-    assert!(metadata::preview_rect(row,&screen.status,&plx_ui::fixture::FixtureMeasure,short,None).is_none());
-    let mut measure=TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+    assert!(metadata::preview_rect(row,&screen.status,&ott_ui::fixture::FixtureMeasure,short,None).is_none());
+    let mut measure=TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
     measure.set_font_scale(FontScale::from_percent(200).unwrap());
     let mut long=row.clone();long.title="A deliberately long programme title with several translated words ".repeat(4);
     assert!(metadata::preview_rect(&long,&screen.status,&measure,screen.route(),None).is_none());
     let normal=screen.viewport_target().unwrap();
-    screen.browse=true;screen.refresh_viewport(&plx_ui::fixture::FixtureMeasure);
+    screen.browse=true;screen.refresh_viewport(&ott_ui::fixture::FixtureMeasure);
     assert!(screen.viewport_target().is_none());
-    screen.browse=false;screen.refresh_viewport(&plx_ui::fixture::FixtureMeasure);
+    screen.browse=false;screen.refresh_viewport(&ott_ui::fixture::FixtureMeasure);
     assert_eq!(screen.viewport_target(),Some(normal));
     screen.reading=true;assert!(screen.viewport_target().is_none());
     screen.reading=false;screen.classic_visible=false;assert!(screen.viewport_target().is_none());
     screen.classic_visible=true;
     let mut loading=(*screen.snapshot).clone();loading.page_id="loading".into();
-    screen.install(Arc::new(loading));screen.refresh_viewport(&plx_ui::fixture::FixtureMeasure);
+    screen.install(Arc::new(loading));screen.refresh_viewport(&ott_ui::fixture::FixtureMeasure);
     assert!(screen.viewport_target().is_none());
 }
 
@@ -79,7 +79,7 @@ fn modern_preview_geometry_does_not_select_or_start_the_focused_media() {
     let initial=screen.viewport_target();
     let key=screen.keys["item:two"];
     let out=deliver_recorded(&mut screen,ScreenEvent::FocusMoved{from:None,
-        to:FocusKey{entry:EntryId(1),elem:key},by:plx_ui::screen::By::Dir});
+        to:FocusKey{entry:EntryId(1),elem:key},by:ott_ui::screen::By::Dir});
     assert_eq!(screen.viewport_target(),initial);
     assert!(out.iter().all(|effect| !matches!(&effect.fx,Fx::App(AppFx::Player(_))
         | Fx::App(AppFx::Ott(OttOut::Action{action:OttAction::Play(_),..})))));
@@ -89,19 +89,19 @@ fn modern_preview_geometry_does_not_select_or_start_the_focused_media() {
 
 #[test]
 fn modern_metadata_painter_leaves_the_acknowledged_aperture_clear() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let screen=modern();
     let route=screen.route();let row=&screen.snapshot.rows[0];
-    let measure=plx_ui::fixture::FixtureMeasure;
+    let measure=ott_ui::fixture::FixtureMeasure;
     let rect=metadata::preview_rect(row,&screen.status,&measure,route,None).unwrap();
-    let painted=plx_ui::draw_census::capture_runs(|| {
-        metadata::paint(plx_ui::Painter::recording(),&measure,row,&screen.status,false,false,false,route,Some(rect),None);
+    let painted=ott_ui::draw_census::capture_runs(|| {
+        metadata::paint(ott_ui::Painter::recording(),&measure,row,&screen.status,false,false,false,route,Some(rect),None);
     });
     let title=painted.iter().find(|run| run.text==row.title).expect("selected title is actually painted");
     assert!(title.at.y>=rect.y+rect.h);
     assert!(painted.iter().all(|run| run.at.y>=rect.y+rect.h),"no title/detail/body/status/hint crosses the video");
-    let original=plx_ui::draw_census::capture_runs(|| {
-        metadata::paint(plx_ui::Painter::recording(),&measure,row,&screen.status,false,false,false,route,None,None);
+    let original=ott_ui::draw_census::capture_runs(|| {
+        metadata::paint(ott_ui::Painter::recording(),&measure,row,&screen.status,false,false,false,route,None,None);
     });
     let original_title=original.iter().find(|run| run.text==row.title).unwrap();
     assert!(original_title.at.y<rect.y+rect.h,"no admitted aperture retains the original narrative");
@@ -110,21 +110,21 @@ fn modern_metadata_painter_leaves_the_acknowledged_aperture_clear() {
 
 #[test]
 fn modern_metadata_excerpt_requires_a_complete_actual_text_line() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let screen=modern();let mut row=screen.snapshot.rows[0].clone();
     row.description="Sentinel excerpt".into();
-    let measure=plx_ui::fixture::FixtureMeasure;
+    let measure=ott_ui::fixture::FixtureMeasure;
     let route=screen.route();
     let rect=metadata::preview_rect(&row,"",&measure,route,None).unwrap();
-    let line_h=plx_ui::text_view::TextView::new(&row.description,theme::size::LABEL,theme::TEXT_SECONDARY)
+    let line_h=ott_ui::text_view::TextView::new(&row.description,theme::size::LABEL,theme::TEXT_SECONDARY)
         .with_measure(&measure).line_h();
     for preview in [None,Some(rect)] {
         let measured=metadata::flow(&row,"",&measure,route,preview,None);
         for (remaining,want_excerpt) in [(0.1,false),(line_h-0.1,false),(line_h+0.1,true)] {
             let mut bounded=route;
             bounded.action.y=measured.body.y+remaining+theme::space::MD;
-            let runs=plx_ui::draw_census::capture_runs(|| {
-                metadata::paint(plx_ui::Painter::recording(),&measure,&row,"",false,false,false,bounded,preview,None);
+            let runs=ott_ui::draw_census::capture_runs(|| {
+                metadata::paint(ott_ui::Painter::recording(),&measure,&row,"",false,false,false,bounded,preview,None);
             });
             assert_eq!(runs.iter().any(|run| run.text==row.description),want_excerpt);
         }
@@ -153,17 +153,17 @@ fn guide_row() -> crate::ott::OttRow {
 
 #[test]
 fn modern_now_next_paints_titles_and_replaces_the_synopsis_at_rollover() {
-    let _serial=plx_base::testlock::serial();
-    let _language=plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _serial=ott_base::testlock::serial();
+    let _language=ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let row=guide_row();
-    let measure=plx_ui::fixture::FixtureMeasure;
+    let measure=ott_ui::fixture::FixtureMeasure;
     for (now,current,next,synopsis) in [
         (1_700_000_010,true,true,"CURRENT_SYNOPSIS"),
         (1_700_000_060,false,true,"NEXT_SYNOPSIS"),
         (1_700_000_120,false,false,""),
     ] {
-        let runs=plx_ui::draw_census::capture_runs(|| {
-            metadata::paint(plx_ui::Painter::recording(),&measure,&row,"",false,false,false,navigation::route(),None,Some(now));
+        let runs=ott_ui::draw_census::capture_runs(|| {
+            metadata::paint(ott_ui::Painter::recording(),&measure,&row,"",false,false,false,navigation::route(),None,Some(now));
         });
         assert_eq!(runs.iter().any(|run| run.text.contains("CURRENT_TITLE")),current);
         assert_eq!(runs.iter().any(|run| run.text.contains("NEXT_TITLE")),next);
@@ -176,7 +176,7 @@ fn modern_now_next_paints_titles_and_replaces_the_synopsis_at_rollover() {
 
 #[test]
 fn modern_partial_missing_and_invalid_guide_do_not_reserve_phantom_rows() {
-    let measure=plx_ui::fixture::FixtureMeasure;
+    let measure=ott_ui::fixture::FixtureMeasure;
     let mut row=guide_row();
     row.guide.as_mut().unwrap().current=None;
     let partial=metadata::flow(&row,"",&measure,navigation::route(),None,None);
@@ -194,20 +194,20 @@ fn modern_partial_missing_and_invalid_guide_do_not_reserve_phantom_rows() {
 
 #[test]
 fn modern_guide_measurement_retires_small_apertures_and_fits_scaled_fallback() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     struct Restore(FontScale);
     impl Drop for Restore {
-        fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); }
+        fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); }
     }
-    let _restore=Restore(plx_ui::typography::current());
-    let _language=plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _restore=Restore(ott_ui::typography::current());
+    let _language=ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let row=guide_row();
     let route=navigation::route();
     for percent in [100,200] {
-        let mut measure=TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+        let mut measure=TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
         // Match the application's single typography setting for measurement and paint.
-        plx_ui::typography::apply(percent,&mut measure).unwrap();
-        assert_eq!(plx_ui::Painter::recording().font_scale(),measure.scale());
+        ott_ui::typography::apply(percent,&mut measure).unwrap();
+        assert_eq!(ott_ui::Painter::recording().font_scale(),measure.scale());
         let fallback=metadata::flow(&row,"",&measure,route,None,None);
         assert!(fallback.body.h>=0.0,"complete guide must fit the unreserved narrative at {percent}%");
         let current=fallback.current.unwrap();let next=fallback.next.unwrap();let progress=fallback.progress.unwrap();
@@ -218,15 +218,15 @@ fn modern_guide_measurement_retires_small_apertures_and_fits_scaled_fallback() {
         let mut short=route;
         short.action.y=fallback.body.y+theme::space::MD;
         assert!(metadata::preview_rect(&row,"",&measure,short,None).is_none(),"aperture may not steal the guide's text area");
-        let runs=plx_ui::draw_census::capture_runs(|| {
-            metadata::paint(plx_ui::Painter::recording(),&measure,&row,"",false,false,false,route,None,None);
+        let runs=ott_ui::draw_census::capture_runs(|| {
+            metadata::paint(ott_ui::Painter::recording(),&measure,&row,"",false,false,false,route,None,None);
         });
         assert!(runs.iter().any(|run| run.text.contains("CURRENT_TITLE")));
         assert!(runs.iter().any(|run| run.text.contains("NEXT_TITLE")));
         for run in runs.iter().filter(|run| run.text.contains("_TITLE")) {
             assert_eq!(run.size,measure.scale().pixels(theme::size::CAPTION));
             // Run.at is the glyph draw origin. TextView places the cap band at the flow's y.
-            let (cap_top,baseline)=plx_gfx::text::text_cap_band(run.size,i32::from(run.bold));
+            let (cap_top,baseline)=ott_gfx::text::text_cap_band(run.size,i32::from(run.bold));
             let y=run.at.y+cap_top;
             assert!(y>=current.y && y<route.action.y);
             let rect=if run.text.contains("CURRENT_TITLE") {current} else {next};
@@ -243,7 +243,7 @@ fn modern_guide_clock_expiry_keeps_snapshot_and_does_not_fabricate_viewport_ack(
     view.revision+=1;view.rows[0]=guide_row();view.rows[0].id="one".into();
     screen.install(Arc::new(view));
     let route=screen.route();
-    let measure=plx_ui::fixture::FixtureMeasure;
+    let measure=ott_ui::fixture::FixtureMeasure;
     // Geometry is only a proposal. No source or ACK is fabricated by a guide update.
     screen.refresh_viewport(&measure);
     assert!(screen.viewport_aperture().is_none());

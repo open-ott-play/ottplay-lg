@@ -3,7 +3,7 @@
 use super::{tex, Decoded, PosterError, PosterKey, PosterReady};
 use crate::app::ott_local_root::RootHandle;
 use crate::app::ott_local_session::{BoundSource, SourceKind};
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use std::sync::{Arc, Mutex};
 
 // Classic supports 30 visible logos plus separately sized detail artwork.
@@ -138,7 +138,7 @@ fn request(url: &str, w: i32, h: i32) -> Option<(String, u32, u32)> {
     if !(1..=1024).contains(&w) || !(1..=1024).contains(&h) {
         return None;
     }
-    Some((plx_data::ott::http_url(url)?, w as u32, h as u32))
+    Some((ott_data::ott::http_url(url)?, w as u32, h as u32))
 }
 pub(super) fn probe(url: &str, w: i32, h: i32) -> Option<PosterKey> {
     probe_with_start(url, w, h, start)
@@ -159,7 +159,7 @@ pub(super) fn register_local(
         || !root.is_live()
         || !(1..=1024).contains(&w)
         || !(1..=1024).contains(&h)
-        || !plx_data::ott::valid_local_relative_path(relative_path)
+        || !ott_data::ott::valid_local_relative_path(relative_path)
         || !relative_path
             .rsplit('/')
             .next()?
@@ -191,7 +191,7 @@ pub(super) fn probe_local(key: PosterKey) -> Option<PosterKey> {
 }
 
 fn start(input: Input, w: u32, h: u32, generation: u64, key: PosterKey) -> bool {
-    plx_base::task::spawn_off_frame("ott-art", move |off| {
+    ott_base::task::spawn_off_frame("ott-art", move |off| {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             fetch_input(off, &input, w, h, generation, key)
         }))
@@ -209,7 +209,7 @@ fn probe_with_start(
     h: i32,
     start: impl FnOnce(Input, u32, u32, u64, PosterKey) -> bool,
 ) -> Option<PosterKey> {
-    let decline = plx_ui::card_motion::declines_request();
+    let decline = ott_ui::card_motion::declines_request();
     let (url, w, h) = request(url, w, h)?;
     {
         let store = STORE.lock().unwrap_or_else(|e| e.into_inner());
@@ -325,7 +325,7 @@ fn probe_registered_with_start(
             _ => 0,
         })
         .sum();
-    if plx_ui::card_motion::declines_request()
+    if ott_ui::card_motion::declines_request()
         || store.busy
         || waiting.saturating_add(tex::pending_bytes()) >= MAX_BYTES
     {
@@ -378,7 +378,7 @@ fn fetch_input(
             ..
         } => {
             let file = root.file_if_live(off)?;
-            let bytes = plx_platform::storage::readonly::read_bounded(
+            let bytes = ott_platform::storage::readonly::read_bounded(
                 file,
                 relative_path,
                 MAX_BYTES,
@@ -412,7 +412,7 @@ fn complete(generation: u64, key: PosterKey, result: Option<Decoded>) {
         }
     }
     drop(store);
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 // A worker only publishes failure. The frame that observes it starts the
 // cooldown on the application's replayable clock; workers never read SDL time.
@@ -426,12 +426,12 @@ fn retry_ready(at: &mut Option<u32>, now: u32) -> bool {
     }
 }
 fn fetch(url: &str, w: u32, h: u32) -> Option<Decoded> {
-    let response = plx_net::net::request(
+    let response = ott_net::net::request(
         url,
         &[],
         "GET",
         None,
-        plx_net::net::Timeouts {
+        ott_net::net::Timeouts {
             connect_s: 5,
             total_s: 15,
             total_ms: 0,
@@ -452,7 +452,7 @@ fn thumbnail(bytes: &[u8], w: u32, h: u32) -> Option<Decoded> {
         return None;
     }
     // The existing decoder enforces dimension/allocation limits before decoding.
-    let (width, height, rgba) = plx_gfx::img::img_decode_owned(bytes)?;
+    let (width, height, rgba) = ott_gfx::img::img_decode_owned(bytes)?;
     let image = image::RgbaImage::from_raw(width, height, rgba)?;
     let scale = (w as f64 / width as f64)
         .min(h as f64 / height as f64)
@@ -617,8 +617,8 @@ mod tests {
 
     #[test]
     fn thirty_logos_and_separate_detail_art_load_once_across_repeated_frames() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let mut starts = 0;
@@ -652,7 +652,7 @@ mod tests {
 
     #[test]
     fn saturated_current_and_previous_frame_slots_decline_without_freeing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         tex::reset_for_test(MAX_BYTES);
         reset();
         begin_frame();
@@ -679,7 +679,7 @@ mod tests {
 
     #[test]
     fn local_one_shot_registration_survives_http_reprobe_until_first_draw() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         tex::reset_for_test(MAX_BYTES);
         reset();
         begin_frame();
@@ -707,7 +707,7 @@ mod tests {
 
     #[test]
     fn local_registration_has_no_io_and_reuses_only_the_exact_source_grant() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let first = LocalFixture::new();
@@ -740,7 +740,7 @@ mod tests {
 
     #[test]
     fn local_registration_rejects_paths_formats_bounds_and_withdrawn_grants() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let mut fixture = LocalFixture::new();
@@ -769,8 +769,8 @@ mod tests {
 
     #[test]
     fn local_probe_cannot_turn_foreign_or_unknown_keys_into_io() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let http = register_input(
@@ -793,8 +793,8 @@ mod tests {
 
     #[test]
     fn local_and_http_demand_share_one_worker_until_real_terminal_completion() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let mut fixture = LocalFixture::new();
@@ -817,8 +817,8 @@ mod tests {
 
     #[test]
     fn live_local_bytes_use_the_existing_decoder_and_revocation_drops_completion() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let mut fixture = LocalFixture::new();
@@ -842,8 +842,8 @@ mod tests {
 
     #[test]
     fn withdrawn_ready_local_art_is_removed_before_a_texture_hit() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let mut fixture = LocalFixture::new();
@@ -866,8 +866,8 @@ mod tests {
 
     #[test]
     fn slot_eviction_never_reconstructs_a_local_key_or_releases_running_work() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let fixture = LocalFixture::new();
@@ -894,8 +894,8 @@ mod tests {
 
     #[test]
     fn a_live_gpu_eviction_uses_the_existing_failure_cooldown() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let fixture = LocalFixture::new();
@@ -921,8 +921,8 @@ mod tests {
     #[test]
     fn local_read_refuses_an_outside_symlink_and_an_oversize_body() {
         use std::os::unix::fs::symlink;
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(MAX_BYTES);
         reset();
         let fixture = LocalFixture::new();
@@ -949,8 +949,8 @@ mod tests {
 
     #[test]
     fn ready_http_art_survives_unknown_and_deferred_motion_without_starting_work() {
-        let _serial = plx_base::testlock::serial();
-        let _enforce = plx_ui::card_motion::enforce_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _enforce = ott_ui::card_motion::enforce_for_test();
         let url = "https://example.invalid/ready.jpg";
         for moving in [false, true] {
             tex::reset_for_test(MAX_BYTES);
@@ -965,11 +965,11 @@ mod tests {
                 store.slots[0].key
             };
             let _scope = if moving {
-                plx_ui::card_motion::Scope::moving_for_test()
+                ott_ui::card_motion::Scope::moving_for_test()
             } else {
-                plx_ui::card_motion::Scope::unknown_for_test()
+                ott_ui::card_motion::Scope::unknown_for_test()
             };
-            assert!(plx_ui::card_motion::declines_request());
+            assert!(ott_ui::card_motion::declines_request());
             // A new snapshot owns another String for the same image. The
             // source identity is the URL and size, not its borrowed address.
             let refreshed_url = url.to_owned();
@@ -1007,8 +1007,8 @@ mod tests {
 
     #[test]
     fn reset_keeps_worker_occupied_until_stale_success_then_next_probe_can_start() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(8 * 1024 * 1024);
         reset();
         assert!(idle());
@@ -1049,8 +1049,8 @@ mod tests {
 
     #[test]
     fn stale_failure_releases_occupancy_without_poisoning_the_next_request() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(8 * 1024 * 1024);
         reset();
         let old = hold_probe("https://example.invalid/old.jpg").expect("first worker");
@@ -1073,8 +1073,8 @@ mod tests {
 
     #[test]
     fn refused_start_releases_occupancy_and_only_marks_its_current_generation() {
-        let _serial = plx_base::testlock::serial();
-        let _motion = plx_ui::card_motion::default_for_test();
+        let _serial = ott_base::testlock::serial();
+        let _motion = ott_ui::card_motion::default_for_test();
         tex::reset_for_test(8 * 1024 * 1024);
         reset();
         let mut called = false;
@@ -1139,9 +1139,9 @@ mod tests {
         use std::io::{Read, Write};
         use std::time::{Duration, Instant};
 
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         assert!(
-            plx_net::net::global_init() && plx_net::net::available(),
+            ott_net::net::global_init() && ott_net::net::available(),
             "poster transport regression requires host libcurl"
         );
         let color = [32u8, 96, 160];
@@ -1205,12 +1205,12 @@ mod tests {
                 requests
             });
             // A preceding caller's headers must never become ambient poster credentials.
-            let control = plx_net::net::request(
+            let control = ott_net::net::request(
                 &format!("http://{address}/authenticated-fixture"),
                 &caller_headers,
                 "GET",
                 None,
-                plx_net::net::Timeouts {
+                ott_net::net::Timeouts {
                     connect_s: 2,
                     total_s: 3,
                     total_ms: 0,

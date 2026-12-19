@@ -2,7 +2,7 @@
 //!
 //! These exact literals come from the HLS producers. Unknown text stays in the
 //! original HlsFailed class; it is never copied into a diagnostic field.
-use plx_telemetry::telemetry::classes::DemuxExitClass;
+use ott_telemetry::telemetry::classes::DemuxExitClass;
 
 pub(super) fn classify(reason: &str) -> DemuxExitClass {
     use DemuxExitClass::*;

@@ -165,8 +165,8 @@ impl SearchStore {
         &mut self,
         dt: f32,
         directory: crate::stores::browse::DirectoryView<'_>,
-        gate: &plx_machine::landgate::Gate,
-        keys: &plx_plex::plex::ClientKeys,
+        gate: &ott_machine::landgate::Gate,
+        keys: &ott_plex::plex::ClientKeys,
     ) -> bool {
         let changed = self.state.pump_with_directory_and_gate(&self.adapter, dt, directory, gate, keys);
         if changed {
@@ -238,8 +238,8 @@ mod view_edit_notice_tests {
     /// mounted consumer for it. A change that does reach a tile still raises one.
     #[test]
     fn a_view_edit_that_changed_nothing_raises_no_notice() {
-        let _g = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::UNSET;
+        let _g = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::UNSET;
         let mut store = SearchStore::default();
         store.publish_shelves_for_test(vec![Shelf {
             epoch: 0, window: Default::default(), kind: Kind::Movie,

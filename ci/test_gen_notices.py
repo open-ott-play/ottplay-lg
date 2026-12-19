@@ -86,9 +86,9 @@ class Render(unittest.TestCase):
 class Classification(unittest.TestCase):
     def test_a_consistent_tree_has_no_problems(self):
         project = gen.parse_lock(lock(('serde', '1.0.1', True), ('libc', '0.2.9', True), ('icu_x', '2.0.0', True),
-                                      ('syn', '2.0.0', True), ('plx_ui', '0.0.0', False)))
+                                      ('syn', '2.0.0', True), ('ott_ui', '0.0.0', False)))
         self.assertEqual(project['serde'], ['1.0.1'])
-        self.assertNotIn('plx_ui', project)  # a workspace member is not a registry package
+        self.assertNotIn('ott_ui', project)  # a workspace member is not a registry package
         self.assertEqual(gen.problems_in(data(), project, PINS), [])
 
     def test_a_new_lock_package_must_be_classified(self):

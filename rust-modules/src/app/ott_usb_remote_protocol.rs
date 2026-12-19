@@ -62,7 +62,7 @@ pub(super) fn token(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"_.:-".contains(&b))
 }
 pub(super) fn name(s: &str) -> bool {
-    plx_data::ott::valid_local_source_label(s)
+    ott_data::ott::valid_local_source_label(s)
 }
 impl Request {
     pub fn parse(v: &Value) -> Result<Self, Error> {

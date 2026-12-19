@@ -8,7 +8,7 @@
 //!
 //! `window_ms` is the span the counts cover: from the previous line (or the session's first job)
 //! to this one. Jobs are rare while a cue is steady, so a line can follow a long idle stretch and
-//! the counts are only comparable as rates over `window_ms`. `calls` is how many times the worker ran `plx_ass_render` (one per job: a frame is rendered
+//! the counts are only comparable as rates over `window_ms`. `calls` is how many times the worker ran `ott_ass_render` (one per job: a frame is rendered
 //! when the screen needs one, and the next boundary is rendered ahead of its time, not once per UI
 //! frame), `changed` how many of those produced a frame whose pixels differ from the one on screen
 //! (published at once, or held ahead for the next boundary), `p95_us`/`max_us` the wall time
@@ -83,7 +83,7 @@ impl Ring {
 /// One finished worker cycle.
 #[derive(Clone, Copy)]
 pub(super) struct Cycle {
-    /// The `plx_ass_render` call, if the cycle made one.
+    /// The `ott_ass_render` call, if the cycle made one.
     pub render_us: Option<u32>,
     /// The whole `Engine::render` job.
     pub job_us: u32,
@@ -220,7 +220,7 @@ pub(super) fn begin_call() {
     LAST_JOB_US.set(None);
 }
 
-/// WORKER: remember the duration of the `plx_ass_render` call just made.
+/// WORKER: remember the duration of the `ott_ass_render` call just made.
 pub(super) fn record_render(elapsed: Duration) {
     LAST_RENDER_US.set(Some(micros(elapsed)));
 }
@@ -272,7 +272,7 @@ pub(super) fn finish_call(changed: bool, pub_bytes: u64) {
         close_cycle(&mut a.borrow_mut(), Instant::now(), cycle, &UPLOADED, &AHEAD_HITS)
     });
     if let Some(line) = line {
-        plx_base::eventlog::log(&line);
+        ott_base::eventlog::log(&line);
     }
 }
 
@@ -285,7 +285,7 @@ pub(super) fn flush() {
         })
     });
     if let Some(line) = line {
-        plx_base::eventlog::log(&line);
+        ott_base::eventlog::log(&line);
     }
 }
 
@@ -295,7 +295,7 @@ pub(super) fn log_worker_tid() {
     let tid = unsafe { libc::syscall(libc::SYS_gettid) }.to_string();
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     let tid = String::from("na");
-    plx_base::eventlog::log(&format!("assperf: worker tid={tid}"));
+    ott_base::eventlog::log(&format!("assperf: worker tid={tid}"));
 }
 
 #[cfg(test)]

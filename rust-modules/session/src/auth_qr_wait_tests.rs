@@ -141,7 +141,7 @@ impl RetryClock for RetryScript {
 
 #[test]
 fn account_retry_runner_uses_the_interactive_ladder_and_lets_the_last_attempt_answer() {
-    let dns = Err(plx_net::net::RequestFailure { cause: plx_net::net::RequestError::Transport,
+    let dns = Err(ott_net::net::RequestFailure { cause: ott_net::net::RequestError::Transport,
         status: None, body_limit: None, curl_rc: Some(6), verify: None });
     let mut answers = vec![Err(dns), Err(dns), Ok("servers")].into_iter();
     let mut clock = RetryScript { elapsed: Duration::ZERO, waits: Vec::new(), cancel: false };
@@ -157,7 +157,7 @@ fn account_retry_runner_uses_the_interactive_ladder_and_lets_the_last_attempt_an
 #[test]
 fn account_retry_runner_cancels_and_does_not_guess_at_retry_after() {
     let mut cancelled = RetryScript { elapsed: Duration::ZERO, waits: Vec::new(), cancel: true };
-    let dns = Err(plx_net::net::RequestFailure { cause: plx_net::net::RequestError::Transport,
+    let dns = Err(ott_net::net::RequestFailure { cause: ott_net::net::RequestError::Transport,
         status: None, body_limit: None, curl_rc: Some(6), verify: None });
     let run = retry_account_call::<()>(INTERACTIVE_ACCOUNT, &mut cancelled, |_, _, _| {},
         |_| Err(dns));
@@ -193,7 +193,7 @@ fn account_retry_budget_charges_time_spent_inside_requests() {
     let elapsed = Rc::new(Cell::new(Duration::ZERO));
     let mut clock = SharedClock(Rc::clone(&elapsed));
     let mut remaining = Vec::new();
-    let dns = Err(plx_net::net::RequestFailure { cause: plx_net::net::RequestError::Transport,
+    let dns = Err(ott_net::net::RequestFailure { cause: ott_net::net::RequestError::Transport,
         status: None, body_limit: None, curl_rc: Some(6), verify: None });
     let run = retry_account_call::<()>(BACKGROUND_ACCOUNT, &mut clock, |_, _, _| {}, |left| {
         remaining.push(left);
@@ -399,8 +399,8 @@ fn a_codes_lifetime_is_read_from_the_pin_and_clamped_at_both_ends() {
 }
 
 fn dns_miss() -> PinPoll {
-    PinPoll::Unreachable(Err(plx_net::net::RequestFailure {
-        cause: plx_net::net::RequestError::Transport,
+    PinPoll::Unreachable(Err(ott_net::net::RequestFailure {
+        cause: ott_net::net::RequestError::Transport,
         status: None,
         body_limit: None,
         curl_rc: Some(6),
@@ -426,7 +426,7 @@ fn two_unanswered_polls_in_a_row_report_link_trouble_once_and_an_answer_clears_i
     assert_eq!(w.troubles.len(), 2, "one report for the run of three, one clearance: {:?}", w.troubles);
     let stall = w.troubles[0].expect("the first report is the stall");
     assert_eq!(stall.unanswered, 2, "reported at the second miss, not the third");
-    assert!(matches!(stall.last, Err(plx_net::net::RequestFailure { curl_rc: Some(6), .. })),
+    assert!(matches!(stall.last, Err(ott_net::net::RequestFailure { curl_rc: Some(6), .. })),
         "with the latest miss's evidence");
     assert!(stall.failing_for > Duration::ZERO, "since the FIRST miss of the run");
     assert_eq!(w.troubles[1], None, "an answer clears it");
@@ -445,7 +445,7 @@ fn a_single_miss_reports_no_link_trouble() {
 /// and the PinExpired report used to carry neither the answer nor the run of misses.
 #[test]
 fn an_expiry_after_refused_polls_carries_what_they_answered() {
-    use plx_telemetry::telemetry::incident::{LinkClass, UnansweredBucket};
+    use ott_telemetry::telemetry::incident::{LinkClass, UnansweredBucket};
     let mut answers = vec![PinPoll::Pending];
     answers.extend((0..40).map(|_| PinPoll::Unreachable(Ok(429))));
     let mut w = ScriptedPin::new(answers);
@@ -454,10 +454,10 @@ fn an_expiry_after_refused_polls_carries_what_they_answered() {
         panic!("the code must run out");
     };
     let incident = expired_incident(&tail, MAX_PIN_GENERATIONS);
-    assert_eq!(incident.kind, plx_telemetry::telemetry::incident::IncidentKind::PinExpired);
+    assert_eq!(incident.kind, ott_telemetry::telemetry::incident::IncidentKind::PinExpired);
     assert_eq!((incident.link, incident.http_status), (LinkClass::Answered4xx, Some(429)));
     assert_eq!(incident.unanswered, UnansweredBucket::TwoToFive);
-    assert_ne!(incident.failing_for, plx_telemetry::telemetry::incident::FailingForBucket::None);
+    assert_ne!(incident.failing_for, ott_telemetry::telemetry::incident::FailingForBucket::None);
     assert_eq!(incident.code_generation, Some(4));
 
     // A code nobody scanned, on a link that answered every time, says exactly that.

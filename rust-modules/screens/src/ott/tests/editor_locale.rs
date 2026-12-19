@@ -1,5 +1,5 @@
 use super::*;
-use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
+use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
 
 fn open(screen: &mut OttScreen, kind: OttEditorKind, key: &str, title: &str) {
     deliver(screen, ScreenEvent::App(AppMsg::OttEditor(Arc::new(OttEditor {
@@ -9,21 +9,21 @@ fn open(screen: &mut OttScreen, kind: OttEditorKind, key: &str, title: &str) {
 }
 
 fn painted(screen: &mut OttScreen) -> String {
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let cx = Cx::<TestHost> { views: (), tick: Default::default(), measure: &measure,
         focus: Default::default(), press: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
-    let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording());
-    let runs = plx_ui::draw_census::capture_runs(|| {
-        plx_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
+    let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording());
+    let runs = ott_ui::draw_census::capture_runs(|| {
+        ott_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
     });
     runs.into_iter().filter(|run| run.ink[3] > 0.0).map(|run| run.text).collect::<Vec<_>>().join(" ")
 }
 
 #[test]
 fn locale_refresh_relabels_setting_titles_without_replacing_editor_or_draft() {
-    let _serial = plx_base::testlock::serial();
-    for mode in [plx_machine::machine::UiMode::Modern, plx_machine::machine::UiMode::Classic] {
+    let _serial = ott_base::testlock::serial();
+    for mode in [ott_machine::machine::UiMode::Modern, ott_machine::machine::UiMode::Classic] {
         for (key, raw) in [("profile.name", "Profile name"), ("uiFontScale", "Interface text scale (20–200%)"),
             ("profile.media", "Media library link"), ("organization.4.rename", "Rename category")] {
             let _english = language_on_this_thread_for_test(Preference::En);
@@ -31,7 +31,7 @@ fn locale_refresh_relabels_setting_titles_without_replacing_editor_or_draft() {
             screen.install(snapshot(1, &["first"]));
             open(&mut screen, OttEditorKind::Setting, key, raw);
             effects(|fx| screen.edit(&TextEdit::Commit(" changed".into()), fx));
-            screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+            screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
             let spec = screen.editor.as_ref().unwrap().spec.clone();
             let draft = screen.editor.as_ref().unwrap().draft.text().to_owned();
             let selected = screen.form.selected_key();
@@ -47,8 +47,8 @@ fn locale_refresh_relabels_setting_titles_without_replacing_editor_or_draft() {
             assert_eq!(screen.editor.as_ref().unwrap().draft.text(), draft);
             assert_eq!(screen.form.selected_key(), selected);
             assert_eq!(screen.hash(), hash);
-            if mode == plx_machine::machine::UiMode::Modern {
-                assert_eq!(screen.view(&plx_ui::fixture::FixtureMeasure).header.title, expected);
+            if mode == ott_machine::machine::UiMode::Modern {
+                assert_eq!(screen.view(&ott_ui::fixture::FixtureMeasure).header.title, expected);
             }
             let visible = painted(&mut screen);
             assert!(visible.contains(expected), "{mode:?}: {visible}");

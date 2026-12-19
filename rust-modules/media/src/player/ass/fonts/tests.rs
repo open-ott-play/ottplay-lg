@@ -3,8 +3,8 @@
 //! native renders of the same faces are in `ass/tests.rs`.
 
 use super::*;
-use plx_base::fontcov::{self, Coverage};
-use plx_base::sha256::sha256;
+use ott_base::fontcov::{self, Coverage};
+use ott_base::sha256::sha256;
 
 fn dir() -> &'static Path {
     super::super::asset_dir()
@@ -296,7 +296,7 @@ fn shaped_scripts_keep_their_layout_tables() {
 /// picker without a decision here fails this test.
 #[test]
 fn every_language_has_exactly_one_bucket_and_the_claim_holds() {
-    use plx_plex::plex::languages::LANGUAGES;
+    use ott_plex::plex::languages::LANGUAGES;
     let m = manifest();
     let codes = |v: &serde_json::Value| -> Vec<String> {
         v.as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect()

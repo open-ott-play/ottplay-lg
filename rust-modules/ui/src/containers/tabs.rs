@@ -27,7 +27,7 @@
 //! See `machine.rs`'s doc on `FocusTarget::FirstInGroupAnimated` and the regression test
 //! `containers::tests::a_fresh_tab_mint_reports_a_deliberate_move_not_a_restore`.
 
-use plx_machine::machine::{EntryId, GroupId, Host};
+use ott_machine::machine::{EntryId, GroupId, Host};
 use super::super::screen::{AxisMask, EdgeRule, ElemKind, GroupKind, GroupSpec, Seat};
 use super::super::Rect;
 use super::stack::NavStack;
@@ -91,6 +91,18 @@ impl<H: Host> TabContainer<H> {
             .iter()
             .fold(None::<Rect>, |acc, member| Some(acc.map_or(member.target, |a| a.union(member.target))))
             .unwrap_or(Rect::new(0.0, 0.0, 0.0, 0.0));
+        if crate::theme::plex_ui() {
+            return GroupSpec {
+                id: STRIP,
+                kind: GroupKind::Column,
+                seat: Seat::Nearest,
+                reachable: AxisMask::HORIZONTAL,
+                edge: [EdgeRule::Stop; 4],
+                extent,
+                len: self.strip.len(),
+                elem: ElemKind::Control,
+            };
+        }
         GroupSpec {
             id: STRIP,
             kind: GroupKind::Row { wrap: false },
@@ -117,6 +129,6 @@ impl<H: Host> TabContainer<H> {
         };
         self.selected = i;
         self.stack
-            .request(plx_machine::machine::NavOp::SelectTab(arg), ret);
+            .request(ott_machine::machine::NavOp::SelectTab(arg), ret);
     }
 }

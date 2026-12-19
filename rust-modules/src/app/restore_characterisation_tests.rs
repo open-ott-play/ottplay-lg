@@ -27,16 +27,16 @@
 
 use super::*;
 use super::test_support::{frame, tick};
-use plx_plex::plex::session::{
+use ott_plex::plex::session::{
     self, put_own, AudioEnhancementsPref, DeckPress, DeckPressPref, DirectPlayMode, DirectPlayModePref,
     HomeUserRef, NextEpisodeMode, NextEpisodeModePref, PlaybackQuality, ProfileCreds, QualityPref, ServerRef,
     Session, SkipInterval, SkipIntervalPref, SourceRef, SubtitlePosition, SubtitlePositionPref, SubtitleSize,
     SubtitleSizePref, SubtitleTone, SubtitleTonePref, TrailerAutoplayPref, UserRef,
 };
-use plx_plex::plex::AudioEnhancements;
-use plx_session::auth::owner::{SessionEnvelope, SessionEvent, SessionWork};
-use plx_session::auth::{Phase, Picker, SessionCmd, SessionInit};
-use plx_ui::screen::ScreenArg;
+use ott_plex::plex::AudioEnhancements;
+use ott_session::auth::owner::{SessionEnvelope, SessionEvent, SessionWork};
+use ott_session::auth::{Phase, Picker, SessionCmd, SessionInit};
+use ott_ui::screen::ScreenArg;
 
 /// The nine cells, as the player reads them.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,15 +54,15 @@ struct Cells {
 
 fn cells() -> Cells {
     Cells {
-        quality: plx_media::route::quality(),
-        direct_play: plx_media::route::direct_play_mode(),
-        size: plx_media::route::subtitle_size(),
-        position: plx_media::route::subtitle_position(),
-        next_episode: plx_media::route::next_episode_mode(),
-        skip: plx_media::route::skip_interval(),
-        deck_press: plx_media::route::deck_press(),
-        tone: plx_media::player::subtitle_tone(),
-        enhancements: plx_media::player::audio_enhancements(),
+        quality: ott_media::route::quality(),
+        direct_play: ott_media::route::direct_play_mode(),
+        size: ott_media::route::subtitle_size(),
+        position: ott_media::route::subtitle_position(),
+        next_episode: ott_media::route::next_episode_mode(),
+        skip: ott_media::route::skip_interval(),
+        deck_press: ott_media::route::deck_press(),
+        tone: ott_media::player::subtitle_tone(),
+        enhancements: ott_media::player::audio_enhancements(),
     }
 }
 
@@ -124,34 +124,34 @@ const OTHER: Cells = Cells {
 
 /// Put the nine cells where a test says, by the same `restore_*` doors the restore lists use.
 fn put(c: Cells) {
-    plx_media::route::restore_quality(c.quality);
-    plx_media::route::restore_direct_play_mode(c.direct_play);
-    plx_media::route::restore_subtitle_size(c.size);
-    plx_media::route::restore_subtitle_position(c.position);
-    plx_media::route::restore_next_episode_mode(c.next_episode);
-    plx_media::route::restore_skip_interval(c.skip);
-    plx_media::route::restore_deck_press(c.deck_press);
-    plx_media::player::restore_subtitle_tone(c.tone);
-    plx_media::player::restore_audio_enhancements(c.enhancements);
+    ott_media::route::restore_quality(c.quality);
+    ott_media::route::restore_direct_play_mode(c.direct_play);
+    ott_media::route::restore_subtitle_size(c.size);
+    ott_media::route::restore_subtitle_position(c.position);
+    ott_media::route::restore_next_episode_mode(c.next_episode);
+    ott_media::route::restore_skip_interval(c.skip);
+    ott_media::route::restore_deck_press(c.deck_press);
+    ott_media::player::restore_subtitle_tone(c.tone);
+    ott_media::player::restore_audio_enhancements(c.enhancements);
 }
 
 /// A record carrying [`STORED`] in its nine install keys.
 fn with_stored_installs(s: Session) -> Session {
-    s.with_pref::<plx_plex::plex::session::QualityPref>(STORED.quality)
-        .with_pref::<plx_plex::plex::session::DirectPlayModePref>(STORED.direct_play)
-        .with_pref::<plx_plex::plex::session::SubtitleSizePref>(STORED.size)
-        .with_pref::<plx_plex::plex::session::SubtitlePositionPref>(STORED.position)
-        .with_pref::<plx_plex::plex::session::NextEpisodeModePref>(STORED.next_episode)
-        .with_pref::<plx_plex::plex::session::SkipIntervalPref>(STORED.skip)
-        .with_pref::<plx_plex::plex::session::DeckPressPref>(STORED.deck_press)
-        .with_pref::<plx_plex::plex::session::SubtitleTonePref>(STORED.tone)
-        .with_pref::<plx_plex::plex::session::AudioEnhancementsPref>(STORED.enhancements)
+    s.with_pref::<ott_plex::plex::session::QualityPref>(STORED.quality)
+        .with_pref::<ott_plex::plex::session::DirectPlayModePref>(STORED.direct_play)
+        .with_pref::<ott_plex::plex::session::SubtitleSizePref>(STORED.size)
+        .with_pref::<ott_plex::plex::session::SubtitlePositionPref>(STORED.position)
+        .with_pref::<ott_plex::plex::session::NextEpisodeModePref>(STORED.next_episode)
+        .with_pref::<ott_plex::plex::session::SkipIntervalPref>(STORED.skip)
+        .with_pref::<ott_plex::plex::session::DeckPressPref>(STORED.deck_press)
+        .with_pref::<ott_plex::plex::session::SubtitleTonePref>(STORED.tone)
+        .with_pref::<ott_plex::plex::session::AudioEnhancementsPref>(STORED.enhancements)
 }
 
 /// `s` with the profile `uuid`'s OWN value of all nine settings set to `c`, under the stamp of `s`'s
 /// account: what a profile that picked every one of them has in its record (P1a).
 fn with_own_values(mut s: Session, uuid: &str, c: Cells) -> Session {
-    let stamp = plx_plex::plex::grant::account_key(&s.account_token);
+    let stamp = ott_plex::plex::grant::account_key(&s.account_token);
     let rows = &mut s.prefs.profile_prefs;
     put_own::<QualityPref>(rows, uuid, &stamp, c.quality);
     put_own::<DirectPlayModePref>(rows, uuid, &stamp, c.direct_play);
@@ -170,7 +170,7 @@ const MACHINE: &str = "a0c-machine";
 fn source(token: &str) -> SourceRef {
     SourceRef { machine_id: MACHINE.into(), name: "A0c".into(), address: "127.0.0.1".into(), port: 32400,
         origin_url: "http://127.0.0.1:32400".into(), token: token.into(), owned: true,
-        tier: Some(plx_plex::plex::probe::Location::Local), ..Default::default() }
+        tier: Some(ott_plex::plex::probe::Location::Local), ..Default::default() }
 }
 
 fn server(token: &str) -> ServerRef {
@@ -211,8 +211,8 @@ struct Fixture {
 
 impl Fixture {
     fn new(tag: &str, record: &Session) -> Self {
-        plx_plex::plex::reset_servers_for_test();
-        plx_media::route::unseed_profile_prefs_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_media::route::unseed_profile_prefs_for_test();
         let session = session::TempSession::new(tag);
         session::save(record);
         put(SCRAMBLED);
@@ -223,15 +223,15 @@ impl Fixture {
 impl Drop for Fixture {
     fn drop(&mut self) {
         put(DEFAULTS);
-        plx_media::route::unseed_profile_prefs_for_test();
-        plx_plex::plex::reset_servers_for_test();
+        ott_media::route::unseed_profile_prefs_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// The value profile `uuid` has persisted for `S` in the session file, if it picked one.
 fn stored_value<S: session::ProfileSetting>(uuid: &str) -> Option<S::Value> {
     let record = session::load();
-    let stamp = plx_plex::plex::grant::account_key(&record.account_token);
+    let stamp = ott_plex::plex::grant::account_key(&record.account_token);
     session::own_prefs(&record.prefs.profile_prefs, uuid, &stamp).and_then(S::own)
 }
 
@@ -239,7 +239,7 @@ fn stored_value<S: session::ProfileSetting>(uuid: &str) -> Option<S::Value> {
 /// adapter keeps a publication to itself and never touches the global, so a test that picks through the
 /// doors (which capture the global seat) seats explicitly. The scratch session's drop unseats.
 fn seat_globally(uuid: &str) {
-    let stamp = plx_plex::plex::grant::account_key(&session::peek().account_token);
+    let stamp = ott_plex::plex::grant::account_key(&session::peek().account_token);
     session::publish_seat_for_test(Some(user(uuid)), session::current_gen().wrapping_add(1), stamp);
 }
 
@@ -264,17 +264,17 @@ fn resume(stored: &Session) -> (Bridge, Dispatcher<AppHost>) {
 /// cached credentials of the chosen profile seat (the same rig as
 /// `session_profile_regression_tests::real_profile_worker_injection_reaches_owner_and_handoff_without_global_state`).
 struct OfflineIo;
-impl plx_session::auth::ProfileWorkIo for OfflineIo {
-    fn switch(&mut self, _: &plx_plex::plex::account::AccountClient, _: &str, _: Option<&str>)
-        -> plx_plex::plex::account::SwitchOutcome {
-        plx_plex::plex::account::SwitchOutcome::Unreachable
+impl ott_session::auth::ProfileWorkIo for OfflineIo {
+    fn switch(&mut self, _: &ott_plex::plex::account::AccountClient, _: &str, _: Option<&str>)
+        -> ott_plex::plex::account::SwitchOutcome {
+        ott_plex::plex::account::SwitchOutcome::Unreachable
     }
-    fn resources(&mut self, _: &plx_plex::plex::account::AccountClient)
-        -> Result<Vec<plx_plex::plex::account::Resource>, plx_plex::plex::account::CallEvidence> {
+    fn resources(&mut self, _: &ott_plex::plex::account::AccountClient)
+        -> Result<Vec<ott_plex::plex::account::Resource>, ott_plex::plex::account::CallEvidence> {
         panic!("offline seating must not fetch resources")
     }
-    fn probe(&mut self, _: &plx_plex::plex::account::Resource, _: &[i64])
-        -> (Option<SourceRef>, plx_session::auth::SettledProbe) {
+    fn probe(&mut self, _: &ott_plex::plex::account::Resource, _: &[i64])
+        -> (Option<SourceRef>, ott_session::auth::SettledProbe) {
         panic!("offline seating must not probe")
     }
     fn gap(&mut self) { panic!("offline seating has no probe gap") }
@@ -298,8 +298,8 @@ fn pick(rig: &mut Bridge, d: &mut Dispatcher<AppHost>, index: usize, at: u32) {
     rig.session_adapter.inject_fixture_work(req, move |output, input| {
         let SessionWork::ProfileSwitch { session, tile, pin, recently_unreachable, .. } = input
             else { panic!("a pick launched another worker family") };
-        let expected = plx_session::auth::SessionIdentity::of(&session);
-        plx_session::auth::profile_switch_worker_with_io(epoch, expected, session, tile, pin,
+        let expected = ott_session::auth::SessionIdentity::of(&session);
+        ott_session::auth::profile_switch_worker_with_io(epoch, expected, session, tile, pin,
             recently_unreachable, &output, &mut OfflineIo);
     });
     execute_session_command(d, SessionCmd::SelectProfile { index, pin: None });
@@ -323,7 +323,7 @@ fn pick(rig: &mut Bridge, d: &mut Dispatcher<AppHost>, index: usize, at: u32) {
 /// its own (plan P-d8): [`boot_sets_the_fallback_and_the_landing_sets_the_seated_profiles_own_values`].
 #[test]
 fn boot_and_the_auth_landing_set_the_same_nine_cells_for_a_managed_profile_and_for_the_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert!(crate::dev::playback_quality_override().is_none(), "the dev quality override is held fixed: none");
     for (case, seated, others) in [("managed", "managed-kid", &["managed-other"][..]), ("owner", "", &[][..])] {
         for (label, stored, expected) in [
@@ -361,7 +361,7 @@ fn boot_and_the_auth_landing_set_the_same_nine_cells_for_a_managed_profile_and_f
 /// the legacy values until the first switch.
 #[test]
 fn stored_boot_restores_the_seated_profiles_own_values() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let stored = with_own_values(record("managed-kid", &["managed-other"]), "managed-kid", STORED);
     let _fixture = Fixture::new("a0c-stored-boot-own", &stored);
     assert_eq!(session::peek().prefs.subtitle_size, SubtitleSize::Medium, "the legacy key chose nothing");
@@ -385,7 +385,7 @@ fn stored_boot_restores_the_seated_profiles_own_values() {
 /// values. On `main` the two were identical because the seat entered neither list.
 #[test]
 fn boot_sets_the_fallback_and_the_landing_sets_the_seated_profiles_own_values() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert!(crate::dev::playback_quality_override().is_none(), "the dev quality override is held fixed: none");
     for (case, seated, others) in [("managed", "managed-kid", &["managed-other"][..]), ("owner", "", &[][..])] {
         let stored = with_own_values(with_stored_installs(record(seated, others)), seated, OTHER);
@@ -427,7 +427,7 @@ fn stack_has_player(d: &Dispatcher<AppHost>) -> bool {
 /// The player page is retired before `Ready` either way.
 #[test]
 fn profile_switch_restores_the_new_profiles_values() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let stored = with_own_values(with_own_values(record("profile-a", &["profile-b"]), "profile-a", STORED),
         "profile-b", OTHER);
     let _fixture = Fixture::new("a0c-switch", &stored);
@@ -471,7 +471,7 @@ fn profile_switch_restores_the_new_profiles_values() {
 /// process global that the doors capture (the fixture adapter keeps its publication to itself).
 #[test]
 fn profile_picks_are_each_profiles_own_and_play_automatically_on_b_leaves_a_alone() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let stored = record("profile-a", &["profile-b"]);
     let _fixture = Fixture::new("a0c-shared", &stored);
     let seat = |uuid: &str| {
@@ -486,9 +486,9 @@ fn profile_picks_are_each_profiles_own_and_play_automatically_on_b_leaves_a_alon
     assert_eq!(cells(), DEFAULTS, "A seated on a record that chose nothing");
 
     // Profile A picks Large and Force.
-    plx_media::route::select_subtitle_size(SubtitleSize::Large, None);
-    plx_base::storage_worker::drain_for_test();
-    assert!(plx_media::route::set_direct_play_mode(DirectPlayMode::Forced));
+    ott_media::route::select_subtitle_size(SubtitleSize::Large, None);
+    ott_base::storage_worker::drain_for_test();
+    assert!(ott_media::route::set_direct_play_mode(DirectPlayMode::Forced));
     assert_eq!(stored_value::<SubtitleSizePref>("profile-a"), Some(SubtitleSize::Large));
     assert_eq!(stored_value::<DirectPlayModePref>("profile-a"), Some(DirectPlayMode::Forced));
     let a = session::load();
@@ -503,19 +503,19 @@ fn profile_picks_are_each_profiles_own_and_play_automatically_on_b_leaves_a_alon
     seat_globally("profile-b");
     assert_eq!(session::peek().user.uuid, "profile-b");
     assert_eq!(stored_value::<SubtitleSizePref>("profile-b"), None, "B has picked nothing");
-    assert_eq!(plx_media::route::subtitle_size(), SubtitleSize::Medium, "B reads Medium, not A's Large");
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Auto, "B reads Auto, not A's Force");
+    assert_eq!(ott_media::route::subtitle_size(), SubtitleSize::Medium, "B reads Medium, not A's Large");
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Auto, "B reads Auto, not A's Force");
 
     // B forces Direct Play itself, its playback fails under Force, and B presses Play Automatically.
-    assert!(plx_media::route::set_direct_play_mode(DirectPlayMode::Forced));
-    let mut player = plx_media::player::machine::Player::new();
-    let mut adapter = plx_media::player::adapter::PlayerAdapter::new(unsafe {
-        plx_base::task::MainThread::assume()
+    assert!(ott_media::route::set_direct_play_mode(DirectPlayMode::Forced));
+    let mut player = ott_media::player::machine::Player::new();
+    let mut adapter = ott_media::player::adapter::PlayerAdapter::new(unsafe {
+        ott_base::task::MainThread::assume()
     });
     assert!(!crate::app::playback::play_automatically(&mut player.session, &mut adapter, rig.metadata_mut()),
         "there is no reusable Plex request to retry, so only the preference moves");
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Auto, "B's live cell moved at once");
-    plx_base::storage_worker::drain_for_test();
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Auto, "B's live cell moved at once");
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(stored_value::<DirectPlayModePref>("profile-b"), Some(DirectPlayMode::Auto), "...and B's record");
     assert_eq!(stored_value::<DirectPlayModePref>("profile-a"), Some(DirectPlayMode::Forced), "A's was not reset");
 
@@ -526,8 +526,8 @@ fn profile_picks_are_each_profiles_own_and_play_automatically_on_b_leaves_a_alon
     follow_auth_landing(&mut d, &mut rig);
     seat_globally("profile-a");
     assert_eq!(session::peek().user.uuid, "profile-a");
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Forced, "B's Play Automatically left A alone");
-    assert_eq!(plx_media::route::subtitle_size(), SubtitleSize::Large, "A's size survived");
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Forced, "B's Play Automatically left A alone");
+    assert_eq!(ott_media::route::subtitle_size(), SubtitleSize::Large, "A's size survived");
 }
 
 /// **Declared delta 3: Play Automatically publishes Auto once.** It used to publish twice, once on
@@ -536,9 +536,9 @@ fn profile_picks_are_each_profiles_own_and_play_automatically_on_b_leaves_a_alon
 /// persists behind it, never republishing; the publish counter on the cell proves it.
 #[test]
 fn play_automatically_publishes_direct_play_auto_once() {
-    use plx_media::route::publishes_for_test;
-    use plx_plex::plex::session::DirectPlayModePref;
-    let _serial = plx_base::testlock::serial();
+    use ott_media::route::publishes_for_test;
+    use ott_plex::plex::session::DirectPlayModePref;
+    let _serial = ott_base::testlock::serial();
     let stored = record("profile-a", &[]);
     let _fixture = Fixture::new("a0c-play-auto-once", &stored);
 
@@ -546,18 +546,18 @@ fn play_automatically_publishes_direct_play_auto_once() {
     follow_auth_landing(&mut d, &mut rig);
     settle(&mut rig, &mut d, 100);
     seat_globally("profile-a");
-    assert!(plx_media::route::set_direct_play_mode(DirectPlayMode::Forced));
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Forced);
+    assert!(ott_media::route::set_direct_play_mode(DirectPlayMode::Forced));
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Forced);
 
-    let mut player = plx_media::player::machine::Player::new();
-    let mut adapter = plx_media::player::adapter::PlayerAdapter::new(unsafe {
-        plx_base::task::MainThread::assume()
+    let mut player = ott_media::player::machine::Player::new();
+    let mut adapter = ott_media::player::adapter::PlayerAdapter::new(unsafe {
+        ott_base::task::MainThread::assume()
     });
     let before = publishes_for_test::<DirectPlayModePref>();
     crate::app::playback::play_automatically(&mut player.session, &mut adapter, rig.metadata_mut());
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(publishes_for_test::<DirectPlayModePref>() - before, 1, "published exactly once");
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Auto);
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Auto);
     assert_eq!(stored_value::<DirectPlayModePref>("profile-a"), Some(DirectPlayMode::Auto), "and persisted behind it");
 }
 
@@ -565,16 +565,16 @@ fn play_automatically_publishes_direct_play_auto_once() {
 
 /// The stamp of the A0c account.
 fn stamp_of(token: &str) -> String {
-    plx_plex::plex::grant::account_key(token)
+    ott_plex::plex::grant::account_key(token)
 }
 
 /// The seat of `uuid` on the A0c account.
-fn seat_of(uuid: &str) -> plx_plex::plex::session::Seat {
-    plx_plex::plex::session::Seat::Seated { user: uuid.into(), stamp: stamp_of("a0c-account") }
+fn seat_of(uuid: &str) -> ott_plex::plex::session::Seat {
+    ott_plex::plex::session::Seat::Seated { user: uuid.into(), stamp: stamp_of("a0c-account") }
 }
 
 fn size_publishes() -> u32 {
-    plx_media::route::publishes_for_test::<SubtitleSizePref>()
+    ott_media::route::publishes_for_test::<SubtitleSizePref>()
 }
 
 /// **Case 1 of the boot sequence (plan 3.8.5a), with auto sign-in on.** The Home has two profiles,
@@ -584,7 +584,7 @@ fn size_publishes() -> u32 {
 /// the roster and the switch left implicit; this one states the precondition.)
 #[test]
 fn boot_auto_sign_in_restores_the_seated_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut stored = with_own_values(record("profile-b", &["profile-a"]), "profile-b", OTHER);
     stored.prefs.auto_sign_in = true;
     assert!(!stored.boot_shows_picker(false, false), "auto sign-in on and seated in the roster: no picker");
@@ -615,7 +615,7 @@ fn boot_auto_sign_in_restores_the_seated_profile() {
 /// matters; the stored profile's values are never read by anything while the picker is up.
 #[test]
 fn boot_picker_restores_only_after_the_pick() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let stored = with_own_values(with_own_values(record("profile-a", &["profile-b"]), "profile-a", STORED),
         "profile-b", OTHER);
     assert!(stored.boot_shows_picker(false, false), "auto sign-in off on a multi-user Home: the picker");
@@ -647,7 +647,7 @@ fn boot_picker_restores_only_after_the_pick() {
 /// the session crate's.
 #[test]
 fn first_login_single_user_seats_the_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let stored = record("", &[]);
     let _fixture = Fixture::new("a0c-first-login-owner", &stored);
 
@@ -664,8 +664,8 @@ fn first_login_single_user_seats_the_owner() {
 
     // Its own pick lands in ITS record, under that stamp.
     seat_globally("");
-    plx_media::route::select_subtitle_size(SubtitleSize::Large, None);
-    plx_base::storage_worker::drain_for_test();
+    ott_media::route::select_subtitle_size(SubtitleSize::Large, None);
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(stored_value::<SubtitleSizePref>(""), Some(SubtitleSize::Large));
 }
 
@@ -674,14 +674,14 @@ fn first_login_single_user_seats_the_owner() {
 /// sets the live cell and saves nothing.
 #[test]
 fn dev_token_boot_is_unseated_and_reads_the_fallback() {
-    let _serial = plx_base::testlock::serial();
-    assert!(plx_base::devtrig::ENABLED, "this test arms a dev trigger, which a build without devtriggers cannot");
+    let _serial = ott_base::testlock::serial();
+    assert!(ott_base::devtrig::ENABLED, "this test arms a dev trigger, which a build without devtriggers cannot");
     let stored = with_own_values(with_stored_installs(record("", &[])), "", OTHER);
     let _fixture = Fixture::new("a0c-dev-token", &stored);
     let loudness = AudioEnhancements { boost_dialog: false, normalize_loudness: true };
 
-    plx_base::devtrig::with_private_triggers(|| {
-        std::fs::write(plx_base::devtrig::path("audioenh"), "loudness").unwrap();
+    ott_base::devtrig::with_private_triggers(|| {
+        std::fs::write(ott_base::devtrig::path("audioenh"), "loudness").unwrap();
         crate::app::boot::restore_player_preferences(&session::load(), false);
         crate::dev::scenarios::arm_audio_enhancements();
         let mut rig = Bridge::for_session_test(crate::app::boot::captured_session_for_boot(
@@ -692,10 +692,10 @@ fn dev_token_boot_is_unseated_and_reads_the_fallback() {
         drain(&mut rig, &mut d, Vec::new(), 1);
         assert_eq!(rig.auth_read().0.phase, Phase::Ready, "the dev token reached Ready");
 
-        assert_eq!(rig.seat_watch.restored, plx_plex::plex::session::Seat::Unseated, "and nobody was seated");
+        assert_eq!(rig.seat_watch.restored, ott_plex::plex::session::Seat::Unseated, "and nobody was seated");
         assert_eq!(cells(), Cells { enhancements: loudness, ..STORED },
             "the legacy keys, not the owner's own values; only the armed enhancement differs");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(stored_value::<AudioEnhancementsPref>(""), Some(OTHER.enhancements),
             "nothing was saved for nobody");
         assert_eq!(session::load().audio_enhancements(), STORED.enhancements, "nor over the legacy key");
@@ -709,20 +709,20 @@ fn dev_token_boot_is_unseated_and_reads_the_fallback() {
 /// profile's record.
 #[test]
 fn audioenh_arm_writes_the_seated_profile() {
-    let _serial = plx_base::testlock::serial();
-    assert!(plx_base::devtrig::ENABLED, "this test arms a dev trigger, which a build without devtriggers cannot");
+    let _serial = ott_base::testlock::serial();
+    assert!(ott_base::devtrig::ENABLED, "this test arms a dev trigger, which a build without devtriggers cannot");
     let stored = with_own_values(with_own_values(record("guest", &["profile-b"]), "guest", OTHER),
         "profile-b", STORED);
     let _fixture = Fixture::new("a0c-audioenh-arm", &stored);
     let loudness = AudioEnhancements { boost_dialog: false, normalize_loudness: true };
 
-    plx_base::devtrig::with_private_triggers(|| {
-        std::fs::write(plx_base::devtrig::path("audioenh"), "loudness").unwrap();
+    ott_base::devtrig::with_private_triggers(|| {
+        std::fs::write(ott_base::devtrig::path("audioenh"), "loudness").unwrap();
         // Boot, with nobody seated.
         crate::app::boot::restore_player_preferences(&session::load(), false);
         crate::dev::scenarios::arm_audio_enhancements();
-        assert_eq!(plx_media::player::audio_enhancements(), loudness, "unseated: the live cell is forced");
-        plx_base::storage_worker::drain_for_test();
+        assert_eq!(ott_media::player::audio_enhancements(), loudness, "unseated: the live cell is forced");
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(stored_value::<AudioEnhancementsPref>("guest"), Some(OTHER.enhancements), "...and nothing is saved");
 
         // The stored boot seats the guest. The fixture adapter keeps its publication to itself, so the
@@ -730,8 +730,8 @@ fn audioenh_arm_writes_the_seated_profile() {
         seat_globally("guest");
         let (mut rig, mut d) = resume(&stored);
         assert_eq!(rig.seat_watch.restored, seat_of("guest"));
-        assert_eq!(plx_media::player::audio_enhancements(), loudness);
-        plx_base::storage_worker::drain_for_test();
+        assert_eq!(ott_media::player::audio_enhancements(), loudness);
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(stored_value::<AudioEnhancementsPref>("guest"), Some(loudness),
             "the seated profile's record is forced");
         assert_eq!(stored_value::<AudioEnhancementsPref>("profile-b"), Some(STORED.enhancements), "nobody else's");
@@ -744,8 +744,8 @@ fn audioenh_arm_writes_the_seated_profile() {
         seat_globally("profile-b");
         pick(&mut rig, &mut d, 1, 3000);
         assert_eq!(rig.seat_watch.restored, seat_of("profile-b"));
-        assert_eq!(plx_media::player::audio_enhancements(), STORED.enhancements, "profile-b reads its own");
-        plx_base::storage_worker::drain_for_test();
+        assert_eq!(ott_media::player::audio_enhancements(), STORED.enhancements, "profile-b reads its own");
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(stored_value::<AudioEnhancementsPref>("profile-b"), Some(STORED.enhancements), "the arm ran once");
     });
 }
@@ -757,32 +757,32 @@ fn audioenh_arm_writes_the_seated_profile() {
 /// ADDED test: the cases above are as they were.
 #[test]
 fn trackmemory_arm_forgets_the_first_seated_profiles_shows() {
-    use plx_plex::plex::session::prefs::{AudioMemo, TrackMemoryEntry};
-    let _serial = plx_base::testlock::serial();
-    assert!(plx_base::devtrig::ENABLED, "this test arms a dev trigger, which a build without devtriggers cannot");
+    use ott_plex::plex::session::prefs::{AudioMemo, TrackMemoryEntry};
+    let _serial = ott_base::testlock::serial();
+    assert!(ott_base::devtrig::ENABLED, "this test arms a dev trigger, which a build without devtriggers cannot");
     let stored = record("guest", &["profile-b"]);
     let _fixture = Fixture::new("a0c-trackmemory-arm", &stored);
-    let held = |uuid: &str| plx_media::route::recall_all::<TrackMemoryEntry>(uuid).len();
+    let held = |uuid: &str| ott_media::route::recall_all::<TrackMemoryEntry>(uuid).len();
 
-    plx_base::devtrig::with_private_triggers(|| {
-        std::fs::write(plx_base::devtrig::path("trackmemory"), "clear").unwrap();
+    ott_base::devtrig::with_private_triggers(|| {
+        std::fs::write(ott_base::devtrig::path("trackmemory"), "clear").unwrap();
         crate::app::boot::restore_player_preferences(&session::load(), false);
         // Something remembered before the boot's seat, as an earlier case's pick would have left it.
         seat_globally("guest");
         let japanese = AudioMemo { lang: "jpn".into(), codec: "eac3".into(), channels: 6, ..Default::default() };
         let entry = TrackMemoryEntry::new(MACHINE, "show-1", Some(japanese), None);
-        assert!(plx_media::route::remember::<TrackMemoryEntry>("guest", (MACHINE.into(), "show-1".into()),
+        assert!(ott_media::route::remember::<TrackMemoryEntry>("guest", (MACHINE.into(), "show-1".into()),
             move |_| Some(entry.clone())));
         assert_eq!(held("guest"), 1, "setup: the guest remembered a show");
 
         let (rig, _d) = resume(&stored);
         assert_eq!(rig.seat_watch.restored, seat_of("guest"), "the stored boot seated the guest");
         assert_eq!(held("guest"), 0, "and the seat trigger ran the clear for the profile it seated");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(session::load().prefs.track_memory.iter().all(|list| list.items.is_empty()),
             "the file forgot it too");
     });
-    plx_media::route::unseed_memory_for_test::<TrackMemoryEntry>();
+    ott_media::route::unseed_memory_for_test::<TrackMemoryEntry>();
 }
 
 /// **A republication of the same seat restores nothing (plan 3.8.5).** A roster refresh or a
@@ -791,7 +791,7 @@ fn trackmemory_arm_forgets_the_first_seated_profiles_shows() {
 /// from no restore.
 #[test]
 fn same_seat_republication_restores_nothing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let stored = with_own_values(with_own_values(record("profile-a", &["profile-b"]), "profile-a", STORED),
         "profile-b", OTHER);
     let _fixture = Fixture::new("a0c-same-seat", &stored);
@@ -802,11 +802,11 @@ fn same_seat_republication_restores_nothing() {
     assert_eq!(rig.seat_watch.restored, seat_of("profile-a"));
 
     // A picks a size; before the write comes back, the same seat is published again.
-    plx_media::route::select_subtitle_size(SubtitleSize::Small, None);
+    ott_media::route::select_subtitle_size(SubtitleSize::Small, None);
     let before = size_publishes();
     assert!(!rig.seat_watch.arrive(seat_of("profile-a")), "the same seat again is not a change");
     assert_eq!(size_publishes(), before, "so nothing was published");
-    assert_eq!(plx_media::route::subtitle_size(), SubtitleSize::Small, "and the pick stands");
+    assert_eq!(ott_media::route::subtitle_size(), SubtitleSize::Small, "and the pick stands");
 
     assert!(rig.seat_watch.arrive(seat_of("profile-b")), "another seat is a change");
     assert_eq!(size_publishes(), before + 1, "and restores once");
@@ -818,7 +818,7 @@ fn same_seat_republication_restores_nothing() {
 /// nothing, so a cell is published exactly once per seat change.
 #[test]
 fn seat_change_on_switch_restores_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let stored = with_own_values(with_own_values(record("profile-a", &["profile-b"]), "profile-a", STORED),
         "profile-b", OTHER);
     let _fixture = Fixture::new("a0c-seat-changes", &stored);
@@ -851,7 +851,7 @@ fn seat_change_on_switch_restores_once() {
 /// not A's Large; A, seated again, finds Large.
 #[test]
 fn size_picked_by_profile_a_is_not_seen_by_profile_b() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let stored = record("profile-a", &["profile-b"]);
     let _fixture = Fixture::new("a0c-size-a-not-b", &stored);
     let (mut rig, mut d) = resume(&stored);
@@ -859,20 +859,20 @@ fn size_picked_by_profile_a_is_not_seen_by_profile_b() {
     settle(&mut rig, &mut d, 100);
     seat_globally("profile-a");
 
-    plx_media::route::select_subtitle_size(SubtitleSize::Large, None);
-    plx_base::storage_worker::drain_for_test();
-    assert_eq!(plx_media::route::subtitle_size(), SubtitleSize::Large);
+    ott_media::route::select_subtitle_size(SubtitleSize::Large, None);
+    ott_base::storage_worker::drain_for_test();
+    assert_eq!(ott_media::route::subtitle_size(), SubtitleSize::Large);
 
     open_picker(&mut rig, &mut d, 2000);
     seat_globally("profile-b");
     pick(&mut rig, &mut d, 1, 3000);
-    assert_eq!(plx_media::route::subtitle_size(), SubtitleSize::Medium, "B reads the fallback, not A's Large");
+    assert_eq!(ott_media::route::subtitle_size(), SubtitleSize::Medium, "B reads the fallback, not A's Large");
     assert_eq!(stored_value::<SubtitleSizePref>("profile-b"), None, "and has picked nothing");
 
     open_picker(&mut rig, &mut d, 4000);
     seat_globally("profile-a");
     pick(&mut rig, &mut d, 0, 5000);
-    assert_eq!(plx_media::route::subtitle_size(), SubtitleSize::Large, "A finds its own pick");
+    assert_eq!(ott_media::route::subtitle_size(), SubtitleSize::Large, "A finds its own pick");
 }
 
 /// **Play Automatically resets the active profile's Direct Play, and only that (plan 3.8.1).** A is
@@ -880,7 +880,7 @@ fn size_picked_by_profile_a_is_not_seen_by_profile_b() {
 /// (which says something else) is never written.
 #[test]
 fn play_automatically_resets_the_active_profiles_direct_play_only() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let stamp = stamp_of("a0c-account");
     let mut stored = record("profile-a", &["profile-b"]).with_pref::<DirectPlayModePref>(DirectPlayMode::Disabled);
     put_own::<DirectPlayModePref>(&mut stored.prefs.profile_prefs, "profile-a", &stamp, DirectPlayMode::Forced);
@@ -891,15 +891,15 @@ fn play_automatically_resets_the_active_profiles_direct_play_only() {
     follow_auth_landing(&mut d, &mut rig);
     settle(&mut rig, &mut d, 100);
     seat_globally("profile-a");
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Forced, "A is forced");
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Forced, "A is forced");
 
-    let mut player = plx_media::player::machine::Player::new();
-    let mut adapter = plx_media::player::adapter::PlayerAdapter::new(unsafe {
-        plx_base::task::MainThread::assume()
+    let mut player = ott_media::player::machine::Player::new();
+    let mut adapter = ott_media::player::adapter::PlayerAdapter::new(unsafe {
+        ott_base::task::MainThread::assume()
     });
     crate::app::playback::play_automatically(&mut player.session, &mut adapter, rig.metadata_mut());
-    plx_base::storage_worker::drain_for_test();
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Auto);
+    ott_base::storage_worker::drain_for_test();
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Auto);
     assert_eq!(stored_value::<DirectPlayModePref>("profile-a"), Some(DirectPlayMode::Auto), "A's record moved");
     assert_eq!(stored_value::<DirectPlayModePref>("profile-b"), Some(DirectPlayMode::Disabled), "B's did not");
     assert_eq!(session::load().direct_play_mode(), DirectPlayMode::Disabled, "and the legacy key was never written");
@@ -910,7 +910,7 @@ fn play_automatically_resets_the_active_profiles_direct_play_only() {
 /// Force cannot be offered to, or inflicted on, B.
 #[test]
 fn forced_mode_does_not_follow_a_profile_switch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut stored = record("profile-a", &["profile-b"]);
     put_own::<DirectPlayModePref>(&mut stored.prefs.profile_prefs, "profile-a", &stamp_of("a0c-account"),
         DirectPlayMode::Forced);
@@ -919,12 +919,12 @@ fn forced_mode_does_not_follow_a_profile_switch() {
     let (mut rig, mut d) = resume(&stored);
     follow_auth_landing(&mut d, &mut rig);
     settle(&mut rig, &mut d, 100);
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Forced);
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Forced);
     open_picker(&mut rig, &mut d, 2000);
     pick(&mut rig, &mut d, 1, 3000);
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Auto, "B reads the fallback, not A's Force");
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Auto, "B reads the fallback, not A's Force");
     follow_auth_landing(&mut d, &mut rig);
-    assert_eq!(plx_media::route::direct_play_mode(), DirectPlayMode::Auto);
+    assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Auto);
 }
 
 // ---- hero trailer autoplay (P1c) ----------------------------------------------------------------
@@ -933,7 +933,7 @@ fn forced_mode_does_not_follow_a_profile_switch() {
 /// and the TV's older install-wide key set to `legacy`: what a household that turned trailers off
 /// before profiles had their own (`legacy` false) or never touched the setting (`legacy` true) has.
 fn with_own_trailer(mut s: Session, uuid: &str, on: bool, legacy: bool) -> Session {
-    let stamp = plx_plex::plex::grant::account_key(&s.account_token);
+    let stamp = ott_plex::plex::grant::account_key(&s.account_token);
     s.prefs.trailer_autoplay = legacy;
     assert!(put_own::<TrailerAutoplayPref>(&mut s.prefs.profile_prefs, uuid, &stamp, on));
     s
@@ -942,7 +942,7 @@ fn with_own_trailer(mut s: Session, uuid: &str, on: bool, legacy: bool) -> Sessi
 /// What the detail page's hero asks every frame (`preview::enabled`), which is the decision P1c moved onto the
 /// seat: it reads the trailer cell, nothing else.
 fn hero_may_autoplay() -> bool {
-    plx_media::player::preview::enabled()
+    ott_media::player::preview::enabled()
 }
 
 /// Put the trailer cell back to its seed (on) so the next test starts from a process that restored
@@ -950,7 +950,7 @@ fn hero_may_autoplay() -> bool {
 struct TrailerCell;
 impl Drop for TrailerCell {
     fn drop(&mut self) {
-        plx_media::player::preview::restore_trailer_autoplay(true);
+        ott_media::player::preview::restore_trailer_autoplay(true);
     }
 }
 
@@ -973,7 +973,7 @@ impl Drop for TrailerCell {
 ///    reads the TV's off, not the owner's on.
 #[test]
 fn trailer_decision_follows_the_seat() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cell = TrailerCell;
 
     // 1. Stored boot with auto sign-in.
@@ -1017,7 +1017,7 @@ fn trailer_decision_follows_the_seat() {
         let _fixture = Fixture::new("p1c-first-login-owner", &stored);
         crate::app::boot::restore_player_preferences(&session::load(), false);
         assert!(!hero_may_autoplay(), "process start: the TV's off");
-        plx_media::player::preview::restore_trailer_autoplay(true); // so only the seat can put it back
+        ott_media::player::preview::restore_trailer_autoplay(true); // so only the seat can put it back
         let mut rig = Bridge::for_session_test(SessionInit::captured(stored.clone()));
         let mut d = Dispatcher::<AppHost>::new();
         assert!(crate::app::boot::resume_stored(&mut d, &mut rig, &mut NoTap).is_some());
@@ -1037,7 +1037,7 @@ fn trailer_decision_follows_the_seat() {
         execute_session_command(&mut d, SessionCmd::ActivateDevBootstrap);
         drain(&mut rig, &mut d, Vec::new(), 1);
         assert_eq!(rig.auth_read().0.phase, Phase::Ready, "the dev token reached Ready");
-        assert_eq!(rig.seat_watch.restored, plx_plex::plex::session::Seat::Unseated, "and nobody was seated");
+        assert_eq!(rig.seat_watch.restored, ott_plex::plex::session::Seat::Unseated, "and nobody was seated");
         assert!(!hero_may_autoplay(), "case 4: the TV's off, not the owner's own on");
     }
 }
@@ -1047,7 +1047,7 @@ fn trailer_decision_follows_the_seat() {
 /// nothing, so B reads the TV's on; A, seated again, finds its off. The legacy key stays what it was.
 #[test]
 fn trailer_off_on_profile_a_is_not_seen_by_b() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cell = TrailerCell;
     let mut stored = record("profile-a", &["profile-b"]);
     stored.prefs.trailer_autoplay = true;
@@ -1058,7 +1058,7 @@ fn trailer_off_on_profile_a_is_not_seen_by_b() {
     seat_globally("profile-a");
     assert!(hero_may_autoplay(), "setup: A reads the TV's on");
 
-    assert!(plx_media::route::confirm::<TrailerAutoplayPref>(false), "A's pick is durable");
+    assert!(ott_media::route::confirm::<TrailerAutoplayPref>(false), "A's pick is durable");
     assert!(!hero_may_autoplay(), "published for A");
     assert!(session::load().prefs.trailer_autoplay, "the TV's key was not written");
     assert_eq!(stored_value::<TrailerAutoplayPref>("profile-a"), Some(false));

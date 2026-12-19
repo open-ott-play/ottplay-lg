@@ -2,7 +2,7 @@
 //! highlight spring, including the real-`FocusEngine` navigation checks in `mod composed`.
 
 use super::*;
-use plx_ui::table::Section;
+use ott_ui::table::Section;
 #[allow(unused_imports)]
 use super::test_support::*;
 
@@ -18,7 +18,7 @@ use super::test_support::*;
 /// those builds would have replayed `verdict=SAME` across the whole document.
 #[test]
 fn a_down_inside_a_preview_changes_the_hashed_state() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let idx = PreviewKind::ALL.iter().position(|k| *k == PreviewKind::Crash).unwrap() as u8;
     let mut page = PreviewPage::with_reporting(true, EntryId(9), idx);
     // Long enough that five DOWNs (5 * `document_reader::STEP` = 960px) never reach the end,
@@ -70,7 +70,7 @@ fn a_down_inside_a_preview_changes_the_hashed_state() {
 /// asymmetry `row_ids` can get wrong (which channel's preview a stage offers) went ungraded.
 #[test]
 fn every_row_id_has_a_row() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
@@ -108,7 +108,7 @@ fn every_row_id_has_a_row() {
 /// rather than leaving a stale action nobody can reach a live control for.
 #[test]
 fn toggling_a_switch_shows_done_without_resizing_the_table_and_reversing_hides_it_again() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let saved = consent::current();
     consent::install(Consent::default());
     let m = FixtureMeasure;
@@ -269,7 +269,7 @@ fn left_off_the_bands_leading_control_is_a_wall_at_every_first_run_stage() {
 /// the spring, so the one-line re-derivation could regress silently.
 #[test]
 fn a_value_only_row_commit_preserves_in_flight_focus_motion() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
@@ -297,7 +297,7 @@ fn a_value_only_row_commit_preserves_in_flight_focus_motion() {
 /// `step` to prove that call is actually REACHED, rather than only present in the source.
 #[test]
 fn a_tick_advances_the_shared_table_highlight_spring() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
@@ -332,7 +332,7 @@ fn a_tick_advances_the_shared_table_highlight_spring() {
 /// impossible.
 #[test]
 fn settings_opens_on_the_list_after_a_first_run_left_focus_in_the_answer_band() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let saved = consent::current();
     consent::install(Consent::default());
     let m = FixtureMeasure;
@@ -390,7 +390,7 @@ fn settings_opens_on_the_list_after_a_first_run_left_focus_in_the_answer_band() 
 /// that needs a real `draw()` is `ui-sim`'s or the television's, as above.
 #[test]
 fn a_hover_over_the_answer_band_parks_without_answering_anything() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let saved = consent::current();
     consent::install(Consent::default());
     let m = FixtureMeasure;
@@ -404,7 +404,7 @@ fn a_hover_over_the_answer_band_parks_without_answering_anything() {
         &ScreenEvent::FocusMoved {
             from: None,
             to: FocusKey { entry: EntryId(1), elem: BAND },
-            by: plx_ui::screen::By::Pointer,
+            by: ott_ui::screen::By::Pointer,
         },
         &c,
         &mut mk_fx(&mut out, &mut present),
@@ -432,7 +432,7 @@ fn a_hover_over_the_answer_band_parks_without_answering_anything() {
 /// answer to a direction key.
 #[test]
 fn toggling_a_switch_keeps_focus_on_the_row_it_toggled() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let saved = consent::current();
     consent::install(Consent::default());
     let m = FixtureMeasure;
@@ -465,7 +465,7 @@ fn toggling_a_switch_keeps_focus_on_the_row_it_toggled() {
 /// same absence on the way back down as the test above watches for on the way up.
 #[test]
 fn toggling_a_value_back_never_leaves_focus_on_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let saved = consent::current();
     consent::install(Consent::default());
     let m = FixtureMeasure;
@@ -510,8 +510,8 @@ fn toggling_a_value_back_never_leaves_focus_on_nothing() {
 /// harness, but the REAL mechanism rather than a restatement of it.
 mod composed {
     use super::*;
-    use plx_ui::focus::{FocusEngine, Outcome};
-    use plx_ui::screen::{By, Dir};
+    use ott_ui::focus::{FocusEngine, Outcome};
+    use ott_ui::screen::{By, Dir};
 
     /// One direction, through the real engine, against `page`'s live view — the composed
     /// twin of `page.step(...)` for the half of the focus protocol a screen's own `step`
@@ -571,7 +571,7 @@ mod composed {
     /// exactly as a real OK on the switch would).
     #[test]
     fn left_reaches_the_action_band_and_right_comes_back_out_of_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let saved = consent::current();
         consent::install(Consent::default());
         let m = FixtureMeasure;
@@ -638,8 +638,8 @@ mod composed {
 
 #[test]
 fn translated_first_run_disclosures_fit_above_one_row_of_complete_answers() {
-    use plx_machine::machine::Measure;
-    use plx_platform::i18n::{msg, LocaleContext};
+    use ott_machine::machine::Measure;
+    use ott_platform::i18n::{msg, LocaleContext};
     struct ReadingMeasure;
     impl Measure for ReadingMeasure {
         fn width(&self, text: &core::ffi::CStr, size: i32, _bold: bool) -> f32 {
@@ -648,11 +648,11 @@ fn translated_first_run_disclosures_fit_above_one_row_of_complete_answers() {
         fn cap_h(&self, size: i32) -> f32 { size as f32 * 0.7 }
         fn line_h(&self, size: i32) -> f32 { size as f32 * 1.2 }
     }
-    let _guard = plx_base::testlock::serial();
-    let _no_live_font = plx_ui::text_view::ForbidLive::enter();
+    let _guard = ott_base::testlock::serial();
+    let _no_live_font = ott_ui::text_view::ForbidLive::enter();
     let measure = ReadingMeasure;
     let reader = DocumentReader::new().with_size(theme::size::BODY);
-    for (name, locale) in plx_platform::i18n::SHIPPED
+    for (name, locale) in ott_platform::i18n::SHIPPED
         .into_iter()
         .map(|p| (p.tag(), LocaleContext::resolve(p, None, None, None, None)))
         .chain([("pseudo", LocaleContext::pseudo_for_test())])
@@ -681,7 +681,7 @@ fn translated_first_run_disclosures_fit_above_one_row_of_complete_answers() {
             assert!((frame.y + frame.h + theme::space::MD - layout.action.y).abs() < 0.01);
             // `measured_width` budgets the device's headroom on top of every run; this page only
             // needs the complete rows, so grade the raw natural widths.
-            assert!(layout.content.w >= table.measured_width(&measure) * plx_ui::fit::HEADROOM,
+            assert!(layout.content.w >= table.measured_width(&measure) * ott_ui::fit::HEADROOM,
                 "{name} product={product}: content {} < measured {}", layout.content.w, table.measured_width(&measure));
             let band = BandPart { layout, labels: &labels, group: BAND_GROUP, entry: EntryId(1),
                 uncommitted: false, scales: [1.0, 1.0], palette: palette(), danger: None };
@@ -690,7 +690,7 @@ fn translated_first_run_disclosures_fit_above_one_row_of_complete_answers() {
             assert_eq!(rects[0].h, rects[1].h, "both answers retain equal treatment");
             assert!(rects[1].x + rects[1].w <= layout.action.x + layout.action.w);
             for (rect, label) in rects.iter().zip(labels) {
-                assert_eq!(rect.w, plx_ui::table_screen::pill_w(&measure, label, theme::size::BODY),
+                assert_eq!(rect.w, ott_ui::table_screen::pill_w(&measure, label, theme::size::BODY),
                     "{name}: no answer text may be elided or scaled down");
             }
         }
@@ -699,10 +699,10 @@ fn translated_first_run_disclosures_fit_above_one_row_of_complete_answers() {
 
 #[test]
 fn overflowing_disclosure_scrolls_before_draw_with_visible_choice_focus_and_replays() {
-    use plx_ui::focus::{FocusEngine, Outcome};
-    use plx_machine::machine::Measure;
-    use plx_ui::rec::{Measurements, TableMeasure};
-    use plx_ui::screen::By;
+    use ott_ui::focus::{FocusEngine, Outcome};
+    use ott_machine::machine::Measure;
+    use ott_ui::rec::{Measurements, TableMeasure};
+    use ott_ui::screen::By;
     // Expand only BODY text: titles and links remain normal, while a future long disclosure
     // cannot fit even after its column has used all available width.
     struct ExpandedBody;
@@ -715,8 +715,8 @@ fn overflowing_disclosure_scrolls_before_draw_with_visible_choice_focus_and_repl
         fn line_h(&self, size: i32) -> f32 { size as f32 * 1.2 }
     }
     static METRICS: ExpandedBody = ExpandedBody;
-    let _guard = plx_base::testlock::serial();
-    let _no_live_font = plx_ui::text_view::ForbidLive::enter();
+    let _guard = ott_base::testlock::serial();
+    let _no_live_font = ott_ui::text_view::ForbidLive::enter();
     let run = |measure: &dyn Measure| {
         let fixture = FixtureMeasure;
         let mut cx = test_cx(&fixture);
@@ -768,7 +768,7 @@ fn overflowing_disclosure_scrolls_before_draw_with_visible_choice_focus_and_repl
 /// emits exactly one `Nav` push, and its destination is what the page's form declares for that row.
 #[test]
 fn every_first_run_row_pushes_exactly_its_preview() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     for (stage, product) in [(0, false), (STAGE_PRODUCT, true)] {

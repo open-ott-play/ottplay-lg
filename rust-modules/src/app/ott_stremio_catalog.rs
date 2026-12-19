@@ -8,7 +8,7 @@
 //! Catalogue metadata is not playable. A stream request is the next metadata
 //! step; its response still needs separate source validation and user selection.
 
-use plx_plex::plex::urlenc_str;
+use ott_plex::plex::urlenc_str;
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -140,7 +140,7 @@ impl Manifest {
         if query.is_some() && !catalog.can_search {
             return Err(Error::Unsupported);
         }
-        if offset > plx_data::ott::MAX_CATALOG_ENTRIES || (offset > 0 && !catalog.can_page) {
+        if offset > ott_data::ott::MAX_CATALOG_ENTRIES || (offset > 0 && !catalog.can_page) {
             return Err(Error::InvalidRequest);
         }
         let mut parts = Vec::new();
@@ -255,7 +255,7 @@ impl CatalogRequest {
         let next_offset = if self.paged && !rows.is_empty() {
             self.offset
                 .checked_add(rows.len())
-                .filter(|offset| *offset <= plx_data::ott::MAX_CATALOG_ENTRIES)
+                .filter(|offset| *offset <= ott_data::ott::MAX_CATALOG_ENTRIES)
         } else {
             None
         };

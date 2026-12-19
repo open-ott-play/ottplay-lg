@@ -40,11 +40,11 @@
 //! instead would write `forced: false` for a track the menu badges FORCED by its name, and the
 //! next episode's hard constraint would decline that very track.
 use std::borrow::Cow;
-use plx_data::metadata::sub_layout::{is_image_sub_codec, sub_traits, SubTraits};
-use plx_data::metadata::track_label;
-use plx_data::metadata::track_names::TrackNames;
-use plx_data::metadata::{lang_matches, sub_render_ordinal, PlayingItem, Stream};
-use plx_plex::plex::session::prefs::{AudioMemo, SubtitleMemo, SubtitleTrackMemo};
+use ott_data::metadata::sub_layout::{is_image_sub_codec, sub_traits, SubTraits};
+use ott_data::metadata::track_label;
+use ott_data::metadata::track_names::TrackNames;
+use ott_data::metadata::{lang_matches, sub_render_ordinal, PlayingItem, Stream};
+use ott_plex::plex::session::prefs::{AudioMemo, SubtitleMemo, SubtitleTrackMemo};
 use super::plan::drawable_embedded;
 
 /// Why a record matched no track: the log's `no match (<reason>)`.

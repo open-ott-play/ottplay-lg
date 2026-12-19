@@ -1,6 +1,6 @@
 //! Profile-capacity admission uses the real view/action path, without a writer.
 use super::*;
-use plx_platform::i18n::{self, msg};
+use ott_platform::i18n::{self, msg};
 
 fn profile(kind: ProviderKind, slot: usize) -> ProviderProfile {
     ProviderProfile {
@@ -34,7 +34,7 @@ fn full_runtime(kind: ProviderKind) -> Box<Runtime> {
     // These cases exercise the structured profile editor, which is distinct
     // from Classic M3U's fixed slot list.
     runtime.saved.settings.insert("interfaceMode".into(), serde_json::json!(1));
-    app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Modern);
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Modern);
     runtime.provider = kind;
     runtime.page = "profiles";
     runtime.saved.profiles.profiles = (1..=15).map(|slot| profile(kind, slot)).collect();
@@ -54,7 +54,7 @@ fn open_settings_group(runtime: &mut Runtime, id: &str) {
 
 #[test]
 fn full_provider_disables_only_add_and_leaves_existing_profile_actions_available() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in [
         ProviderKind::M3u,
         ProviderKind::Xtream,
@@ -102,7 +102,7 @@ fn full_provider_disables_only_add_and_leaves_existing_profile_actions_available
 
 #[test]
 fn full_provider_refuses_scalar_and_structured_add_before_allocating_any_draft() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     for kind in [
         ProviderKind::M3u,
@@ -140,7 +140,7 @@ fn full_provider_refuses_scalar_and_structured_add_before_allocating_any_draft()
 
 #[test]
 fn full_provider_still_opens_existing_scalar_and_structured_profiles() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     for kind in [
         ProviderKind::M3u,
@@ -178,7 +178,7 @@ fn full_provider_still_opens_existing_scalar_and_structured_profiles() {
 
 #[test]
 fn releasing_one_slot_reenables_add_for_both_editor_types() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     for kind in [
         ProviderKind::M3u,
@@ -219,7 +219,7 @@ fn releasing_one_slot_reenables_add_for_both_editor_types() {
 
 #[test]
 fn total_capacity_is_reported_and_plex_connection_row_is_not_repurposed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = full_runtime(ProviderKind::Plex);
     for kind in ProviderKind::all().into_iter().filter(|kind|*kind!=ProviderKind::Plex) {
         runtime

@@ -3,7 +3,7 @@
 use super::*;
 use crate::ff::hls_presentation::{HlsPlayback, HlsSubtitleId, RenditionId};
 use std::sync::{Arc, atomic::AtomicBool};
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use crate::player::{sidecar, text_style::TextStyle};
 
 /// Native HLS selection policy; independent of Plex's server preferences.
@@ -440,7 +440,7 @@ fn start_live_refresh(job: LiveRefresh) {
     if worker.running { return; }
     worker.running = true;
     drop(worker);
-    if !plx_base::task::spawn_off_frame("hls-subtitles", |off| loop {
+    if !ott_base::task::spawn_off_frame("hls-subtitles", |off| loop {
         let job = {
             let mut worker = LIVE_WORKER.lock().unwrap_or_else(|e| e.into_inner());
             match worker.pending.take() {
@@ -462,7 +462,7 @@ fn run_live_refresh(off: &OffFrame, mut job: LiveRefresh) {
         let epoch = job.playback.live_subtitle_revision();
         if epoch != job.epoch {
             if !sidecar::clear_hls_refresh(&job.token) { return; }
-            plx_machine::present::wake_from_worker();
+            ott_machine::present::wake_from_worker();
             job.epoch = epoch;
             next = Instant::now();
         }
@@ -476,7 +476,7 @@ fn run_live_refresh(off: &OffFrame, mut job: LiveRefresh) {
                 || job.playback.live_subtitle_revision() != prepared_epoch;
             if let Ok(content) = sidecar::prepare_hls(off, job.owner.clone(), job.id, bytes, job.style, &mut stop) {
                 if !stop() && prepared_epoch.is_some_and(|epoch| sidecar::refresh_hls(&job.token, content, &job.playback, epoch)) {
-                    plx_machine::present::wake_from_worker();
+                    ott_machine::present::wake_from_worker();
                 }
             }
         }

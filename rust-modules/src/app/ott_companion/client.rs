@@ -4,7 +4,7 @@
 //! request path must never be forwarded to another host, a redirect, or a proxy. This is a
 //! bounded JSON control plane, not a replacement for the application's media transport.
 use super::protocol::{self, Endpoint, Error, Reply, Request};
-use plx_base::task::{
+use ott_base::task::{
     time::{Budget, Deadline},
     OffFrame,
 };
@@ -47,7 +47,7 @@ impl Client {
             cancelled,
             worker,
         };
-        let user_agent = plx_net::net::user_agent_header_line();
+        let user_agent = ott_net::net::user_agent_header_line();
         let header = format!("{} {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n{user_agent}Accept: application/json\r\nAccept-Encoding: identity\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
             prepared.method, self.endpoint.path(&prepared.route), self.endpoint.port(), prepared.body.len());
         stream.write_all(header.as_bytes()).map_err(io_error)?;
@@ -371,8 +371,8 @@ mod tests {
 
     #[test]
     fn delete_sends_one_canonical_user_agent_between_host_and_accept() {
-        plx_net::net::set_user_agent(plx_plex::plex::identity::user_agent()).unwrap();
-        let canonical = plx_net::net::user_agent_header_line();
+        ott_net::net::set_user_agent(ott_plex::plex::identity::user_agent()).unwrap();
+        let canonical = ott_net::net::user_agent_header_line();
         assert!(!canonical.is_empty());
         let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         listener.set_nonblocking(true).unwrap();

@@ -16,15 +16,15 @@
 
 use super::*;
 use super::test_support::World;
-use plx_data::browse::GenreEntry;
-use plx_data::stores::browse::SecKind;
-use plx_machine::machine::Chrome;
-use plx_ui::screen::ScreenArg;
-use plx_screens::library::menu::LibraryMenu;
-use plx_screens::library::{LibraryScreen, RecommendedScreen};
-use plx_screens::watchlist::header::Count;
-use plx_ui::dispatch::STRIP_BASE;
-use plx_ui::widgets::{TAB_KEY_MOVIES, TAB_KEY_WATCHLIST};
+use ott_data::browse::GenreEntry;
+use ott_data::stores::browse::SecKind;
+use ott_machine::machine::Chrome;
+use ott_ui::screen::ScreenArg;
+use ott_screens::library::menu::LibraryMenu;
+use ott_screens::library::{LibraryScreen, RecommendedScreen};
+use ott_screens::watchlist::header::Count;
+use ott_ui::dispatch::STRIP_BASE;
+use ott_ui::widgets::{TAB_KEY_MOVIES, TAB_KEY_WATCHLIST};
 
 // ---- the vocabulary ------------------------------------------------------------------------------
 
@@ -181,8 +181,8 @@ fn collections_lettered(w: &mut World) {
 /// The collection screen's members answered: nine films.
 fn members_answered(w: &mut World) {
     let sid = w.own;
-    let items: Vec<_> = (0..9).map(|i| plx_data::pms::PmsMovie { sid, rk: format!("m{i}"), title: format!("Movie {i}"), ..Default::default() }).collect();
-    w.bridge.stores.collection.install_for_test(items, plx_data::collection::CollectionStatus::Ready);
+    let items: Vec<_> = (0..9).map(|i| ott_data::pms::PmsMovie { sid, rk: format!("m{i}"), title: format!("Movie {i}"), ..Default::default() }).collect();
+    w.bridge.stores.collection.install_for_test(items, ott_data::collection::CollectionStatus::Ready);
     w.frames(40);
 }
 
@@ -434,7 +434,7 @@ fn the_plus_n_list_and_sort_filter_both_lift_their_opener() {
 /// draw (this test, and a surfaces-only plan) painted the panel and never the pill.
 #[test]
 fn the_sort_filter_pill_is_painted_after_the_panel_in_the_dispatchers_own_draw() {
-    use plx_ui::frame::backdrop::Z;
+    use ott_ui::frame::backdrop::Z;
     let mut w = World::movies_library("route-sort-lift-order", false);
     w.climb_into_header();
     for (key, at) in [(Key::Right, "header:recommended"), (Key::Right, "header:sort"), (Key::Ok, "menu:unwatched")] {
@@ -443,11 +443,11 @@ fn the_sort_filter_pill_is_painted_after_the_panel_in_the_dispatchers_own_draw()
         assert_eq!(here(&w), at, "premise: {key:?} lands on {at}");
     }
     assert!(w.d.lifted_opener().is_some(), "premise: the menu names the pill as its lifted opener");
-    let mut glass = plx_ui::frame::glass::GlassPlan::new();
+    let mut glass = ott_ui::frame::glass::GlassPlan::new();
     let sources = glass.sources.clone();
     sources.borrow_mut().begin(w.d.backdrop_layers(1.0));
-    let words = plx_ui::draw_census::capture_text(|| {
-        let _declarations = plx_ui::frame::backdrop::discover(sources.clone());
+    let words = ott_ui::draw_census::capture_text(|| {
+        let _declarations = ott_ui::frame::backdrop::discover(sources.clone());
         w.d.draw_with_glass_below(&mut w.bridge, &mut glass, true, Z::ALL);
     });
     let words: Vec<&str> = words.iter().map(|(s, _)| s.as_str()).collect();
@@ -465,7 +465,7 @@ fn the_sort_filter_pill_is_painted_after_the_panel_in_the_dispatchers_own_draw()
 /// Recommended then Sort & Filter. With the rig's count the control is the first stop.
 #[test]
 fn a_library_without_collections_has_no_collections_stop() {
-    use plx_plex::plex::collections::CollectionsCount;
+    use ott_plex::plex::collections::CollectionsCount;
     for (name, answer, collections) in [
         ("route-no-collections-none", CollectionsCount::Count(0), false),
         ("route-no-collections-403", CollectionsCount::Forbidden, false),
@@ -751,13 +751,13 @@ fn the_recommended_pages_first_hubs_land_while_the_press_that_opened_it_still_sp
         assert!(frames < 90, "premise: OK on the Recommended control opened the page, the top page is {}", top(&w));
     }
     assert!(w.d.input.press.is_live(), "premise: the press that opened the page is still springing back");
-    assert_ne!(w.bridge.section_hubs.view().publication(), plx_data::stores::browse::Publication::Committed,
+    assert_ne!(w.bridge.section_hubs.view().publication(), ott_data::stores::browse::Publication::Committed,
         "premise: nothing is committed for the page yet");
     // The worker's answer arrives, staged behind the gate.
     w.bridge.stores.browse.borrow_mut().stage_shelves_for_test(0);
     w.frames(2);
     assert!(w.d.input.press.is_live(), "premise: the press has not rested yet");
-    assert_eq!(w.bridge.section_hubs.view().publication(), plx_data::stores::browse::Publication::Committed,
+    assert_eq!(w.bridge.section_hubs.view().publication(), ott_data::stores::browse::Publication::Committed,
         "the first hubs are committed while the press springs, so the page leaves its spinner");
 }
 

@@ -1,7 +1,7 @@
 //! One queued software-audio output for local multi-view. SDL is resolved from
 //! the running process; absent optional audio symbols never prevent app startup.
 //! No environment/driver override, native-player state or external process.
-use plx_base::{dynlib::Handle, task::MainThread};
+use ott_base::{dynlib::Handle, task::MainThread};
 use std::{
     borrow::Cow,
     ffi::{c_char, c_void, CStr},

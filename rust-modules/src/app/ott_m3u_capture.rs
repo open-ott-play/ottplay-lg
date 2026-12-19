@@ -129,10 +129,10 @@ impl FavoriteIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn setup(body: &str) -> (ProviderProfiles, plx_data::ott::Catalog) {
+    fn setup(body: &str) -> (ProviderProfiles, ott_data::ott::Catalog) {
         let profile = ProviderProfile { id: "receiver".into(), name: "Home".into(), kind: ProviderKind::M3u,
             source: "https://catalog.invalid/list.m3u?token=private".into(), source_alias: String::new(), enabled: true };
-        let catalog = plx_data::ott::parse_m3u(body, &profile).unwrap();
+        let catalog = ott_data::ott::parse_m3u(body, &profile).unwrap();
         (ProviderProfiles { version: 1, active_profile: Some(profile.id.clone()), profiles: vec![profile] }, catalog)
     }
     fn duplicate_ids() -> &'static str {
@@ -151,7 +151,7 @@ mod tests {
             let mut document = Document::default();
             document.toggle(capture.favorite.clone()).unwrap();
             let preserved = document.encode().unwrap();
-            let refreshed = plx_data::ott::parse_m3u(
+            let refreshed = ott_data::ott::parse_m3u(
                 &body.replace("1790000000000", "1790001100164"), &profiles.profiles[0]).unwrap();
             assert!(matches_entry(&capture.favorite, &refreshed.entries[0]));
             assert!(bindings::same_owner(bind_bound(&bindings, &capture.favorite).unwrap(), owner));

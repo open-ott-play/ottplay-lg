@@ -1,6 +1,6 @@
 //! Presentation snapshots for live locale changes. No playback/session capability is retained.
 use super::*;
-use plx_data::metadata::sub_layout::SubSection;
+use ott_data::metadata::sub_layout::SubSection;
 
 pub(super) type RegionLabels = std::collections::BTreeMap<usize, String>;
 
@@ -25,13 +25,13 @@ enum AudioDescription {
 
 impl AudioPresentation {
     /// Called only where the ordinary form builder already reads these admitted inputs.
-    pub(super) fn capture(ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> Self {
+    pub(super) fn capture(ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> Self {
         let rows = tracks(meta).map(|item| {
-            let names = plx_media::player::SHARED.track_names.lock().unwrap();
+            let names = ott_media::player::SHARED.track_names.lock().unwrap();
             item.audio.iter().enumerate().map(|(i, s)| {
-                let language = if s.lang.is_empty() { plx_platform::i18n::msg::widgets_tracks_unknown() } else { &s.lang };
+                let language = if s.lang.is_empty() { ott_platform::i18n::msg::widgets_tracks_unknown() } else { &s.lang };
                 let name = track_label::track_name(&s.title,
-                    names.audio(plx_data::metadata::audio_ordinal(&item.audio, i)), language);
+                    names.audio(ott_data::metadata::audio_ordinal(&item.audio, i)), language);
                 let description = if name.is_empty() {
                     AudioDescription::Descriptor { codec: s.codec.clone(), layout: s.layout.clone(), channels: s.channels }
                 } else { AudioDescription::Name(name) };
@@ -46,7 +46,7 @@ impl AudioPresentation {
 
 impl AudioRow {
     pub(super) fn row(&self, checked: bool) -> Row {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         let language = if self.language.is_empty() { msg::widgets_tracks_unknown() } else { &self.language };
         let label = if self.original { msg::widgets_tracks_original(language) } else { language.to_string() };
         let detail = match &self.description {
@@ -65,24 +65,24 @@ pub(super) struct SubtitlePresentation {
     sections: Vec<SubSection>,
     unknown: Vec<usize>,
     regions: RegionLabels,
-    burn: Option<plx_media::route::BurnReason>,
+    burn: Option<ott_media::route::BurnReason>,
     memory_note: bool,
     forced: Option<String>,
     forced_unknown: bool,
 }
 
 impl SubtitlePresentation {
-    pub(super) fn capture(menu: &TrackMenuState, ps: &plx_media::route::PlaybackSession,
+    pub(super) fn capture(menu: &TrackMenuState, ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'_>, model: &SubModel, regions: RegionLabels) -> Self {
         let unknown = tracks(meta).map(|item| item.subs.iter().enumerate()
             .filter_map(|(i, s)| s.lang.trim().is_empty().then_some(i)).collect()).unwrap_or_default();
-        let burn = match plx_media::route::subtitle_presenter(ps) {
-            plx_media::route::SubtitlePresenter::ServerBurn(why) => Some(why),
+        let burn = match ott_media::route::subtitle_presenter(ps) {
+            ott_media::route::SubtitlePresenter::ServerBurn(why) => Some(why),
             _ => None,
         };
         Self {
             sections: model.sections.clone(), unknown, regions, burn,
-            memory_note: plx_media::route::cur_memory_note(ps),
+            memory_note: ott_media::route::cur_memory_note(ps),
             forced: TrackMenuState::forced_readout(ps, meta, menu.active_sub, menu.forced_only),
             forced_unknown: menu.forced_only && TrackMenuState::forced_readout_source(ps, meta, menu.active_sub)
                 .is_none_or(|s| s.lang.trim().is_empty()),
@@ -92,12 +92,12 @@ impl SubtitlePresentation {
     /// Called under the SAME normal-build name snapshot used by sub_sections. A raw
     /// title that happens to spell a region name must never become app-owned text.
     pub(super) fn regions(subs: &[metadata::Stream], offered: &[usize],
-        names: &plx_data::metadata::track_names::TrackNames) -> RegionLabels {
+        names: &ott_data::metadata::track_names::TrackNames) -> RegionLabels {
         offered.iter().filter_map(|&i| {
             let s = subs.get(i)?;
             track_label::region_detail(&s.language_tag)?;
             let language = if s.lang.trim().is_empty() {
-                plx_platform::i18n::msg::widgets_tracks_unknown()
+                ott_platform::i18n::msg::widgets_tracks_unknown()
             } else { &s.lang };
             let merged = track_label::track_name(&s.title, names.sub(metadata::sub_render_ordinal(subs, i)), language);
             track_label::parse(&merged, language, s.forced, s.sdh).source.is_empty()
@@ -106,7 +106,7 @@ impl SubtitlePresentation {
     }
 
     fn relabel(&mut self, other: &mut [OtherLang]) {
-        let label = plx_platform::i18n::msg::widgets_tracks_unknown();
+        let label = ott_platform::i18n::msg::widgets_tracks_unknown();
         let unknown = &self.unknown;
         for section in &mut self.sections {
             // A language header was derived from its first track, not from arbitrary text equality.
@@ -143,7 +143,7 @@ impl SubtitlePresentation {
         let mut form = table_form(&model, menu.active_sub, menu.offset_ms, self.burn, self.memory_note, self.forced.as_deref());
         if menu.search.is_some() {
             form = form.section(FormSection::new("").item(TrackRow::OpenSearch,
-                RowKind::Nav(TrackPage::Search), (), Row::new(plx_platform::i18n::msg::widgets_tracks_search_open())));
+                RowKind::Nav(TrackPage::Search), (), Row::new(ott_platform::i18n::msg::widgets_tracks_search_open())));
         }
         form
     }

@@ -7,8 +7,8 @@ use super::test_support::*;
 
 #[test]
 fn no_draw_delete_disclosure_scroll_replays_from_recorded_measurements_without_answering() {
-    use plx_machine::machine::Measure;
-    use plx_ui::rec::{Measurements, TableMeasure};
+    use ott_machine::machine::Measure;
+    use ott_ui::rec::{Measurements, TableMeasure};
     // Deliberately large advances exercise future expanded disclosure text without changing any
     // production strings or injecting a draw-time extent into the alert.
     struct ExpandedMetrics;
@@ -20,8 +20,8 @@ fn no_draw_delete_disclosure_scroll_replays_from_recorded_measurements_without_a
         fn line_h(&self, size: i32) -> f32 { size as f32 * 1.32 }
     }
     static METRICS: ExpandedMetrics = ExpandedMetrics;
-    let _guard = plx_base::testlock::serial();
-    let _no_live_font = plx_ui::text_view::ForbidLive::enter();
+    let _guard = ott_base::testlock::serial();
+    let _no_live_font = ott_ui::text_view::ForbidLive::enter();
     let run_without_drawing = |measure: &dyn Measure| {
         let fixture = FixtureMeasure;
         let mut cx = test_cx(&fixture);
@@ -60,7 +60,7 @@ fn no_draw_delete_disclosure_scroll_replays_from_recorded_measurements_without_a
 /// pointed at the alert's group instead of the band.
 #[test]
 fn the_delete_row_opens_the_alert_and_asks_to_be_reseated_on_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
@@ -76,12 +76,12 @@ fn the_delete_row_opens_the_alert_and_asks_to_be_reseated_on_it() {
 /// The legacy screen's `take_delete_request` seam moved one level up, to `AppFx::Loop`.
 #[test]
 fn confirming_the_alert_asks_the_loop_to_delete_and_reseats_the_table() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
     let mut page = ConsentPage::settings_with_reporting(true, EntryId(1), &c, &mut mk_fx(&mut out, &mut present));
-    page.alert.open_with_body(plx_platform::i18n::msg::settings_consent_delete_question_c(), plx_platform::i18n::msg::settings_consent_delete_scope());
+    page.alert.open_with_body(ott_platform::i18n::msg::settings_consent_delete_question_c(), ott_platform::i18n::msg::settings_consent_delete_scope());
     page.alert.set_choice(AlertChoice::Destructive);
     out.clear();
     page.alert_answer(true, &mut mk_fx(&mut out, &mut present));
@@ -93,12 +93,12 @@ fn confirming_the_alert_asks_the_loop_to_delete_and_reseats_the_table() {
 /// Cancelling never asks the loop for anything destructive.
 #[test]
 fn cancelling_the_alert_never_asks_the_loop_to_delete_anything() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
     let mut page = ConsentPage::settings_with_reporting(true, EntryId(1), &c, &mut mk_fx(&mut out, &mut present));
-    page.alert.open_with_body(plx_platform::i18n::msg::settings_consent_delete_question_c(), plx_platform::i18n::msg::settings_consent_delete_scope());
+    page.alert.open_with_body(ott_platform::i18n::msg::settings_consent_delete_question_c(), ott_platform::i18n::msg::settings_consent_delete_scope());
     page.alert.set_choice(AlertChoice::Cancel);
     out.clear();
     page.alert_answer(false, &mut mk_fx(&mut out, &mut present));
@@ -115,7 +115,7 @@ fn cancelling_the_alert_never_asks_the_loop_to_delete_anything() {
 /// arms: before them, this test's two assertions on `draft`/`out` would have failed.
 #[test]
 fn the_open_alert_refuses_a_stray_activate_or_presscommit_on_the_table_or_band() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
@@ -157,7 +157,7 @@ fn the_open_alert_refuses_a_stray_activate_or_presscommit_on_the_table_or_band()
 /// green.
 #[test]
 fn the_alert_index_mapping_is_pinned_through_a_real_press_commit() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
@@ -220,7 +220,7 @@ fn the_alert_index_mapping_is_pinned_through_a_real_press_commit() {
 /// loop to erase the television's local data, after the person had already cancelled.
 #[test]
 fn a_stale_presscommit_after_the_alert_was_already_dismissed_deletes_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
@@ -263,7 +263,7 @@ fn a_stale_presscommit_after_the_alert_was_already_dismissed_deletes_nothing() {
 /// would silently RE-OPEN the very alert that is still dissolving on screen.
 #[test]
 fn the_dismissal_fade_traps_activate_presscommit_and_keys_the_same_as_the_open_alert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();
@@ -330,7 +330,7 @@ fn the_dismissal_fade_traps_activate_presscommit_and_keys_the_same_as_the_open_a
 /// visible on screen.
 #[test]
 fn reconcile_keeps_the_alerts_own_choice_when_a_stray_key_names_something_outside_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = FixtureMeasure;
     let c = test_cx(&m);
     let (mut out, mut present) = sink();

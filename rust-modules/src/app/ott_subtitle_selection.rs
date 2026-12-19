@@ -1,6 +1,6 @@
 //! Native HLS selection settings, independent of Plex and interface language.
 use super::*;
-use plx_media::route::{HlsSubtitleMode, HlsSubtitlePolicy};
+use ott_media::route::{HlsSubtitleMode, HlsSubtitlePolicy};
 
 pub(in crate::app::ott_runtime) const MODE: &str = "nativeSubtitleMode";
 pub(in crate::app::ott_runtime) const LANGUAGE: &str = "nativeSubtitleLanguage";

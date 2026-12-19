@@ -6,9 +6,9 @@
 //! (`Bridge::person_run`, `Bridge::person_pump`, `assert_no_store_jobs_left_for_test`), so the same
 //! file compiles and passes on both sides of that change.
 
-use plx_data::stores::person::PersonCmd;
-use plx_data::stores::tape;
-use plx_plex::plex::ServerId;
+use ott_data::stores::person::PersonCmd;
+use ott_data::stores::tape;
+use ott_plex::plex::ServerId;
 
 use super::Bridge;
 
@@ -20,9 +20,9 @@ const GUID: &str = "sf06c144a";
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         tape::reset_for_test();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -30,7 +30,7 @@ impl Drop for Reset {
 /// A controlled run asks plex.tv as nothing, so the page's two global reads are admitted without a
 /// session.
 fn recording() {
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     tape::init(None, false);
 }
 
@@ -41,7 +41,7 @@ fn open(bridge: &mut Bridge, sid: ServerId) {
 
 /// One frame's person pump, as `run.rs` makes it.
 fn pump_once(bridge: &mut Bridge) {
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     bridge.person_pump();
 }
 
@@ -54,12 +54,12 @@ fn global(slot: u32) -> serde_json::Value {
 /// reads: three admissions, in ascending slot order, in one pump (fixture 12, frame 38).
 #[test]
 fn a_person_opened_on_a_registered_server_admits_its_three_first_reads_in_slot_order() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     recording();
-    let sid = plx_plex::plex::register_for_test("person-admission", "127.0.0.1", 9, "t", "cid");
+    let sid = ott_plex::plex::register_for_test("person-admission", "127.0.0.1", 9, "t", "cid");
     assert_eq!(sid.raw(), 0, "the slots below are server 0's");
-    let client = plx_plex::plex::client_for(sid).expect("registered").instance_gen();
+    let client = ott_plex::plex::client_for(sid).expect("registered").instance_gen();
     let mut bridge = Bridge::for_test(|| 0);
 
     open(&mut bridge, sid);
@@ -80,7 +80,7 @@ fn a_person_opened_on_a_registered_server_admits_its_three_first_reads_in_slot_o
 /// still admitted.
 #[test]
 fn a_person_on_a_server_with_no_client_admits_only_the_plex_tv_reads() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     recording();
     let mut bridge = Bridge::for_test(|| 0);

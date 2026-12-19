@@ -1,7 +1,7 @@
 //! Actual settings admission with revoked worker permits; completions are modeled,
 //! not a claim about disk durability, rendered layout or remote hardware.
 use super::*;
-use plx_appkit::classic_settings::Preferences;
+use ott_appkit::classic_settings::Preferences;
 
 fn setup() -> App {
     let mut app = ready_app_fixture();
@@ -50,7 +50,7 @@ fn stage(app: &mut App, id: &str, value: u64) -> (Invocation, Saved, Job) {
     let mut candidate = r.saved.clone();
     let [value_key, revision_key] = r.osd_setting_storage_keys(id).unwrap();
     candidate.settings.insert(value_key, json!(value));
-    let stamp: String = plx_base::sha256::sha256(json!(inv.id).to_string().as_bytes())
+    let stamp: String = ott_base::sha256::sha256(json!(inv.id).to_string().as_bytes())
         .iter().map(|b| format!("{b:02x}")).collect();
     candidate.settings.insert(revision_key, json!(stamp));
     assert!(dispatch(app, &inv).is_none());
@@ -71,7 +71,7 @@ fn deliver(app: &mut App, inv: &Invocation, job: Job) -> Value {
 
 #[test]
 fn classic_settings_schema_appends_all_classic_fields_and_hides_duplicate_arrow_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     let token = app.ott.as_ref().unwrap().remote.runtime().to_owned();
     let mut cursor = Value::Null;
@@ -122,7 +122,7 @@ fn classic_settings_schema_appends_all_classic_fields_and_hides_duplicate_arrow_
 
 #[test]
 fn classic_settings_invalid_values_and_unknown_fields_leave_cas_and_saved_intact() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id,bad,valid) in [("pageSize",31,10),("listPosition",2,1),("seek13Duration",16,20),("arrowFun",4,3),
         ("showNumber",2,0),("showName",2,0),("showProgram",2,0),("showDescription",2,0),("showProgress",2,0)] {
         let mut app = setup();
@@ -146,7 +146,7 @@ fn classic_settings_invalid_values_and_unknown_fields_leave_cas_and_saved_intact
 
 #[test]
 fn classic_settings_publish_only_after_saved_and_restore_through_loaded() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id,value,expected) in [("pageSize",10,(10,0,0,15)),("listPosition",1,(25,1,0,15)),
         ("seek13Duration",3600,(25,0,0,3600)),("arrowFun",3,(25,0,3,15))] {
         let mut app = setup();
@@ -172,7 +172,7 @@ fn classic_settings_publish_only_after_saved_and_restore_through_loaded() {
 
 #[test]
 fn classic_settings_failed_or_uncertain_writes_preserve_accepted_preferences() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id,value) in [("pageSize",10),("listPosition",1),("seek13Duration",20),("arrowFun",2),
         ("showNumber",0),("showName",0),("showProgram",0),("showDescription",0),("showProgress",0)] {
         for outcome in 0..3 {
@@ -188,7 +188,7 @@ fn classic_settings_failed_or_uncertain_writes_preserve_accepted_preferences() {
 
 #[test]
 fn classic_local_candidates_share_validation_and_retire_aba_without_publishing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id,default,valid,bad) in [("pageSize","25","10","31"),("listPosition","0","1","2"),
         ("seek13Duration","15","20","16"),("arrowFun","0","3","4"),
         ("showNumber","1","0","2"),("showName","1","0","2"),
@@ -212,7 +212,7 @@ fn classic_local_candidates_share_validation_and_retire_aba_without_publishing()
 
 #[test]
 fn classic_malformed_storage_falls_back_per_field_and_legacy_three_is_not_rewritten() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app=setup();
     let r=app.ott.as_mut().unwrap();
     r.saved.settings.insert("pageSize".into(),json!(31));
@@ -239,7 +239,7 @@ fn classic_malformed_storage_falls_back_per_field_and_legacy_three_is_not_rewrit
 
 #[test]
 fn classic_visibility_is_provider_scoped_durable_and_shared_between_profile_slots() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for id in ["showNumber", "showName", "showProgram", "showDescription", "showProgress"] {
         let mut app = setup();
         let initial = get(&mut app, 10, id);
@@ -275,7 +275,7 @@ fn classic_visibility_is_provider_scoped_durable_and_shared_between_profile_slot
 
 #[test]
 fn classic_visibility_invalid_provider_bytes_default_without_rewriting() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for id in ["showNumber", "showName", "showProgram", "showDescription", "showProgress"] {
         let mut app = setup();
         let r = app.ott.as_mut().unwrap();
@@ -290,7 +290,7 @@ fn classic_visibility_invalid_provider_bytes_default_without_rewriting() {
 
 #[test]
 fn classic_visibility_uncertain_image_preserves_each_accepted_provider_and_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for id in ["showNumber", "showName", "showProgram", "showDescription", "showProgress"] {
         let mut app = setup();
         let (inv, accepted, job) = stage(&mut app, id, 0);
@@ -328,7 +328,7 @@ fn classic_visibility_uncertain_image_preserves_each_accepted_provider_and_slot(
 
 #[test]
 fn classic_visibility_authoritative_settings_survive_items_uncertainty_and_provider_restore() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     let mut saved = app.ott.as_ref().unwrap().saved.clone();
     saved.settings.insert("provider:m3u:showNumber".into(), json!(0));
@@ -350,7 +350,7 @@ fn classic_visibility_authoritative_settings_survive_items_uncertainty_and_provi
 
 #[test]
 fn progress_and_programme_flags_load_independently_into_the_accepted_snapshot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for program in 0..=1 {
         for progress in 0..=1 {
             let mut app = setup();
@@ -373,7 +373,7 @@ fn progress_and_programme_flags_load_independently_into_the_accepted_snapshot() 
 
 #[test]
 fn progress_saved_for_provider_a_publishes_without_changing_current_provider_b() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup();
     app.ott.as_mut().unwrap().provider = ProviderKind::M3u;
     let (inv, candidate, job) = stage(&mut app, "showProgress", 0);

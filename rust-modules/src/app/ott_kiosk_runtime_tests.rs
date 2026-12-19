@@ -5,7 +5,7 @@ use super::*;
 mod status_privacy {
     use super::*;
     use crate::app::ott_kiosk_stored::Stored;
-    use plx_data::ott::favorites::{Favorite, Locator, Origin};
+    use ott_data::ott::favorites::{Favorite, Locator, Origin};
 
     fn local_item() -> Favorite {
         Favorite {
@@ -54,7 +54,7 @@ mod status_privacy {
 
     #[test]
     fn item_status_does_not_export_private_locator_or_origin() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = fixture();
         let favorite = local_item();
         let raw_identity = favorite.identity();
@@ -79,7 +79,7 @@ mod status_privacy {
 
     #[test]
     fn status_id_is_stable_for_title_but_scoped_to_target_boot_and_runtime() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = fixture();
         let mut favorite = local_item();
         install_pin(&mut app, favorite.clone());
@@ -104,7 +104,7 @@ mod status_privacy {
 
     #[test]
     fn item_status_without_boot_entropy_has_no_raw_identity_fallback() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = fixture();
         install_pin(&mut app, local_item());
         app.ott.as_mut().unwrap().entropy = None;
@@ -116,7 +116,7 @@ mod status_privacy {
 
     #[test]
     fn armed_status_remains_available_without_an_item_id_or_entropy() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = fixture();
         let runtime = app.ott.as_mut().unwrap();
         runtime.saved.settings.insert("nativeKiosk".into(), armed(true));
@@ -153,7 +153,7 @@ fn request_with_lifetime(
     let mut runtime = app.ott.take().unwrap();
     // Every case uses each parameter object once. Unique content-addressed IDs
     // cross the real ingress without colliding with another pending request.
-    let digest = plx_base::sha256::sha256(&serde_json::to_vec(&params).unwrap());
+    let digest = ott_base::sha256::sha256(&serde_json::to_vec(&params).unwrap());
     let id: String = digest[..16]
         .iter()
         .map(|byte| format!("{byte:02x}"))
@@ -203,7 +203,7 @@ fn deliver(app: &mut App, job: Job) -> Value {
 
 #[test]
 fn kiosk_status_off_and_malformed_mutation_use_real_dispatcher() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let response = read_status(&mut app);
     assert_eq!(response["status"], "ok");
@@ -224,7 +224,7 @@ fn kiosk_status_off_and_malformed_mutation_use_real_dispatcher() {
 
 #[test]
 fn kiosk_off_keeps_old_policy_until_real_writer_failure_settles() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott
         .as_mut()
@@ -253,7 +253,7 @@ fn kiosk_off_keeps_old_policy_until_real_writer_failure_settles() {
 
 #[test]
 fn kiosk_second_mutation_is_busy_and_status_reads_old_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott
         .as_mut()
@@ -277,7 +277,7 @@ fn kiosk_second_mutation_is_busy_and_status_reads_old_policy() {
 
 #[test]
 fn kiosk_strict_only_modeled_save_returns_post_publication_status_without_play() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott
         .as_mut()
@@ -310,7 +310,7 @@ fn kiosk_strict_only_modeled_save_returns_post_publication_status_without_play()
 
 #[test]
 fn kiosk_unknown_keeps_policy_unavailable_instead_of_reporting_off() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott
         .as_mut()
@@ -337,7 +337,7 @@ fn kiosk_unknown_keeps_policy_unavailable_instead_of_reporting_off() {
 
 #[test]
 fn kiosk_retired_activation_does_not_discard_pending_durable_off() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott
         .as_mut()
@@ -378,9 +378,9 @@ fn kiosk_retired_activation_does_not_discard_pending_durable_off() {
 struct ResetKioskMedia;
 impl Drop for ResetKioskMedia {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 fn installed_a() -> App {
@@ -398,36 +398,36 @@ fn installed_a() -> App {
             entry
         })
         .collect();
-    let source = plx_media::ff::ExternalSource::Http("https://media.invalid/a".into());
+    let source = ott_media::ff::ExternalSource::Http("https://media.invalid/a".into());
     let mut info = unsupported_info();
     info.video_codec = "h264".into();
     info.audio_codec = "aac".into();
     info.audio_channels = 2;
     info.audio_sample_rate = 48_000;
     info.audio_bit_depth = 16;
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    plx_media::route::request_external_source(
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::route::request_external_source(
         &mut app.player.session,
         &info,
         source.clone(),
         "Video 1",
         "Fixture",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    let source = plx_media::route::external_source(&app.player.session)
+    let source = ott_media::route::external_source(&app.player.session)
         .expect("canonical source actually installed by the native route");
-    let start = plx_media::route::pending_route_start().expect("prepared native route");
-    let attempt = plx_media::route::claim_route_start_attempt(start)
+    let start = ott_media::route::pending_route_start().expect("prepared native route");
+    let attempt = ott_media::route::claim_route_start_attempt(start)
         .expect("addressed native start attempt");
     // Model the native completion through its actual transaction owner, without
     // starting a decoder or claiming that a physical frame was presented.
-    assert!(plx_media::route::settle_route_start(
-        &mut app.player.session, attempt, plx_media::route::RouteStartResult::Started,
+    assert!(ott_media::route::settle_route_start(
+        &mut app.player.session, attempt, ott_media::route::RouteStartResult::Started,
     ));
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
-    assert_eq!(plx_media::player::state(&app.player.session),
-        plx_media::player::PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
+    assert_eq!(ott_media::player::state(&app.player.session),
+        ott_media::player::PlaybackState::Playing);
     // Real route admission only: no start_playback, decoder or network worker.
     let mut runtime = app.ott.take().unwrap();
     runtime.provider = ProviderKind::VPortal;
@@ -443,7 +443,7 @@ fn installed_a() -> App {
         kiosk_selection: None,
         transient_owner: None,
         local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile,
         entry: entries[0].clone(),
         selection_id: entries[0].id.clone(),
@@ -471,7 +471,7 @@ fn direct_set_candidate(app: &mut App, lifetime: u64) -> (Job, Saved, u64) {
 
 #[test]
 fn kiosk_direct_set_a_to_b_survives_its_own_enforcement_epoch_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetKioskMedia;
     let mut app = installed_a();
     let epoch = app.ott.as_ref().unwrap().playback_epoch;
@@ -529,7 +529,7 @@ fn kiosk_direct_set_a_to_b_survives_its_own_enforcement_epoch_change() {
 
 #[test]
 fn kiosk_expired_set_still_publishes_b_but_does_not_activate_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetKioskMedia;
     let mut app = installed_a();
     let (job, candidate, deadline) = direct_set_candidate(&mut app, 20);
@@ -537,7 +537,7 @@ fn kiosk_expired_set_still_publishes_b_but_does_not_activate_it() {
     let Job::Saved(_, invocation, reload, placeholder) = job else {
         unreachable!()
     };
-    let now = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+    let now = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
         .unwrap()
         .unix_ms();
     // Bound the synthetic late completion; no request worker or device runs.
@@ -565,11 +565,11 @@ fn kiosk_expired_set_still_publishes_b_but_does_not_activate_it() {
 
 #[test]
 fn kiosk_direct_set_failure_preserves_the_old_policy_and_native_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetKioskMedia;
     let mut app = installed_a();
     let before = app.ott.as_ref().unwrap().saved.settings["nativeKiosk"].clone();
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     let (job, _, _) = direct_set_candidate(&mut app, 10_000);
     let response = deliver(&mut app, job);
     assert_eq!(response["status"], "rejected");
@@ -584,7 +584,7 @@ fn kiosk_direct_set_failure_preserves_the_old_policy_and_native_source() {
         Some("video-1")
     );
     assert_eq!(
-        plx_media::route::playback_identity(&app.player.session),
+        ott_media::route::playback_identity(&app.player.session),
         identity
     );
     assert!(runtime.play_target.is_none());
@@ -593,7 +593,7 @@ fn kiosk_direct_set_failure_preserves_the_old_policy_and_native_source() {
 
 #[test]
 fn strict_only_saved_keeps_the_current_resolving_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetKioskMedia;
     let mut app = installed_a();
     let (job, after, _) = direct_set_candidate(&mut app, 10_000);
@@ -621,7 +621,7 @@ fn strict_only_saved_keeps_the_current_resolving_request() {
 }
 #[test]
 fn strict_only_saved_keeps_a_retained_resume_without_waking_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetKioskMedia;
     let mut app = installed_a();
     let (job, after, _) = direct_set_candidate(&mut app, 10_000);
@@ -653,7 +653,7 @@ fn strict_only_saved_keeps_a_retained_resume_without_waking_it() {
 
 #[test]
 fn protected_new_designation_is_denied_before_saved_mutation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetKioskMedia;
     let mut app = installed_a();
     let runtime = app.ott.as_mut().unwrap();

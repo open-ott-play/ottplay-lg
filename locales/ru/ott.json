@@ -51,5 +51,19 @@
   "ott.favorite_removed": "Удалено из избранного",
   "ott.favorite_update_failed": "Не удалось обновить избранное",
   "ott.input_keyboard_hint": "OK · Ввод",
-  "ott.input_hidden_hint": "Скрыто · OK"
+  "ott.input_hidden_hint": "Скрыто · OK",
+  "ott.menu_row_audio": "Переключить звуковую дорожку",
+  "ott.menu_row_subtitles": "Переключить субтитры",
+  "ott.menu_row_pause": "Пауза или продолжение воспроизведения",
+  "ott.menu_row_live": "Перезапустить поток или вернуться к живому эфиру",
+  "ott.menu_row_categories": "Выбор категории",
+  "ott.menu_row_guide": "Показать EPG и архив канала",
+  "ott.menu_row_records": "Показать записи архива канала",
+  "ott.menu_row_description": "Показать описание текущей передачи",
+  "ott.menu_row_favorites": "Списки избранного",
+  "ott.menu_row_catalog": "Вернуться к списку каналов",
+  "ott.menu_row_settings": "Настройки плеера",
+  "ott.menu_row_previous_channel": "Вернуться на предыдущий канал",
+  "ott.menu_row_exit_player": "Выйти из плеера",
+  "ott.menu_row_full_screen": "Полный экран"
 }

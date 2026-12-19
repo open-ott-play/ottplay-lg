@@ -68,11 +68,11 @@ use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
-use plx_machine::machine::Measure;
-use plx_platform::i18n::{msg, LocaleContext, Preference};
-use plx_ui::consts::SAFE;
-use plx_ui::fmt::KICKER_SEPARATOR;
-use plx_ui::Rect;
+use ott_machine::machine::Measure;
+use ott_platform::i18n::{msg, LocaleContext, Preference};
+use ott_ui::consts::SAFE;
+use ott_ui::fmt::KICKER_SEPARATOR;
+use ott_ui::Rect;
 
 use super::compile::{AppLabels, CompiledState, ControlRect, DrawOp, Live, SkipKind, Widget};
 #[cfg(test)]
@@ -232,7 +232,7 @@ impl<'a> Texts<'a> {
         let hours = i64::from(tens_of_hours * 10 + ones);
         let minutes = i64::from(tens_of_minutes * 10 + ones);
         let seconds = minutes;
-        plx_ui::fmt::clock(((hours * 60 + minutes) * 60 + seconds) * 1000)
+        ott_ui::fmt::clock(((hours * 60 + minutes) * 60 + seconds) * 1000)
     }
 
     /// The digit of `digits` that is widest at `size` and `bold`; the lowest of equals.
@@ -840,7 +840,7 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
     use std::ffi::CStr;
 
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
     use super::super::compile::{compile, CompileCtx};
     use super::super::lint::testing::{apply, assert_case, Base};

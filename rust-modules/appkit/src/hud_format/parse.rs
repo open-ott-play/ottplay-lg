@@ -1,7 +1,7 @@
 //! **The strict parser of a HUD package**: bytes in, a typed [`Package`] and every [`Finding`] out.
 //!
 //! It is a generic walker over the descriptor table ([`super::schema`]): nothing about a key, a cell kind
-//! or a command is written here. The JSON is read through `plx_ui::rec::strict_json::decode_ordered`, the
+//! or a command is written here. The JSON is read through `ott_ui::rec::strict_json::decode_ordered`, the
 //! one duplicate-key-preserving reader in the tree, so a duplicate key is a finding at its own pointer and
 //! a state-keyed value keeps its conditions in document order. The module is pure: no IO, no globals.
 //!
@@ -43,7 +43,7 @@
 
 use std::collections::BTreeSet;
 
-use plx_ui::rec::strict_json::{decode_ordered, Ordered};
+use ott_ui::rec::strict_json::{decode_ordered, Ordered};
 
 use super::schema::{self, Cmd, Field, Node, NodeKind, Pattern, Rule, Since, Ty};
 use super::{

@@ -26,12 +26,12 @@
 //! - at most one card per frame, the nearest not yet held, and the walk ends at the first card the
 //!   source accepted or refused. A fetch completing wakes the page for the next; when every
 //!   candidate is held, or the source has no slot it may give, nothing wakes it again;
-//! - the set is at most [`plx_ui::tex::AHEAD_SET_MAX`] cards, which is what the source's bounded
+//! - the set is at most [`ott_ui::tex::AHEAD_SET_MAX`] cards, which is what the source's bounded
 //!   lookahead store (`poster.rs`, `ahead_victim`) is sized against.
 use std::ops::Range;
 use std::sync::OnceLock;
 
-use plx_ui::tex::AHEAD_SET_MAX;
+use ott_ui::tex::AHEAD_SET_MAX;
 
 /// The rows kept warm ahead of the last direction of travel unless the dev trigger says otherwise.
 const DEFAULT_ROWS: usize = 3;
@@ -53,13 +53,13 @@ pub(super) fn rows() -> usize {
         #[cfg(test)]
         let trigger: Option<String> = None;
         #[cfg(not(test))]
-        let trigger = plx_base::devtrig::read("lookahead");
+        let trigger = ott_base::devtrig::read("lookahead");
         let (rows, how) = match trigger {
             None => (DEFAULT_ROWS, "default"),
             Some(text) => match parse_rows(&text) {
                 Some(rows) => (rows, "plxnative-lookahead"),
                 None => {
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "library: plxnative-lookahead {:?} ignored (want a row count 0-{ROWS_MAX}); lookahead stays at {DEFAULT_ROWS}",
                         text.trim()));
                     (DEFAULT_ROWS, "default")
@@ -67,9 +67,9 @@ pub(super) fn rows() -> usize {
             },
         };
         if rows == 0 {
-            plx_base::eventlog::log(&format!("library: poster lookahead off ({how})"));
+            ott_base::eventlog::log(&format!("library: poster lookahead off ({how})"));
         } else {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "library: poster lookahead on, {rows} row(s) ahead of the last direction of travel, 1 behind ({how})"));
         }
         rows
@@ -115,7 +115,7 @@ impl Rest {
             None => {}
         }
         self.target = Some(target);
-        self.still >= SETTLE_FRAMES && plx_machine::idle::settled(scroll, target, 0.0)
+        self.still >= SETTLE_FRAMES && ott_machine::idle::settled(scroll, target, 0.0)
     }
 
     pub(super) fn forward(&self) -> bool { self.forward }

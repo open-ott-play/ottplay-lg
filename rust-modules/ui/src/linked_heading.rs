@@ -5,7 +5,7 @@
 use super::card_row;
 use super::hstack::{Align, HStack, Item};
 use super::icons::{self, Icon};
-use plx_machine::machine::{FocusKey, FocusRead, GroupId, Host, Measure};
+use ott_machine::machine::{FocusKey, FocusRead, GroupId, Host, Measure};
 use super::screen::{
     Activate, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, GroupKind, GroupSpec, Hover, Link,
     Seat, Stop,
@@ -492,7 +492,7 @@ mod tests {
         tree::{key, split, Tree},
         FocusEngine, Outcome,
     };
-    use plx_machine::machine::{Cx, EntryId, InputOwner, PressRead, Tick};
+    use ott_machine::machine::{Cx, EntryId, InputOwner, PressRead, Tick};
     use crate::screen::By;
 
     const ENTRY: EntryId = EntryId(1);
@@ -610,7 +610,7 @@ mod tests {
     /// its own dot on `HEADING_SOURCE_PAD`; a heading with no count and no source is its title alone.
     #[test]
     fn a_painted_linked_heading_keeps_the_pad_between_title_dot_and_count() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let measure = widgets::LegacyMeasure;
         let paint = |heading: LinkedHeading| {
             let m = heading.measure(&measure);
@@ -638,7 +638,7 @@ mod tests {
     /// so folding the pen into the one `HStack` moved no run.
     #[test]
     fn a_painted_entry_stands_its_title_dot_and_count_where_the_pen_did() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let measure = widgets::LegacyMeasure;
         for (count, focus_t) in [("23", 0.0), ("23", 1.0), ("", 0.0)] {
             let entry = LinkedHeading::entry("Filmography", count);

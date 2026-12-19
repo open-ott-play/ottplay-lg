@@ -1,9 +1,9 @@
 use super::*;
-use plx_ui::consts;
+use ott_ui::consts;
 
 fn raw(code: u32, edge: Edge) -> ScreenEvent<TestHost> {
-    ScreenEvent::Input(plx_machine::machine::InputEvent { at: Default::default(),
-        source: plx_machine::machine::Source::RemoteFifo,
+    ScreenEvent::Input(ott_machine::machine::InputEvent { at: Default::default(),
+        source: ott_machine::machine::Source::RemoteFifo,
         kind: InputKind::Key { key: Key::Other, sym: 0, wcode: code, edge, at_edge: false } })
 }
 fn actions(events: &[Stamped<TestHost>]) -> Vec<OttAction> {
@@ -21,7 +21,7 @@ fn remote_colors_use_the_current_admitted_context_actions() {
     screen.install(Arc::new(view));
     let selected = screen.keys["item:second"];
     deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: selected }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: selected }, by: ott_ui::screen::By::Dir });
     assert_eq!(actions(&deliver_recorded(&mut screen, raw(consts::WCODE_RED, Edge::Down))),
         vec![OttAction::OpenGuide("second".into())]);
     assert_eq!(actions(&deliver_recorded(&mut screen, raw(consts::WCODE_YELLOW, Edge::Down))),
@@ -40,7 +40,7 @@ fn remote_green_opens_the_selected_channels_archive_records() {
     screen.install(Arc::new(view));
     let selected = screen.keys["item:second"];
     deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: selected }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: selected }, by: ott_ui::screen::By::Dir });
     assert_eq!(actions(&deliver_recorded(&mut screen, raw(consts::WCODE_GREEN, Edge::Down))),
         vec![OttAction::OpenRecords("second".into())]);
     // Without an advertised archive the same key stays a harmless no-op.
@@ -79,22 +79,22 @@ fn remote_channel_paging_is_a_focus_request_not_a_play_request() {
     let refs: Vec<_> = names.iter().map(String::as_str).collect();
     screen.install(snapshot(1, &refs));
     let first = screen.keys["item:row-0"];
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut cx = Cx { views: (), tick: Default::default(), measure: &measure,
         focus: Default::default(), press: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     cx.focus.current = Some(FocusKey { entry: EntryId(1), elem: first });
     let output = effects(|fx| { screen.step(&raw(consts::WCODE_CH_DOWN_KEY, Edge::Down), &cx, fx); });
     assert!(actions(&output).is_empty());
     assert!(output.iter().any(|event| matches!(&event.fx,
-        Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(plx_ui::screen::Enter::Fresh {
-            focus: plx_ui::screen::FocusTarget::Elem(key) }))) if key.elem != first)));
+        Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(ott_ui::screen::Enter::Fresh {
+            focus: ott_ui::screen::FocusTarget::Elem(key) }))) if key.elem != first)));
 }
 
 #[test]
 fn remote_channel_paging_skips_disabled_destinations_in_both_presentations() {
-    use plx_machine::machine::UiMode;
-    let measure = plx_ui::fixture::FixtureMeasure;
+    use ott_machine::machine::UiMode;
+    let measure = ott_ui::fixture::FixtureMeasure;
     for mode in [UiMode::Classic, UiMode::Modern] {
         for direction in [-1, 1] {
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
@@ -120,17 +120,17 @@ fn remote_channel_paging_skips_disabled_destinations_in_both_presentations() {
 
             let mut cx = Cx::<FavoritesModeHost> { views: mode, tick: Default::default(), measure: &measure,
                 focus: Default::default(), press: Default::default(),
-                owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+                owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
             cx.focus.current = Some(FocusKey { entry: EntryId(1), elem: key });
             let mut output = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             let code = if direction > 0 { consts::WCODE_CH_DOWN_KEY } else { consts::WCODE_CH_UP_KEY };
             screen.step(&raw_mode(code, Edge::Down), &cx,
                 &mut Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present));
             assert!(mode_actions(&output).is_empty(), "paging does not play or select a provider");
             let requested = output.iter().find_map(|event| match &event.fx {
-                Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(plx_ui::screen::Enter::Fresh {
-                    focus: plx_ui::screen::FocusTarget::Elem(target) }))) => Some(target.elem), _ => None,
+                Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(ott_ui::screen::Enter::Fresh {
+                    focus: ott_ui::screen::FocusTarget::Elem(target) }))) => Some(target.elem), _ => None,
             });
             assert_eq!(requested, Some(expected), "{mode:?}, direction {direction}, destination {index}");
         }
@@ -139,11 +139,11 @@ fn remote_channel_paging_skips_disabled_destinations_in_both_presentations() {
 
 #[test]
 fn remote_channel_paging_clamps_to_available_rows_without_wrapping() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for mode in [UiMode::Classic, UiMode::Modern] {
         for direction in [-1, 1] {
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-            screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+            screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
             let names: Vec<_> = (0..8).map(|i| format!("row-{i}")).collect();
             let refs: Vec<_> = names.iter().map(String::as_str).collect();
             let mut view = (*snapshot(1, &refs)).clone();
@@ -168,8 +168,8 @@ fn remote_channel_paging_clamps_to_available_rows_without_wrapping() {
 
 #[test]
 fn classic_paging_uses_content_bindings_with_interleaved_controls() {
-    use plx_machine::machine::UiMode;
-    let measure = plx_ui::fixture::FixtureMeasure;
+    use ott_machine::machine::UiMode;
+    let measure = ott_ui::fixture::FixtureMeasure;
     for direction in [-1, 1] {
         for destination_enabled in [false, true] {
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
@@ -206,20 +206,20 @@ fn classic_paging_uses_content_bindings_with_interleaved_controls() {
 
             let mut cx = Cx::<FavoritesModeHost> { views: UiMode::Classic, tick: Default::default(), measure: &measure,
                 focus: Default::default(), press: Default::default(),
-                owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+                owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
             cx.focus.current = Some(FocusKey { entry: EntryId(1), elem: key });
-            let input = ScreenEvent::Input(plx_machine::machine::InputEvent { at: Default::default(),
-                source: plx_machine::machine::Source::RemoteFifo,
+            let input = ScreenEvent::Input(ott_machine::machine::InputEvent { at: Default::default(),
+                source: ott_machine::machine::Source::RemoteFifo,
                 kind: InputKind::Key { key: if direction > 0 { Key::Right } else { Key::Left },
                     sym: 0, wcode: 0, edge: Edge::Down, at_edge: false } });
             let mut output = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             screen.step(&input, &cx,
                 &mut Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present));
             assert!(mode_actions(&output).is_empty(), "paging never activates content or controls");
             let requested = output.iter().find_map(|event| match &event.fx {
-                Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(plx_ui::screen::Enter::Fresh {
-                    focus: plx_ui::screen::FocusTarget::Elem(target) }))) => Some(target.elem), _ => None,
+                Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(ott_ui::screen::Enter::Fresh {
+                    focus: ott_ui::screen::FocusTarget::Elem(target) }))) => Some(target.elem), _ => None,
             });
             assert_eq!(requested, Some(expected), "direction {direction}, enabled {destination_enabled}");
         }
@@ -228,9 +228,9 @@ fn classic_paging_uses_content_bindings_with_interleaved_controls() {
 
 #[test]
 fn classic_categories_use_existing_wrapping_rows_and_clamped_pages() {
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-    screen.refresh_presentation(plx_machine::machine::UiMode::Classic, &measure);
+    screen.refresh_presentation(ott_machine::machine::UiMode::Classic, &measure);
     let mut view = (*snapshot(1, &["one", "two"])).clone();
     view.page_id = "categories".into();
     for row in &mut view.rows { row.action = OttAction::SelectCategory(row.id.clone()); }
@@ -250,14 +250,14 @@ impl Host for FavoritesModeHost {
     type Fx = AppFx;
     type Msg = AppMsg;
     type Elem = u32;
-    type Views<'a> = plx_machine::machine::UiMode;
+    type Views<'a> = ott_machine::machine::UiMode;
     type Init = crate::registry::AppArg;
     type Memory = PageMemory;
-    fn ui_mode(mode: &plx_machine::machine::UiMode) -> plx_machine::machine::UiMode { *mode }
+    fn ui_mode(mode: &ott_machine::machine::UiMode) -> ott_machine::machine::UiMode { *mode }
 }
 fn raw_mode(code: u32, edge: Edge) -> ScreenEvent<FavoritesModeHost> {
-    ScreenEvent::Input(plx_machine::machine::InputEvent { at: Default::default(),
-        source: plx_machine::machine::Source::RemoteFifo,
+    ScreenEvent::Input(ott_machine::machine::InputEvent { at: Default::default(),
+        source: ott_machine::machine::Source::RemoteFifo,
         kind: InputKind::Key { key: Key::Other, sym: 0, wcode: code, edge, at_edge: false } })
 }
 fn mode_actions(events: &[Stamped<FavoritesModeHost>]) -> Vec<OttAction> {
@@ -265,27 +265,27 @@ fn mode_actions(events: &[Stamped<FavoritesModeHost>]) -> Vec<OttAction> {
         Fx::App(AppFx::Ott(OttOut::Action { action, .. })) => Some(action.clone()), _ => None,
     }).collect()
 }
-fn step_mode(screen: &mut OttScreen, mode: plx_machine::machine::UiMode,
+fn step_mode(screen: &mut OttScreen, mode: ott_machine::machine::UiMode,
     event: ScreenEvent<FavoritesModeHost>) -> Vec<Stamped<FavoritesModeHost>> {
     let cx = Cx::<FavoritesModeHost> { views: mode, tick: Default::default(),
-        measure: &plx_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        measure: &ott_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     screen.step(&event, &cx, &mut Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present));
-    assert_eq!(screen.classic_mode, mode == plx_machine::machine::UiMode::Classic);
+    assert_eq!(screen.classic_mode, mode == ott_machine::machine::UiMode::Classic);
     output
 }
-fn editor_mode(screen: &mut OttScreen, mode: plx_machine::machine::UiMode) {
+fn editor_mode(screen: &mut OttScreen, mode: ott_machine::machine::UiMode) {
     let spec = Arc::new(OttEditor { session: 7, kind: OttEditorKind::Setting,
         text_policy: OttTextPolicy::Literal, key: "profile.source".into(), title: "Source".into(),
         value: "private draft".into(), secret: true, limit: 64 });
     step_mode(screen, mode, ScreenEvent::App(AppMsg::OttEditor(spec)));
 }
 
-fn favorites_screen(mode: plx_machine::machine::UiMode) -> OttScreen {
+fn favorites_screen(mode: ott_machine::machine::UiMode) -> OttScreen {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-    screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
     let mut view = (*snapshot(1, &["favorite:first", "favorite:second"])).clone();
     // Runtime::search_page_id scopes even an unfiltered Favorites list.
     view.page_id = "favorites:current-source-context".into();
@@ -293,14 +293,14 @@ fn favorites_screen(mode: plx_machine::machine::UiMode) -> OttScreen {
     screen.install(Arc::new(view));
     let selected = screen.keys["item:favorite:second"];
     step_mode(&mut screen, mode, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: selected }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: selected }, by: ott_ui::screen::By::Dir });
     screen
 }
 
 #[test]
 fn classic_favorites_yellow_uses_the_selected_rows_existing_action() {
-    let mode = plx_machine::machine::UiMode::Classic;
-    let mut screen = favorites_screen(plx_machine::machine::UiMode::Classic);
+    let mode = ott_machine::machine::UiMode::Classic;
+    let mut screen = favorites_screen(ott_machine::machine::UiMode::Classic);
     assert!(screen.snapshot.order_context.is_none(), "Favorites has no Local order menu");
     let before = screen.snapshot.clone();
     let selected = screen.form.selected_key();
@@ -317,8 +317,8 @@ fn classic_favorites_yellow_uses_the_selected_rows_existing_action() {
 
 #[test]
 fn classic_favorites_yellow_does_not_repeat_or_act_at_an_edge() {
-    let mode = plx_machine::machine::UiMode::Classic;
-    let mut screen = favorites_screen(plx_machine::machine::UiMode::Classic);
+    let mode = ott_machine::machine::UiMode::Classic;
+    let mut screen = favorites_screen(ott_machine::machine::UiMode::Classic);
     assert_eq!(mode_actions(&step_mode(&mut screen, mode, raw_mode(consts::WCODE_YELLOW, Edge::Down))),
         vec![OttAction::ToggleFavorite("favorite:second".into())]);
     for edge in [Edge::Repeat, Edge::Up] {
@@ -333,7 +333,7 @@ fn classic_favorites_yellow_does_not_repeat_or_act_at_an_edge() {
 
 #[test]
 fn classic_favorites_yellow_preserves_other_modes_and_exact_page_boundaries() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for (mode, page, order) in [
         (UiMode::Modern, "favorites", false),
         (UiMode::Classic, "favorites-other", false),
@@ -347,7 +347,7 @@ fn classic_favorites_yellow_preserves_other_modes_and_exact_page_boundaries() {
         screen.install(Arc::new(view));
         let selected = screen.keys["item:favorite:second"];
         step_mode(&mut screen, mode, ScreenEvent::FocusMoved { from: None,
-            to: FocusKey { entry: EntryId(1), elem: selected }, by: plx_ui::screen::By::Dir });
+            to: FocusKey { entry: EntryId(1), elem: selected }, by: ott_ui::screen::By::Dir });
         let expected = if order {
             vec![OttAction::ShowActionsAt { context: "owned-order".into(), id: "favorite:second".into() }]
         } else { vec![] };
@@ -358,9 +358,9 @@ fn classic_favorites_yellow_preserves_other_modes_and_exact_page_boundaries() {
 
 #[test]
 fn classic_favorites_yellow_respects_editor_reader_and_browse_owners() {
-    let mode = plx_machine::machine::UiMode::Classic;
+    let mode = ott_machine::machine::UiMode::Classic;
     for owner in ["editor", "reader", "browse"] {
-        let mut screen = favorites_screen(plx_machine::machine::UiMode::Classic);
+        let mut screen = favorites_screen(ott_machine::machine::UiMode::Classic);
         match owner {
             "editor" => editor_mode(&mut screen, mode),
             "reader" => {
@@ -386,9 +386,9 @@ fn classic_favorites_yellow_respects_editor_reader_and_browse_owners() {
 
 #[test]
 fn classic_favorites_yellow_does_nothing_without_an_admitted_playable_row() {
-    let mode = plx_machine::machine::UiMode::Classic;
+    let mode = ott_machine::machine::UiMode::Classic;
     for case in ["empty", "disabled", "non-playable"] {
-        let mut screen = favorites_screen(plx_machine::machine::UiMode::Classic);
+        let mut screen = favorites_screen(ott_machine::machine::UiMode::Classic);
         let mut view = (*snapshot(2, &["unavailable"])).clone();
         view.page_id = "favorites".into();
         match case {
@@ -404,8 +404,8 @@ fn classic_favorites_yellow_does_nothing_without_an_admitted_playable_row() {
 
 #[test]
 fn scoped_favorites_footer_and_yellow_target_the_same_selected_favorite() {
-    use plx_machine::machine::UiMode;
-    use plx_ui::page_header::FooterTone;
+    use ott_machine::machine::UiMode;
+    use ott_ui::page_header::FooterTone;
     for page in ["favorites", "favorites:current-source-context"] {
         let mut screen = favorites_screen(UiMode::Classic);
         let mut view = (*screen.snapshot).clone();
@@ -415,9 +415,9 @@ fn scoped_favorites_footer_and_yellow_target_the_same_selected_favorite() {
         screen.install(Arc::new(view));
         let selected = screen.keys["item:favorite:second"];
         step_mode(&mut screen, UiMode::Classic, ScreenEvent::FocusMoved { from: None,
-            to: FocusKey { entry: EntryId(1), elem: selected }, by: plx_ui::screen::By::Dir });
+            to: FocusKey { entry: EntryId(1), elem: selected }, by: ott_ui::screen::By::Dir });
         let actions = crate::ott::navigation::available(&screen.snapshot, screen.media,
-            plx_appkit::menu_visibility::Visibility::default());
+            ott_appkit::menu_visibility::Visibility::default());
         let controls = crate::ott::navigation::classic_controls(&screen.snapshot, &actions, &screen.keys);
         let hints = crate::ott::navigation::classic_footer_keys(&screen.snapshot, &controls, &screen.keys);
         let yellow: Vec<_> = hints.iter().filter(|(_, keys)| keys.iter()
@@ -431,9 +431,9 @@ fn scoped_favorites_footer_and_yellow_target_the_same_selected_favorite() {
 
 #[test]
 fn classic_footer_badges_match_the_pages_actual_remote_handlers() {
-    use plx_machine::machine::UiMode;
-    use plx_ui::page_header::FooterTone;
-    let _serial = plx_base::testlock::serial();
+    use ott_machine::machine::UiMode;
+    use ott_ui::page_header::FooterTone;
+    let _serial = ott_base::testlock::serial();
     for page in ["channels:filtered-owner", "favorites:filtered-owner", "torrent-files"] {
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
         let mut view = (*snapshot(1, &["torrent.file:4:session:19"])).clone();
@@ -441,7 +441,7 @@ fn classic_footer_badges_match_the_pages_actual_remote_handlers() {
         view.order_context = Some("owned-order".into());
         view.rows[0].guide_available = true;
         screen.install(Arc::new(view));
-        screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
         let actions = crate::ott::navigation::available(&screen.snapshot, screen.media, Default::default());
         let controls = crate::ott::navigation::classic_controls(&screen.snapshot, &actions, &screen.keys);
         let hints = crate::ott::navigation::classic_footer_keys(&screen.snapshot, &controls, &screen.keys);
@@ -469,7 +469,7 @@ fn classic_footer_badges_match_the_pages_actual_remote_handlers() {
             if page.starts_with("favorites:") {
                 assert_eq!(color(FooterTone::Yellow), Some(screen.keys["nav:favorite"]));
                 assert_eq!(yellow, vec![OttAction::ToggleFavorite("torrent.file:4:session:19".into())]);
-                assert!(controls.iter().any(|(id, label)| *id == screen.keys["nav:favorite"] && label == plx_platform::i18n::msg::ott_favorite_add()),
+                assert!(controls.iter().any(|(id, label)| *id == screen.keys["nav:favorite"] && label == ott_platform::i18n::msg::ott_favorite_add()),
                     "a non-favorite row must not be labeled Remove");
             } else {
                 assert_eq!(color(FooterTone::Yellow), Some(screen.keys["nav:actions"]));
@@ -488,10 +488,10 @@ fn classic_footer_badges_match_the_pages_actual_remote_handlers() {
 
 #[test]
 fn empty_favorites_focus_existing_categories_without_a_synthetic_media_row() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-        screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
         let mut view = (*snapshot(1, &[])).clone();
         view.page_id = "favorites:current-source-context".into();
         view.search = Some(OttSearch { query: String::new(), scope: "Favorites".into() });
@@ -512,10 +512,10 @@ fn empty_favorites_focus_existing_categories_without_a_synthetic_media_row() {
 
 #[test]
 fn filtered_empty_favorites_keep_search_recovery_before_category_navigation() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-        screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
         let mut view = (*snapshot(1, &[])).clone();
         view.page_id = "favorites:current-source-context".into();
         view.search = Some(OttSearch { query: "no match".into(), scope: "Favorites".into() });
@@ -529,9 +529,9 @@ fn filtered_empty_favorites_keep_search_recovery_before_category_navigation() {
     }
 }
 
-fn settings_group_screen(mode: plx_machine::machine::UiMode) -> OttScreen {
+fn settings_group_screen(mode: ott_machine::machine::UiMode) -> OttScreen {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-    screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
     let mut view = (*snapshot(1, &["field", "settings.draft:42:save", "cancel"])).clone();
     view.page_id = "settings".into();
     view.selected_row = Some("field".into());
@@ -554,7 +554,7 @@ fn settings_key(sym: u32, wcode: u32, edge: Edge) -> ScreenEvent<FavoritesModeHo
 
 #[test]
 fn classic_settings_footer_and_zero_dispatch_the_same_published_save() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     let mut screen = settings_group_screen(UiMode::Classic);
     let mut view = (*screen.snapshot).clone();
     view.revision += 1;
@@ -580,7 +580,7 @@ fn classic_settings_footer_and_zero_dispatch_the_same_published_save() {
 
 #[test]
 fn classic_settings_save_keys_dispatch_only_the_current_rows_exact_action() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for (sym, wcode) in [(b'0' as u32, 39), (0, consts::WCODE_PLAY),
         (0, consts::WCODE_PAUSE), (0, consts::WCODE_PLAYPAUSE),
         (consts::WCODE_PLAYPAUSE, 0), (0, consts::WCODE_GREEN)] {
@@ -599,7 +599,7 @@ fn classic_settings_save_keys_dispatch_only_the_current_rows_exact_action() {
 
 #[test]
 fn classic_settings_save_keys_reject_repeat_release_and_edge_redelivery() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for (sym, wcode) in [(b'0' as u32, 39), (0, consts::WCODE_PLAY),
         (0, consts::WCODE_PAUSE), (0, consts::WCODE_PLAYPAUSE),
         (consts::WCODE_PLAYPAUSE, 0), (0, consts::WCODE_GREEN)] {
@@ -618,7 +618,7 @@ fn classic_settings_save_keys_reject_repeat_release_and_edge_redelivery() {
 
 #[test]
 fn classic_settings_save_keys_require_unique_enabled_canonical_address() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for case in ["absent", "disabled", "duplicate", "other-nonce", "disabled-duplicate",
         "mismatch", "wrong-action", "zero", "leading-zero", "plus", "overflow", "suffix"] {
         let mut screen = settings_group_screen(UiMode::Classic);
@@ -661,7 +661,7 @@ fn classic_settings_save_keys_require_unique_enabled_canonical_address() {
 
 #[test]
 fn classic_settings_save_keys_do_not_escape_mode_page_or_modal_owner() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for (mode, page) in [(UiMode::Modern, "settings"), (UiMode::Classic, "settings:child"),
         (UiMode::Classic, "interface-mode"), (UiMode::Classic, "channels")] {
         let mut screen = settings_group_screen(mode);
@@ -711,7 +711,7 @@ fn classic_settings_save_keys_do_not_escape_mode_page_or_modal_owner() {
 
 #[test]
 fn classic_settings_save_keys_preserve_canonical_navigation_and_digit_namespace() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for (sym, wcode) in [(0, 48), (0, 39), (b'1' as u32, 30),
         (b'p' as u32, 0), (b' ' as u32, 0)] {
         let mut screen = settings_group_screen(UiMode::Classic);
@@ -732,7 +732,7 @@ fn classic_settings_save_keys_preserve_canonical_navigation_and_digit_namespace(
 
 #[test]
 fn classic_settings_save_keys_follow_replaced_nonce_and_do_not_save_a_child_picker() {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     let mut screen = settings_group_screen(UiMode::Classic);
     let mut view = (*screen.snapshot).clone();
     view.revision += 1;

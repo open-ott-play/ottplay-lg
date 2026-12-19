@@ -26,12 +26,12 @@ fn local_grant(
     playing: &Playing,
 ) -> Result<Option<transient::LocalSelection>, &'static str> {
     if playing.profile.kind != ProviderKind::Local
-        || plx_data::ott::http_url(&playing.profile.source).is_some()
+        || ott_data::ott::http_url(&playing.profile.source).is_some()
     {
         return Ok(None);
     }
     let (
-        Some(plx_media::ff::ExternalSource::HeldLocal(held)),
+        Some(ott_media::ff::ExternalSource::HeldLocal(held)),
         MediaLocator::Local { relative_path },
     ) = (playing.source.as_ref(), &playing.entry.media)
     else {
@@ -251,7 +251,7 @@ pub(super) fn toggle(runtime: &mut Runtime, app: &mut App) -> Result<(), &'stati
         Ok(())
     })();
     if result.is_err() {
-        notice(app, plx_platform::i18n::msg::ott_favorite_update_failed());
+        notice(app, ott_platform::i18n::msg::ott_favorite_update_failed());
     }
     result
 }
@@ -283,11 +283,11 @@ pub(super) fn settled(runtime: &mut Runtime, app: &mut App, success: bool) -> bo
         .any(|favorite| favorite.identity() == pending.favorite)
         == pending.added;
     let message = if !success || !matches {
-        plx_platform::i18n::msg::ott_favorite_update_failed()
+        ott_platform::i18n::msg::ott_favorite_update_failed()
     } else if pending.added {
-        plx_platform::i18n::msg::ott_favorite_added()
+        ott_platform::i18n::msg::ott_favorite_added()
     } else {
-        plx_platform::i18n::msg::ott_favorite_removed()
+        ott_platform::i18n::msg::ott_favorite_removed()
     };
     notice(app, message)
 }

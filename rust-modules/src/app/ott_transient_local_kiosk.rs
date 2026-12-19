@@ -61,7 +61,7 @@ pub(in crate::app) struct LocalKioskPreparation {
     resume_scope: Option<kiosk_resume::Scope>,
     resume_point: Option<continuity::ResumePoint>,
     resume_warning: Option<&'static str>,
-    native_ticket: plx_media::route::PlayRequestTicket,
+    native_ticket: ott_media::route::PlayRequestTicket,
 }
 impl LocalKioskPreparation {
     pub(in crate::app) fn same_attempt(&self, other: &Self) -> bool {
@@ -132,7 +132,7 @@ fn intent_current(runtime: &Runtime, app: &App, value: &LocalKioskPreparation) -
         && Arc::ptr_eq(&runtime.cancel, &value.observed_cancel)
         && app.player.pending_exit.is_none()
         && !lifecycle::viewer_paused()
-        && plx_media::route::play_request_is_current(value.native_ticket)
+        && ott_media::route::play_request_is_current(value.native_ticket)
         && exact_target(runtime, value)
         && stored::read(&runtime.saved.settings)
             .ok()
@@ -280,7 +280,7 @@ pub(in crate::app::ott_runtime) fn kiosk_restore_local_folder(
         resume_scope,
         resume_point,
         resume_warning,
-        native_ticket: plx_media::route::play_request_ticket(),
+        native_ticket: ott_media::route::play_request_ticket(),
     };
     let request = local::LocalRequest {
         op: LocalOp::Play,
@@ -446,7 +446,7 @@ pub(super) fn refresh_native_receipt(
         if let Some(receipt) = native {
             if receipt.before != value.native_ticket
                 || receipt.generation != runtime.play_generation
-                || !plx_media::route::play_request_is_current(receipt.after)
+                || !ott_media::route::play_request_is_current(receipt.after)
             {
                 return Err("Local native admission changed");
             }
@@ -482,7 +482,7 @@ pub(in crate::app::ott_runtime) fn staged_native_binding(
             || candidate.owner != OwnerToken(runtime.generation)
             || request.transient_owner != Some(candidate.owner)
             || runtime.cancel.load(Ordering::Acquire)
-            || !plx_media::route::play_request_is_current(candidate.admission_ticket)
+            || !ott_media::route::play_request_is_current(candidate.admission_ticket)
             || request.kiosk_selection.is_some()
             || request.position_ms != 0
             || request.continuation.is_some()

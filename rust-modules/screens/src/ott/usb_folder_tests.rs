@@ -2,7 +2,7 @@ use super::*;
 
 fn row(id: &str, title: &str, action: &str, enabled: bool) -> OttRow {
     OttRow {
-        current_programme: None, content_title: None,
+        current_programme: None, next_programme: None, content_title: None,
         guide: None,
         guide_available: false, records_available: false,
         media: None,
@@ -86,10 +86,10 @@ fn enlarged_picker_keeps_folder_key_and_pending_form_keeps_cancel_action() {
 fn usb_picker_controls_fit_the_existing_form_in_all_shipped_languages() {
     let mut failures = Vec::new();
     let width = RouteLayout::screen().sectioned_table().w;
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
-        let cx = plx_platform::i18n::LocaleContext::resolve(
-            plx_platform::i18n::Preference::from_tag(language.tag()),
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
+        let cx = ott_platform::i18n::LocaleContext::resolve(
+            ott_platform::i18n::Preference::from_tag(language.tag()),
             None,
             None,
             None,

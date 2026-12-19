@@ -67,9 +67,9 @@ pub(super) fn draft_footer<'a>(view: &'a OttView, save_action: Option<&OttAction
 /// footer. Including the owner's row ID retires the footer with its draft nonce.
 pub(super) fn footer_id(row: &OttRow) -> String { format!("settings-footer:{}", row.id) }
 
-pub(super) fn draft_footer_row(measure: &dyn plx_machine::machine::Measure,
-    width: f32, back: (u32, &str), save: Option<(u32, &str)>, size: i32) -> plx_ui::page_header::HeaderRow {
-    use plx_ui::page_header::{FooterKey, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, Slot};
+pub(super) fn draft_footer_row(measure: &dyn ott_machine::machine::Measure,
+    width: f32, back: (u32, &str), save: Option<(u32, &str)>, size: i32) -> ott_ui::page_header::HeaderRow {
+    use ott_ui::page_header::{FooterKey, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, Slot};
     let mut controls = vec![back];
     if let Some(save) = save { controls.push(save); }
     loop {
@@ -90,11 +90,11 @@ pub(super) fn draft_footer_row(measure: &dyn plx_machine::machine::Measure,
     }
 }
 
-pub(super) fn close_footer(measure: &dyn plx_machine::machine::Measure,
-    width: f32, back: u32, size: i32) -> plx_ui::page_header::HeaderRow {
-    use plx_ui::page_header::{FooterKey, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, Slot};
+pub(super) fn close_footer(measure: &dyn ott_machine::machine::Measure,
+    width: f32, back: u32, size: i32) -> ott_ui::page_header::HeaderRow {
+    use ott_ui::page_header::{FooterKey, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, Slot};
     let page = PageHeader::new(PageHeaderSpec { left: vec![HeaderItem {
-        label: plx_platform::i18n::msg::settings_login_close().into(),
+        label: ott_platform::i18n::msg::settings_login_close().into(),
         focusable: true, ..Default::default()
     }], ..Default::default() }, &[], measure);
     let layout = page.layout(width, measure);

@@ -42,7 +42,7 @@ pub fn request_external(
     url: &str,
     title: &str,
     context: &str,
-    caps: std::sync::Arc<plx_platform::devcaps::Caps>,
+    caps: std::sync::Arc<ott_platform::devcaps::Caps>,
 ) -> Result<(), ExternalError> {
     request_external_source(
         ps,
@@ -333,7 +333,7 @@ pub fn request_external_source(
     source: crate::ff::ExternalSource,
     title: &str,
     context: &str,
-    caps: std::sync::Arc<plx_platform::devcaps::Caps>,
+    caps: std::sync::Arc<ott_platform::devcaps::Caps>,
 ) -> Result<(), ExternalError> {
     install_external_source(ps, info, source, title, context, caps, None)
 }
@@ -349,7 +349,7 @@ pub fn continue_external_source(
     source: crate::ff::ExternalSource,
     title: &str,
     context: &str,
-    caps: std::sync::Arc<plx_platform::devcaps::Caps>,
+    caps: std::sync::Arc<ott_platform::devcaps::Caps>,
     expected: &PlaybackIdentity,
 ) -> Result<(), ExternalError> {
     if !playback_identity_matches(ps, expected) || ps.external_source.is_none() {
@@ -365,7 +365,7 @@ fn install_external_source(
     source: crate::ff::ExternalSource,
     title: &str,
     context: &str,
-    caps: std::sync::Arc<plx_platform::devcaps::Caps>,
+    caps: std::sync::Arc<ott_platform::devcaps::Caps>,
     continuation: Option<&PlaybackIdentity>,
 ) -> Result<(), ExternalError> {
     use crate::ff::ExternalSource;
@@ -386,7 +386,7 @@ fn install_external_source(
     let source = info.resolved_source.clone().unwrap_or(source);
     let (source, url) = match source {
         ExternalSource::Http(url) => {
-            let url = plx_data::ott::http_url(&url).ok_or(ExternalError::InvalidAddress)?;
+            let url = ott_data::ott::http_url(&url).ok_or(ExternalError::InvalidAddress)?;
             if url
                 .split('?')
                 .next()
@@ -403,7 +403,7 @@ fn install_external_source(
             (ExternalSource::OwnedHttp(url.clone()), url)
         }
         ExternalSource::Hls(url) => {
-            let url = plx_data::ott::http_url(&url).ok_or(ExternalError::InvalidAddress)?;
+            let url = ott_data::ott::http_url(&url).ok_or(ExternalError::InvalidAddress)?;
             (ExternalSource::Hls(url.clone()), url)
         }
         ExternalSource::HeldLocal(file) => {
@@ -522,8 +522,8 @@ fn install_external_source(
     if let Some(track) = info.tracks.audio.first() {
         // Scalar compatibility fields and the inventory describe the same inspected
         // first stream. Do not stage another codec under that initial declaration.
-        if plx_platform::devcaps::audio_codec_id(&track.codec)
-            != plx_platform::devcaps::audio_codec_id(&info.audio_codec)
+        if ott_platform::devcaps::audio_codec_id(&track.codec)
+            != ott_platform::devcaps::audio_codec_id(&info.audio_codec)
         {
             return Err(ExternalError::InvalidTracks);
         }
@@ -594,7 +594,7 @@ fn install_external_source(
         crate::player::reclamp_subtitle_offset();
     }
     prepare_playback_landing(ps, true).ok_or(ExternalError::Busy)?;
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     Ok(())
 }
 
@@ -607,11 +607,11 @@ pub(crate) fn external_hls_session_for_test(duration_ns: i64) -> PlaybackSession
         video_codec: "h264".into(), audio_codec: "aac".into(),
         width: 1280, height: 720, fps: 24.0, duration_ns,
         audio_channels: 2, audio_sample_rate: 48000, audio_bit_depth: 16,
-        dovi: plx_data::metadata::Dovi::NONE,
+        dovi: ott_data::metadata::Dovi::NONE,
     };
     request_external_source(&mut ps, &info,
         crate::ff::ExternalSource::Hls("https://example.invalid/stream.m3u8".into()),
-        "Fixture", "", plx_platform::devcaps::assumed_shared()).unwrap();
+        "Fixture", "", ott_platform::devcaps::assumed_shared()).unwrap();
     reset_player_control_for_test(&ps);
     ps
 }
@@ -633,12 +633,12 @@ mod tests {
             audio_channels: 2,
             audio_sample_rate: 48000,
             audio_bit_depth: 16,
-            dovi: plx_data::metadata::Dovi::NONE,
+            dovi: ott_data::metadata::Dovi::NONE,
         }
     }
     #[test]
     fn admitted_external_hls_uses_segmented_buffering_without_a_plex_contract() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for (source, segmented) in [
             (crate::ff::ExternalSource::Hls("https://example.invalid/live.m3u8".into()), true),
             (crate::ff::ExternalSource::Http("https://example.invalid/video.mp4".into()), false),
@@ -647,17 +647,17 @@ mod tests {
             let mut ps = PlaybackSession::IDLE;
             reset_player_control_for_test(&ps);
             request_external_source(&mut ps, &media(), source, "Video", "",
-                plx_platform::devcaps::assumed_shared()).unwrap();
+                ott_platform::devcaps::assumed_shared()).unwrap();
             assert_eq!(is_segmented_hls(&ps), segmented);
             assert!(!matches!(ps.cur_contract.delivery,
-                plx_plex::plex::TranscodeDelivery::FixedHls { .. }),
+                ott_plex::plex::TranscodeDelivery::FixedHls { .. }),
                 "external playback must not manufacture a server transcode contract");
             reset_player_control_for_test(&ps);
         }
     }
     #[test]
     fn h264_ac3_live_hls_keeps_compressed_audio_and_respects_device_capabilities() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = PlaybackSession::IDLE;
         reset_player_control_for_test(&ps);
         let info = MediaInfo {
@@ -669,14 +669,14 @@ mod tests {
         let source = crate::ff::ExternalSource::Hls(
             "https://example.invalid/live.m3u8".into());
         request_external_source(&mut ps, &info, source, "Live", "M3U",
-            plx_platform::devcaps::assumed_shared()).unwrap();
+            ott_platform::devcaps::assumed_shared()).unwrap();
         assert!(is_segmented_hls(&ps));
         assert_eq!(stream_vcodec(&ps), "h264");
         assert_eq!(stream_acodec(&ps), "ac3");
         assert_eq!(stream_achannels(&ps), 6);
         assert!(stream_pcm(&ps).is_none());
 
-        let mut caps = plx_platform::devcaps::Caps::assumed();
+        let mut caps = ott_platform::devcaps::Caps::assumed();
         caps.audio_channels.insert("ac3".into(), 2);
         caps.native_ceiling.insert("ac3".into(), 2);
         let previous = external_source(&ps);
@@ -698,7 +698,7 @@ mod tests {
                 "file:///private/video.mp4",
                 "Film",
                 "",
-                plx_platform::devcaps::assumed_shared()
+                ott_platform::devcaps::assumed_shared()
             ),
             Err(ExternalError::InvalidAddress)
         );
@@ -714,14 +714,14 @@ mod tests {
                 "https://example.invalid/master.m3u8",
                 "Film",
                 "",
-                plx_platform::devcaps::assumed_shared()
+                ott_platform::devcaps::assumed_shared()
             ),
             Err(ExternalError::UnsupportedPlaylist)
         );
     }
     #[test]
     fn prepared_external_route_has_no_plex_identity_and_preserves_local_source() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut ps = PlaybackSession::IDLE;
         reset_player_control_for_test(&ps);
         let source = crate::ff::ExternalSource::Local(std::path::PathBuf::from("/media/film.mp4"));
@@ -732,7 +732,7 @@ mod tests {
                 source.clone(),
                 "Film",
                 "Local",
-                plx_platform::devcaps::assumed_shared()
+                ott_platform::devcaps::assumed_shared()
             ),
             Ok(())
         );
@@ -840,7 +840,7 @@ mod tests {
             info.audio_bit_depth = 16;
             info
         }
-        fn admit(info: &MediaInfo, caps: std::sync::Arc<plx_platform::devcaps::Caps>) -> PlaybackSession {
+        fn admit(info: &MediaInfo, caps: std::sync::Arc<ott_platform::devcaps::Caps>) -> PlaybackSession {
             let mut ps = PlaybackSession::IDLE;
             reset_player_control_for_test(&ps);
             assert_eq!(request_external_source(&mut ps, info,
@@ -890,9 +890,9 @@ mod tests {
 
         #[test]
         fn native_preferences_survive_source_replacement_and_route_rollback() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
-            let mut ps = admit(&multitrack(), plx_platform::devcaps::assumed_shared());
+            let mut ps = admit(&multitrack(), ott_platform::devcaps::assumed_shared());
             let older = NativeSubtitlePreferences {
                 size: SubtitleSize::Small, position: SubtitlePosition::Middle, tone: SubtitleTone::Grey,
             };
@@ -911,14 +911,14 @@ mod tests {
             reset_player_control_for_test(&ps);
             assert_eq!(request_external_source(&mut ps, &multitrack(),
                 crate::ff::ExternalSource::Local(std::path::PathBuf::from("/media/second.mkv")),
-                "Second film", "Local", plx_platform::devcaps::assumed_shared()), Ok(()));
+                "Second film", "Local", ott_platform::devcaps::assumed_shared()), Ok(()));
             assert_eq!(native_subtitle_preferences(&ps), Some(current));
             assert_eq!(native_subtitle_preferences(&ps.publication()), Some(current));
         }
 
         #[test]
         fn hls_audio_pick_uses_native_reload_and_preserves_position_without_enabling_subtitles() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
             let mut info = multitrack();
             info.video_codec = "h264".into();
@@ -930,11 +930,11 @@ mod tests {
                 row(TrackKind::Audio, 3, 1, "aac")];
             let mut refused = PlaybackSession::IDLE;
             reset_player_control_for_test(&refused);
-            let source_url = plx_data::ott::http_url("https://example.invalid/live.m3u8")
+            let source_url = ott_data::ott::http_url("https://example.invalid/live.m3u8")
                 .expect("valid canonical HLS fixture URL");
-            let mut no_native = plx_platform::devcaps::Caps {
-                app_lossy: plx_platform::devcaps::AppLossy::Measured,
-                ..plx_platform::devcaps::Caps::assumed()
+            let mut no_native = ott_platform::devcaps::Caps {
+                app_lossy: ott_platform::devcaps::AppLossy::Measured,
+                ..ott_platform::devcaps::Caps::assumed()
             };
             // AAC has no app-decoded fallback. Refuse it in both Auto and Forced.
             no_native.audio_channels.insert("aac".into(), 0);
@@ -950,7 +950,7 @@ mod tests {
                 reset_player_control_for_test(&ps);
                 let source = crate::ff::ExternalSource::Hls(source_url.clone());
                 request_external_source(&mut ps, &info, source.clone(), "Live", "M3U",
-                    plx_platform::devcaps::assumed_shared()).unwrap();
+                    ott_platform::devcaps::assumed_shared()).unwrap();
                 reset_player_control_for_test(&ps);
                 crate::player::SHARED.playpos_ns.store(23_700_000_000, Relaxed);
                 crate::player::TX.commit_paused(paused);
@@ -973,7 +973,7 @@ mod tests {
                 assert!(!has_url(&ps));
                 reset_player_control_for_test(&ps);
                 request_external_source(&mut ps, &info, source, "New playback", "M3U",
-                    plx_platform::devcaps::assumed_shared()).unwrap();
+                    ott_platform::devcaps::assumed_shared()).unwrap();
                 reset_player_control_for_test(&ps);
                 assert!(!external_tracks(&ps).unwrap().same_session(&catalog));
                 assert_eq!(apply_external_track(&mut ps, &pick),
@@ -983,10 +983,10 @@ mod tests {
 
         #[test]
         fn external_audio_switch_uses_candidate_pcm_shape_not_only_its_codec() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
             for paused in [false, true] {
-                let mut ps = admit(&multitrack(), plx_platform::devcaps::assumed_shared());
+                let mut ps = admit(&multitrack(), ott_platform::devcaps::assumed_shared());
                 assert_eq!(stream_pcm(&ps), Some(Ok(PcmFormat {
                     sample_rate: 44_100, bits: 16, channels: 1, source_rate: 44_100,
                 })));
@@ -1011,10 +1011,10 @@ mod tests {
 
         #[test]
         fn external_busy_audio_choice_cannot_mutate_a_route_or_steal_an_existing_action() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
             for seek in [false, true] {
-                let mut ps = admit(&multitrack(), plx_platform::devcaps::assumed_shared());
+                let mut ps = admit(&multitrack(), ott_platform::devcaps::assumed_shared());
                 let catalog = external_tracks(&ps).unwrap().clone();
                 let choice = catalog.choice(TrackKind::Audio, Some(1)).unwrap();
                 if seek { note_user_seek_intent(42_000_000_000); }
@@ -1036,9 +1036,9 @@ mod tests {
 
         #[test]
         fn external_active_claim_blocks_but_settled_claim_history_does_not() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
-            let mut ps = admit(&multitrack(), plx_platform::devcaps::assumed_shared());
+            let mut ps = admit(&multitrack(), ott_platform::devcaps::assumed_shared());
             let choice = external_tracks(&ps).unwrap().choice(TrackKind::Audio, Some(1)).unwrap();
             request_user_route_intent(&ps, UserRouteIntent::AdaptiveReload);
             let action = claim_route_action().expect("real queued intent is claimed");
@@ -1063,13 +1063,13 @@ mod tests {
 
         #[test]
         fn external_reopen_of_identical_url_rejects_old_opaque_choice() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
             let info = multitrack();
-            let old = admit(&info, plx_platform::devcaps::assumed_shared());
+            let old = admit(&info, ott_platform::devcaps::assumed_shared());
             let old_catalog = external_tracks(&old).unwrap().clone();
             let stale = old_catalog.choice(TrackKind::Audio, Some(1)).unwrap();
-            let mut ps = admit(&info, plx_platform::devcaps::assumed_shared());
+            let mut ps = admit(&info, ott_platform::devcaps::assumed_shared());
             assert_eq!(external_source(&ps), external_source(&old));
             assert!(!external_tracks(&ps).unwrap().same_session(&old_catalog));
             let before = route_projection(&ps);
@@ -1084,9 +1084,9 @@ mod tests {
 
         #[test]
         fn external_subtitle_on_off_keeps_audio_source_position_and_has_no_reload() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
-            let mut ps = admit(&multitrack(), plx_platform::devcaps::assumed_shared());
+            let mut ps = admit(&multitrack(), ott_platform::devcaps::assumed_shared());
             let source = external_source(&ps);
             let audio = ps.cur_audio.clone();
             let control = controller();
@@ -1110,9 +1110,9 @@ mod tests {
 
         #[test]
         fn external_unchanged_choice_still_advances_shared_user_contract() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
-            let mut ps = admit(&multitrack(), plx_platform::devcaps::assumed_shared());
+            let mut ps = admit(&multitrack(), ott_platform::devcaps::assumed_shared());
             for (kind, ordinal) in [(TrackKind::Audio, Some(0)), (TrackKind::Subtitle, None)] {
                 let choice = external_tracks(&ps).unwrap().choice(kind, ordinal).unwrap();
                 let before = route_projection(&ps);
@@ -1130,9 +1130,9 @@ mod tests {
 
         #[test]
         fn external_unchanged_choice_cannot_bypass_busy_admission() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
-            let mut ps = admit(&multitrack(), plx_platform::devcaps::assumed_shared());
+            let mut ps = admit(&multitrack(), ott_platform::devcaps::assumed_shared());
             let choice = external_tracks(&ps).unwrap().choice(TrackKind::Audio, Some(0)).unwrap();
             note_user_seek_intent(42_000_000_000);
             let control = controller();
@@ -1144,10 +1144,10 @@ mod tests {
 
         #[test]
         fn external_unchanged_choice_keeps_recovery_and_next_audio_edit_live() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
             for (kind, ordinal) in [(TrackKind::Audio, Some(0)), (TrackKind::Subtitle, None)] {
-                let mut ps = admit(&multitrack(), plx_platform::devcaps::assumed_shared());
+                let mut ps = admit(&multitrack(), ott_platform::devcaps::assumed_shared());
                 let before = route_projection(&ps);
                 let worker = worker_ticket();
                 let choice = external_tracks(&ps).unwrap().choice(kind, ordinal).unwrap();
@@ -1186,10 +1186,10 @@ mod tests {
 
         #[test]
         fn external_terminal_or_refused_session_is_not_a_live_track_target() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
             for failure in 0..4 {
-                let mut ps = admit(&multitrack(), plx_platform::devcaps::assumed_shared());
+                let mut ps = admit(&multitrack(), ott_platform::devcaps::assumed_shared());
                 match failure {
                     0 => ps.jail_load_blocked = true,
                     1 => ps.native_start_refused = Some(StartRefusal::LoadTimeout),
@@ -1216,15 +1216,15 @@ mod tests {
 
         #[test]
         fn external_choice_is_reclassified_after_current_attempt_mode_narrows() {
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let _globals = Globals::capture();
             let mut info = multitrack();
             info.tracks.audio[1].codec = "dca".into();
             info.tracks.audio[1].channels = 6;
             info.tracks.audio[1].sample_rate = 48_000;
-            let caps = plx_platform::devcaps::Caps {
-                app_lossy: plx_platform::devcaps::AppLossy::Measured,
-                ..plx_platform::devcaps::Caps::assumed()
+            let caps = ott_platform::devcaps::Caps {
+                app_lossy: ott_platform::devcaps::AppLossy::Measured,
+                ..ott_platform::devcaps::Caps::assumed()
             }.with_app_lossy_for("dts");
             let mut ps = admit(&info, std::sync::Arc::new(caps));
             let catalog = external_tracks(&ps).unwrap().clone();

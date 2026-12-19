@@ -13,19 +13,19 @@
 use super::*;
 use super::test_support::World;
 use super::under_posters_shelf_route_tests::{set, Cell};
-use plx_data::pms::PmsMovie;
-use plx_data::search::{CollectionHit, Item, Kind, Shelf};
-use plx_plex::plex::session::UnderPostersDetails as Details;
+use ott_data::pms::PmsMovie;
+use ott_data::search::{CollectionHit, Item, Kind, Shelf};
+use ott_plex::plex::session::UnderPostersDetails as Details;
 
 /// A poster tile as a server describes a film it knows everything about.
-fn rich(sid: plx_plex::plex::ServerId, rk: &str, title: &str) -> PmsMovie {
+fn rich(sid: ott_plex::plex::ServerId, rk: &str, title: &str) -> PmsMovie {
     PmsMovie { sid, rk: rk.into(), title: title.into(), kind: 0, year: 1999, genre: Some("Drama".into()),
         video_resolution: Some("1080".into()), rating: "PG-13".into(), audience_rating: Some(7.8),
         dur_ns: 100 * 60 * 1_000_000_000, ..Default::default() }
 }
 
 /// …and as one it knows only the name of: no year, no genre, no length, no stream.
-fn bare(sid: plx_plex::plex::ServerId, rk: &str, title: &str) -> PmsMovie {
+fn bare(sid: ott_plex::plex::ServerId, rk: &str, title: &str) -> PmsMovie {
     PmsMovie { sid, rk: rk.into(), title: title.into(), kind: 0, ..Default::default() }
 }
 
@@ -110,7 +110,7 @@ fn search_results_caption_the_focused_poster_per_the_stored_setting() {
         let collection = Item::Collection(CollectionHit {
             // with a thumb, so its face is a poster still loading and not the neutral tile that
             // prints the collection's name on itself
-            item: PmsMovie { kind: plx_data::pms::KIND_COLLECTION, child_count: 7, subtype: Some("movie".into()),
+            item: PmsMovie { kind: ott_data::pms::KIND_COLLECTION, child_count: 7, subtype: Some("movie".into()),
                 thumb: "/library/collections/c1/thumb/1".into(), ..bare(sid, "c1", "Noir") },
             tag: 1,
         });
@@ -137,7 +137,7 @@ fn search_results_caption_the_focused_poster_per_the_stored_setting() {
 /// credit with no character (every crew credit) reads the picked fact.
 #[test]
 fn a_filmography_poster_keeps_its_role_as_its_details_line() {
-    let sid = plx_plex::plex::ServerId::UNSET;
+    let sid = ott_plex::plex::ServerId::UNSET;
     let mut w = World::person_page("pages-person", vec![rich(sid, "m1", "Heat"), bare(sid, "m2", "Bare")], Vec::new(), &["Cop", ""]);
     let tiles = [heat(Key::Down), nameless_facts(Key::Right)];
     let _cell = Cell::default();
@@ -147,8 +147,8 @@ fn a_filmography_poster_keeps_its_role_as_its_details_line() {
 /// Detail's Related shelf is a poster shelf.
 #[test]
 fn detail_related_posters_caption_the_focused_poster_per_the_stored_setting() {
-    let sid = plx_plex::plex::ServerId::UNSET;
-    let detail = plx_data::metadata::Detail {
+    let sid = ott_plex::plex::ServerId::UNSET;
+    let detail = ott_data::metadata::Detail {
         sid, rk: "movie".into(), kind: "movie".into(),
         related: vec![PmsMovie { sec: 1, ..rich(sid, "r1", "Heat") }, PmsMovie { sec: 1, ..bare(sid, "r2", "Bare") }],
         ..Default::default()

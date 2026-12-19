@@ -3,8 +3,8 @@
 use super::*;
 use crate::app::{bridge, playback, run};
 use crate::app::ott_remote::{Invocation, Remote as TransportRemote};
-use plx_media::{ff::hls_presentation::HlsPlayback, player};
-use plx_screens::registry::AppArg;
+use ott_media::{ff::hls_presentation::HlsPlayback, player};
+use ott_screens::registry::AppArg;
 use serde_json::{json, Value};
 
 struct ExtraGlobals<G> {
@@ -45,7 +45,7 @@ fn fixture() -> App {
     let mut app = run::lifecycle_regression_tests::app();
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.remote = TransportRemote::disabled_for_test("dev_fixture", "hls-remote");
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     runtime.clock_anchor = Some(sample);
     runtime.clock_sample = Some(sample);
     runtime.loaded = true;
@@ -63,7 +63,7 @@ fn fixture() -> App {
 fn settle(app: &mut App) {
     for _ in 0..24 {
         app.loop_t = app.loop_t.wrapping_add(16);
-        let tick = plx_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 };
+        let tick = ott_machine::machine::Tick { ms: app.loop_t, dt_us: 16_000 };
         bridge::frame(&mut app.pages, &mut app.bridge, tick, Vec::new());
     }
 }
@@ -72,8 +72,8 @@ fn install(app: &mut App, media: &HlsPlayback) {
         &mut app.refresh_hubs, &mut app.pages);
     route::reset_player_control_for_test(&app.player.session);
     route::request_external_source(&mut app.player.session, &media.media_info_for_test(),
-        plx_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
-        "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
+        "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&app.player.session);
     app.adapters.player.install(player::engine::engine_after_reload_for_test());
     assert!(player::pause(&mut app.adapters.player));
@@ -146,7 +146,7 @@ fn selected(app: &App, index: usize) -> bool {
 
 #[test]
 fn raw_hls_catalog_uses_complete_declared_group_without_preparation_or_fake_codec() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     let mut app = fixture();
     let worker = route::worker_ticket();
@@ -173,7 +173,7 @@ fn raw_hls_catalog_uses_complete_declared_group_without_preparation_or_fake_code
 
 #[test]
 fn raw_hls_subtitle_choice_and_off_share_the_addressed_worker_without_av_reload() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     let mut app = Box::new(fixture());
     install(&mut app, &HlsPlayback::fixture_with_subtitles_for_test());
@@ -230,7 +230,7 @@ fn raw_hls_subtitle_choice_and_off_share_the_addressed_worker_without_av_reload(
 
 #[test]
 fn raw_remote_hls_waits_for_guarded_publication_and_reports_requested_not_observed() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     let mut app = fixture();
     let saved = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -251,7 +251,7 @@ fn raw_remote_hls_waits_for_guarded_publication_and_reports_requested_not_observ
 
 #[test]
 fn remote_supersession_keeps_one_physical_slot_and_one_terminal_per_original_request() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     let mut app = fixture();
     let first = queue(&mut app, 1);
@@ -273,7 +273,7 @@ fn remote_supersession_keeps_one_physical_slot_and_one_terminal_per_original_req
 
 #[test]
 fn queued_and_running_expiry_keep_original_deadline_despite_fresh_list() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for running in [false, true] {
         let mut app = fixture();
@@ -297,7 +297,7 @@ fn queued_and_running_expiry_keep_original_deadline_despite_fresh_list() {
 
 #[test]
 fn successful_preparation_at_deadline_or_without_clock_cannot_publish() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for clock_available in [true, false] {
         let mut app = fixture();
@@ -312,7 +312,7 @@ fn successful_preparation_at_deadline_or_without_clock_cannot_publish() {
 
 #[test]
 fn late_preparation_after_standby_or_closed_app_preserves_current_audio() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for standby in [false, true] {
         let mut app = fixture();
@@ -328,7 +328,7 @@ fn late_preparation_after_standby_or_closed_app_preserves_current_audio() {
 
 #[test]
 fn new_same_url_source_or_new_intent_rejects_prepared_old_rendition() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for replace_source in [false, true] {
         let mut app = fixture();
@@ -353,7 +353,7 @@ fn new_same_url_source_or_new_intent_rejects_prepared_old_rendition() {
 
 #[test]
 fn revoked_remote_grant_drains_without_reply_into_the_new_generation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     let mut app = fixture();
     let inv = queue(&mut app, 1);
@@ -369,7 +369,7 @@ fn revoked_remote_grant_drains_without_reply_into_the_new_generation() {
 
 #[test]
 fn failed_prepare_preserves_selection_pause_position_and_saved_preferences() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     let mut app = fixture();
     let saved = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -387,12 +387,12 @@ fn failed_prepare_preserves_selection_pause_position_and_saved_preferences() {
 }
 
 fn menu_choice(app: &mut App) -> TrackCommitRequest {
-    use plx_machine::machine::{Delivery, Edge, Fx, Key, MachineId, Tick};
-    use plx_ui::screen::ScreenEvent;
+    use ott_machine::machine::{Delivery, Edge, Fx, Key, MachineId, Tick};
+    use ott_ui::screen::ScreenEvent;
     app.bridge.publish_playback(&app.player.session, true);
     bridge::open_player_overlay(&app.player.session,
-        plx_data::stores::metadata::MetadataStore::default().view(), &mut app.pages,
-        plx_screens::player::overlay::OverlayKind::Tracks { tab: 0 });
+        ott_data::stores::metadata::MetadataStore::default().view(), &mut app.pages,
+        ott_screens::player::overlay::OverlayKind::Tracks { tab: 0 });
     settle(app);
     let instance = app.pages.nav.modals.surfaces.last().unwrap().entry.inst.as_ref().unwrap().id;
     for key in [Key::Down, Key::Ok] {
@@ -409,7 +409,7 @@ fn menu_choice(app: &mut App) -> TrackCommitRequest {
 
 #[test]
 fn addressed_ui_and_remote_mutually_supersede_without_freeing_the_old_worker() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     let mut app = fixture();
     let remote = queue(&mut app, 1);
@@ -435,13 +435,13 @@ fn addressed_ui_and_remote_mutually_supersede_without_freeing_the_old_worker() {
 
 #[test]
 fn accepted_stored_kiosk_policy_change_rejects_an_already_prepared_remote_selection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     let mut app = fixture();
     let inv = queue(&mut app, 1);
     let (id, _, request) = start(&mut app);
     let policy = crate::app::ott_kiosk_stored::Stored::local_folder(
-        plx_data::ott::favorites::Origin { provider: "local".into(), profile: "Fixture".into(),
+        ott_data::ott::favorites::Origin { provider: "local".into(), profile: "Fixture".into(),
             subprofile: None, source_alias: "Fixture".into() },
         true, "fixture_root".into(), "a".repeat(64),
     ).unwrap().encode().unwrap();
@@ -454,12 +454,12 @@ fn accepted_stored_kiosk_policy_change_rejects_an_already_prepared_remote_select
 
 #[test]
 fn strict_kiosk_keeps_saved_automatic_subtitles_and_auto_off_authority() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for armed in [false, true] {
         let mut app = fixture();
         install(&mut app, &HlsPlayback::fixture_with_subtitles_for_test());
-        let origin = plx_data::ott::favorites::Origin { provider: "local".into(), profile: "Fixture".into(),
+        let origin = ott_data::ott::favorites::Origin { provider: "local".into(), profile: "Fixture".into(),
             subprofile: None, source_alias: "Fixture".into() };
         let kiosk = if armed {
             crate::app::ott_kiosk_stored::Stored::armed(origin, true).unwrap()
@@ -488,7 +488,7 @@ fn strict_kiosk_keeps_saved_automatic_subtitles_and_auto_off_authority() {
 
 #[test]
 fn production_completion_resamples_time_instead_of_using_the_old_frame_sample() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for missing_anchor in [false, true] {
         let mut app = fixture();
@@ -510,7 +510,7 @@ fn production_completion_resamples_time_instead_of_using_the_old_frame_sample() 
 
 #[test]
 fn forged_rendition_id_and_segment_only_hls_never_create_a_preparation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     let mut app = fixture();
     let listed = list(&mut app);
@@ -525,8 +525,8 @@ fn forged_rendition_id_and_segment_only_hls_never_create_a_preparation() {
         &mut app.refresh_hubs, &mut app.pages);
     route::reset_player_control_for_test(&app.player.session);
     route::request_external_source(&mut app.player.session, &info,
-        plx_media::ff::ExternalSource::Hls("https://example.invalid/media.m3u8".into()),
-        "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Hls("https://example.invalid/media.m3u8".into()),
+        "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&app.player.session);
     app.adapters.player.install(player::engine::engine_after_reload_for_test());
     player::swap_state_for_test(player::PlaybackState::Paused);
@@ -540,7 +540,7 @@ fn forged_rendition_id_and_segment_only_hls_never_create_a_preparation() {
 
 #[test]
 fn pending_hls_refuses_kiosk_mutation_but_keeps_status_and_original_request() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for running in [false, true] {
         let mut app = fixture();
@@ -581,7 +581,7 @@ fn provider_fixture() -> (super::super::ProviderProfile, super::super::CatalogEn
 #[test]
 fn pending_hls_defers_unwritten_capture_but_suspension_still_cancels_it() {
     use super::super::{kiosk_capture, kiosk_source, PlaybackRequest};
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for suspended in [false, true] {
         let mut app = fixture();
@@ -591,7 +591,7 @@ fn pending_hls_defers_unwritten_capture_but_suspension_still_cancels_it() {
             rt.resume_source_work();
             let (profile, entry) = provider_fixture();
             let armed = crate::app::ott_kiosk_stored::Stored::armed(
-                plx_data::ott::favorites::Origin { provider: "vportal".into(), profile: profile.name.clone(),
+                ott_data::ott::favorites::Origin { provider: "vportal".into(), profile: profile.name.clone(),
                     subprofile: None, source_alias: profile.name.clone() }, false,
             ).unwrap();
             rt.provider = profile.kind;
@@ -630,7 +630,7 @@ fn pending_hls_defers_unwritten_capture_but_suspension_still_cancels_it() {
 
 #[test]
 fn volume_preserves_hls_while_pending_seek_blocks_and_committed_seek_retires() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for committed in [false, true] {
         let mut app = fixture();
@@ -667,7 +667,7 @@ fn volume_preserves_hls_while_pending_seek_blocks_and_committed_seek_retires() {
 #[test]
 fn server_leased_hls_requires_playback_lease_not_cleanup_while_direct_hls_needs_none() {
     use super::super::{HeldLease, Playing};
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for cleanup in [false, true] {
         let mut app = fixture();
@@ -706,7 +706,7 @@ fn server_leased_hls_requires_playback_lease_not_cleanup_while_direct_hls_needs_
 
 #[test]
 fn rejected_seek_preserves_hls_preparation_only_until_its_original_deadline() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = globals();
     for expired in [false, true] {
         let mut app = fixture();

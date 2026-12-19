@@ -137,12 +137,12 @@ impl HlsPlayback {
     {
         if self.subtitle_rows().next().is_none() { return None; }
         let preferred_language = preferred_language.map(str::trim).filter(|language| !language.is_empty());
-        let preferred_key = preferred_language.and_then(plx_data::metadata::lang_key);
+        let preferred_key = preferred_language.and_then(ott_data::metadata::lang_key);
         let language_score = |language: &str| -> u8 {
             let Some(preferred) = preferred_language else { return 0; };
             if language.trim().is_empty() { return 0; }
             if language.eq_ignore_ascii_case(preferred) { return 2; }
-            u8::from(preferred_key.is_some() && plx_data::metadata::lang_key(language) == preferred_key)
+            u8::from(preferred_key.is_some() && ott_data::metadata::lang_key(language) == preferred_key)
         };
         self.presentation.subtitles.iter().enumerate().filter(|(_, row)| {
             row.reference.is_ok() && if forced_only { row.forced }
@@ -184,10 +184,10 @@ impl HlsPlayback {
     pub fn matches_source(&self, source: &str) -> bool {
         (self.presentation.source_url == source
             || self.is_live_subtitles() && self.presentation.variant_url == source)
-            && plx_data::ott::http_url(&self.presentation.master_url).is_some()
-            && plx_data::ott::http_url(&self.presentation.variant_url).is_some()
-            && plx_data::ott::http_url(&self.presentation.video.url).is_some()
-            && plx_data::ott::http_url(&self.audio.url).is_some()
+            && ott_data::ott::http_url(&self.presentation.master_url).is_some()
+            && ott_data::ott::http_url(&self.presentation.variant_url).is_some()
+            && ott_data::ott::http_url(&self.presentation.video.url).is_some()
+            && ott_data::ott::http_url(&self.audio.url).is_some()
     }
 
     /// Off-frame private preparation only. The application must check its exact
@@ -406,7 +406,7 @@ mod subtitle_tests;
 impl HlsPlayback {
     /// Synthetic route/menu contract only; performs no fetch and proves no decoder capability.
     pub fn fixture_for_test() -> Self {
-        let source = plx_data::ott::http_url("https://example.invalid/master.m3u8")
+        let source = ott_data::ott::http_url("https://example.invalid/master.m3u8")
             .expect("valid HLS fixture URL");
         let playlist = "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z\n#EXTINF:1,\n1.ts\n#EXT-X-ENDLIST\n";
         let video = parse_vod("https://example.invalid/video.m3u8", playlist).unwrap();
@@ -473,7 +473,7 @@ impl HlsPlayback {
             resolved_source: None, hls_playback: Some(self.clone()), tracks: Default::default(),
             video_codec: "h264".into(), audio_codec: "aac".into(), width: 160, height: 90,
             fps: 24.0, duration_ns: 1_000_000_000, audio_channels: 2, audio_sample_rate: 48000,
-            audio_bit_depth: 0, dovi: plx_data::metadata::Dovi::NONE,
+            audio_bit_depth: 0, dovi: ott_data::metadata::Dovi::NONE,
         }
     }
     pub fn selected_for_test(&self, id: RenditionId) -> Self {

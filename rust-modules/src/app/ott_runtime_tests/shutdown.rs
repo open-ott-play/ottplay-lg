@@ -1,7 +1,7 @@
 //! Post-loop cleanup must keep live and late source leases until their bounded
 //! stop attempt has completed. Synthetic channels stand in for the server worker.
 use super::*;
-use plx_base::task::{time::Budget, OffFrame};
+use ott_base::task::{time::Budget, OffFrame};
 
 fn closing_session() -> (
     crate::app::ott_vportal_lease::Lease,
@@ -31,7 +31,7 @@ fn closing_session() -> (
 
 #[test]
 fn shutdown_waits_for_an_active_session_stop_without_installing_media() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     let (lease, closed, server) = closing_session();
     app.ott.as_mut().unwrap().active_lease = Some(lease.into());
@@ -45,7 +45,7 @@ fn shutdown_waits_for_an_active_session_stop_without_installing_media() {
 
 #[test]
 fn shutdown_drains_a_late_ready_and_waits_for_its_session_stop() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     let (lease, closed, server) = closing_session();
     let runtime = app.ott.as_mut().unwrap();
@@ -67,7 +67,7 @@ fn shutdown_drains_a_late_ready_and_waits_for_its_session_stop() {
             Ok((
                 synthetic_entry(),
                 ReadySource::External(
-                    plx_media::ff::ExternalSource::Http("https://media.invalid/video".into()),
+                    ott_media::ff::ExternalSource::Http("https://media.invalid/video".into()),
                     unsupported_info(),
                     Some(lease),
                 ),
@@ -86,12 +86,12 @@ fn shutdown_drains_a_late_ready_and_waits_for_its_session_stop() {
         app.bridge.metadata_view().now_playing().is_none(),
         "shutdown must never pass the late source to start_resolved"
     );
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
 }
 
 #[test]
 fn shutdown_does_not_extend_the_total_allowance_for_an_unfinished_stop() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     let (lease, release, _finished) = crate::app::ott_vportal_lease::Lease::pending_for_test();
     app.ott.as_mut().unwrap().active_lease = Some(lease.into());

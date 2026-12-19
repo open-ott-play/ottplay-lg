@@ -1,10 +1,10 @@
 //! Main-thread output for independently owned local pictures. Rendering owns no source grants.
 use super::*;
-use plx_appkit::multiview_layout::RasterPlan;
-use plx_data::ott::multiview::{ResolveTicket, SlotId};
-use plx_gfx::gfx::video::{DrawBatch, Matrix, Range, Texture};
-use plx_media::local_multiview::{ColorMatrix, ColorRange};
-use plx_platform::local_audio::{OwnerToken, Sink};
+use ott_appkit::multiview_layout::RasterPlan;
+use ott_data::ott::multiview::{ResolveTicket, SlotId};
+use ott_gfx::gfx::video::{DrawBatch, Matrix, Range, Texture};
+use ott_media::local_multiview::{ColorMatrix, ColorRange};
+use ott_platform::local_audio::{OwnerToken, Sink};
 
 struct Previous {
     request: PlaybackRequest,
@@ -74,7 +74,7 @@ impl LeaseClose {
             let lease = Arc::clone(&self.lease);
             let done = Arc::clone(&self.done);
             let success = Arc::clone(&self.success);
-            self.started = plx_base::task::spawn_off_frame("local-mv-prior-close", move |_| {
+            self.started = ott_base::task::spawn_off_frame("local-mv-prior-close", move |_| {
                 let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     lease
                         .lock()
@@ -148,7 +148,7 @@ pub(super) struct State {
     serial: u64,
     error: Option<&'static str>,
     audio_epoch: u64,
-    pending_pcm: Option<(SlotId, ResolveTicket, plx_media::local_multiview::PcmChunk)>,
+    pending_pcm: Option<(SlotId, ResolveTicket, ott_media::local_multiview::PcmChunk)>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -239,7 +239,7 @@ impl State {
             .as_ref()
             .filter(|p| {
                 p.identity.as_ref().is_some_and(|id| {
-                    plx_media::route::playback_identity_matches(&app.player.session, id)
+                    ott_media::route::playback_identity_matches(&app.player.session, id)
                 })
             })
             .and_then(|p| {
@@ -268,7 +268,7 @@ impl State {
         runtime.live_hud = Default::default();
         runtime.metadata_playback_identity = None;
         app.bridge
-            .metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+            .metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
         self.graphics_ready = Texture::probe(app.adapters.player.mt()).is_ok();
         if !self.graphics_ready {
             runtime.status = "Local video graphics unavailable".into();
@@ -352,8 +352,8 @@ impl State {
             return;
         }
         self.plan = runtime.multiview_local.geometry(
-            plx_base::surface::LOGICAL_W as u32,
-            plx_base::surface::LOGICAL_H as u32,
+            ott_base::surface::LOGICAL_W as u32,
+            ott_base::surface::LOGICAL_H as u32,
         );
         for index in 0..9 {
             let Some(slot) = SlotId::new(index as u8) else {
@@ -514,11 +514,11 @@ impl State {
                             .ok()
                             .and_then(|n| n.checked_mul(2));
                         if bytes.is_some_and(|bytes| {
-                            bytes <= plx_platform::local_audio::MAX_QUEUED_BYTES
+                            bytes <= ott_platform::local_audio::MAX_QUEUED_BYTES
                                 && sink
                                     .queued_bytes(app.adapters.player.mt())
                                     .checked_add(bytes)
-                                    .is_none_or(|n| n > plx_platform::local_audio::MAX_QUEUED_BYTES)
+                                    .is_none_or(|n| n > ott_platform::local_audio::MAX_QUEUED_BYTES)
                         }) {
                             self.pending_pcm = Some((slot, ticket, chunk));
                             break;
@@ -561,7 +561,7 @@ impl State {
             return;
         };
         let black = [0.0, 0.0, 0.0, 1.0];
-        plx_gfx::gfx::draw_rect(
+        ott_gfx::gfx::draw_rect(
             0.0,
             0.0,
             plan.width() as f32,
@@ -581,7 +581,7 @@ impl State {
             };
             let (rect, uv) = picture_placement(slot.bounds(), self.display_aspects[index], plan.slots().len());
             if texture.draw_uv_batched(&mut batch, rect, uv, 1.0) == Ok(true)
-                && !plx_gfx::gfx::blur_source_pass()
+                && !ott_gfx::gfx::blur_source_pass()
             {
                 self.frames[index].submitted(draw_ms);
             }
@@ -595,14 +595,14 @@ pub(super) fn tick(runtime: &mut Runtime, app: &mut App) {
 }
 /// A multi-window scene paints right up to the shared pixel edge. Crop the texture at
 /// its centre rather than expanding the quad, which could overwrite a neighbouring slot.
-fn picture_placement(bounds: plx_ui::Rect, aspect: f32, slots: usize) -> (plx_ui::Rect, [f32; 4]) {
+fn picture_placement(bounds: ott_ui::Rect, aspect: f32, slots: usize) -> (ott_ui::Rect, [f32; 4]) {
     if slots > 1 {
-        return (bounds, bounds.cover_uv(aspect, 1.0, plx_gfx::gfx::Crop::Centre));
+        return (bounds, bounds.cover_uv(aspect, 1.0, ott_gfx::gfx::Crop::Centre));
     }
     // A perimeter with no satellites is a single picture; show the entire frame.
     let h = (bounds.w / aspect).min(bounds.h);
     let w = aspect * h;
-    (plx_ui::Rect::new(bounds.cx() - w * 0.5, bounds.cy() - h * 0.5, w, h), plx_gfx::gfx::UV_FULL)
+    (ott_ui::Rect::new(bounds.cx() - w * 0.5, bounds.cy() - h * 0.5, w, h), ott_gfx::gfx::UV_FULL)
 }
 
 pub(super) fn draw(app: &mut App) {
@@ -688,12 +688,12 @@ mod tests {
     use super::*;
     #[test]
     fn mismatched_pictures_fill_their_own_tiles_and_preserve_display_aspect() {
-        let tile = plx_ui::Rect::new(961.0, 541.0, 960.0, 540.0);
+        let tile = ott_ui::Rect::new(961.0, 541.0, 960.0, 540.0);
         for slots in [2, 4, 9] {
             for (aspect, expected) in [
                 (4.0 / 3.0, [0.0, 0.125, 1.0, 0.75]),
                 (64.0 / 27.0, [0.125, 0.0, 0.75, 1.0]),
-                (16.0 / 9.0, plx_gfx::gfx::UV_FULL),
+                (16.0 / 9.0, ott_gfx::gfx::UV_FULL),
             ] {
                 let (rect, uv) = picture_placement(tile, aspect, slots);
                 assert_eq!(rect, tile);
@@ -704,7 +704,7 @@ mod tests {
             }
         }
         assert_eq!(picture_placement(tile, 4.0 / 3.0, 1),
-            (plx_ui::Rect::new(1081.0, 541.0, 720.0, 540.0), plx_gfx::gfx::UV_FULL));
+            (ott_ui::Rect::new(1081.0, 541.0, 720.0, 540.0), ott_gfx::gfx::UV_FULL));
     }
 
     #[test]
@@ -739,8 +739,8 @@ mod tests {
     }
     #[test]
     fn lifetime_draw_gaps_outlast_the_ring_and_reset_on_a_new_ticket() {
-        let _serial = plx_base::testlock::serial();
-        use plx_data::ott::multiview::{Layout, Scene};
+        let _serial = ott_base::testlock::serial();
+        use ott_data::ott::multiview::{Layout, Scene};
         let (_, _, _, handles, original, _) = crate::app::ott_runtime::multiview_local::lease_tests::queued_local_attempt();
         let handle = handles[0];
         let slot = original.slot();
@@ -775,9 +775,9 @@ mod tests {
     }
     #[test]
     fn a_failed_current_window_keeps_its_last_drawn_frame_count_until_stop() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         use crate::app::ott_runtime::multiview_local::lease_tests::{queued_local_attempt, resolve_attempt};
-        use plx_data::ott::multiview::AdmissionOutcome;
+        use ott_data::ott::multiview::AdmissionOutcome;
         let (app, mut runtime, mut driver, _, ticket, work) = queued_local_attempt();
         resolve_attempt(&mut runtime, &app, work);
         runtime.multiview.backend_start_completed(ticket, AdmissionOutcome::Admitted).unwrap();
@@ -812,7 +812,7 @@ mod tests {
     }
 
     fn previous_favorite_fixture() -> (Runtime, Playing, Favorite) {
-        use plx_data::ott::favorites::{Locator, Origin};
+        use ott_data::ott::favorites::{Locator, Origin};
         let mut runtime =
             Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
         runtime.loaded = true;
@@ -880,7 +880,7 @@ mod tests {
     #[test]
     fn previous_favorite_from_inactive_profile_uses_fresh_ordinary_binding_without_provider_mutation(
     ) {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (runtime, playing, favorite) = previous_favorite_fixture();
         let before = serde_json::to_value(&runtime.saved).unwrap();
         let previous =
@@ -903,7 +903,7 @@ mod tests {
     }
     #[test]
     fn previous_favorite_rejects_changed_definition_removed_favorite_and_revoked_profile() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for scenario in 0..3 {
             let (mut runtime, playing, favorite) = previous_favorite_fixture();
             let previous = Previous::capture(&runtime, &playing, 5_000).unwrap();

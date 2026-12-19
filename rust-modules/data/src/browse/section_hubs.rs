@@ -1,7 +1,7 @@
 //! **One library's own shelves** — the `Library Recommended` rows its server's owner arranged,
 //! quoted rather than composed.
 //!
-//! `GET /hubs/sections/{id}` ([`plx_plex::plex::Client::library_hubs`], verified live 2026-09-05;
+//! `GET /hubs/sections/{id}` ([`ott_plex::plex::Client::library_hubs`], verified live 2026-09-05;
 //! `docs/pms-api.md` §3a is the record and five of its findings contradict the OpenAPI spec). The
 //! Library screen draws these above its A–Z grid, in one continuous scroll.
 //!
@@ -63,9 +63,9 @@
 //! dormancy at all — and the screen that draws the shelves is what woke it.
 #![allow(dead_code)] // the accessors are Landing 3's; see the Dormant note above
 
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::{Client, ClientKey, ClientKeys, ServerId};
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::{Client, ClientKey, ClientKeys, ServerId};
 use crate::pms::{clamp_hold, PmsMovie, HOLD_ROWS, MAX_SHELF_ITEMS};
 use crate::stores::paging::{self, Ask, PageInfo, Row, RowMode, RowState};
 use crate::stores::StoreJob;
@@ -109,8 +109,8 @@ pub struct Shelf {
     /// `/library/collections/{rk}/children` — the collection its linked heading opens.
     pub key: String,
     /// Where a promoted `custom.collection.*` shelf's linked heading leads, classified once at
-    /// parse ([`plx_plex::plex::collections::promoted_collection_link`]); `None` for every other hub.
-    pub link: Option<plx_plex::plex::collections::CollectionRef>,
+    /// parse ([`ott_plex::plex::collections::promoted_collection_link`]); `None` for every other hub.
+    pub link: Option<ott_plex::plex::collections::CollectionRef>,
     /// Every item the hub's listing holds (`plex::Hub::total`), which `items` caps — a linked
     /// collection heading's "· N". 0 when the server named no total.
     pub total: usize,
@@ -135,7 +135,7 @@ pub struct Shelf {
     /// How the window relates to its listing, and the ledger when the listing would not hold still.
     pub row: RowState,
     /// How many page reads have landed on this row, one that moved nothing included
-    /// (`plx_ui::cards::CardSource::page_epoch`). Not recorded.
+    /// (`ott_ui::cards::CardSource::page_epoch`). Not recorded.
     pub epoch: u32,
 }
 
@@ -356,7 +356,7 @@ impl SecHubs {
         // stood), so a row whose edge is still wanted asks again from the window that stands.
         if seen != self.revision { return false; }
         let Some(shelf) = self.committed.iter().find(|shelf| shelf.is(id, key)) else { return false };
-        if !plx_plex::plex::is_pageable_hub_key(key) || shelf.released()
+        if !ott_plex::plex::is_pageable_hub_key(key) || shelf.released()
             || (before && shelf.offset == 0) || (!before && !shelf.more) { return false; }
         let ask = RowAsk { id: id.into(), key: key.into(), before, reload: false };
         if self.ask.as_ref() == Some(&ask) { return false; }
@@ -673,7 +673,7 @@ impl super::BrowseState {
                 Flight::Row => st.hubs.inflight = None,
             }
         }
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     /// Reads one row's window: a page the reader walked to, or the cards of a row that came back
@@ -708,7 +708,7 @@ impl super::BrowseState {
     }
 
     pub fn hubs_land(&mut self, adapter: &Arc<super::BrowseAdapter>,
-        gate: &plx_machine::landgate::Gate, keys: &ClientKeys) -> bool {
+        gate: &ott_machine::landgate::Gate, keys: &ClientKeys) -> bool {
         // DUMP MODE: owed while the section-hubs claim is held.
         let taken = crate::stores::take_landing_owed(gate, crate::stores::StoreId::Browse,
             || adapter.hubs.fetch.busy(), || adapter.hubs.fetch.take_current(|mail| mail.gen));
@@ -739,10 +739,10 @@ impl super::BrowseState {
                 if let Some(shelf) = shelf.as_mut() { replay_since_request(&ledger, stamp, std::slice::from_mut(shelf)); }
                 let failed = shelf.is_none();
                 if failed {
-                    plx_base::eventlog::log(&format!("libhubs: section {} row {} read failed", result.sec, ask.id));
+                    ott_base::eventlog::log(&format!("libhubs: section {} row {} read failed", result.sec, ask.id));
                 }
                 let moved = state.hubs.land_row(&ask, shelf);
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
                 return moved || failed;
             }
             Outcome::List(Some(parsed)) => {
@@ -750,7 +750,7 @@ impl super::BrowseState {
                 replay_since_request(&ledger, stamp, &mut shelves);
                 // The harness (`tests/mock_fps.py`, `LIBHUBS_RE`) reads the section and the shelf
                 // count; new fields go AFTER them.
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "libhubs: section {} landed {} shelves, {} items",
                     result.sec,
                     shelves.len(),
@@ -759,7 +759,7 @@ impl super::BrowseState {
                 state.hubs.land_ok(shelves);
             }
             Outcome::List(None) => {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "libhubs: section {} failed ({} in a row)",
                     result.sec,
                     state.hubs.fails + 1
@@ -768,7 +768,7 @@ impl super::BrowseState {
                 state.hubs.owed = true;
             }
         }
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
         true
     }
 
@@ -919,7 +919,7 @@ fn carry_windows(old: &[Shelf], new: &mut [Shelf]) {
                 || was.row != RowState::default() && !matches!(was.row.mode, RowMode::Unprobed)) else { continue };
         let total = shelf.total;
         let (title, link, landscape) = (shelf.title.clone(), shelf.link.clone(), shelf.landscape);
-        if was.released() && !plx_plex::plex::is_pageable_hub_key(&shelf.key) {
+        if was.released() && !ott_plex::plex::is_pageable_hub_key(&shelf.key) {
             // nothing but the refresh's own preview says what the row shows now; the ring gives it up again
             continue;
         }
@@ -967,7 +967,7 @@ fn drop_from_deck(shelves: &mut Arc<Vec<Shelf>>, sid: ServerId, rk: &str) -> boo
         .iter()
         .filter(|shelf| shelf.is_continue)
         .flat_map(|shelf| shelf.items.iter())
-        .any(|item| plx_plex::plex::same_item((item.sid, &item.rk), (sid, rk)))
+        .any(|item| ott_plex::plex::same_item((item.sid, &item.rk), (sid, rk)))
     {
         return false;
     }
@@ -977,7 +977,7 @@ fn drop_from_deck(shelves: &mut Arc<Vec<Shelf>>, sid: ServerId, rk: &str) -> boo
         let before = shelf.items.len();
         shelf
             .items
-            .retain(|item| !plx_plex::plex::same_item((item.sid, &item.rk), (sid, rk)));
+            .retain(|item| !ott_plex::plex::same_item((item.sid, &item.rk), (sid, rk)));
         hit |= shelf.items.len() != before;
     }
     shelves.retain(|shelf| !shelf.items.is_empty());
@@ -1023,7 +1023,7 @@ pub fn seed_named_shelves_for_owner_test(
             .map(|(id, key, title)| Shelf {
                 id: (*id).into(),
                 key: (*key).into(),
-                link: plx_plex::plex::collections::promoted_collection_link(sid, id, key, title, section),
+                link: ott_plex::plex::collections::promoted_collection_link(sid, id, key, title, section),
                 total: per_row,
                 title: (*title).into(),
                 is_continue: shelf_is_continue(id, key),
@@ -1108,7 +1108,7 @@ pub fn land_row_for_owner_test(state: &mut super::BrowseState, sec: usize, row: 
 pub fn seed_paging_for_owner_test(state: &mut super::BrowseState, sec: usize, total: usize) {
     let Some(st) = state.state_mut(sec) else { return };
     for shelf in Arc::make_mut(&mut st.hubs.committed).iter_mut()
-        .filter(|shelf| plx_plex::plex::is_pageable_hub_key(&shelf.key)) {
+        .filter(|shelf| ott_plex::plex::is_pageable_hub_key(&shelf.key)) {
         shelf.total = total;
         shelf.more = true;
         shelf.end = shelf.items.len();
@@ -1408,8 +1408,8 @@ impl BrowseHubsAnswer {
 /// `window` is the row as it stands; a re-read starts from where the window began, or, for a row that
 /// kept the rating keys it showed, reads exactly those. `None` is a failed read.
 pub(super) fn read_shelf(sid: ServerId, window: &Shelf, ask: &RowAsk,
-    list: impl FnMut(usize, usize) -> Option<plx_plex::plex::MediaContainer>,
-    many: impl FnMut(&[String]) -> Option<plx_plex::plex::MediaContainer>) -> Option<Shelf> {
+    list: impl FnMut(usize, usize) -> Option<ott_plex::plex::MediaContainer>,
+    many: impl FnMut(&[String]) -> Option<ott_plex::plex::MediaContainer>) -> Option<Shelf> {
     if ask.reload && !window.row.kept.is_empty() {
         let items = paging::kept_cards(sid, &window.row.kept, &[], &mut { many })?;
         let items: Vec<PmsMovie> = items.into_iter().map(|item| Arc::try_unwrap(item).unwrap_or_else(|shared| (*shared).clone())).collect();
@@ -1443,7 +1443,7 @@ pub(super) fn read_shelf(sid: ServerId, window: &Shelf, ask: &RowAsk,
 /// others' cards up here so a 400-row library never holds 4,800 of them. Each row is its preview
 /// and then its listing: a row whose key the pager reads starts `Unprobed` and its first forward
 /// ask compares the preview with the listing ([`paging::read_row`]).
-pub fn parse_hubs(mc: &plx_plex::plex::MediaContainer, sid: ServerId, section: i64) -> Parsed {
+pub fn parse_hubs(mc: &ott_plex::plex::MediaContainer, sid: ServerId, section: i64) -> Parsed {
     parse_hubs_held(mc, sid, section, (0, HOLD_ROWS - 1))
 }
 
@@ -1454,7 +1454,7 @@ pub struct Parsed {
 
 /// [`parse_hubs`] with the rows the page holds cards for named.
 pub fn parse_hubs_held(
-    mc: &plx_plex::plex::MediaContainer,
+    mc: &ott_plex::plex::MediaContainer,
     sid: ServerId,
     section: i64,
     hold: (usize, usize),
@@ -1472,7 +1472,7 @@ pub fn parse_hub_list(
     sid: ServerId,
     section: i64,
     hold: (usize, usize),
-    read: impl FnMut(Option<plx_plex::plex::PageReq>) -> Option<plx_plex::plex::MediaContainer>,
+    read: impl FnMut(Option<ott_plex::plex::PageReq>) -> Option<ott_plex::plex::MediaContainer>,
 ) -> Option<Parsed> {
     paging::read_hub_list(read, Vec::new, |out, hubs| parse_window(out, hubs, sid, section, hold))
         .map(|shelves| Parsed { shelves })
@@ -1480,7 +1480,7 @@ pub fn parse_hub_list(
 
 /// One run of the hub list appended to `out`, which holds the rows before it: a row's number is its
 /// place in `out`, so the held range is exact however the list was cut into windows.
-fn parse_window(out: &mut Vec<Shelf>, hubs: &[plx_plex::plex::Hub], sid: ServerId, section: i64, hold: (usize, usize)) {
+fn parse_window(out: &mut Vec<Shelf>, hubs: &[ott_plex::plex::Hub], sid: ServerId, section: i64, hold: (usize, usize)) {
     let base = out.len();
     #[cfg(test)]
     let before: usize = out.iter().map(|shelf| shelf.items.len()).sum();
@@ -1498,21 +1498,21 @@ fn parse_window(out: &mut Vec<Shelf>, hubs: &[plx_plex::plex::Hub], sid: ServerI
         if hub.title.is_empty() {
             continue; // a row with no heading has nothing to say about what is in it
         }
-        let pageable = plx_plex::plex::is_pageable_hub_key(&hub.key);
+        let pageable = ott_plex::plex::is_pageable_hub_key(&hub.key);
         if !pageable && (hub.more || hub.total() > hub.metadata.len()) {
-            if let Some(line) = paging::unpaged_line(&hub.hub_identifier, &hub.key) { plx_base::eventlog::log(&line); }
+            if let Some(line) = paging::unpaged_line(&hub.hub_identifier, &hub.key) { ott_base::eventlog::log(&line); }
         }
         out.push(Shelf { epoch: 0,
             is_continue: shelf_is_continue(&hub.hub_identifier, &hub.key),
             landscape: is_episode_shelf(&items),
             id: hub.hub_identifier.clone(),
             key: hub.key.clone(),
-            link: plx_plex::plex::collections::promoted_collection_link(
+            link: ott_plex::plex::collections::promoted_collection_link(
                 sid, &hub.hub_identifier, &hub.key, &hub.title, section,
             ),
             total: hub.total(),
-            title: plx_plex::plex::hub_title::localized_hub_title(
-                plx_plex::plex::hub_title::Scope::Section,
+            title: ott_plex::plex::hub_title::localized_hub_title(
+                ott_plex::plex::hub_title::Scope::Section,
                 &hub.hub_identifier,
                 &hub.title,
             ),
@@ -1549,7 +1549,7 @@ fn settle_from(shelves: &mut [Shelf], base: usize, hold: (usize, usize)) -> bool
     let mut changed = false;
     for (row, shelf) in shelves.iter_mut().enumerate().skip(base) {
         if (lo..=hi).contains(&row) || shelf.released() { continue; }
-        let pageable = plx_plex::plex::is_pageable_hub_key(&shelf.key);
+        let pageable = ott_plex::plex::is_pageable_hub_key(&shelf.key);
         if !paging::release_row(pageable, &mut shelf.row, shelf.items.iter().map(|item| item.rk.as_str())) { continue; }
         shelf.shown = shelf.items.len();
         shelf.items = Vec::new();
@@ -1649,7 +1649,7 @@ mod tests {
         first
             .remembered
             .push((super::super::SecKind::Movie, "machine-a".into(), 7));
-        first.recorded = Some(plx_plex::plex::session::HomePins {
+        first.recorded = Some(ott_plex::plex::session::HomePins {
             user: "profile-a".into(),
             asked: true,
             on: Vec::new(),
@@ -1780,8 +1780,8 @@ mod tests {
     /// The one parse seam these tests need: the wire envelope, exactly as `Client::get_json`
     /// unwraps it, so the fixtures below are graded through the real deserializer rather than a
     /// hand-built container that could not have come off a socket.
-    fn container(json: &str) -> plx_plex::plex::MediaContainer {
-        serde_json::from_slice::<plx_plex::plex::Envelope>(json.as_bytes())
+    fn container(json: &str) -> ott_plex::plex::MediaContainer {
+        serde_json::from_slice::<ott_plex::plex::Envelope>(json.as_bytes())
             .expect("the fixture parses")
             .media_container
     }
@@ -1849,7 +1849,7 @@ mod tests {
         assert_eq!(mixed.items[1].kind, 3, "an episode");
     }
 
-    /// The section-scope half of issue #12's fix (`plx_plex::plex::hub_title`): a library's own
+    /// The section-scope half of issue #12's fix (`ott_plex::plex::hub_title`): a library's own
     /// `/hubs/sections/{id}` Recently Added hub (`tv.recentlyadded.1`/`movie.recentlyadded.1`,
     /// PMS's own title is a plain "Recently Added" here — §3a) renders THIS client's `be` catalog
     /// string under a `be` UI, the same unconditional override Home already gets, while a hub
@@ -1859,7 +1859,7 @@ mod tests {
     /// against a plain `hub.title.clone()` before the override was wired in.
     #[test]
     fn a_be_ui_localizes_the_section_recently_added_hub_and_leaves_an_unknown_one_alone() {
-        let _thread_locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Be);
+        let _thread_locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Be);
         let json = r#"{"MediaContainer":{"Hub":[
           {"hubIdentifier":"tv.recentlyadded.1","title":"Recently Added","type":"mixed",
            "Metadata":[{"ratingKey":"2001","type":"show","title":"Beta","thumb":"/t/2001"}]},
@@ -1925,7 +1925,7 @@ mod tests {
     }
 
     /// `n_hubs` hubs of `per_hub` listable movies each, as the wire carries them.
-    fn many_hubs(n_hubs: usize, per_hub: usize) -> plx_plex::plex::MediaContainer {
+    fn many_hubs(n_hubs: usize, per_hub: usize) -> ott_plex::plex::MediaContainer {
         let hubs: Vec<String> = (0..n_hubs)
             .map(|h| {
                 let items: Vec<String> = (0..per_hub)
@@ -2025,7 +2025,7 @@ mod tests {
 
     #[test]
     fn publication_revision_observes_in_place_deck_removal() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut state, sec) = seeded_section();
         seed_shelves_for_owner_test(&mut state, sec, &["movie.inprogress.1"], 3);
         let before = state.hubs_snapshot(sec);
@@ -2047,7 +2047,7 @@ mod tests {
 
     #[test]
     fn publication_revision_tracks_commits_not_staging_or_snapshot_reads() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut state, sec) = seeded_section();
         let before = state.hubs_snapshot(sec);
         let revision = before.view().revision();
@@ -2070,7 +2070,7 @@ mod tests {
 
     #[test]
     fn publication_revision_changes_for_visible_watch_edits_but_not_staged_only_edits() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut state, sec) = seeded_section();
         let before = state.hubs_snapshot(sec);
         let revision = before.view().revision();
@@ -2119,7 +2119,7 @@ mod tests {
 
     #[test]
     fn snapshot_acquisition_shares_the_publication_and_captures_its_real_identity() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (state, sec) = seeded_section();
         let sid = state.section_sid(sec).unwrap();
         let section = state.sections()[sec].key;
@@ -2156,7 +2156,7 @@ mod tests {
 
     #[test]
     fn a_retained_snapshot_survives_commit_staged() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut state, sec) = seeded_section();
         state.state_mut(sec)
             .unwrap()
@@ -2185,7 +2185,7 @@ mod tests {
 
     #[test]
     fn watched_edits_are_copy_on_write_and_an_unmatched_edit_copies_nothing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut state, sec) = seeded_section();
         let (sid, rk) = {
             let section = state.state_mut(sec).unwrap();
@@ -2239,7 +2239,7 @@ mod tests {
 
     #[test]
     fn a_retained_snapshot_survives_reset_and_the_reused_index_gets_a_new_identity() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut state, sec) = seeded_section();
         let retained = state.hubs_snapshot(sec);
         let old = retained.view();
@@ -2384,8 +2384,8 @@ mod tests {
     /// is precisely which of the two sets that function reaches.
     #[test]
     fn removing_from_the_deck_reaches_the_staged_set_as_well() {
-        let _g = plx_base::testlock::serial();
-        let _t = plx_plex::plex::session::TempSession::new("deckstage");
+        let _g = ott_base::testlock::serial();
+        let _t = ott_plex::plex::session::TempSession::new("deckstage");
         _t.watching("u-deckstage");
         let mut state = super::super::BrowseState::default();
         super::super::seed_two_source_table_for_owner_test(&mut state);
@@ -2583,7 +2583,7 @@ mod tests {
 
     #[test]
     fn a_notified_invalidate_leaves_the_other_servers_sections_alone() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut state, adapter) = two_servers();
         state.hubs_invalidate_server(SERVER_A, &adapter, &ClientKeys::default(), &mut Vec::new());
         assert_eq!(owed_by_server(&state, SERVER_A), [true, true], "the notifying server is re-read");
@@ -2592,7 +2592,7 @@ mod tests {
 
     #[test]
     fn a_notified_invalidate_does_not_reset_the_failure_ladder() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut state, adapter) = two_servers();
         let sec = (0..state.sections().len()).find(|i| state.section_sid(*i) == Some(SERVER_A)).unwrap();
         {
@@ -2612,7 +2612,7 @@ mod tests {
 
     #[test]
     fn a_burst_of_notified_invalidates_is_one_read_per_spacing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut state, adapter) = two_servers();
         state.hubs_invalidate_server(SERVER_A, &adapter, &ClientKeys::default(), &mut Vec::new());
         assert_eq!(owed_by_server(&state, SERVER_A), [true, true]);

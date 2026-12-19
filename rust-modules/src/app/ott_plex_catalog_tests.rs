@@ -36,7 +36,7 @@ impl CatalogRead for FixtureRead {
 }
 fn profile() -> ProviderProfile {
     ProviderProfile {
-        id: "plex-1".into(), name: "Home".into(), kind: plx_data::ott::ProviderKind::Plex,
+        id: "plex-1".into(), name: "Home".into(), kind: ott_data::ott::ProviderKind::Plex,
         source: "server-1".into(), source_alias: String::new(), enabled: true,
     }
 }
@@ -212,7 +212,7 @@ fn category_identity_ignores_labels_and_is_scoped_to_the_server() {
 
 #[test]
 fn classic_read_tracks_its_captured_registry_server_and_rejects_replacement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Reset;
     impl Drop for Reset { fn drop(&mut self) { plex::reset_servers_for_test(); } }
     let _reset = Reset;
@@ -272,7 +272,7 @@ fn plex_provenance_survives_temporary_profile_recreation_without_changing_catalo
         assert_ne!(left[index].id, right[index].id);
         let kind_name = match kind { PlexCategoryKind::Section => "section", PlexCategoryKind::Show => "show", PlexCategoryKind::Season => "season" };
         let old_scope = serde_json::to_vec(&(first.id.as_str(), first.source.as_str(), 7_i64, kind_name, source_id)).unwrap();
-        assert_eq!(left[index].id, format!("plex:{kind_name}:{}", plx_data::ott::favorites_wire::hash(&old_scope)));
+        assert_eq!(left[index].id, format!("plex:{kind_name}:{}", ott_data::ott::favorites_wire::hash(&old_scope)));
     }
     assert_eq!(before.entries[0].id, "plex-1:42");
     assert_eq!(after.entries[0].id, "classic-next-runtime-1:42");

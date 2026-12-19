@@ -1,10 +1,10 @@
 //! Single admitted install-language write. Only the existing session writer
 //! performs persistence; the UI thread publishes its prepared locale afterward.
-use plx_platform::i18n::{self, Preference, PreparedLocale};
-use plx_screens::registry::LanguageApplyResult;
+use ott_platform::i18n::{self, Preference, PreparedLocale};
+use ott_screens::registry::LanguageApplyResult;
 use std::sync::mpsc::{Sender, TryRecvError};
 
-type Pending = Write<PreparedLocale, plx_base::storage_worker::TypedTicket<bool>>;
+type Pending = Write<PreparedLocale, ott_base::storage_worker::TypedTicket<bool>>;
 
 #[derive(Default)]
 pub(in crate::app) struct State { pending: Option<Pending> }
@@ -17,13 +17,13 @@ struct Write<Token, Receipt> {
 
 pub(super) fn begin(state: &mut State, choice: Preference, reply: Sender<LanguageApplyResult>) {
     begin_with(&mut state.pending, reply, || i18n::prepare(choice), || {
-        plx_base::storage_worker::submit_retained(move || {
-            let durable = plx_plex::plex::session::set_language(choice);
-            plx_machine::idle::invalidate();
+        ott_base::storage_worker::submit_retained(move || {
+            let durable = ott_plex::plex::session::set_language(choice);
+            ott_machine::idle::invalidate();
             durable
         })
     });
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 pub(super) fn poll(state: &mut State, live: bool) -> Option<u64> {

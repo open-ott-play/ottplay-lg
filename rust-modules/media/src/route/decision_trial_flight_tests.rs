@@ -63,7 +63,7 @@ fn an_engineless_rollback_dispatched_inside_a_failed_trial_flies_and_keeps_the_s
     let trial_encoder = transcode_session(&ps);
 
     let dispatched = {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         dispatch_engineless_rollback_rebase(&mut ps, OFFSET_NS)
     };
     let RecoveryDispatch::Flying { serial } = dispatched else {
@@ -97,7 +97,7 @@ fn a_suspend_during_a_recovery_flight_in_a_trial_returns_the_trial_and_keeps_the
     let stops = stops_of(&rig);
 
     let RecoveryDispatch::Flying { serial } = ({
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         dispatch_resume_rebase(&mut ps, OFFSET_NS)
     }) else {
         panic!("the foreground restore was refused inside an Original trial ({})", control_phase_label());
@@ -132,7 +132,7 @@ fn a_newer_play_request_supersedes_a_recovery_flight_in_a_trial_and_hands_the_tr
     FlightRig::suspend_in_original_trial(&mut ps);
     let stops = stops_of(&rig);
     let RecoveryDispatch::Flying { serial } = ({
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         dispatch_resume_rebase(&mut ps, OFFSET_NS)
     }) else {
         panic!("the foreground restore was refused inside an Original trial ({})", control_phase_label());
@@ -165,7 +165,7 @@ fn a_refused_recovery_flight_in_a_trial_leaves_it_failed_with_the_snapshot() {
     FlightRig::suspend_in_original_trial(&mut ps);
     rig.refuse_decisions(1);
     let RecoveryDispatch::Flying { serial } = ({
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         dispatch_resume_rebase(&mut ps, OFFSET_NS)
     }) else {
         panic!("the foreground restore was refused inside an Original trial ({})", control_phase_label());
@@ -186,7 +186,7 @@ fn a_recovery_flight_is_refused_while_the_trial_awaits_its_first_frame() {
     let (mut ps, rig) = armed_trial(10);
     settle_pending_native_start(&mut ps, RouteStartResult::Started);
     assert!(control_phase_label().starts_with("OriginalTrial(AwaitingFrame("), "{}", control_phase_label());
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     assert_eq!(dispatch_resume_rebase(&mut ps, OFFSET_NS), RecoveryDispatch::Refused);
     assert!(control_phase_label().starts_with("OriginalTrial(AwaitingFrame("), "refusal must touch nothing");
     assert!(pending_still_armed());
@@ -213,7 +213,7 @@ fn a_rolled_back_automatic_original_is_not_asked_again_on_the_rebased_hls() {
 
     let rollback = rollback_original_recovery(&mut ps).expect("the failed trial rolls back");
     let dispatched = {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         dispatch_engineless_rollback_rebase(&mut ps, rollback.offset_ns)
     };
     assert!(matches!(dispatched, RecoveryDispatch::Flying { .. }), "{dispatched:?}");

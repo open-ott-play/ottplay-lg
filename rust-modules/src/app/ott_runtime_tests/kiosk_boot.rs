@@ -54,7 +54,7 @@ fn wake_without_releasing_worker(app: &mut App) {
 
 #[test]
 fn loaded_queue_uses_actual_typed_restore_and_existing_single_flight_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let app = loaded_queue(false, false);
     let runtime = app.ott.as_ref().unwrap();
@@ -68,7 +68,7 @@ fn loaded_queue_uses_actual_typed_restore_and_existing_single_flight_slot() {
 
 #[test]
 fn newer_navigation_blocks_loaded_queue_startup() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let app = loaded_queue(false, true);
     let runtime = app.ott.as_ref().unwrap();
@@ -78,7 +78,7 @@ fn newer_navigation_blocks_loaded_queue_startup() {
 
 #[test]
 fn background_loaded_queue_waits_then_starts_after_foreground_revalidation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = loaded_queue(true, false);
     assert!(app.ott.as_ref().unwrap().transient.candidate.is_none());
@@ -90,7 +90,7 @@ fn background_loaded_queue_waits_then_starts_after_foreground_revalidation() {
 
 #[test]
 fn actual_terminal_preparation_failure_retries_after_ten_seconds() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let endpoint = super::kiosk_hooks::RetryEndpoint::new();
     let mut app = loaded_queue_from(false, false, Some(&endpoint));
@@ -127,7 +127,7 @@ fn actual_terminal_preparation_failure_retries_after_ten_seconds() {
 
 #[test]
 fn suspend_during_preparation_retains_intent_and_wake_queues_a_fresh_attempt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = loaded_queue(false, false);
     let old = owner(&app);
@@ -144,12 +144,12 @@ fn suspend_during_preparation_retains_intent_and_wake_queues_a_fresh_attempt() {
 
 #[test]
 fn newer_native_intent_after_preparation_suspend_prevents_wake_restore() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = loaded_queue(false, false);
     app.window_activity.event(0x104);
     super::super::super::suspend(&mut app);
-    plx_media::route::cancel_play(&mut app.player.session);
+    ott_media::route::cancel_play(&mut app.player.session);
     wake_without_releasing_worker(&mut app);
     runtime_tick(&mut app);
     assert!(app.ott.as_ref().unwrap().transient.candidate.is_none());
@@ -159,7 +159,7 @@ fn newer_native_intent_after_preparation_suspend_prevents_wake_restore() {
 fn first_request_queued() -> App {
     let mut app = loaded_queue(false, false);
     let first_owner = owner(&app);
-    let sid = plx_plex::plex::id_of_machine("boot-queue").unwrap();
+    let sid = ott_plex::plex::id_of_machine("boot-queue").unwrap();
     let mut runtime = app.ott.take().unwrap();
     let work = runtime.resolver_next.take().unwrap();
     assert!(work.plex.is_some());
@@ -179,7 +179,7 @@ fn first_request_queued() -> App {
 
 #[test]
 fn suspend_after_first_queue_request_retains_preparation_not_stale_occurrence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = first_request_queued();
     let old = owner(&app);
@@ -198,7 +198,7 @@ fn suspend_after_first_queue_request_retains_preparation_not_stale_occurrence() 
 
 #[test]
 fn unrelated_target_is_not_replaced_by_preparation_retention() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = first_request_queued();
     let mut runtime = app.ott.take().unwrap();
@@ -217,7 +217,7 @@ fn unrelated_target_is_not_replaced_by_preparation_retention() {
 
 #[test]
 fn pending_readiness_timeout_never_fakes_cancellation_or_starts_second_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = loaded_queue(false, false);
     let mut runtime = app.ott.take().unwrap();
@@ -238,7 +238,7 @@ fn pending_readiness_timeout_never_fakes_cancellation_or_starts_second_worker() 
 
 #[test]
 fn native_request_and_exit_while_loaded_is_pending_revoke_all_kiosk_startup_paths() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for queue_pin in [false, true] {
         // Runtime::unloaded captured the original native ticket in setup.
@@ -255,12 +255,12 @@ fn native_request_and_exit_while_loaded_is_pending_revoke_all_kiosk_startup_path
         runtime.plex_refresh_pending = true;
         // The existing native request fence and retained-request fixture model
         // the newer choice without starting a resolver or accessing a server.
-        plx_media::route::cancel_play(&mut app.player.session);
-        plx_media::route::install_plex_request_for_test(&mut app.player.session, sid, "77");
-        assert!(plx_media::route::playback_request_identity(&app.player.session).is_some());
+        ott_media::route::cancel_play(&mut app.player.session);
+        ott_media::route::install_plex_request_for_test(&mut app.player.session, sid, "77");
+        assert!(ott_media::route::playback_request_identity(&app.player.session).is_some());
         playback::replace_player(&mut app.player, &mut app.adapters.player,
             &mut app.repause_at, &mut app.refresh_hubs, &mut app.pages);
-        assert!(!plx_media::route::play_pending());
+        assert!(!ott_media::route::play_pending());
         assert!(!app.adapters.player.is_live());
         // Teardown may retain historical retry metadata, but no active native
         // request or Engine remains; only the original ticket detects history.

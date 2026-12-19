@@ -109,7 +109,7 @@ mod loopback {
             let deadline = Instant::now() + Duration::from_secs(3);
             let mut replies = replies.into_iter();
             while Instant::now() < deadline {
-                let Ok((mut socket, _)) = plx_base::testnet::accept(&listener) else {
+                let Ok((mut socket, _)) = ott_base::testnet::accept(&listener) else {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
                 };

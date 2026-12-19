@@ -1,6 +1,6 @@
 //! Live guide I/O through the existing worker port. No cache, queue or playback owner.
 use super::{ProviderHttp, Request};
-use plx_data::ott::{
+use ott_data::ott::{
     self,
     guide::{Request as GuideRequest, ResultSet},
     CatalogEntry, ProviderProfile,

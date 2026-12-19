@@ -5,14 +5,14 @@
 
 use std::ffi::CString;
 
-use plx_data::metadata::Detail;
-use plx_machine::machine::{GroupId, Measure};
-use plx_ui::label::HAlign;
-use plx_ui::text_lift::{draw_focused, TextLift, CENTRE};
-use plx_ui::hstack::Item;
-use plx_ui::text_view::TextView;
-use plx_ui::vstack::{Anchor, VFlow, VStack};
-use plx_ui::{theme, Painter, Rect};
+use ott_data::metadata::Detail;
+use ott_machine::machine::{GroupId, Measure};
+use ott_ui::label::HAlign;
+use ott_ui::text_lift::{draw_focused, TextLift, CENTRE};
+use ott_ui::hstack::Item;
+use ott_ui::text_view::TextView;
+use ott_ui::vstack::{Anchor, VFlow, VStack};
+use ott_ui::{theme, Painter, Rect};
 
 pub const ABOUT_ELEM_RANGE_START: u32 = 4 * super::SECTION_BLOCK;
 pub const ABOUT_ELEM_RANGE_END: u32 = 5 * super::SECTION_BLOCK;
@@ -56,7 +56,7 @@ const SYNOPSIS_W: f32 = CARD_W - 2.0 * CARD_PAD;
 /// The About card's synopsis: ONE builder for the height `card_rect` reserves and the block
 /// `draw` paints, so the two cannot disagree about the wrap.
 fn synopsis<'a>(summary: &'a str, measure: &'a dyn Measure) -> TextView<'a> {
-    TextView::new(summary, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING))
+    TextView::new(summary, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING))
         .with_measure(measure)
         .leading(30.0)
         .max_lines(5)
@@ -69,7 +69,7 @@ fn synopsis<'a>(summary: &'a str, measure: &'a dyn Measure) -> TextView<'a> {
 /// row [`LANG_MORE_LEAD`] below the block — so the fade here only marks a TRUNCATED list and the
 /// view deliberately does not declare `mark_always`: a complete last line has nothing to run under.
 fn audio_view<'a>(list: &'a str, measure: &'a dyn Measure) -> TextView<'a> {
-    TextView::new(list, theme::size::LABEL, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING))
+    TextView::new(list, theme::size::LABEL, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING))
         .with_measure(measure)
         .leading(32.0)
         .max_lines(6)
@@ -109,7 +109,7 @@ impl AboutInputs {
         Self {
             aired: detail.aired.clone(),
             year: detail.year,
-            runtime: (plx_data::metadata::has_runtime(&detail.kind) && !detail.is_show && detail.dur_ms > 0)
+            runtime: (ott_data::metadata::has_runtime(&detail.kind) && !detail.is_show && detail.dur_ms > 0)
                 .then_some(detail.dur_ms),
             rating: detail.rating.clone(),
             countries: (!detail.countries.is_empty()).then(|| detail.countries.join(", ")),
@@ -124,7 +124,7 @@ impl AboutInputs {
 
 pub struct Rows {
     dirty: bool,
-    identity: Option<(plx_plex::plex::ServerId, String)>,
+    identity: Option<(ott_plex::plex::ServerId, String)>,
     inputs: Option<AboutInputs>,
     info: Vec<(&'static str, String)>,
     orig_audio: Option<String>,
@@ -169,41 +169,41 @@ impl Rows {
     fn rebuild(&mut self) {
         let Some(inputs) = &self.inputs else { return; };
         self.info.clear();
-        let released = plx_ui::fmt::pretty_date(&inputs.aired, inputs.year);
+        let released = ott_ui::fmt::pretty_date(&inputs.aired, inputs.year);
         if !released.is_empty() {
-            self.info.push((plx_platform::i18n::msg::browse_detail_released(), released));
+            self.info.push((ott_platform::i18n::msg::browse_detail_released(), released));
         }
         if let Some(runtime) = inputs.runtime {
-            self.info.push((plx_platform::i18n::msg::browse_detail_runtime(), plx_ui::fmt::duration(runtime)));
+            self.info.push((ott_platform::i18n::msg::browse_detail_runtime(), ott_ui::fmt::duration(runtime)));
         }
         self.info.push((
-            plx_platform::i18n::msg::browse_detail_rated(),
-            if inputs.rating.is_empty() { plx_platform::i18n::msg::browse_detail_unrated().into() }
+            ott_platform::i18n::msg::browse_detail_rated(),
+            if inputs.rating.is_empty() { ott_platform::i18n::msg::browse_detail_unrated().into() }
                 else { inputs.rating.clone() },
         ));
         if let Some(countries) = &inputs.countries {
-            self.info.push((plx_platform::i18n::msg::browse_detail_origins(), countries.clone()));
+            self.info.push((ott_platform::i18n::msg::browse_detail_origins(), countries.clone()));
         }
         self.orig_audio = inputs.audio.first().map(|(language, _)| {
-            if language.is_empty() { plx_platform::i18n::msg::browse_detail_unknown().into() }
+            if language.is_empty() { ott_platform::i18n::msg::browse_detail_unknown().into() }
                 else { language.clone() }
         });
         self.audio_list = inputs.audio.iter().map(|(language, codec)| {
-            let language = if language.is_empty() { plx_platform::i18n::msg::browse_detail_unknown() }
+            let language = if language.is_empty() { ott_platform::i18n::msg::browse_detail_unknown() }
                 else { language.as_str() };
             format!("{language} ({codec})")
         }).collect::<Vec<_>>().join(", ");
         self.access.clear();
         if inputs.captions {
-            self.access.push((plx_platform::i18n::msg::widgets_badge_cc(),
-                plx_platform::i18n::msg::browse_detail_closed_captions()));
+            self.access.push((ott_platform::i18n::msg::widgets_badge_cc(),
+                ott_platform::i18n::msg::browse_detail_closed_captions()));
         }
         if inputs.sdh {
-            self.access.push((plx_platform::i18n::msg::widgets_badge_sdh(), plx_platform::i18n::msg::browse_detail_sdh()));
+            self.access.push((ott_platform::i18n::msg::widgets_badge_sdh(), ott_platform::i18n::msg::browse_detail_sdh()));
         }
         if inputs.audio_description {
-            self.access.push((plx_platform::i18n::msg::widgets_badge_ad(),
-                plx_platform::i18n::msg::browse_detail_audio_description()));
+            self.access.push((ott_platform::i18n::msg::widgets_badge_ad(),
+                ott_platform::i18n::msg::browse_detail_audio_description()));
         }
     }
 
@@ -214,7 +214,7 @@ impl Rows {
     pub fn card_rect(&self, d: &Detail, top: f32, measure: &dyn Measure) -> Rect {
         let h = synopsis(&d.summary, measure).measure_h(SYNOPSIS_W).max(30.0);
         Rect::new(
-            plx_ui::consts::MARGIN_X,
+            ott_ui::consts::MARGIN_X,
             top + CARD_Y,
             CARD_W,
             CARD_PAD + 100.0 + h + CARD_PAD,
@@ -270,15 +270,15 @@ impl Rows {
         tracks: bool,
         card_lift: &TextLift,
         lang_lift: &TextLift,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
-        let x = plx_ui::consts::MARGIN_X;
+        let x = ott_ui::consts::MARGIN_X;
         p.text(
-            plx_platform::i18n::msg::browse_detail_about_c().as_ptr(),
+            ott_platform::i18n::msg::browse_detail_about_c().as_ptr(),
             x,
             top,
             theme::size::HEADLINE,
-            plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY),
+            ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY),
             0,
             1,
         );
@@ -292,9 +292,9 @@ impl Rows {
                 card,
                 card.y + CARD_PAD,
                 theme::size::HEADLINE,
-                plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY),
+                ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY),
                 1,
-                &plx_gfx::text::elide_by(&d.title, card.w - 2.0 * CARD_PAD, false, |t| {
+                &ott_gfx::text::elide_by(&d.title, card.w - 2.0 * CARD_PAD, false, |t| {
                     measure.width_str(t, theme::size::HEADLINE, true)
                 }),
             );
@@ -304,9 +304,9 @@ impl Rows {
                     card,
                     card.y + CARD_PAD + 44.0,
                     theme::size::CAPTION,
-                    plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+                    ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
                     0,
-                    &plx_gfx::text::elide_by(&d.genres.join(", "), card.w - 2.0 * CARD_PAD, false, |t| {
+                    &ott_gfx::text::elide_by(&d.genres.join(", "), card.w - 2.0 * CARD_PAD, false, |t| {
                         measure.width_str(t, theme::size::CAPTION, false)
                     }),
                 );
@@ -318,11 +318,11 @@ impl Rows {
             let (more_x, more_align) =
                 if syn.is_rtl() { (card.x + CARD_PAD, 0) } else { (card.x + card.w - CARD_PAD, 2) };
             p.text(
-                plx_ui::text_view::more_mark().as_ptr(),
+                ott_ui::text_view::more_mark().as_ptr(),
                 more_x,
                 card.y + card.h - CARD_PAD - theme::size::CAPTION as f32,
                 theme::size::CAPTION,
-                plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+                ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
                 more_align,
                 1,
             );
@@ -339,9 +339,9 @@ impl Rows {
             x,
             y,
             theme::size::HEADLINE,
-            plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY),
+            ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY),
             1,
-            plx_platform::i18n::msg::browse_detail_information(),
+            ott_platform::i18n::msg::browse_detail_information(),
         );
         let mut flow = VFlow::new(y, 0.0);
         flow.push(Item::new(0.0).after(HEAD_TO_ROWS));
@@ -365,14 +365,14 @@ impl Rows {
                 LANG_X,
                 y,
                 theme::size::HEADLINE,
-                plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY),
+                ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY),
                 1,
-                plx_platform::i18n::msg::browse_detail_languages(),
+                ott_platform::i18n::msg::browse_detail_languages(),
             );
             let items = self.languages_items(measure);
             let stack = VStack::new(&items, 0.0, Anchor::Top(y));
             if let (Some(orig), Some((yy, _))) = (&self.orig_audio, stack.span(1)) {
-                draw_pair(p, LANG_X, yy, plx_platform::i18n::msg::browse_detail_original_audio(), orig, measure);
+                draw_pair(p, LANG_X, yy, ott_platform::i18n::msg::browse_detail_original_audio(), orig, measure);
             }
             if let Some((yy, _)) = stack.span(2) {
                 text_at(
@@ -380,20 +380,20 @@ impl Rows {
                     LANG_X,
                     yy,
                     theme::size::CAPTION,
-                    plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+                    ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
                     0,
-                    plx_platform::i18n::msg::browse_detail_audio(),
+                    ott_platform::i18n::msg::browse_detail_audio(),
                 );
                 audio_view(&self.audio_list, measure)
                     .draw(p, Rect::new(LANG_X, yy + PAIR_VALUE_DY, LANG_W, 0.0));
             }
             if tracks {
                 p.text(
-                    plx_ui::text_view::more_mark().as_ptr(),
+                    ott_ui::text_view::more_mark().as_ptr(),
                     plate.x + plate.w - CARD_PAD,
                     languages_more_y(plate),
                     theme::size::CAPTION,
-                    plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+                    ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
                     2,
                     1,
                 );
@@ -406,16 +406,16 @@ impl Rows {
         p: Painter,
         x: f32,
         y: f32,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
         text_at(
             p,
             x,
             y,
             theme::size::HEADLINE,
-            plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY),
+            ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY),
             1,
-            plx_platform::i18n::msg::browse_detail_accessibility(),
+            ott_platform::i18n::msg::browse_detail_accessibility(),
         );
         if self.access.is_empty() {
             text_at(
@@ -423,7 +423,7 @@ impl Rows {
                 x,
                 y + HEAD_TO_ROWS,
                 theme::size::CAPTION,
-                plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+                ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
                 0,
                 "\u{2014}",
             );
@@ -433,16 +433,16 @@ impl Rows {
         flow.push(Item::new(0.0).after(HEAD_TO_ROWS));
         for (label, desc) in &self.access {
             flow.place(|yy| {
-                plx_ui::widgets::badge(
+                ott_ui::widgets::badge(
                     p,
                     x,
-                    yy + plx_ui::widgets::BADGE_H * 0.5,
+                    yy + ott_ui::widgets::BADGE_H * 0.5,
                     label,
                     None,
-                    plx_ui::widgets::BadgeStyle::Filled,
+                    ott_ui::widgets::BadgeStyle::Filled,
                     measure,
                 );
-                let h = TextView::new(desc, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING))
+                let h = TextView::new(desc, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING))
                     .with_measure(measure)
                     .leading(30.0)
                     .max_lines(4)
@@ -456,7 +456,7 @@ impl Rows {
 /// A pair's height without the air under it: the label line, then the value (two lines at most).
 fn pair_body_h(value: &str, measure: &dyn Measure) -> f32 {
     PAIR_VALUE_DY
-        + TextView::new(value, theme::size::LABEL, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING))
+        + TextView::new(value, theme::size::LABEL, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING))
             .bold()
             .with_measure(measure)
             .leading(30.0)
@@ -472,11 +472,11 @@ fn draw_pair(p: Painter, x: f32, y: f32, label: &str, value: &str, measure: &dyn
         x,
         y,
         theme::size::CAPTION,
-        plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+        ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
         0,
         label,
     );
-    let h = TextView::new(value, theme::size::LABEL, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING))
+    let h = TextView::new(value, theme::size::LABEL, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING))
         .bold()
         .with_measure(measure)
         .leading(30.0)
@@ -511,8 +511,8 @@ mod tests {
 
     #[test]
     fn same_metadata_locale_refresh_reformats_dates_and_empty_audio_names_immediately() {
-        use plx_data::metadata::Stream;
-        use plx_platform::i18n::{self, Preference};
+        use ott_data::metadata::Stream;
+        use ott_platform::i18n::{self, Preference};
         let _english = i18n::language_on_this_thread_for_test(Preference::En);
         let detail = Detail { rk: "movie".into(), kind: "movie".into(),
             aired: "2024-05-19".into(), year: 2024, dur_ms: 8_040_000,
@@ -532,10 +532,10 @@ mod tests {
         assert_ne!(rows.info, english_info);
         assert_ne!(rows.audio_list, english_audio);
         let release = rows.info.iter().find(|(label, _)| *label == i18n::msg::browse_detail_released()).unwrap();
-        assert_eq!(release.1, plx_ui::fmt::pretty_date(&detail.aired, detail.year));
+        assert_eq!(release.1, ott_ui::fmt::pretty_date(&detail.aired, detail.year));
         assert_ne!(release.1, english_release);
         assert!(rows.info.iter().any(|(label, value)| *label == i18n::msg::browse_detail_runtime()
-            && *value == plx_ui::fmt::duration(detail.dur_ms)));
+            && *value == ott_ui::fmt::duration(detail.dur_ms)));
         assert!(rows.info.iter().any(|(label, value)| *label == i18n::msg::browse_detail_rated()
             && value == i18n::msg::browse_detail_unrated()));
         assert_eq!(rows.orig_audio.as_deref(), Some(i18n::msg::browse_detail_unknown()));
@@ -546,7 +546,7 @@ mod tests {
 
     #[test]
     fn locale_refresh_preserves_pending_metadata_invalidation_and_summary_bound() {
-        use plx_data::metadata::Stream;
+        use ott_data::metadata::Stream;
         let detail = Detail { rk: "movie".into(), rating: "PG".into(),
             audio: (0..12).map(|i| Stream { lang: format!("Track{i}"), ..Default::default() }).collect(),
             ..Default::default() };
@@ -575,7 +575,7 @@ mod tests {
     /// tracks panel it opens has a row for each of the twelve, the last one last.
     #[test]
     fn the_audio_summary_stops_at_eight_and_the_tracks_panel_lists_all_twelve() {
-        use plx_data::metadata::Stream;
+        use ott_data::metadata::Stream;
         let audio: Vec<Stream> = (0..12)
             .map(|i| Stream { lang: format!("Lang{i}"), codec: "ac3".into(), ..Default::default() })
             .collect();
@@ -595,14 +595,14 @@ mod tests {
     /// line runs under MORE unless that line fades too.
     #[test]
     fn an_untruncated_last_line_reaching_under_more_fades() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let fits = |n: usize| {
             let text = "word ".repeat(n);
             (!synopsis(&text, &measure).truncates(SYNOPSIS_W)).then_some(text)
         };
         let longest = (1..2000).map_while(fits).last().expect("some synopsis fits");
         let view = synopsis(&longest, &measure);
-        let mark = measure.width(plx_ui::text_view::more_mark(), theme::size::CAPTION, true);
+        let mark = measure.width(ott_ui::text_view::more_mark(), theme::size::CAPTION, true);
         assert!(!view.truncates(SYNOPSIS_W));
         assert!(view.last_line_w(SYNOPSIS_W) > SYNOPSIS_W - (mark + MORE_GAP),
             "precondition: the last line ends inside MORE's rect and its air");
@@ -616,7 +616,7 @@ mod tests {
     /// under it — and that line must NOT fade.
     #[test]
     fn the_languages_more_sits_below_the_audio_list_so_a_complete_last_line_stays_plain() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let fits = |n: usize| {
             let text = "English (AAC), ".repeat(n);
             (!audio_view(&text, &measure).truncates(LANG_W)).then_some(text)
@@ -658,7 +658,7 @@ mod tests {
     fn a_same_identity_metadata_landing_invalidates_cached_about_rows() {
         let mut rows = Rows::new();
         let first = Detail {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "movie".into(),
             rating: "PG".into(),
             dur_ms: 60_000,
@@ -696,11 +696,11 @@ mod tests {
 
     fn movie_with_audio() -> Detail {
         Detail {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "movie".into(),
             rating: "PG".into(),
             summary: "word ".repeat(40),
-            audio: vec![plx_data::metadata::Stream {
+            audio: vec![ott_data::metadata::Stream {
                 lang: "en".into(),
                 codec: "ac3".into(),
                 ..Default::default()
@@ -719,15 +719,15 @@ mod tests {
     }
 
     fn census(rows: &Rows, d: &Detail, card: &TextLift, lang: &TextLift) -> Vec<(u64, Rect)> {
-        let measure = plx_ui::fixture::FixtureMeasure;
-        plx_ui::draw_census::capture(|| rows.draw(Painter::recording(), d, 0.0, true, card, lang, &measure))
+        let measure = ott_ui::fixture::FixtureMeasure;
+        ott_ui::draw_census::capture(|| rows.draw(Painter::recording(), d, 0.0, true, card, lang, &measure))
     }
 
     /// A focused About card grows its own content and nothing else: the Information column, drawn
     /// after it, stays exactly where it does at rest.
     #[test]
     fn a_focused_about_card_does_not_scale_its_siblings() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut rows = Rows::new();
         let d = movie_with_audio();
         rows.update(&d);
@@ -739,7 +739,7 @@ mod tests {
         let info_y = COL_Y; // `draw_information`'s heading
         let at = |c: &[(u64, Rect)]| {
             c.iter()
-                .find(|(tag, r)| *tag == 100 && r.x == plx_ui::consts::MARGIN_X && r.y == info_y)
+                .find(|(tag, r)| *tag == 100 && r.x == ott_ui::consts::MARGIN_X && r.y == info_y)
                 .map(|(_, r)| *r)
         };
         assert!(at(&at_rest).is_some(), "precondition: the Information heading is in the census");
@@ -752,7 +752,7 @@ mod tests {
     /// the never-focused draw, for either block.
     #[test]
     fn leaving_a_lifted_block_leaves_no_plate_or_shadow_once_settled() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut rows = Rows::new();
         let d = movie_with_audio();
         rows.update(&d);
@@ -773,13 +773,13 @@ mod tests {
     /// prints no Runtime for a show or a season, and still prints a movie's or episode's.
     #[test]
     fn a_show_or_season_has_no_runtime_row_and_a_leaf_keeps_its_own() {
-        let runtime = plx_platform::i18n::msg::browse_detail_runtime();
+        let runtime = ott_platform::i18n::msg::browse_detail_runtime();
         let has = |d: &Detail| {
             let mut rows = Rows::new();
             rows.update(d);
             rows.info.iter().any(|(label, _)| *label == runtime)
         };
-        let episode = plx_data::metadata::Episode { dur_ms: 45 * 60_000, ..Default::default() };
+        let episode = ott_data::metadata::Episode { dur_ms: 45 * 60_000, ..Default::default() };
         let show = Detail { kind: "show".into(), is_show: true, dur_ms: 6_000_000, ..Default::default() };
         let season = Detail {
             kind: "season".into(),
@@ -801,15 +801,15 @@ mod tests {
     /// body and air apart. The same list sizes the plate.
     #[test]
     fn the_columns_paint_the_named_gaps() {
-        let _g = plx_base::testlock::serial();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let _g = ott_base::testlock::serial();
+        let measure = ott_ui::fixture::FixtureMeasure;
         let d = Detail::default();
         let draw = |rows: &Rows| {
-            plx_ui::draw_census::capture_runs(|| {
+            ott_ui::draw_census::capture_runs(|| {
                 rows.draw(Painter::recording(), &d, 0.0, false, &TextLift::new(), &TextLift::new(), &measure)
             })
         };
-        let y_of = |runs: &[plx_ui::draw_census::Run], text: &str| {
+        let y_of = |runs: &[ott_ui::draw_census::Run], text: &str| {
             runs.iter().find(|r| r.text == text).map(|r| r.at.y).unwrap_or_else(|| panic!("{text} not drawn"))
         };
         let mut rows = Rows::new();
@@ -821,8 +821,8 @@ mod tests {
         assert!((y_of(&runs, "Rated") - (COL_Y + HEAD_TO_ROWS)).abs() < tol);
         let body = pair_body_h("PG", &measure);
         assert!((y_of(&runs, "Origins") - y_of(&runs, "Rated") - (body + PAIR_AIR)).abs() < tol);
-        let orig = y_of(&runs, plx_platform::i18n::msg::browse_detail_original_audio());
-        let audio = y_of(&runs, plx_platform::i18n::msg::browse_detail_audio());
+        let orig = y_of(&runs, ott_platform::i18n::msg::browse_detail_original_audio());
+        let audio = y_of(&runs, ott_platform::i18n::msg::browse_detail_audio());
         assert!((orig - (COL_Y + HEAD_TO_ROWS)).abs() < tol);
         assert!((audio - orig - (pair_body_h("English", &measure) + PAIR_AIR)).abs() < tol);
         // The plate is the same list's height: heading distance, the pair and its air, the audio block.
@@ -833,7 +833,7 @@ mod tests {
         // Absent original audio: the audio label stands right under the heading's distance.
         rows.orig_audio = None;
         let runs = draw(&rows);
-        let audio = y_of(&runs, plx_platform::i18n::msg::browse_detail_audio());
+        let audio = y_of(&runs, ott_platform::i18n::msg::browse_detail_audio());
         assert!((audio - (COL_Y + HEAD_TO_ROWS)).abs() < tol);
     }
 
@@ -842,21 +842,21 @@ mod tests {
     /// is at the column top, the first description [`BADGE_DESC_DY`] under the badge row.
     #[test]
     fn the_accessibility_rows_stand_the_same_distance_under_their_heading_as_the_others() {
-        let _g = plx_base::testlock::serial();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let _g = ott_base::testlock::serial();
+        let measure = ott_ui::fixture::FixtureMeasure;
         let d = Detail::default();
         let mut rows = Rows::new();
-        rows.access = vec![(plx_platform::i18n::msg::widgets_badge_cc(), plx_platform::i18n::msg::browse_detail_closed_captions())];
-        let runs = plx_ui::draw_census::capture_runs(|| {
+        rows.access = vec![(ott_platform::i18n::msg::widgets_badge_cc(), ott_platform::i18n::msg::browse_detail_closed_captions())];
+        let runs = ott_ui::draw_census::capture_runs(|| {
             rows.draw(Painter::recording(), &d, 0.0, false, &TextLift::new(), &TextLift::new(), &measure)
         });
         let y_of = |text: &str| runs.iter().find(|r| r.text == text).map(|r| r.at.y).unwrap_or_else(|| panic!("{text} not drawn"));
-        let head = y_of(plx_platform::i18n::msg::browse_detail_accessibility());
+        let head = y_of(ott_platform::i18n::msg::browse_detail_accessibility());
         let desc = runs.iter().filter(|r| r.at.x == 1360.0 && r.at.y > head).map(|r| r.at.y).fold(f32::MAX, f32::min);
         assert!((head - COL_Y).abs() < 0.5, "the heading stands at the column top");
         // The same description drawn where Information's first row would stand its own body.
-        let want = plx_ui::draw_census::capture_runs(|| {
-            TextView::new(plx_platform::i18n::msg::browse_detail_closed_captions(), theme::size::CAPTION, theme::TEXT_HEADING)
+        let want = ott_ui::draw_census::capture_runs(|| {
+            TextView::new(ott_platform::i18n::msg::browse_detail_closed_captions(), theme::size::CAPTION, theme::TEXT_HEADING)
                 .with_measure(&measure)
                 .leading(30.0)
                 .max_lines(4)
@@ -872,10 +872,10 @@ mod tests {
     /// synopsis keeps the bottom-right.
     #[test]
     fn the_more_mark_follows_a_right_to_left_synopsis_to_the_left_corner() {
-        let _g = plx_base::testlock::serial();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let _g = ott_base::testlock::serial();
+        let measure = ott_ui::fixture::FixtureMeasure;
         let rows = Rows::new();
-        let more = plx_ui::text_view::more_mark().to_string_lossy().into_owned();
+        let more = ott_ui::text_view::more_mark().to_string_lossy().into_owned();
         for (summary, rtl) in [
             ("تدور أحداث المسلسل في قرية حدودية بين لبنان وسوريا", true),
             ("A chemistry teacher turns to manufacturing methamphetamine.", false),
@@ -883,7 +883,7 @@ mod tests {
             let mut d = Detail::default();
             d.summary = summary.into();
             let card = rows.card_rect(&d, 0.0, &measure);
-            let runs = plx_ui::draw_census::capture_runs(|| {
+            let runs = ott_ui::draw_census::capture_runs(|| {
                 rows.draw(Painter::recording(), &d, 0.0, false, &TextLift::new(), &TextLift::new(), &measure)
             });
             let mark = runs.iter().find(|r| r.text == more).expect("the card's MORE");
@@ -897,8 +897,8 @@ mod tests {
     /// (The page's hero title is not this rule's: it stands in for the logo and keeps the layout.)
     #[test]
     fn the_cards_title_and_genres_each_follow_their_own_direction() {
-        let _g = plx_base::testlock::serial();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let _g = ott_base::testlock::serial();
+        let measure = ott_ui::fixture::FixtureMeasure;
         let rows = Rows::new();
         for (title, genres, title_rtl, genres_rtl) in [
             ("باب الحارة", vec!["دراما", "تاريخي"], true, true),
@@ -911,7 +911,7 @@ mod tests {
             d.genres = genres.iter().map(|g| g.to_string()).collect();
             d.summary = "A summary.".into();
             let card = rows.card_rect(&d, 0.0, &measure);
-            let runs = plx_ui::draw_census::capture_runs(|| {
+            let runs = ott_ui::draw_census::capture_runs(|| {
                 rows.draw(Painter::recording(), &d, 0.0, false, &TextLift::new(), &TextLift::new(), &measure)
             });
             let at = |text: &str| {

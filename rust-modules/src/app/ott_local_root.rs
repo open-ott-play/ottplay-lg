@@ -2,7 +2,7 @@
 //! binding worker opens or observes paths; only the addressed runtime consumer
 //! withdraws a live grant. A held FD/dev/ino is not a persistent volume identity.
 use super::ott_local_session::{BoundSource, SourceKind};
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use std::fs::{File, Metadata, OpenOptions};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
@@ -228,7 +228,7 @@ impl LocalSource {
     }
 
     /// Return the already-open video, never a path to reopen or directory grant.
-    pub fn single_file(&self, exact_basename: &str) -> Option<plx_media::ff::HeldLocalFile> {
+    pub fn single_file(&self, exact_basename: &str) -> Option<ott_media::ff::HeldLocalFile> {
         match &self.grant {
             Some(LocalGrant::SingleFile(file)) if self.is_live() && file.name() == exact_basename => {
                 Some(file.held())

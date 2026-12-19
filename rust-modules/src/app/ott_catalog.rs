@@ -1,6 +1,6 @@
-//! Application-owned catalogue IO. Pure parsers live in plx_data::ott.
-use plx_base::task::{time::{Budget, Deadline}, OffFrame};
-use plx_data::ott::{self, Catalog, CatalogEntry, MediaLocator, ProviderKind, ProviderProfile};
+//! Application-owned catalogue IO. Pure parsers live in ott_data::ott.
+use ott_base::task::{time::{Budget, Deadline}, OffFrame};
+use ott_data::ott::{self, Catalog, CatalogEntry, MediaLocator, ProviderKind, ProviderProfile};
 use serde_json::Value;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -19,7 +19,7 @@ pub(super) use connections::validate as validate_local_bindings_for_test;
 #[cfg(all(test, feature = "hostsim"))]
 pub(super) fn validate_local_bindings_observed_for_test(
     off: &OffFrame, request: LocalBindingRequest, cancel: &AtomicBool,
-    observe: &mut dyn FnMut(&OffFrame, &AtomicBool) -> Result<Vec<plx_platform::tv::removable::MountCandidate>, super::ott_usb::Error>,
+    observe: &mut dyn FnMut(&OffFrame, &AtomicBool) -> Result<Vec<ott_platform::tv::removable::MountCandidate>, super::ott_usb::Error>,
 ) -> Result<LocalBindings, super::ott_local_session::LocalError> {
     connections::validate_with_mount_probe(off, request, cancel, observe)
 }
@@ -47,7 +47,7 @@ pub(super) fn visit_single_file_for_test(
 pub(super) enum Task {
     Provider(ProviderProfile),
     ManagedPlex { profile: ProviderProfile, read: super::adapters::session::ManagedRead },
-    ClassicPlex { profile: ProviderProfile, read: super::ott_plex::ClassicRead },
+    ClassicPlex { profile: ProviderProfile, read: super::plex_source::ClassicRead },
     LocalBindings(LocalBindingRequest),
     /// The runtime supplies its current exact-file grant, never a raw parent path.
     LocalFile { profile: ProviderProfile, source: super::ott_local_root::LocalSource },
@@ -92,12 +92,12 @@ fn fetch(url: &str, body: Option<&Value>) -> Result<String, &'static str> {
     } else {
         Vec::new()
     };
-    let response = plx_net::net::request(
+    let response = ott_net::net::request(
         url,
         &headers,
         if body.is_some() { "POST" } else { "GET" },
         encoded.as_deref().map(str::as_bytes),
-        plx_net::net::Timeouts {
+        ott_net::net::Timeouts {
             connect_s: 8,
             total_s: 25,
             total_ms: 0,
@@ -218,7 +218,7 @@ pub(super) fn start(
             }
             Task::ManagedPlex { profile, read } => {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    super::ott_plex::visit_managed(&profile, &read, &cancel, &mut |catalog| {
+                    super::plex_source::visit_managed(&profile, &read, &cancel, &mut |catalog| {
                         if !read.current() { return Err("Plex source is no longer available"); }
                         send_catalog(&tx, generation, catalog, &cancel)
                     })?;
@@ -229,7 +229,7 @@ pub(super) fn start(
             }
             Task::ClassicPlex { profile, read } => {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    super::ott_plex::visit_classic(&profile, &read, &cancel, &mut |catalog| {
+                    super::plex_source::visit_classic(&profile, &read, &cancel, &mut |catalog| {
                         if !read.current() { return Err("Plex source is no longer available"); }
                         send_catalog(&tx, generation, catalog, &cancel)
                     })?;
@@ -268,7 +268,7 @@ pub(super) fn start(
             }
         };
         let _ = send_event(&tx, event, &completion_cancel);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     })
 }
 
@@ -306,7 +306,7 @@ fn send_catalog(
 ) -> Result<(), &'static str> {
     if catalog.entries.is_empty() && catalog.hierarchy.is_none() { return Ok(()); }
     send_event(tx, Event::Batch(generation, catalog), cancel)?;
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     Ok(())
 }
 
@@ -367,7 +367,7 @@ fn scan(
         vportal::visit_catalog(worker, profile, cancel, &mut |catalog|
             send_catalog(tx, generation, catalog, cancel)).map(|()| None)
     } else if profile.kind == ProviderKind::Plex {
-        super::ott_plex::visit_catalog(profile, cancel, &mut |catalog|
+        super::plex_source::visit_catalog(profile, cancel, &mut |catalog|
             send_catalog(tx, generation, catalog, cancel)).map(|()| None)
     } else {
         visit(worker, profile, cancel, &mut |rows| {
@@ -395,7 +395,7 @@ fn visit(
             server_library::visit(worker, profile, cancel, emit)?
         }
         ProviderKind::Local => local::visit(worker, profile, cancel, emit)?,
-        ProviderKind::Plex => super::ott_plex::visit(profile, cancel, emit)?,
+        ProviderKind::Plex => super::plex_source::visit(profile, cancel, emit)?,
     }
     Ok(())
 }
@@ -754,7 +754,7 @@ impl VPortalChoices {
         leases
     }
     pub(super) fn choose(mut self, worker: &OffFrame, index: Option<usize>, cancel: &AtomicBool) -> Result<Resolved, &'static str> {
-        let budget = plx_base::task::time::Budget::start(worker, std::time::Duration::from_secs(11));
+        let budget = ott_base::task::time::Budget::start(worker, std::time::Duration::from_secs(11));
         let selected = match index {
             Some(index) => match self.options.get(index) {
                 Some(option) => option.clone(),
@@ -788,7 +788,7 @@ pub(super) fn vportal_choices(
         .or_else(|| options.iter().position(|option| option.url == parsed.selected.url));
     let fallback = option(&parsed.selected);
     // Even a late result owns allocations. Adopt all admitted, deduplicated controls before cancellation.
-    let cleanup_budget = plx_base::task::time::Budget::start(worker, std::time::Duration::from_secs(11));
+    let cleanup_budget = ott_base::task::time::Budget::start(worker, std::time::Duration::from_secs(11));
     let leases = super::ott_vportal_lease::LeaseSet::adopt(worker, cleanup_budget, parsed.sessions.into_iter()
         .map(|session| (session.stop, session.heartbeat)).collect())?;
     if let Some(error) = parsed.failure.or_else(|| cancel.load(Ordering::Acquire).then_some("Playback request cancelled")) {

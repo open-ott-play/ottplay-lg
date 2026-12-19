@@ -398,7 +398,7 @@ fn clock_marker_rejects_content_links_directories_and_public_permissions() {
     );
 }
 
-// The adapter checks PEM framing. The real TLS regression in plx_net uses minted
+// The adapter checks PEM framing. The real TLS regression in ott_net uses minted
 // certificates; it, not a second certificate parser here, grades trust semantics.
 const CA_FRAME: &[u8] = b"-----BEGIN CERTIFICATE-----\nAQ==\n-----END CERTIFICATE-----\n";
 fn ca_input(root: &Scratch, bytes: &[u8]) -> PathBuf {

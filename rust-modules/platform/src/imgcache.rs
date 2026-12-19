@@ -151,7 +151,7 @@ pub fn classify_baked(
 }
 
 fn hex_digest(bytes: &[u8]) -> String {
-    plx_base::sha256::sha256(bytes)
+    ott_base::sha256::sha256(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect()
@@ -280,10 +280,10 @@ impl Cache {
         index.root = self
             .candidates
             .iter()
-            .find(|p| probe_dir(p, plx_base::paths::image_cache_dir_is_private(p)))
+            .find(|p| probe_dir(p, ott_base::paths::image_cache_dir_is_private(p)))
             .cloned();
         let Some(root) = index.root.clone() else {
-            plx_base::eventlog::log("imgcache: no writable directory; disk cache unavailable");
+            ott_base::eventlog::log("imgcache: no writable directory; disk cache unavailable");
             return;
         };
         let Ok(files) = fs::read_dir(&root) else {
@@ -326,7 +326,7 @@ impl Cache {
             index.insert(name, size, mtime);
         }
         let Some(cap) = byte_cap(self.limits.bytes, free_bytes(&root), index.bytes) else {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "imgcache: {} has too little free space; disk cache unavailable",
                 root.display()
             ));
@@ -336,7 +336,7 @@ impl Cache {
         index.cap = Some(cap);
         self.make_room(index, None, 0, 0);
         self.publish_size(index);
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "imgcache: {} entries={} bytes={} cap={}",
             root.display(),
             index.entries.len(),
@@ -724,7 +724,7 @@ fn cache() -> &'static Cache {
     static CACHE: OnceLock<Cache> = OnceLock::new();
     CACHE.get_or_init(|| {
         Cache::new(
-            plx_base::paths::image_cache_candidates(),
+            ott_base::paths::image_cache_candidates(),
             Limits {
                 bytes: MAX_BYTES,
                 entries: MAX_ENTRIES,

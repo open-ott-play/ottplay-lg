@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::ott_local_sources::{RememberedFolders, UsbBinding};
-use plx_data::ott::favorites::Origin;
+use ott_data::ott::favorites::Origin;
 
 fn configured() -> Saved {
     let mut saved = Saved::default();

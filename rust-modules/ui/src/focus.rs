@@ -24,10 +24,10 @@
 use std::hash::Hash;
 use std::sync::Arc;
 
-use plx_machine::machine::{Canon, EntryId, FocusKey, GroupId, Host, InputOwner};
+use ott_machine::machine::{Canon, EntryId, FocusKey, GroupId, Host, InputOwner};
 use super::screen::{At, By, Dir, EdgeRule, ElemKind, Focusable, FocusTarget, GroupKind, GroupSpec, Link, Placed, Seat, Step};
 use super::Rect;
-use plx_machine::machine::Cx;
+use ott_machine::machine::Cx;
 
 #[cfg(test)]
 #[path = "focus_snapshot_tests.rs"]
@@ -83,8 +83,8 @@ impl<K: Copy + Eq + Hash> FocusEngine<K> {
     }
 
     /// Read-only context for exactly this input scope. System ownership exposes no page history.
-    pub fn read(&self, owner: InputOwner) -> plx_machine::machine::FocusRead<K> {
-        plx_machine::machine::FocusRead {
+    pub fn read(&self, owner: InputOwner) -> ott_machine::machine::FocusRead<K> {
+        ott_machine::machine::FocusRead {
             current: self.current(owner),
             remembered: match owner {
                 InputOwner::Entry(entry) => self.remembered_snapshot(entry),
@@ -556,7 +556,7 @@ pub mod tree {
     //! tables. Elements are `group * 1000 + index`; every group's elements are rects.
     use super::*;
     use crate::fixture::FixtureHost;
-    use plx_machine::machine::Cx;
+    use ott_machine::machine::Cx;
     use crate::screen::{AxisMask, GroupKind};
 
     pub struct Group {
@@ -800,7 +800,7 @@ mod tests {
     use super::tree::{key, split, Tree};
     use super::*;
     use crate::fixture::{FixtureHost, FixtureMeasure, FixtureView, FixtureViews};
-    use plx_machine::machine::{Cx, FocusRead, PressRead, Tick};
+    use ott_machine::machine::{Cx, FocusRead, PressRead, Tick};
     use crate::screen::{AxisMask, GroupKind};
 
     const E: EntryId = EntryId(1);

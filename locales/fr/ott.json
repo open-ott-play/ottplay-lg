@@ -51,5 +51,19 @@
   "ott.favorite_removed": "Retiré des favoris",
   "ott.favorite_update_failed": "Impossible de mettre à jour les favoris",
   "ott.input_keyboard_hint": "OK · Saisir",
-  "ott.input_hidden_hint": "Masqué · OK"
+  "ott.input_hidden_hint": "Masqué · OK",
+  "ott.menu_row_audio": "Changer la piste audio",
+  "ott.menu_row_subtitles": "Changer les sous-titres",
+  "ott.menu_row_pause": "Mettre en pause ou reprendre la lecture",
+  "ott.menu_row_live": "Redémarrer le flux ou revenir au direct",
+  "ott.menu_row_categories": "Choix de la catégorie",
+  "ott.menu_row_guide": "Afficher l’EPG et l’archive de la chaîne",
+  "ott.menu_row_records": "Afficher les enregistrements d’archive de la chaîne",
+  "ott.menu_row_description": "Afficher la description de l’émission en cours",
+  "ott.menu_row_favorites": "Listes des favoris",
+  "ott.menu_row_catalog": "Revenir à la liste des chaînes",
+  "ott.menu_row_settings": "Paramètres du lecteur",
+  "ott.menu_row_previous_channel": "Revenir à la chaîne précédente",
+  "ott.menu_row_exit_player": "Quitter le lecteur",
+  "ott.menu_row_full_screen": "Plein écran"
 }

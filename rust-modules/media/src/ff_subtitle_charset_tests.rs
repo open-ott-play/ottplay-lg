@@ -20,7 +20,7 @@ use subs::SubCue;
 #[test]
 #[ignore = "requires the bundled host FFmpeg; run make check-ffmpeg"]
 fn a_gbk_subrip_track_reads_as_chinese_not_replacement_characters() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _ffmpeg = bind_host_ffmpeg();
     ass_source::reset();
     crate::player::request_subtitle(0);
@@ -77,7 +77,7 @@ fn a_gbk_subrip_track_reads_as_chinese_not_replacement_characters() {
 #[test]
 #[ignore = "requires the bundled host FFmpeg; run make check-ffmpeg"]
 fn a_packet_without_a_duration_is_clipped_by_the_cue_after_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _ffmpeg = bind_host_ffmpeg();
     ass_source::reset();
     crate::player::request_subtitle(0);

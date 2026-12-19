@@ -72,11 +72,11 @@ pub struct HeroChain {
 pub fn hero_chain(
     syn_h: f32,
     has_ratings: bool,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> HeroChain {
     // Heights, by the convention the notes below give for each row: the identity line's BADGE, the
     // ratings MARK, the synopsis (never under 34), the facts row's `CAPTION` cap band — read
-    // through the `Measure` seam (`check-deps.sh`'s "textmeasure" gate: raw `plx_gfx::text::cap_h`
+    // through the `Measure` seam (`check-deps.sh`'s "textmeasure" gate: raw `ott_gfx::text::cap_h`
     // is not reachable outside `text.rs`/`ui/text_view.rs`/`ui/text_buffer.rs`/a `Measure` impl
     // body) — and the action row, which is only a position (height 0), so its `y` is the facts
     // row's bottom plus the LG rung.
@@ -128,7 +128,7 @@ pub fn overscan_rects(out: &mut Vec<(&'static str, Rect)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_machine::machine::Measure;
+    use ott_machine::machine::Measure;
 
     /// Each row stands one named rung under the previous row's bottom, and an absent ratings row
     /// leaves no gap behind: SM, SM, SM, MD, LG.

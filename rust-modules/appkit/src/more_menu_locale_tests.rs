@@ -1,9 +1,9 @@
 //! Retained More presentation: locale changes neither rebuild ownership nor commit actions.
 use super::*;
-use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
+use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
 
 fn digest(menu: &MoreMenuState) -> u64 {
-    let mut c = plx_machine::machine::Canon::new();
+    let mut c = ott_machine::machine::Canon::new();
     menu.canon(&mut c); c.finish()
 }
 fn row(menu: &MoreMenuState, id: MoreRow) -> &Row {
@@ -11,7 +11,7 @@ fn row(menu: &MoreMenuState, id: MoreRow) -> &Row {
     menu.form.table.sections.iter().flat_map(|section| &section.rows).nth(index).unwrap()
 }
 fn menu() -> MoreMenuState {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let mut menu = MoreMenuState::new(&ps);
     menu.set_catalog_available(&ps, true);
     menu.set_playback_capabilities(&ps, PlaybackMenuCapabilities { guide: true, categories: true, ..Default::default() });
@@ -22,9 +22,9 @@ fn menu() -> MoreMenuState {
 
 #[test]
 fn root_relabels_existing_form_without_changing_actions_or_feedback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _en = language_on_this_thread_for_test(Preference::En);
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let mut menu = menu();
     menu.set_playback_failure(&ps, Some((PlaybackMenuAction::Guide, "retained owner reason")));
     let id = MoreRow::Act(Action::OpenSettings);
@@ -38,7 +38,7 @@ fn root_relabels_existing_form_without_changing_actions_or_feedback() {
     let _ru = language_on_this_thread_for_test(Preference::Ru);
     menu.relabel();
     assert_ne!(row(&menu, id).label, old);
-    assert_eq!(row(&menu, id).label, plx_platform::i18n::msg::settings_title());
+    assert_eq!(row(&menu, id).label, ott_platform::i18n::msg::settings_title());
     assert_eq!(digest(&menu), before);
     assert_eq!(menu.sel_id(), Some(id));
     assert_eq!(menu.form.table.scroll_pos(), before_scroll);
@@ -49,14 +49,14 @@ fn root_relabels_existing_form_without_changing_actions_or_feedback() {
 
 #[test]
 fn every_open_page_relabels_in_place_and_preserves_pending_geometry() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for page in [MorePage::Quality, MorePage::Speed, MorePage::Picture, MorePage::Zoom] {
         let _en = language_on_this_thread_for_test(Preference::En);
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut menu = menu();
-        menu.rows = vec![Action::SetQuality(plx_media::route::Quality::Original), Action::SetQuality(plx_media::route::Quality::P720)];
+        menu.rows = vec![Action::SetQuality(ott_media::route::Quality::Original), Action::SetQuality(ott_media::route::Quality::P720)];
         menu.forced = false;
-        menu.speeds = plx_media::player::PLAY_RATES.to_vec();
+        menu.speeds = ott_media::player::PLAY_RATES.to_vec();
         menu.set_geometry(&ps, Some(Transform { mode: PictureMode::Fit, zoom: Zoom::X125 }), true, false);
         let id = match page { MorePage::Quality => MoreRow::OpenQuality, MorePage::Speed => MoreRow::OpenSpeed,
             MorePage::Picture => MoreRow::OpenPicture, MorePage::Zoom => MoreRow::OpenZoom };
@@ -84,47 +84,47 @@ fn every_open_page_relabels_in_place_and_preserves_pending_geometry() {
 
 #[test]
 fn relabel_uses_the_accepted_facts_instead_of_polling_settings_or_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _en = language_on_this_thread_for_test(Preference::En);
     let mut menu = menu();
-    menu.current = plx_media::route::Quality::Original;
-    menu.presentation = MorePresentationFacts { playing_quality: plx_media::route::PlayingQuality::Converted,
+    menu.current = ott_media::route::Quality::Original;
+    menu.presentation = MorePresentationFacts { playing_quality: ott_media::route::PlayingQuality::Converted,
         source_decodable: false, stats_on: true };
-    menu.rows = vec![Action::SetQuality(plx_media::route::Quality::Original), Action::ToggleStats];
+    menu.rows = vec![Action::SetQuality(ott_media::route::Quality::Original), Action::ToggleStats];
     menu.forced = false;
     let _ru = language_on_this_thread_for_test(Preference::Ru);
     menu.relabel();
-    let expected = format!("{} · {}", menu.current.short_label(), plx_platform::i18n::msg::widgets_menu_quality_converted());
+    let expected = format!("{} · {}", menu.current.short_label(), ott_platform::i18n::msg::widgets_menu_quality_converted());
     assert_eq!(row(&menu, MoreRow::OpenQuality).value.as_deref(), Some(expected.as_str()));
     // The live stats reader defaults false in this fixture; the accepted true fact must survive.
     assert_eq!(row(&menu, MoreRow::Act(Action::ToggleStats)).toggle, Some(true));
-    assert_eq!(menu.presentation.playing_quality, plx_media::route::PlayingQuality::Converted);
+    assert_eq!(menu.presentation.playing_quality, ott_media::route::PlayingQuality::Converted);
     assert!(!menu.presentation.source_decodable);
     assert!(menu.presentation.stats_on);
 }
 
 #[test]
 fn modern_and_classic_paint_the_new_title_without_the_departing_language() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for mode in [UiMode::Modern, UiMode::Classic] {
         let _en = language_on_this_thread_for_test(Preference::En);
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut menu = menu();
-        menu.rows = vec![Action::SetQuality(plx_media::route::Quality::Original),
-            Action::SetQuality(plx_media::route::Quality::P720), Action::OpenSettings];
+        menu.rows = vec![Action::SetQuality(ott_media::route::Quality::Original),
+            Action::SetQuality(ott_media::route::Quality::P720), Action::OpenSettings];
         menu.forced = false;
         menu.rebuild(&ps);
         assert!(menu.focus_key(MoreRow::OpenQuality.key().0));
         menu.push(&ps, MorePage::Quality);
         let old_title = menu.form.table.title().unwrap().to_string();
-        let old_settings = plx_platform::i18n::msg::settings_title().to_string();
+        let old_settings = ott_platform::i18n::msg::settings_title().to_string();
         let before = digest(&menu);
         let _ru = language_on_this_thread_for_test(Preference::Ru);
         menu.relabel();
-        let paint = plx_ui::draw_census::capture_text(|| plx_ui::record_walk(||
-            menu.draw_for_mode(1.0, mode, &plx_ui::fixture::FixtureMeasure)));
+        let paint = ott_ui::draw_census::capture_text(|| ott_ui::record_walk(||
+            menu.draw_for_mode(1.0, mode, &ott_ui::fixture::FixtureMeasure)));
         // The shared Modern title band uppercases its text; the Classic caption does not.
-        let title = plx_platform::i18n::msg::widgets_menu_quality();
+        let title = ott_platform::i18n::msg::widgets_menu_quality();
         let painted_title = match mode {
             UiMode::Modern => title.to_uppercase(),
             UiMode::Classic => title.to_string(),

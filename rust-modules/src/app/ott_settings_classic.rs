@@ -1,6 +1,6 @@
 //! Typed Classic preferences share remote/local validation and accepted publication.
 use super::Saved;
-use plx_appkit::classic_settings::{ArrowFunction, ListPosition, PageSize, Preferences, Seek13Duration};
+use ott_appkit::classic_settings::{ArrowFunction, ListPosition, PageSize, Preferences, Seek13Duration};
 use serde_json::{json, Value};
 
 #[derive(Clone, Copy)]

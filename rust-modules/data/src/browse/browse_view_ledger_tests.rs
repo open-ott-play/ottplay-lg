@@ -7,7 +7,7 @@
 use super::test_support::*;
 use super::*;
 use crate::viewstate::{ViewAt, ViewEdit};
-use plx_machine::job::Port;
+use ott_machine::job::Port;
 
 fn row(sid: ServerId, rk: &str) -> PmsMovie {
     let mut m = PmsMovie::default();
@@ -23,7 +23,7 @@ fn row(sid: ServerId, rk: &str) -> PmsMovie {
 /// item pressed before the request (the server has it) is left as the server said.
 #[test]
 fn a_page_read_in_flight_across_a_watched_edit_lands_watched() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = loopback_page_source();
     let ledger = browse.state.ledger.clone();
     let older = ledger.record(&ViewAt::leaf(sid, "6"), ViewEdit::Watched(true));
@@ -57,7 +57,7 @@ fn a_page_read_in_flight_across_a_watched_edit_lands_watched() {
 /// made while it was out, and a card taken off the deck stays off. Through `hubs_kick`.
 #[test]
 fn a_section_hubs_read_in_flight_across_edits_lands_with_them_made_again() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _client) = loopback_page_source();
     let ledger = browse.state.ledger.clone();
     let older = ledger.record(&ViewAt::leaf(sid, "0"), ViewEdit::Watched(true));
@@ -88,7 +88,7 @@ fn a_section_hubs_read_in_flight_across_edits_lands_with_them_made_again() {
 fn a_hub_row_page_in_flight_across_a_watched_edit_lands_watched() {
     const ID: &str = "movie.row0";
     const KEY: &str = "/hubs/sections/1/row0";
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _client) = loopback_page_source();
     section_hubs::seed_named_shelves_for_owner_test(&mut browse.state, 0, &[(ID, KEY, "Row")], 12);
     {
@@ -124,7 +124,7 @@ fn a_hub_row_page_in_flight_across_a_watched_edit_lands_watched() {
 /// where a re-list that refilled one page would turn the other page's tiles into skeletons.
 #[test]
 fn a_library_change_leaves_the_open_grid_alone_and_marks_it_stale() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = loopback_page_source();
     {
         let state = browse.state.state_mut(0).unwrap();
@@ -135,7 +135,7 @@ fn a_library_change_leaves_the_open_grid_alone_and_marks_it_stale() {
     browse.state.want(PAGE - 10, PAGE + 20, Some(PAGE + 5));
     let gen = browse.state.query_gen();
     assert!(browse.state.run_owned(&browse.adapter, crate::stores::browse::BrowseCmd::ListingsChanged { sid, library_on_stack: true },
-        &ClientKeys::default(), &plx_plex::plex::session::peek(), &mut Vec::new()));
+        &ClientKeys::default(), &ott_plex::plex::session::peek(), &mut Vec::new()));
     browse.maybe_spawn();
     assert!(!browse.adapter.page.busy(), "the visible grid is not listed again");
     assert!(browse.jobs.is_empty(), "…and no job asks for it: {:?}", browse.jobs);

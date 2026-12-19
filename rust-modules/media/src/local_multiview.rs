@@ -135,8 +135,8 @@ pub(crate) fn hls_request_started() -> u64 {
 /// Canonical, credential-free origin shared by the scheduler and HLS transport.
 pub fn hls_handoff_origin(url: &str) -> Option<String> {
     if url.contains('#') { return None; }
-    let url = plx_data::ott::http_url(url)?;
-    let (origin, _) = plx_net::net::origin::split(&url);
+    let url = ott_data::ott::http_url(url)?;
+    let (origin, _) = ott_net::net::origin::split(&url);
     Some(origin.base().to_ascii_lowercase())
 }
 
@@ -345,7 +345,7 @@ impl Session {
         });
         let permit = WorkerPermit::acquire()?;
         let worker = Arc::clone(&control);
-        let handle = plx_base::task::spawn_off_frame_keeping("local-picture", move |off| {
+        let handle = ott_base::task::spawn_off_frame_keeping("local-picture", move |off| {
             let _permit = permit;
             struct Retire(Arc<Control>);
             impl Drop for Retire {
@@ -784,7 +784,7 @@ mod tests {
         std::fs::write(&path, b"cached input bytes").unwrap();
         let withdrawn = Arc::new(AtomicBool::new(false));
         let held = crate::ff::HeldLocalFile::from_authorized(
-            &plx_base::task::OffFrame::for_test(),
+            &ott_base::task::OffFrame::for_test(),
             std::fs::File::open(&path).unwrap(),
             path.clone(),
             withdrawn.clone(),

@@ -134,7 +134,7 @@ pub struct WatchResponse {
 pub type WatchTransport<'a> = &'a mut dyn FnMut(&WatchRequest) -> Result<WatchResponse, WatchlistError>;
 
 #[cfg(feature = "devtriggers")]
-plx_base::devtrig::latched_flag!(
+ott_base::devtrig::latched_flag!(
     /// **The owner's live switch** (`plxnative-watchlist-live` in the install's runtime root, on the
     /// television `/tmp/com.openottplay.player.native.debug/`): a `devtriggers` build writes to the real service
     /// while it exists. Off by default, read ONCE at boot ([`announce_live_writes`]), so the owner
@@ -156,7 +156,7 @@ fn live_armed() -> bool {
 pub fn announce_live_writes() {
     #[cfg(feature = "devtriggers")]
     if live_armed() {
-        plx_base::eventlog::log("watchlist: LIVE writes enabled by trigger (plxnative-watchlist-live)");
+        ott_base::eventlog::log("watchlist: LIVE writes enabled by trigger (plxnative-watchlist-live)");
     }
 }
 
@@ -223,7 +223,7 @@ fn call_if_none_match(req: WatchTransport, method: &'static str, url: String, if
         Ok(response) if (200..300).contains(&response.status) => Ok(response),
         Ok(response) => {
             if response.status != 304 {
-                plx_base::eventlog::log(&failure_line(method, &request.url, Ok(response.status)));
+                ott_base::eventlog::log(&failure_line(method, &request.url, Ok(response.status)));
             }
             Err(match response.status {
                 304 => WatchlistError::NotModified,
@@ -235,7 +235,7 @@ fn call_if_none_match(req: WatchTransport, method: &'static str, url: String, if
         }
         Err(e) => {
             if e != WatchlistError::Refused {
-                plx_base::eventlog::log(&failure_line(method, &request.url, Err(())));
+                ott_base::eventlog::log(&failure_line(method, &request.url, Err(())));
             }
             Err(e)
         }
@@ -342,7 +342,7 @@ impl AccountClient {
             let dev = cfg!(feature = "devtriggers");
             let (armed, live) = (stand_in_armed(), live_armed());
             if let Err(e) = permit_write(req.method, dev, armed, live) {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "watchlist: {} {} refused (dev build: neither the discover stand-in nor the live switch is armed)",
                     req.method, endpoint_shape(&req.url)));
                 LAST_WRITE_REFUSED.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -351,8 +351,8 @@ impl AccountClient {
             let headers = request_headers(self, req);
             let write = req.method == "PUT";
             let body = write.then_some(b"".as_slice());
-            let response = plx_net::net::request_evidence(&req.url, &headers, req.method, body,
-                plx_net::net::API, false, None, None);
+            let response = ott_net::net::request_evidence(&req.url, &headers, req.method, body,
+                ott_net::net::API, false, None, None);
             note_response_contact(&req.url, &response);
             if write {
                 LAST_WRITE_REFUSED.store(false, std::sync::atomic::Ordering::Relaxed);
@@ -360,7 +360,7 @@ impl AccountClient {
                     Ok(r) => Ok(r.status),
                     Err(f) => f.status.ok_or(()),
                 };
-                plx_base::eventlog::log(&write_line(&req.url, status, dev && live && !armed));
+                ott_base::eventlog::log(&write_line(&req.url, status, dev && live && !armed));
             }
             match response {
                 Ok(r) => Ok(WatchResponse { status: r.status, body: r.body, etag: r.etag }),
@@ -783,19 +783,19 @@ mod tests {
     /// both, and the Watchlist's write failsafe sees it.
     #[test]
     fn the_watchlist_reads_the_shared_base() {
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return;
         }
-        plx_base::devtrig::with_private_triggers(|| {
-            std::fs::write(plx_base::devtrig::path("discover"), "http://127.0.0.1:41999/").unwrap();
+        ott_base::devtrig::with_private_triggers(|| {
+            std::fs::write(ott_base::devtrig::path("discover"), "http://127.0.0.1:41999/").unwrap();
             assert_eq!(discover(), "http://127.0.0.1:41999");
             assert!(stand_in_armed());
             let (_, seen) = run(vec![ok(&list_body(&[], 0))], |c, t| c.watchlist_page(0, 100, None, t));
             assert!(seen[0].url.starts_with("http://127.0.0.1:41999/library/sections/watchlist/all?"), "{}", seen[0].url);
         });
         // A redirected plex.tv carries its Discover along (the mock serves both on one listener).
-        plx_base::devtrig::with_private_triggers(|| {
-            std::fs::write(plx_base::devtrig::path("plextv"), "http://127.0.0.1:41998").unwrap();
+        ott_base::devtrig::with_private_triggers(|| {
+            std::fs::write(ott_base::devtrig::path("plextv"), "http://127.0.0.1:41998").unwrap();
             assert_eq!(discover(), "http://127.0.0.1:41998");
             assert!(stand_in_armed());
         });
@@ -807,13 +807,13 @@ mod tests {
     /// `discover()` itself, which cannot see that.
     #[test]
     fn every_watchlist_request_site_is_built_on_the_armed_stand_in() {
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return;
         }
         const BASE: &str = "http://127.0.0.1:41999";
         let page = || ok(&list_body(&[], 0));
-        plx_base::devtrig::with_private_triggers(|| {
-            std::fs::write(plx_base::devtrig::path("discover"), BASE).unwrap();
+        ott_base::devtrig::with_private_triggers(|| {
+            std::fs::write(ott_base::devtrig::path("discover"), BASE).unwrap();
             let sites: Vec<(&str, Vec<WatchRequest>)> = vec![
                 ("watchlist_page", run(vec![page()], |c, t| { let _ = c.watchlist_page(0, 100, None, t); }).1),
                 ("watchlist_released", run(vec![page(), page(), page()], |c, t| { let _ = c.watchlist_released(t); }).1),

@@ -525,25 +525,25 @@ impl Freezes {
 }
 
 /// The probe number the tracer's `freeze_handler` (`src/crashtrace.c`) records, read there as
-/// `plx_freeze_seq`. [`probe_main_thread`] stores the number right before it signals; the handler
+/// `ott_freeze_seq`. [`probe_main_thread`] stores the number right before it signals; the handler
 /// takes it back to 0 and writes it as the record's `seq=`. A `SIGUSR2` that finds 0 here (a stray
 /// one from this process) is not a probe and writes nothing, so the record numbers and the
 /// `freeze-end: seq=` lines this thread writes cannot drift apart.
 #[no_mangle]
 #[allow(non_upper_case_globals)]
-pub static plx_freeze_seq: AtomicU32 = AtomicU32::new(0);
+pub static ott_freeze_seq: AtomicU32 = AtomicU32::new(0);
 
 /// How far the process has got, as the tracer's fault handler (`src/crashtrace.c`) reads it from
-/// `plx_crash_phase` and writes it on the crash record's `phase:` line. Rust owns the storage (like
-/// [`plx_freeze_seq`]) so the C file links without Rust and Rust without the C file; the values
+/// `ott_crash_phase` and writes it on the crash record's `phase:` line. Rust owns the storage (like
+/// [`ott_freeze_seq`]) so the C file links without Rust and Rust without the C file; the values
 /// are `PLX_PHASE_*` in `src/crashfmt.h`. A crash in the teardown or in the last flushes before
 /// `_exit` is a different bug from one in the running app, and this is the only thing that tells
 /// them apart.
 #[no_mangle]
 #[allow(non_upper_case_globals)]
-pub static plx_crash_phase: AtomicU32 = AtomicU32::new(0);
+pub static ott_crash_phase: AtomicU32 = AtomicU32::new(0);
 
-/// The values [`plx_crash_phase`] takes; keep in step with `PLX_PHASE_*` in `src/crashfmt.h`.
+/// The values [`ott_crash_phase`] takes; keep in step with `PLX_PHASE_*` in `src/crashfmt.h`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CrashPhase {
     /// The main loop, or anything before it.
@@ -557,7 +557,7 @@ pub enum CrashPhase {
 
 /// Record the process phase for the crash tracer. One relaxed store; async-signal-safe to read.
 pub fn set_crash_phase(phase: CrashPhase) {
-    plx_crash_phase.store(phase as u32, Ordering::Relaxed);
+    ott_crash_phase.store(phase as u32, Ordering::Relaxed);
 }
 
 /// Send the freeze probe `seq` to the main thread, if there is a handler to answer it.
@@ -584,11 +584,11 @@ fn probe_main_thread(main_thread: usize, seq: u32) -> bool {
         if !handler_is_ours(old.sa_sigaction) {
             return false;
         }
-        plx_freeze_seq.store(seq, Ordering::Release);
+        ott_freeze_seq.store(seq, Ordering::Release);
         if libc::pthread_kill(main_thread as libc::pthread_t, libc::SIGUSR2) == 0 {
             return true;
         }
-        plx_freeze_seq.store(0, Ordering::Release);
+        ott_freeze_seq.store(0, Ordering::Release);
         false
     }
 }
@@ -1230,7 +1230,7 @@ mod tests {
         // sending it would kill this test process. Sending nothing is the behaviour under test.
         let me = unsafe { libc::pthread_self() } as usize;
         assert!(!probe_main_thread(me, 1));
-        assert_eq!(plx_freeze_seq.load(Ordering::Acquire), 0, "an unsent probe arms nothing");
+        assert_eq!(ott_freeze_seq.load(Ordering::Acquire), 0, "an unsent probe arms nothing");
     }
 
 }

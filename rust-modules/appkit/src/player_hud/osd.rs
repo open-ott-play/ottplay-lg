@@ -2,18 +2,18 @@
 //! invalidation; this module receives time and registers no input or timer.
 use super::model::{HudModel, OsdOpacity, PermanentClock};
 use super::ott_footer::ClockLabels;
-use plx_machine::machine::Measure;
-use plx_ui::text_view::TextView;
-use plx_ui::{theme, Painter, Rect};
+use ott_machine::machine::Measure;
+use ott_ui::text_view::TextView;
+use ott_ui::{theme, Painter, Rect};
 
 /// The same validity and minute key used by clock paint and the owner's dirty gate.
 pub fn clock_minute_key(model: &HudModel) -> Option<i64> {
     if model.permanent_clock == PermanentClock::Off { return None; }
-    plx_platform::i18n::clock_minute_key(model.wall_now_s?)
+    ott_platform::i18n::clock_minute_key(model.wall_now_s?)
 }
 
 pub(super) fn draw_background(p: Painter, bounds: Rect, opacity: OsdOpacity) {
-    plx_ui::widgets::sheet_ground_with_alpha(p, bounds, theme::ALERT_PANEL_RAD,
+    ott_ui::widgets::sheet_ground_with_alpha(p, bounds, theme::ALERT_PANEL_RAD,
         |alpha| opacity.background_alpha(alpha));
 }
 
@@ -25,7 +25,7 @@ impl Clock {
         clock_minute_key(model)?;
         let text = self.labels.refresh_wall_minute(model.wall_now_s?);
         if text.is_empty() { return None; }
-        let safe = plx_ui::consts::SAFE;
+        let safe = ott_ui::consts::SAFE;
         let padding = theme::space::MD;
         let view = TextView::new(text, theme::size::BODY, theme::TEXT_PRIMARY)
             .max_lines(1).with_measure(measure);

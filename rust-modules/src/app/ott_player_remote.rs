@@ -1,8 +1,8 @@
 //! Native remote actions over the existing, source-owned OTT player.
 //! The publication is a one-frame affordance; every request is checked again.
 use super::*;
-use plx_screens::registry::{OttPlayerAction as Action, OttPlayerOffer, OttPlayerRequest, PlayerReq};
-use plx_machine::machine::InputOwner;
+use ott_screens::registry::{OttPlayerAction as Action, OttPlayerOffer, OttPlayerRequest, PlayerReq};
+use ott_machine::machine::InputOwner;
 
 const CHANGED: &str = "Playback changed before continuation";
 
@@ -47,7 +47,7 @@ fn pending_catalog_owner(runtime: &Runtime, app: &App) -> Option<InstanceId> {
 /// An installed target can still be waiting for its native Load or resolve.
 /// Its current ticket grants only replacement by another admitted list step;
 /// it does not make the decoder ready for transport, menus or catalogue input.
-fn loading_source(runtime: &Runtime, app: &App) -> Option<plx_screens::registry::OttPlayerSource> {
+fn loading_source(runtime: &Runtime, app: &App) -> Option<ott_screens::registry::OttPlayerSource> {
     if !app.running || !playback_allowed(app) || app.player.pending_exit.is_some()
         || !matches!(app.route(), AppArg::Player) || app.pages.surface_up()
         || app.pages.has_pending_navigation() || app.pages.nav.suspended || app.decoder_parked
@@ -57,7 +57,7 @@ fn loading_source(runtime: &Runtime, app: &App) -> Option<plx_screens::registry:
         || runtime.play_target.is_some() || runtime.pending_play.is_some()
         || input_policy::navigation(runtime).is_err() || !runtime.play_work_allowed()
         || retained_request_replaces_installed(app)
-        || (!app.player.lifecycle.awaiting_load() && !plx_media::route::play_pending())
+        || (!app.player.lifecycle.awaiting_load() && !ott_media::route::play_pending())
     { return None; }
     let playing = runtime.playing.as_ref()?;
     if playing.identity.is_none() || !playing_matches(playing, app)
@@ -65,9 +65,9 @@ fn loading_source(runtime: &Runtime, app: &App) -> Option<plx_screens::registry:
         || (!runtime.view_selection().1 && runtime.effective_profile() != Some(&playing.profile))
         || !commands::selected_ids(runtime).iter().any(|id| id == &playing.selection_id)
     { return None; }
-    Some(plx_screens::registry::OttPlayerSource::Pending {
+    Some(ott_screens::registry::OttPlayerSource::Pending {
         generation: runtime.generation, play_generation: runtime.play_generation,
-        ticket: plx_media::route::play_request_ticket(),
+        ticket: ott_media::route::play_request_ticket(),
     })
 }
 
@@ -101,7 +101,13 @@ pub(super) fn offer(runtime: &Runtime, app: &App) -> Option<OttPlayerOffer> {
             accept: Action::OpenCatalog, guide: false, records: false });
     }
     if runtime.playing.is_none() {
-        if app.pages.surface_up() || input_policy::navigation(runtime).is_err() { return None; }
+        if app.pages.surface_up() || app.pages.nav.suspended
+            || input_policy::navigation(runtime).is_err() { return None; }
+        if runtime.failed_playback.is_none() && player_browse::modern_retained_list(runtime, app) {
+            let source = ott_media::route::playback_identity(&app.player.session)?;
+            return Some(OttPlayerOffer { source: source.into(), recovery_only: false,
+                seek_arrows: false, accept: Action::OpenCatalog, guide: false, records: false });
+        }
         let source = player_browse::native_identity(runtime, app)?;
         let accept = if runtime.view_selection().1 || !lifecycle::viewer_paused() {
             Action::OpenCatalog
@@ -135,7 +141,7 @@ fn action_allowed(offer: &OttPlayerOffer, action: Action) -> bool {
         Action::TogglePause => offer.accept == Action::TogglePause,
         Action::ShowDescription => true,
         Action::Previous | Action::Next | Action::OpenCatalog | Action::OpenCategories
-            | Action::OpenMenu | Action::ShowInfo => true,
+            | Action::OpenMenu | Action::OpenScreenMenu | Action::ShowInfo => true,
     }
 }
 
@@ -175,11 +181,13 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, request: &OttPlayerR
                 .ok_or("Seeking requires a finite video timeline")?;
             Some(PlayerReq::CommitSeek(target))
         }
+        Action::OpenScreenMenu => Some(PlayerReq::OpenOverlay(
+            ott_screens::player::overlay::OverlayKind::ScreenMenu)),
         Action::OpenMenu => Some(PlayerReq::OpenOverlay(
-            plx_screens::player::overlay::OverlayKind::More { page: None })),
+            ott_screens::player::overlay::OverlayKind::More { page: None })),
         Action::ShowInfo => Some(PlayerReq::ExtendDefaultHud),
         Action::ShowDescription => Some(if playback_menu::description_available(runtime, app) {
-            PlayerReq::OpenOverlay(plx_screens::player::overlay::OverlayKind::Info)
+            PlayerReq::OpenOverlay(ott_screens::player::overlay::OverlayKind::Info)
         } else { PlayerReq::ExtendDefaultHud }),
         Action::TogglePause => Some(PlayerReq::Transport(None)),
         Action::OpenCatalog | Action::OpenCategories => {
@@ -191,7 +199,7 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, request: &OttPlayerR
                 // browsing cannot reopen or resume the failed decoder.
                 failed_playback::admissible(runtime, app).ok_or(CHANGED)?;
                 player_browse::present(runtime, app, None, page);
-            } else if runtime.playing.is_none() {
+            } else if runtime.playing.is_none() && !player_browse::modern_retained_list(runtime, app) {
                 player_browse::open_native(runtime, app, request.source.playback().ok_or(CHANGED)?, None, page)?;
             } else {
                 player_browse::present(runtime, app, None, page);

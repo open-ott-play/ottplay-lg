@@ -2,7 +2,7 @@
 //! network operation or cleanup thread is started by these owner-boundary tests.
 use super::*;
 use multiview_sources::{Snapshot, SourceHandle};
-use plx_data::ott::multiview::{Scene, SceneId};
+use ott_data::ott::multiview::{Scene, SceneId};
 use std::num::NonZeroU64;
 
 pub(super) fn receipt() -> (App, Runtime, Snapshot, SourceHandle, LocalResolved) {
@@ -10,7 +10,7 @@ pub(super) fn receipt() -> (App, Runtime, Snapshot, SourceHandle, LocalResolved)
     app.running = true;
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_local_lease", "fixture");
-    runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
+    runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
     runtime.loaded = true;
     runtime.state_load = StateLoad::Idle;
     runtime.entropy = Some([4; 16]);
@@ -51,7 +51,7 @@ pub(super) fn receipt() -> (App, Runtime, Snapshot, SourceHandle, LocalResolved)
     let ticket = scene
         .begin_resolution(SlotId::SLOT_0, handle.source_ref(), handle.media_ref())
         .unwrap();
-    let worker = plx_base::task::OffFrame::for_test();
+    let worker = ott_base::task::OffFrame::for_test();
     let resolved = snapshot
         .capture_local_work(&mut runtime, &app, &handle, ticket)
         .unwrap()
@@ -66,7 +66,7 @@ pub(super) fn receipt() -> (App, Runtime, Snapshot, SourceHandle, LocalResolved)
 
 #[test]
 fn rejected_successful_resolves_retain_each_lease_without_opening_a_decoder() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for case in ["unmatched", "cancelled", "reauthorization", "open_failure"] {
         let (app, mut runtime, _snapshot, _, mut resolved) = receipt();
         let ticket = resolved.input.ticket;
@@ -97,7 +97,7 @@ fn rejected_successful_resolves_retain_each_lease_without_opening_a_decoder() {
             }
             _ => driver.media_ready_with(&mut runtime, &app, ticket, Ok(resolved), |_| {
                 opened = true;
-                Err(plx_media::local_multiview::Error::Unavailable)
+                Err(ott_media::local_multiview::Error::Unavailable)
             }),
         }
         assert_eq!(opened, case == "open_failure");
@@ -117,7 +117,7 @@ fn rejected_successful_resolves_retain_each_lease_without_opening_a_decoder() {
 
 #[test]
 fn completion_after_rx_drain_cannot_release_slot_before_its_lease_receipt_is_consumed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime, _snapshot, handle, mut resolved) = receipt();
     let ticket = resolved.input.ticket;
     let (lease, release, _completion) = crate::app::ott_vportal_lease::Lease::pending_for_test();
@@ -161,7 +161,7 @@ fn completion_after_rx_drain_cannot_release_slot_before_its_lease_receipt_is_con
 
 #[test]
 fn multiple_late_receipts_preserve_fifo_and_failed_close_fences_replacement_and_restore() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut driver = Driver::default();
     let (app, mut runtime, _snapshot, handle, mut resolved) = receipt();
     let ticket = resolved.input.ticket;
@@ -197,7 +197,7 @@ fn multiple_late_receipts_preserve_fifo_and_failed_close_fences_replacement_and_
 
 #[test]
 fn rapid_channel_steps_before_first_tick_replace_queued_attempt_and_off_cancels_latest() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime, _snapshot, _, _resolved) = receipt();
     let first = runtime.catalog.entries[0].clone();
     for number in [2, 3] {
@@ -215,7 +215,7 @@ fn rapid_channel_steps_before_first_tick_replace_queued_attempt_and_off_cancels_
     runtime.multiview_effects.extend(transition.effects);
     let handles = runtime.multiview.source_rows().iter().map(|row| row.handle).collect::<Vec<_>>();
     assert_eq!(handles.len(), 3);
-    let native_ticket = plx_media::route::play_request_ticket();
+    let native_ticket = ott_media::route::play_request_ticket();
     let mut driver = Driver::default();
     driver.layout = Some(Layout::Grid4);
     driver.play_source(&mut runtime, &app, SlotId::SLOT_0, handles[0]).unwrap();
@@ -227,7 +227,7 @@ fn rapid_channel_steps_before_first_tick_replace_queued_attempt_and_off_cancels_
     }).expect("first source queues its actual metadata preparation");
     assert!(!cancel.load(Ordering::Acquire));
     assert!(matches!(runtime.multiview.slot_status(SlotId::SLOT_0),
-        Ok(plx_data::ott::multiview::SlotStatus::Resolving { .. })));
+        Ok(ott_data::ott::multiview::SlotStatus::Resolving { .. })));
 
     // No Driver tick: the coordinator has admitted work, but no worker exists.
     driver.step_active(&mut runtime, &app, 1).unwrap();
@@ -238,7 +238,7 @@ fn rapid_channel_steps_before_first_tick_replace_queued_attempt_and_off_cancels_
     assert_eq!(driver.replacements[0], Some(handles[1]));
     assert!(cancel.load(Ordering::Acquire));
     assert!(matches!(runtime.multiview.slot_status(SlotId::SLOT_0),
-        Ok(plx_data::ott::multiview::SlotStatus::Empty)));
+        Ok(ott_data::ott::multiview::SlotStatus::Empty)));
     assert!(runtime.multiview_effects.iter().any(|effect| matches!(effect,
         SceneEffect::CancelResolve { ticket: current, .. } if *current == ticket)));
     assert!(runtime.multiview_effects.iter().filter(|effect| matches!(effect,
@@ -255,7 +255,7 @@ fn rapid_channel_steps_before_first_tick_replace_queued_attempt_and_off_cancels_
     assert!(runtime.multiview_effects.iter().filter(|effect| matches!(effect,
         SceneEffect::PrepareMetadata { .. } | SceneEffect::Backend(BackendIntent::Load { .. })))
         .all(|effect| !runtime.multiview.effect_current(&runtime, effect)));
-    assert_eq!(plx_media::route::play_request_ticket(), native_ticket);
+    assert_eq!(ott_media::route::play_request_ticket(), native_ticket);
 }
 
 pub(in crate::app::ott_runtime) fn queued_local_attempt() -> (App, Runtime, Driver, Vec<SourceHandle>, ResolveTicket, multiview_sources::SourceWork) {
@@ -281,7 +281,7 @@ pub(in crate::app::ott_runtime) fn queued_local_attempt() -> (App, Runtime, Driv
 }
 
 pub(in crate::app::ott_runtime) fn resolve_attempt(runtime: &mut Runtime, app: &App, work: multiview_sources::SourceWork) {
-    let metadata = work.prepare_local_metadata(&plx_base::task::OffFrame::for_test()).unwrap();
+    let metadata = work.prepare_local_metadata(&ott_base::task::OffFrame::for_test()).unwrap();
     let mut coordinator = std::mem::take(&mut runtime.multiview);
     let transition = coordinator.metadata_succeeded(metadata, runtime, app).unwrap();
     runtime.multiview = coordinator;
@@ -290,7 +290,7 @@ pub(in crate::app::ott_runtime) fn resolve_attempt(runtime: &mut Runtime, app: &
 
 #[test]
 fn failed_and_unsupported_slots_accept_replacement_without_losing_cleanup_custody() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for failure in ["metadata", "resolve", "rejected", "unsupported"] {
         let (app, mut runtime, mut driver, handles, ticket, work) = queued_local_attempt();
         if failure == "metadata" || failure == "resolve" {
@@ -317,12 +317,12 @@ fn failed_and_unsupported_slots_accept_replacement_without_losing_cleanup_custod
         driver.play_source(&mut runtime, &app, SlotId::SLOT_0, handles[1]).unwrap();
         if failure == "metadata" {
             assert!(matches!(runtime.multiview.slot_status(SlotId::SLOT_0),
-                Ok(plx_data::ott::multiview::SlotStatus::Resolving { .. })));
+                Ok(ott_data::ott::multiview::SlotStatus::Resolving { .. })));
             assert!(driver.replacements[0].is_none());
         } else {
             assert_eq!(driver.replacements[0], Some(handles[1]));
             assert!(matches!(runtime.multiview.slot_status(SlotId::SLOT_0),
-                Ok(plx_data::ott::multiview::SlotStatus::Empty)));
+                Ok(ott_data::ott::multiview::SlotStatus::Empty)));
         }
         assert!(driver.pictures.iter().all(Option::is_none));
         assert!(driver.workers.iter().all(Option::is_none));
@@ -336,7 +336,7 @@ fn failed_and_unsupported_slots_accept_replacement_without_losing_cleanup_custod
 
 #[test]
 fn pause_publication_is_ticket_bound_idempotent_and_visible_in_actual_scene_status() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime, mut driver, handles, ticket, work) = queued_local_attempt();
     resolve_attempt(&mut runtime, &app, work);
     runtime.multiview.backend_start_completed(ticket, AdmissionOutcome::Admitted).unwrap();
@@ -352,7 +352,7 @@ fn pause_publication_is_ticket_bound_idempotent_and_visible_in_actual_scene_stat
     assert!(driver.set_active_paused(&mut runtime, &app, true).is_err());
     assert!(!driver.active_seekable(&mut runtime, &app));
     assert!(matches!(runtime.multiview.slot_status(SlotId::SLOT_0),
-        Ok(plx_data::ott::multiview::SlotStatus::Playing { .. })));
+        Ok(ott_data::ott::multiview::SlotStatus::Playing { .. })));
     driver.play_source(&mut runtime, &app, SlotId::SLOT_0, handles[1]).unwrap();
     assert!(runtime.multiview.set_paused(ticket, true).is_err(), "pending Stop fences transport publication");
     let stop = runtime.multiview_effects.iter().find_map(|effect| match effect {
@@ -364,7 +364,7 @@ fn pause_publication_is_ticket_bound_idempotent_and_visible_in_actual_scene_stat
 
 #[test]
 fn lost_playing_sessions_rebind_only_their_original_sources_after_a_long_gap() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for count in [1, 3] {
         let (app, mut runtime, _snapshot, _, _) = receipt();
         let first = runtime.catalog.entries[0].clone();
@@ -424,14 +424,14 @@ fn lost_playing_sessions_rebind_only_their_original_sources_after_a_long_gap() {
         for ticket in &original[count..] {
             assert!(runtime.multiview.require_current_ticket(*ticket).is_ok());
             assert!(matches!(runtime.multiview.slot_status(ticket.slot()),
-                Ok(plx_data::ott::multiview::SlotStatus::Playing { .. })));
+                Ok(ott_data::ott::multiview::SlotStatus::Playing { .. })));
         }
     }
 }
 
 #[test]
 fn terminal_decoder_failure_retains_the_source_and_rejects_stale_or_stopping_tickets() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime, mut driver, handles, ticket, work) = queued_local_attempt();
     let slot = ticket.slot();
     resolve_attempt(&mut runtime, &app, work);
@@ -461,7 +461,7 @@ fn terminal_decoder_failure_retains_the_source_and_rejects_stale_or_stopping_tic
 
 #[test]
 fn a_drained_slot_waiting_for_authorized_recovery_reports_starting_until_stop() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime, mut driver, handles, ticket, work) = queued_local_attempt();
     resolve_attempt(&mut runtime, &app, work);
     runtime.multiview.backend_start_completed(ticket, AdmissionOutcome::Admitted).unwrap();
@@ -490,7 +490,7 @@ fn a_drained_slot_waiting_for_authorized_recovery_reports_starting_until_stop() 
 
 #[test]
 fn user_stop_or_new_selection_supersedes_automatic_recovery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for stop in [true, false] {
         let (app, mut runtime, mut driver, handles, ticket, work) = queued_local_attempt();
         resolve_attempt(&mut runtime, &app, work);
@@ -512,7 +512,7 @@ fn user_stop_or_new_selection_supersedes_automatic_recovery() {
 
 #[test]
 fn repeated_losses_have_a_rolling_budget_per_window() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_, _, _, handle, receipt) = receipt();
     let ticket = receipt.input.ticket;
     let mut budget = recovery::Budget::default();

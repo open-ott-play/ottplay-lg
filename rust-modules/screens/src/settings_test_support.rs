@@ -16,14 +16,14 @@
 //! `FocusKey` at all.
 
 use super::*;
-use plx_ui::fixture::FixtureMeasure;
+use ott_ui::fixture::FixtureMeasure;
 // `By` is the odd one out and the split is deliberate rather than untidy: the other seven
-// names really are `plx_machine::machine`'s, but `By` — how a focus move was CAUSED (a direction key,
+// names really are `ott_machine::machine`'s, but `By` — how a focus move was CAUSED (a direction key,
 // a pointer, a restore) — belongs to `ui::screen` beside `ScreenEvent::FocusMoved`, the only
-// thing that carries one. Writing it as `plx_machine::machine::By` compiles nowhere and is invisible
+// thing that carries one. Writing it as `ott_machine::machine::By` compiles nowhere and is invisible
 // to every non-test gate, since this module is `cfg(test)`.
-use plx_machine::machine::{Edge, FocusRead, InputEvent, InputKind, InputOwner, PressRead, Source};
-use plx_machine::present::Present;
+use ott_machine::machine::{Edge, FocusRead, InputEvent, InputKind, InputOwner, PressRead, Source};
+use ott_machine::present::Present;
 
 // A `static`, not a `const`: `Cx::measure` needs a genuine `&'static dyn Measure`, and a
 // `static` gives one outright rather than leaning on constant-promotion rules at the borrow
@@ -32,7 +32,7 @@ pub static MEASURE: FixtureMeasure = FixtureMeasure;
 
 pub fn cx_with<'a>(
     focus: Option<FocusKey<u32>>,
-    directory: plx_data::stores::browse::DirectoryView<'a>,
+    directory: ott_data::stores::browse::DirectoryView<'a>,
 ) -> Cx<'a, InnerHost> {
     Cx {
         views: directory.into(),
@@ -45,7 +45,7 @@ pub fn cx_with<'a>(
 }
 
 pub fn cx(focus: Option<FocusKey<u32>>) -> Cx<'static, InnerHost> {
-    cx_with(focus, plx_data::stores::browse::DirectoryView::empty_for_test())
+    cx_with(focus, ott_data::stores::browse::DirectoryView::empty_for_test())
 }
 
 /// Step the surface once and return what it emitted, the way `RouteSurface::forward` would
@@ -69,7 +69,7 @@ pub fn name(s: &RouteSurface) -> &'static str {
 
 pub struct DrawProbe {
     pub(super) id: u32,
-    pub(super) seen: std::rc::Rc<std::cell::RefCell<Vec<(u32, plx_ui::screen::NavPresentation)>>>,
+    pub(super) seen: std::rc::Rc<std::cell::RefCell<Vec<(u32, ott_ui::screen::NavPresentation)>>>,
 }
 
 impl Machine<InnerHost> for DrawProbe {
@@ -96,7 +96,7 @@ impl Screen<InnerHost> for DrawProbe {
     fn crumb(&self, _: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> { None }
     fn prepare(&mut self, _: &mut Budget, _: &Cx<'_, InnerHost>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, InnerHost>) {
-        self.seen.borrow_mut().push((self.id, plx_ui::screen::NavPresentation {
+        self.seen.borrow_mut().push((self.id, ott_ui::screen::NavPresentation {
             page_alpha: f.page_alpha,
             chrome_alpha: f.chrome_alpha,
             view_tab: f.view_tab,
@@ -117,44 +117,44 @@ impl Screen<InnerHost> for DrawProbe {
 /// and no dialable server, i.e. deterministically SIGNED OUT, which is the state the row
 /// comments here already assume. The caller must hold `testlock::serial()` for its whole body
 /// (the redirected path is a crate global); every test below takes it first.
-pub fn scratch_session(tag: &str) -> plx_plex::plex::session::TempSession {
-    plx_plex::plex::session::TempSession::new(tag)
+pub fn scratch_session(tag: &str) -> ott_plex::plex::session::TempSession {
+    ott_plex::plex::session::TempSession::new(tag)
 }
 
 /// [`scratch_session`] with a profile SEATED. Settings > Playback lists its Profile rows read-only
 /// while nobody is seated, so a test that opens one of its pickers needs a seat. The caller holds
 /// `testlock::serial()`.
-pub fn seated_scratch_session(tag: &str) -> plx_plex::plex::session::TempSession {
+pub fn seated_scratch_session(tag: &str) -> ott_plex::plex::session::TempSession {
     let t = scratch_session(tag);
     t.seated("seated-scratch", "seated-scratch-account");
     t
 }
 
-pub fn multi_user_session(tag: &str) -> plx_plex::plex::session::TempSession {
-    let t = plx_plex::plex::session::TempSession::new(tag);
-    plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+pub fn multi_user_session(tag: &str) -> ott_plex::plex::session::TempSession {
+    let t = ott_plex::plex::session::TempSession::new(tag);
+    ott_plex::plex::session::save(&ott_plex::plex::session::Session {
         client_id: "cid-test".into(),
         account_token: "acct".into(),
-        server: plx_plex::plex::session::ServerRef {
+        server: ott_plex::plex::session::ServerRef {
             address: "192.168.0.10".into(),
             port: 32400,
             token: "t".into(),
             ..Default::default()
         },
-        user: plx_plex::plex::session::UserRef {
+        user: ott_plex::plex::session::UserRef {
             uuid: "u-0".into(),
             token: "ut".into(),
             title: "Admin".into(),
             ..Default::default()
         },
         home_users: vec![
-            plx_plex::plex::session::HomeUserRef {
+            ott_plex::plex::session::HomeUserRef {
                 uuid: "u-0".into(),
                 title: "Admin".into(),
                 admin: true,
                 ..Default::default()
             },
-            plx_plex::plex::session::HomeUserRef {
+            ott_plex::plex::session::HomeUserRef {
                 uuid: "u-1".into(),
                 title: "Kid".into(),
                 ..Default::default()
@@ -176,10 +176,10 @@ pub fn root_key(id: RootId) -> u32 {
 pub fn select_root(page: &mut RootPage, id: RootId) {
     let entry = page.entry;
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Session, &mut present);
     let to = FocusKey { entry, elem: root_key(id) };
-    page.step(&ScreenEvent::FocusMoved { from: None, to, by: plx_ui::screen::By::Dir }, &cx(None), &mut fx);
+    page.step(&ScreenEvent::FocusMoved { from: None, to, by: ott_ui::screen::By::Dir }, &cx(None), &mut fx);
 }
 
 /// Run the push spring to rest on 16 ms frames — bounded, so a spring that never settles

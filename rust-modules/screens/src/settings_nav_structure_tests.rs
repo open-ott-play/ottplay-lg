@@ -12,14 +12,14 @@
 use super::composed_tests::{consent_opened, frame, opened, path, settle_frames, walk_to, SurfaceRig};
 use super::*;
 use super::test_support::*;
-use plx_plex::plex::account::{AudioPreferences, PreferenceRequest};
+use ott_plex::plex::account::{AudioPreferences, PreferenceRequest};
 use super::super::family::PickerKind;
 use crate::registry;
-use plx_ui::dispatch::Dispatcher;
-use plx_ui::fixture::{key, tick};
-use plx_ui::form::{FormTable, RowKind};
-use plx_machine::machine::{Edge, InputEvent, InputKind, Source, Tick};
-use plx_ui::screen::{Activate, Hover, Stop};
+use ott_ui::dispatch::Dispatcher;
+use ott_ui::fixture::{key, tick};
+use ott_ui::form::{FormTable, RowKind};
+use ott_machine::machine::{Edge, InputEvent, InputKind, Source, Tick};
+use ott_ui::screen::{Activate, Hover, Stop};
 
 #[derive(Clone, Copy, Debug)]
 enum Method { Ok, Right, Click }
@@ -93,13 +93,13 @@ fn assert_every_nav_item_pushes_exactly_its_dest(label: &str, items: &[(u32, Set
 }
 
 fn root_items() -> Vec<(u32, SettingsPage)> {
-    let page = RootPage::new(EntryId(0), plx_data::stores::browse::DirectoryView::empty_for_test());
+    let page = RootPage::new(EntryId(0), ott_data::stores::browse::DirectoryView::empty_for_test());
     nav_items(&page.form)
 }
 
 #[test]
 fn every_root_nav_item_pushes_exactly_its_dest_signed_out() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("nav-structure-root-out");
     let items = root_items();
     assert!(items.iter().any(|(_, d)| *d == SettingsPage::Playback), "{items:?}");
@@ -108,7 +108,7 @@ fn every_root_nav_item_pushes_exactly_its_dest_signed_out() {
 
 #[test]
 fn every_root_nav_item_pushes_exactly_its_dest_signed_in() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("nav-structure-root-in");
     let items = root_items();
     assert!(items.iter().any(|(_, d)| *d == SettingsPage::AudioSubtitles), "{items:?}");
@@ -117,7 +117,7 @@ fn every_root_nav_item_pushes_exactly_its_dest_signed_in() {
 
 #[test]
 fn every_playback_field_pushes_its_picker() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = seated_scratch_session("nav-structure-playback");
     let items = super::super::preferences::nav_items_for_test(super::super::preferences::Kind::Playback, None);
     assert_eq!(items.iter().map(|(_, d)| *d).collect::<Vec<_>>(),
@@ -130,16 +130,16 @@ fn every_playback_field_pushes_its_picker() {
 
 #[test]
 fn every_audio_and_subtitles_field_pushes_its_picker() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("nav-structure-audio");
-    let previous = plx_plex::plex::session::current_snapshot();
-    struct Restore(std::sync::Arc<plx_plex::plex::session::CurrentProfile>);
+    let previous = ott_plex::plex::session::current_snapshot();
+    struct Restore(std::sync::Arc<ott_plex::plex::session::CurrentProfile>);
     impl Drop for Restore {
-        fn drop(&mut self) { plx_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation); }
+        fn drop(&mut self) { ott_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation); }
     }
     let _restore = Restore(previous);
-    let user = plx_plex::plex::session::UserRef { id: 7, uuid: "nav-structure-audio".into(), ..Default::default() };
-    plx_plex::plex::session::publish_profile_for_test(Some(user.clone()), 81);
+    let user = ott_plex::plex::session::UserRef { id: 7, uuid: "nav-structure-audio".into(), ..Default::default() };
+    ott_plex::plex::session::publish_profile_for_test(Some(user.clone()), 81);
     let (request, snapshot) = PreferenceRequest::fixture_for_test(user, 81, AudioPreferences::default());
     let items = super::super::preferences::nav_items_for_test(super::super::preferences::Kind::AudioSubtitles, Some(&AudioPreferences::default()));
     assert_eq!(items.len(), 4, "{items:?}");
@@ -157,7 +157,7 @@ fn every_audio_and_subtitles_field_pushes_its_picker() {
 
 #[test]
 fn the_under_posters_details_row_pushes_its_picker() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = seated_scratch_session("nav-structure-under-posters");
     let items = super::under_posters::nav_items_for_test();
     assert_eq!(items.iter().map(|(_, d)| *d).collect::<Vec<_>>(), [SettingsPage::UnderPostersDetails]);
@@ -167,14 +167,14 @@ fn the_under_posters_details_row_pushes_its_picker() {
 /// Holds the live Under posters cell on its default for the test and puts it back after it.
 struct UnderPostersCell;
 impl UnderPostersCell {
-    fn reset() -> Self { Self::holding(plx_plex::plex::session::UnderPosters::DEFAULT) }
-    fn holding(value: plx_plex::plex::session::UnderPosters) -> Self {
-        plx_media::route::restore_under_posters(value);
+    fn reset() -> Self { Self::holding(ott_plex::plex::session::UnderPosters::DEFAULT) }
+    fn holding(value: ott_plex::plex::session::UnderPosters) -> Self {
+        ott_media::route::restore_under_posters(value);
         UnderPostersCell
     }
 }
 impl Drop for UnderPostersCell {
-    fn drop(&mut self) { plx_media::route::restore_under_posters(plx_plex::plex::session::UnderPosters::DEFAULT); }
+    fn drop(&mut self) { ott_media::route::restore_under_posters(ott_plex::plex::session::UnderPosters::DEFAULT); }
 }
 
 /// The Settings surface on a real dispatcher, driven by keys, with the app's write door played by
@@ -193,13 +193,13 @@ impl Walk {
         self.ms = settle_frames(&mut self.d, &mut self.rig, self.ms);
     }
     /// The writes the page asked for since the last call (in order), each one answered durable.
-    fn answer(&mut self) -> Vec<plx_plex::plex::session::UnderPosters> {
+    fn answer(&mut self) -> Vec<ott_plex::plex::session::UnderPosters> {
         let mut asked = Vec::new();
         for command in std::mem::take(&mut self.rig.preference_commands) {
-            let registry::PreferenceCmd::Choose(plx_media::route::Choice::UnderPosters(value), reply) = command else {
+            let registry::PreferenceCmd::Choose(ott_media::route::Choice::UnderPosters(value), reply) = command else {
                 panic!("the page asked for something other than an Under posters write");
             };
-            plx_media::route::restore_under_posters(value);
+            ott_media::route::restore_under_posters(value);
             reply.send(true).unwrap();
             asked.push(value);
         }
@@ -217,8 +217,8 @@ impl Walk {
 /// seat for a pushed page must not land after it and put the cursor back on the first row.)
 #[test]
 fn the_details_picker_opens_seated_on_the_stored_line_not_its_first_row() {
-    use plx_plex::plex::session::{UnderPosters, UnderPostersDetails};
-    let _g = plx_base::testlock::serial();
+    use ott_plex::plex::session::{UnderPosters, UnderPostersDetails};
+    let _g = ott_base::testlock::serial();
     let _sess = seated_scratch_session("nav-walk-under-posters-seat");
     for stored in [UnderPostersDetails::Genre, UnderPostersDetails::AgeRatingScore, UnderPostersDetails::None] {
         let _cell = UnderPostersCell::holding(UnderPosters { title: false, details: stored, show_sort_info: false });
@@ -238,19 +238,19 @@ fn the_details_picker_opens_seated_on_the_stored_line_not_its_first_row() {
 
 /// Puts every Playback live setting back to what it was when the test began.
 struct PlaybackCells {
-    quality: plx_media::route::Quality,
-    direct_play: plx_media::route::DirectPlayMode,
-    size: plx_media::route::SubtitleSize,
-    position: plx_media::route::SubtitlePosition,
-    hdr: plx_media::route::HdrOverlayBrightness,
-    next_episode: plx_media::route::NextEpisodeMode,
-    instant_dpad_seeking: plx_plex::plex::session::InstantDpadSeeking,
-    deck_press: plx_media::route::DeckPress,
-    skip: plx_media::route::SkipInterval,
+    quality: ott_media::route::Quality,
+    direct_play: ott_media::route::DirectPlayMode,
+    size: ott_media::route::SubtitleSize,
+    position: ott_media::route::SubtitlePosition,
+    hdr: ott_media::route::HdrOverlayBrightness,
+    next_episode: ott_media::route::NextEpisodeMode,
+    instant_dpad_seeking: ott_plex::plex::session::InstantDpadSeeking,
+    deck_press: ott_media::route::DeckPress,
+    skip: ott_media::route::SkipInterval,
 }
 impl PlaybackCells {
     fn capture() -> Self {
-        use plx_media::route as r;
+        use ott_media::route as r;
         PlaybackCells { quality: r::quality(), direct_play: r::direct_play_mode(), size: r::subtitle_size(),
             position: r::subtitle_position(), hdr: r::hdr_overlay_brightness(), next_episode: r::next_episode_mode(), instant_dpad_seeking: r::instant_dpad_seeking(),
             deck_press: r::deck_press(), skip: r::skip_interval() }
@@ -258,7 +258,7 @@ impl PlaybackCells {
 }
 impl Drop for PlaybackCells {
     fn drop(&mut self) {
-        use plx_media::route as r;
+        use ott_media::route as r;
         r::restore_quality(self.quality); r::restore_direct_play_mode(self.direct_play);
         r::restore_subtitle_size(self.size); r::restore_subtitle_position(self.position);
         r::restore_hdr_overlay_brightness(self.hdr); r::restore_next_episode_mode(self.next_episode); r::restore_instant_dpad_seeking(self.instant_dpad_seeking);
@@ -295,9 +295,9 @@ fn assert_a_pushed_picker_opens_on_its_checked_line_and_pops_to_its_row(
 /// resolution picker is not in the table: its row exists only where the platform offers it.
 #[test]
 fn every_pushed_picker_opens_on_its_checked_line_and_pops_to_its_row() {
-    use plx_media::route as r;
-    use plx_plex::plex::session as ses;
-    let _g = plx_base::testlock::serial();
+    use ott_media::route as r;
+    use ott_plex::plex::session as ses;
+    let _g = ott_base::testlock::serial();
     let _sess = seated_scratch_session("nav-structure-checked-lines");
 
     // Playback: the live setting each picker reads, set to the last line of its ladder.
@@ -346,7 +346,7 @@ fn every_pushed_picker_opens_on_its_checked_line_and_pops_to_its_row() {
 
     // Audio & Subtitles: the account's stored answers.
     {
-        use plx_plex::plex::account::AudioPreferences;
+        use ott_plex::plex::account::AudioPreferences;
         let previous = ses::current_snapshot();
         struct Restore(std::sync::Arc<ses::CurrentProfile>);
         impl Drop for Restore {
@@ -355,7 +355,7 @@ fn every_pushed_picker_opens_on_its_checked_line_and_pops_to_its_row() {
         let _restore = Restore(previous);
         let user = ses::UserRef { id: 7, uuid: "nav-structure-checked-lines".into(), ..Default::default() };
         ses::publish_profile_for_test(Some(user.clone()), 81);
-        let language_line = |code: &str| 1 + plx_plex::plex::languages::picker().position(|l| l.code == code)
+        let language_line = |code: &str| 1 + ott_plex::plex::languages::picker().position(|l| l.code == code)
             .unwrap_or_else(|| panic!("{code} is in the language picker")) as u32;
         let prefs = AudioPreferences { stated_language: Some("fr".into()), subtitle_language: Some("de".into()),
             subtitle_mode: 2, subtitle_forced: 3, ..Default::default() };
@@ -398,12 +398,12 @@ fn every_pushed_picker_opens_on_its_checked_line_and_pops_to_its_row() {
     }
 }
 
-struct SavedLanguageForTest(plx_platform::i18n::Preference);
+struct SavedLanguageForTest(ott_platform::i18n::Preference);
 impl SavedLanguageForTest {
-    fn new(value: plx_platform::i18n::Preference) -> Self { Self(plx_platform::i18n::saved_preference_for_test(value)) }
+    fn new(value: ott_platform::i18n::Preference) -> Self { Self(ott_platform::i18n::saved_preference_for_test(value)) }
 }
 impl Drop for SavedLanguageForTest {
-    fn drop(&mut self) { plx_platform::i18n::saved_preference_for_test(self.0); }
+    fn drop(&mut self) { ott_platform::i18n::saved_preference_for_test(self.0); }
 }
 
 /// **Settings > Libraries > Under posters, walked with the remote** (`routes.md` R13): from the
@@ -413,8 +413,8 @@ impl Drop for SavedLanguageForTest {
 /// dismisses the surface.
 #[test]
 fn the_under_posters_page_walks_title_details_reset_and_back_with_keys() {
-    use plx_plex::plex::session::{UnderPosters, UnderPostersDetails};
-    let _g = plx_base::testlock::serial();
+    use ott_plex::plex::session::{UnderPosters, UnderPostersDetails};
+    let _g = ott_base::testlock::serial();
     let _sess = seated_scratch_session("nav-walk-under-posters");
     let _cell = UnderPostersCell::reset();
     let (d, rig, id) = opened();
@@ -429,7 +429,7 @@ fn the_under_posters_page_walks_title_details_reset_and_back_with_keys() {
     // The Title switch.
     w.press(Key::Ok);
     assert_eq!(w.answer(), [UnderPosters { title: true, details: UnderPostersDetails::YearLength, show_sort_info: false }], "OK on Title asks for the switch on");
-    assert!(plx_media::route::under_posters().title);
+    assert!(ott_media::route::under_posters().title);
     assert!(w.on("title=true"), "the page reads the stored value: {}", path(&w.d, w.id));
 
     // Details: BACK from the picker writes nothing and re-seats the row.
@@ -452,7 +452,7 @@ fn the_under_posters_page_walks_title_details_reset_and_back_with_keys() {
     w.press(Key::Ok);
     assert_eq!(w.answer(), [UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false }], "the pick is one write, title kept");
     assert!(w.on("under_posters sel=2 "), "a durable pick pops the picker onto the Details row: {}", path(&w.d, w.id));
-    assert_eq!(plx_media::route::under_posters().details, UnderPostersDetails::Genre);
+    assert_eq!(ott_media::route::under_posters().details, UnderPostersDetails::Genre);
     assert!(w.on("details=1"), "the Details row reads the pick (Genre, ladder index 1): {}", path(&w.d, w.id));
 
     // The page writes from what is stored, not from what it last wrote: a Title toggle after the
@@ -472,14 +472,14 @@ fn the_under_posters_page_walks_title_details_reset_and_back_with_keys() {
     assert_eq!(w.elem(), Some(30), "Down from Sort information reaches Reset");
     w.press(Key::Ok);
     assert_eq!(w.answer(), [UnderPosters::DEFAULT], "Reset asks for the default of both");
-    assert_eq!(plx_media::route::under_posters(), UnderPosters::DEFAULT);
+    assert_eq!(ott_media::route::under_posters(), UnderPosters::DEFAULT);
 
     // BACK leaves the page onto the row that opened it, and BACK again dismisses the surface.
     w.press(Key::Back);
     assert!(w.on("root sel="), "BACK left the page: {}", path(&w.d, w.id));
     assert_eq!(w.elem(), Some(row), "BACK re-seats the root row that opened the page");
     w.press(Key::Back);
-    assert_eq!(w.d.nav.modals.top().map(|s| s.phase), Some(plx_ui::containers::modal::Phase::Closing), "BACK at the root dismisses the surface");
+    assert_eq!(w.d.nav.modals.top().map(|s| s.phase), Some(ott_ui::containers::modal::Phase::Closing), "BACK at the root dismisses the surface");
 }
 
 /// The Language page's Nav rows, driven through the real `RouteSurface` by OK (`Activate`) and
@@ -487,7 +487,7 @@ fn the_under_posters_page_walks_title_details_reset_and_back_with_keys() {
 /// code, which the host test build has no GL context for.
 #[test]
 fn every_language_nav_item_pushes_exactly_its_dest() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("nav-structure-language");
     let items = nav_items(&LanguagePage::new(EntryId(0)).form);
     assert_eq!(items.iter().map(|(_, d)| *d).collect::<Vec<_>>(), [SettingsPage::Contribute]);
@@ -512,7 +512,7 @@ fn every_language_nav_item_pushes_exactly_its_dest() {
 
 #[test]
 fn every_legal_index_row_pushes_its_own_document() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("nav-structure-legal");
     let items = super::super::legal::nav_items_for_test();
     assert_eq!(items.len(), 6, "{items:?}");
@@ -522,10 +522,10 @@ fn every_legal_index_row_pushes_its_own_document() {
 
 #[test]
 fn unavailable_reporting_keeps_only_the_policy_preview_in_privacy() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("nav-structure-consent");
     let items = super::super::consent::nav_items_for_test(None);
-    assert!(!plx_telemetry::telemetry::sender::configured());
+    assert!(!ott_telemetry::telemetry::sender::configured());
     assert_eq!(items, [(4, SettingsPage::Preview(2))]);
     assert_every_nav_item_pushes_exactly_its_dest("consent (settings)", &items, &|| consent_opened(SettingsPage::Privacy));
 }

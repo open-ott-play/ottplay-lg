@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-use plx_base::checkpoint::{Checkpoint, Flow, NoCheckpoint, Pacer};
+use ott_base::checkpoint::{Checkpoint, Flow, NoCheckpoint, Pacer};
 
 static FD_GATE: Mutex<()> = Mutex::new(());
 
@@ -192,7 +192,7 @@ impl HttpStream {
 /// `app::diagnostics` applies to the diagnostics panel. The endpoint on its own is what makes a line
 /// diagnosable ("which request failed") and it carries no secret.
 ///
-/// `plx_base::eventlog::redact_tokens` catches a line that gets this wrong on the way out; the policy is that
+/// `ott_base::eventlog::redact_tokens` catches a line that gets this wrong on the way out; the policy is that
 /// nothing built here needs it.
 pub fn log_endpoint(path: &str) -> &str {
     match path.find('?') {
@@ -265,7 +265,7 @@ pub fn note_short_body(method: &str, path: &str, hs: &HttpStream, recv_err: bool
         hs.chunked != 0,
         recv_err,
     ) {
-        plx_base::eventlog::log(&line);
+        ott_base::eventlog::log(&line);
     }
 }
 
@@ -290,7 +290,7 @@ pub fn hs_range_start(hs: *const HttpStream) -> i64 {
 pub const HTTP_READ_DEADLINE: c_int = -2;
 
 /// Internal read result for a caller whose [`Checkpoint`] answered
-/// [`Flow::Stop`](plx_base::checkpoint::Flow::Stop). Distinct from `-1` and [`HTTP_READ_DEADLINE`]: it is neither a
+/// [`Flow::Stop`](ott_base::checkpoint::Flow::Stop). Distinct from `-1` and [`HTTP_READ_DEADLINE`]: it is neither a
 /// transport failure nor a clock this module owns, so nothing here redials or closes on it.
 pub const HTTP_READ_STOPPED: c_int = -3;
 
@@ -382,7 +382,7 @@ unsafe fn wait_fd(
                         Bound::Recheck => {}
                     }
                 }
-                plx_base::checkpoint::wait_ms_until(at, c_int::MAX)
+                ott_base::checkpoint::wait_ms_until(at, c_int::MAX)
             }
         };
         let mut pfd = libc::pollfd {
@@ -832,9 +832,9 @@ unsafe fn connect_timeout_cause(
         let (wait_ms, recheck) = if now >= end {
             (0, false)
         } else {
-            let left_ms = plx_base::checkpoint::wait_ms_until(end, c_int::MAX);
+            let left_ms = ott_base::checkpoint::wait_ms_until(end, c_int::MAX);
             match slice {
-                Some(at) if at < end => (plx_base::checkpoint::wait_ms_until(at, left_ms), true),
+                Some(at) if at < end => (ott_base::checkpoint::wait_ms_until(at, left_ms), true),
                 _ => (left_ms, false),
             }
         };
@@ -1391,7 +1391,7 @@ fn http_open_with_timeouts(
         let caller_accept = match crate::net::headers::check_wire_block(&extra_s) {
             Ok(lines) => crate::net::headers::names_header(&lines, "accept"),
             Err(refusal) => {
-                plx_base::eventlog::log(&format!("stream: {method} request refused: {refusal}"));
+                ott_base::eventlog::log(&format!("stream: {method} request refused: {refusal}"));
                 close_owned(hs);
                 return Err(HttpOpenError::Transport);
             }
@@ -1453,7 +1453,7 @@ fn http_open_with_timeouts(
             None => {
                 // A provider credential may live in the path or query. Only the
                 // origin is needed to diagnose a resolver failure.
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "stream: {method} {} DNS FAILED",
                     crate::net::origin::Origin::http(&host_s, port).log_form()
                 ));
@@ -1741,7 +1741,7 @@ unsafe fn perform_http_request(
         //
         // `status=0` is not a code any server sent: it is what the parse above leaves when the
         // status line was not `HTTP/1.x` followed by exactly three digits.
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "stream: {method} {} status={}",
             crate::net::origin::Origin::http(host_s, port).log_form(),
             hs.status

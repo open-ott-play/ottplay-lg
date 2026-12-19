@@ -1,7 +1,7 @@
 /* Host regression test for the boot shim's fixed-name log sinks: the open discipline (no symlink,
  * regular file, ours, exactly one link) and the MODE — 0640, owner rw and the app's own group r, never anything for
  * "other" — on the real three sinks `main()` opens, under a restrictive umask. */
-#define main plx_boot_main
+#define main ott_boot_main
 #include "../src/main.c"
 #undef main
 
@@ -9,15 +9,15 @@
 #include <limits.h>
 
 int plex_run(const char *host, int port) { (void)host; (void)port; return 0; }
-int plx_sentry_spool_external(const char *path) { (void)path; return 0; }
-void plx_crash_write_image_marker(int fd) { (void)fd; }
-void plx_launch_args(const char *json) { (void)json; }
-void plx_crash_install(int event_fd, int crash_fd) { (void)event_fd; (void)crash_fd; }
+int ott_sentry_spool_external(const char *path) { (void)path; return 0; }
+void ott_crash_write_image_marker(int fd) { (void)fd; }
+void ott_launch_args(const char *json) { (void)json; }
+void ott_crash_install(int event_fd, int crash_fd) { (void)event_fd; (void)crash_fd; }
 
 /* The runtime root `main()` resolves its sinks under. The shipped resolver is Rust; here it is a
  * scratch directory, so booting the shim never touches a real /tmp/plxnative-*.log. */
 static const char *runtime_root = "/tmp";
-int plx_runtime_path(const char *name, char *out, size_t cap) {
+int ott_runtime_path(const char *name, char *out, size_t cap) {
     return snprintf(out, cap, "%s/%s", runtime_root, name) > 0;
 }
 
@@ -35,14 +35,14 @@ static const char *const sinks[] = {
     "plxnative-events.log", "plxnative-crash.log", "plxnative-stderr.log",
 };
 
-/* Run the REAL boot shim — `plx_boot_main`, i.e. `main()` — once, keeping the test's own stderr:
+/* Run the REAL boot shim — `ott_boot_main`, i.e. `main()` — once, keeping the test's own stderr:
  * `main()` dup2()s the stderr log over fd 2, which would otherwise swallow every later FAIL line. */
 static void boot_shim_once(void) {
     int saved = dup(STDERR_FILENO);
     char arg0[] = "plxnative";
     char *argv[] = { arg0, NULL };
     expect(saved >= 0, "stderr saved");
-    expect(plx_boot_main(1, argv) == 0, "boot shim returned");
+    expect(ott_boot_main(1, argv) == 0, "boot shim returned");
     if (saved >= 0) {
         dup2(saved, STDERR_FILENO);
         close(saved);

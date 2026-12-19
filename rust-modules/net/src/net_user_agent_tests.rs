@@ -83,7 +83,7 @@ fn every_control_character_is_refused_and_a_plain_value_is_kept_as_written() {
 /// (a POST with a body, through the shipped-bundle `Tls` mode) as on a GET.
 #[test]
 fn every_hop_and_verb_of_an_easy_request_sends_the_installed_user_agent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() { return; }
     install_wire_user_agent();
     let cert = Arc::new(mint_ca_issued_cert(&["127.0.0.1"], ymd_from_now(-1), ymd_from_now(30)));
@@ -140,7 +140,7 @@ fn every_hop_and_verb_of_an_easy_request_sends_the_installed_user_agent() {
 /// installed one already, and an install cannot be taken back.
 #[test]
 fn an_easy_request_made_before_a_user_agent_is_installed_sends_none() {
-    if !plx_base::testlock::fresh_process(module_path!(), "an_easy_request_made_before_a_user_agent_is_installed_sends_none") {
+    if !ott_base::testlock::fresh_process(module_path!(), "an_easy_request_made_before_a_user_agent_is_installed_sends_none") {
         return;
     }
     assert_eq!(user_agent(), None, "the child must start with nothing installed");

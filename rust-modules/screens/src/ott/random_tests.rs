@@ -1,5 +1,5 @@
 use super::*;
-use plx_appkit::menu_visibility::{self, Item, Visibility};
+use ott_appkit::menu_visibility::{self, Item, Visibility};
 
 struct Reset(Visibility);
 impl Drop for Reset { fn drop(&mut self) { menu_visibility::project(self.0); } }
@@ -7,7 +7,7 @@ fn view(context: Option<&str>, revision: u64) -> Arc<OttView> {
     Arc::new(OttView {
         page_id: "channels".into(), revision,
         random_context: context.map(str::to_owned),
-        rows: vec![OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, id: "item".into(), title: "Item".into(), detail: String::new(),
+        rows: vec![OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, id: "item".into(), title: "Item".into(), detail: String::new(),
             description: String::new(), poster: None, media: None, enabled: true, favorite: false,
             action: OttAction::Play("item".into()) }],
         ..OttView::default()

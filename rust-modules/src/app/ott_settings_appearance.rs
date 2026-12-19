@@ -1,6 +1,6 @@
 //! Pure typed projection of the existing installation-wide text appearance.
 //! Native tokens have their own IDs; Classic integer indexes keep their meaning.
-use plx_media::player::text_style::{
+use ott_media::player::text_style::{
     TextAppearance, TextBackground, TextColor, TextFont, TextOutline,
 };
 use serde_json::{json, Value};

@@ -31,21 +31,21 @@ use std::borrow::Cow;
 
 use std::convert::Infallible;
 
-use plx_plex::plex::session::Account;
+use ott_plex::plex::session::Account;
 use crate::registry::{AppFx, AppLike, AuthLike, LoopReq};
-use plx_ui::form::{Activation, Form, FormId, FormSection, FormTable, RowKey, RowKind};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_ui::form::{Activation, Form, FormId, FormSection, FormTable, RowKey, RowKind};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind, Key,
     LogicalState, Machine, NavOp,
 };
-use plx_ui::screen::{
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Focusable, GroupKind, GroupSpec,
     Hover, Placed, RenderStrategy, Screen, ScreenEvent, Scrim, Seat, Step, Stop,
 };
-use plx_ui::popover::Popover;
-use plx_ui::table::{Row, Section, TableView};
-use plx_ui::Rect;
+use ott_ui::popover::Popover;
+use ott_ui::table::{Row, Section, TableView};
+use ott_ui::Rect;
 
 /// What the highlighted row does on OK.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -66,7 +66,7 @@ pub enum Action {
     /// button (BLUE, `wcode` 489 on the dev set), and an LG Cloud Test Lab virtual remote may not
     /// offer colour buttons at all — nor is that code guaranteed on a set nobody here has touched
     /// (`docs/lab-diagnostics.md` §7). Never offered in any other build —
-    /// [`plx_platform::labcfg::menu_row_enabled`] is `false` at compile time.
+    /// [`ott_platform::labcfg::menu_row_enabled`] is `false` at compile time.
     SendDiagnostics,
 }
 
@@ -95,6 +95,38 @@ impl Action {
 
 /// The pinned ~24px corner radius.
 const PANEL_RAD: f32 = 24.0;
+const PLEX_PANEL: Rect = Rect::new(32.0, 32.0, 388.0, 1016.0);
+
+#[derive(Clone)]
+enum PlexRow {
+    Profile,
+    MyLists,
+    Search,
+    Home,
+    Library { title: String, target: ott_data::stores::browse::SectionAddress, current: bool },
+}
+
+impl PlexRow {
+    fn key(&self, index: usize) -> u32 { 100 + index as u32 }
+    fn label(&self) -> &str {
+        match self {
+            PlexRow::Profile => "",
+            PlexRow::MyLists => ott_platform::i18n::msg::watchlist_page_title(),
+            PlexRow::Search => ott_platform::i18n::msg::browse_chrome_search(),
+            PlexRow::Home => ott_platform::i18n::msg::browse_chrome_home(),
+            PlexRow::Library { title, .. } => title,
+        }
+    }
+    fn icon(&self) -> ott_ui::icons::Icon {
+        match self {
+            PlexRow::Profile => ott_ui::icons::Icon::User,
+            PlexRow::MyLists => ott_ui::icons::Icon::Bookmark,
+            PlexRow::Search => ott_ui::icons::Icon::Search,
+            PlexRow::Home => ott_ui::icons::Icon::Home,
+            PlexRow::Library { .. } => ott_ui::icons::Icon::Library,
+        }
+    }
+}
 
 pub const SHAPE: &str =
     "AccountMenu{header:str,rows:[u32],sel:u32,table:TableViewMotion}";
@@ -106,9 +138,9 @@ struct AccountInputs {
     name: Option<String>,
     signed_in: bool,
     /// *Change profile* is on offer: plex.tv can serve a roster and the Session has not refused this
-    /// identity one (`switch_refused`, [`plx_session::auth::owner::SessionSnapshot::switch_refused`]).
+    /// identity one (`switch_refused`, [`ott_session::auth::owner::SessionSnapshot::switch_refused`]).
     can_switch: bool,
-    /// The lab-only *Send diagnostics* row ([`plx_platform::labcfg::menu_row_enabled`], compile-time `false`
+    /// The lab-only *Send diagnostics* row ([`ott_platform::labcfg::menu_row_enabled`], compile-time `false`
     /// outside lab builds).
     lab: bool,
 }
@@ -128,7 +160,7 @@ impl AccountInputs {
             name: acc.name.clone(),
             signed_in: acc.signed_in,
             can_switch: acc.can_switch && !switch_refused,
-            lab: plx_platform::labcfg::menu_row_enabled(),
+            lab: ott_platform::labcfg::menu_row_enabled(),
         }
     }
 }
@@ -158,7 +190,7 @@ pub fn chip_label(acc: &Account) -> String {
 fn chip_text(name: Option<&str>, signed_in: bool) -> String {
     match (name, signed_in) {
         (Some(n), _) => n.to_string(),
-        (None, true) => plx_platform::i18n::msg::settings_account_title().to_string(),
+        (None, true) => ott_platform::i18n::msg::settings_account_title().to_string(),
         (None, false) => label(Action::SignIn).to_string(),
     }
 }
@@ -166,11 +198,11 @@ fn chip_text(name: Option<&str>, signed_in: bool) -> String {
 fn label(a: Action) -> &'static str {
     match a {
         Action::Ott => "OTT TV",
-        Action::ChangeProfile => plx_platform::i18n::msg::settings_account_change_profile(),
-        Action::SignIn => plx_platform::i18n::msg::settings_account_sign_in(),
-        Action::SignOut => plx_platform::i18n::msg::settings_account_sign_out(),
-        Action::Settings => plx_platform::i18n::msg::settings_account_settings(),
-        Action::SendDiagnostics => plx_platform::i18n::msg::settings_account_diagnostics(),
+        Action::ChangeProfile => ott_platform::i18n::msg::settings_account_change_profile(),
+        Action::SignIn => ott_platform::i18n::msg::settings_account_sign_in(),
+        Action::SignOut => ott_platform::i18n::msg::settings_account_sign_out(),
+        Action::Settings => ott_platform::i18n::msg::settings_account_settings(),
+        Action::SendDiagnostics => ott_platform::i18n::msg::settings_account_diagnostics(),
     }
 }
 
@@ -183,7 +215,7 @@ fn account_form(inputs: &AccountInputs) -> (String, Form<Action, Action, Infalli
     let header = inputs
         .name
         .clone()
-        .unwrap_or_else(|| plx_platform::i18n::msg::settings_account_title().to_string());
+        .unwrap_or_else(|| ott_platform::i18n::msg::settings_account_title().to_string());
     // The chip this menu hangs from already says who the account is (N-c): a head that only repeats
     // it is dropped (an empty header draws no header row), so the panel opens on its first action.
     // Signed out, the chip reads "Sign in" and the head "Account": different words, so it stays.
@@ -214,7 +246,7 @@ fn account_form(inputs: &AccountInputs) -> (String, Form<Action, Action, Infalli
 
 /// One action's row. Rows that leave for another screen carry the drill-in chevron ("Sign out"
 /// acts in place); rows whose action ends something in place are destructive and so never where
-/// the menu's focus starts ([`plx_ui::table::TableView::opening_row`]): with *Change profile*
+/// the menu's focus starts ([`ott_ui::table::TableView::opening_row`]): with *Change profile*
 /// hidden *Sign out* is the FIRST row, and a stray OK on a freshly opened menu must not sign
 /// anyone out.
 fn action_row(a: Action) -> Row {
@@ -228,23 +260,23 @@ fn action_row(a: Action) -> Row {
 /// `px` is the app's own side margin: it was a literal 80, which sat 16px outside the 5% overscan
 /// frame — and the chip it hangs off is at `MARGIN_X`, so aligning the two is what the design meant
 /// anyway. `py` clears `widgets::TOP_BAR_BOTTOM` (130) by a `space::MD`.
-fn panel_rect(table: &TableView, measure: &dyn plx_machine::machine::Measure) -> Rect {
+fn panel_rect(table: &TableView, measure: &dyn ott_machine::machine::Measure) -> Rect {
     let pw = table.menu_panel_width(measure);
-    let px = plx_ui::consts::MARGIN_X;
+    let px = ott_ui::consts::MARGIN_X;
     let py = 154.0f32;
     let ph = table.measured_height().clamp(120.0, 440.0);
     Rect::new(px, py, pw, ph)
 }
 
-/// The panel at its TALLEST, for the overscan audit ([`plx_ui::consts::SAFE`]) — the clamp
+/// The panel at its TALLEST, for the overscan audit ([`ott_ui::consts::SAFE`]) — the clamp
 /// ceiling rather than a measured height, since the audit grades the widest state a surface can be
 /// in and the height comes from a `TableView` no host test can measure.
 #[cfg(any(test, feature = "test-support"))]
-pub fn overscan_rects(out: &mut Vec<(&'static str, plx_ui::Rect)>) {
-    let r = panel_rect(&TableView::new(), &plx_ui::fixture::FixtureMeasure);
+pub fn overscan_rects(out: &mut Vec<(&'static str, ott_ui::Rect)>) {
+    let r = panel_rect(&TableView::new(), &ott_ui::fixture::FixtureMeasure);
     out.push((
         "account menu panel",
-        plx_ui::Rect::new(r.x, r.y, plx_ui::table::MENU_MAX_W, 440.0),
+        ott_ui::Rect::new(r.x, r.y, ott_ui::table::MENU_MAX_W, 440.0),
     ));
 }
 
@@ -254,9 +286,9 @@ pub struct AccountMenuScreen {
     form: FormTable<Action, Action, Infallible>,
     /// Rebuild on visible session landings as well as the initial mount. Focus keys name
     /// actions, not row positions, so a landing cannot turn an armed Settings press into Sign out.
-    session_watch: plx_plex::plex::session::VisibleSessionWatch,
+    session_watch: ott_plex::plex::session::VisibleSessionWatch,
     /// The Session's published switch verdict the rows were built on
-    /// ([`plx_session::auth::owner::SessionSnapshot::switch_refused`]) — a change rebuilds them.
+    /// ([`ott_session::auth::owner::SessionSnapshot::switch_refused`]) — a change rebuilds them.
     switch_refused: bool,
     locale_inputs: Option<AccountInputs>,
     built: bool,
@@ -265,19 +297,23 @@ pub struct AccountMenuScreen {
     /// design review S11). It owns the glass's arrival; the chip itself is the host's opener lift
     /// ([`Screen::scrim`]'s `lifting`), so this draws no chip of its own.
     popover: Popover,
+    plex_rows: Vec<PlexRow>,
+    plex_selected: usize,
 }
 
 impl AccountMenuScreen {
     pub fn new(entry: EntryId) -> Self {
         Self {
             entry,
-            header: plx_platform::i18n::msg::settings_account_title().to_string(),
+            header: ott_platform::i18n::msg::settings_account_title().to_string(),
             form: FormTable::new(crate::registry::BAND),
             built: false,
             session_watch: Default::default(),
             switch_refused: false,
             locale_inputs: None,
             popover: Popover::new().morphing(),
+            plex_rows: Vec::new(),
+            plex_selected: 0,
         }
     }
 
@@ -286,10 +322,10 @@ impl AccountMenuScreen {
         if self.built {
             return;
         }
-        let Some(sess) = plx_plex::plex::session::peek_settled() else { return };
+        let Some(sess) = ott_plex::plex::session::peek_settled() else { return };
         self.built = true;
         let keep = self.form.selected_id().copied();
-        let cur = plx_plex::plex::session::current();
+        let cur = ott_plex::plex::session::current();
         let acc = sess.account(cur.as_ref());
         self.switch_refused = switch_refused;
         let inputs = AccountInputs::of(&acc, switch_refused);
@@ -304,8 +340,37 @@ impl AccountMenuScreen {
         self.form.set_or_open(form, keep.as_ref());
     }
 
-    fn frame(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn frame(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
+        if ott_ui::theme::plex_ui() { return PLEX_PANEL; }
         panel_rect(&self.form.table, measure)
+    }
+
+    fn build_plex(&mut self, directory: Option<ott_data::stores::browse::DirectoryView<'_>>) {
+        if !ott_ui::theme::plex_ui() || !self.plex_rows.is_empty() { return; }
+        self.plex_rows = vec![PlexRow::Profile, PlexRow::MyLists, PlexRow::Search, PlexRow::Home];
+        if let Some(directory) = directory {
+            for section in directory.sections().iter().filter(|s| s.row.pinned) {
+                if let Some(sid) = section.sid {
+                    if let Some(target) = directory.section_address(sid, section.key) {
+                        self.plex_rows.push(PlexRow::Library {
+                            title: section.row.title.clone(), target, current: section.row.current,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    fn plex_row_frame(&self, index: usize) -> Option<Rect> {
+        let row = self.plex_rows.get(index)?;
+        let (y, h) = match row {
+            PlexRow::Profile => (61.0, 64.0),
+            PlexRow::MyLists => (180.0, 64.0),
+            PlexRow::Search => (244.0, 64.0),
+            PlexRow::Home => (308.0, 64.0),
+            PlexRow::Library { .. } => (388.0 + (index.saturating_sub(4) as f32) * 64.0, 64.0),
+        };
+        Some(Rect::new(48.0, y, 356.0, h))
     }
 
     /// Commit the focused row. **Every action dismisses**, exactly as the legacy `on_ok` did by
@@ -337,6 +402,20 @@ impl AccountMenuScreen {
         fx.push(Fx::Nav(NavOp::Dismiss(self.entry)));
     }
 
+    fn activate_plex<H: AppLike>(&mut self, elem: u32, fx: &mut Effects<'_, H>) {
+        let Some((_, row)) = self.plex_rows.iter().enumerate().find(|(i, row)| row.key(*i) == elem)
+            .map(|(i, row)| (i, row.clone())) else { return };
+        let req = match row {
+            PlexRow::Profile => LoopReq::AccountChangeProfile,
+            PlexRow::MyLists => LoopReq::AccountWatchlist,
+            PlexRow::Search => LoopReq::AccountSearch,
+            PlexRow::Home => LoopReq::AccountHome,
+            PlexRow::Library { target, .. } => LoopReq::AccountLibrary(target),
+        };
+        fx.push(Fx::App(AppFx::Loop(req)));
+        fx.push(Fx::Nav(NavOp::Dismiss(self.entry)));
+    }
+
     /// The menu's popover: its morph, read by the tests that hold it to the scrim's clock.
     pub fn popover(&self) -> &Popover {
         &self.popover
@@ -344,6 +423,7 @@ impl AccountMenuScreen {
 
     /// The highlighted row, for the focus probe — a READ of the cursor the engine moves.
     pub fn sel(&self) -> i32 {
+        if ott_ui::theme::plex_ui() { return self.plex_selected as i32; }
         self.form.table.sel
     }
 }
@@ -356,7 +436,8 @@ impl<H: AuthLike> Machine<H> for AccountMenuScreen {
             ScreenEvent::Mount => {
                 // the origin is the chip's LIVE drawn rect, handed in before every draw (`opener_rect`)
                 self.popover.open_from(None);
-                self.build(switch_refused)
+                self.build(switch_refused);
+                self.build_plex(H::sidebar_directory(cx));
             }
             // However the surface was dismissed (BACK, a pick, the host's own press), the panel
             // runs the morph back into the chip.
@@ -368,23 +449,32 @@ impl<H: AuthLike> Machine<H> for AccountMenuScreen {
                 }
                 if !self.built {
                     self.build(switch_refused);
-                    if self.built { fx.invalidate(plx_machine::present::Provenance::Landing(plx_machine::machine::MachineId::Session)); }
+                    if self.built { fx.invalidate(ott_machine::present::Provenance::Landing(ott_machine::machine::MachineId::Session)); }
                 }
+                self.build_plex(H::sidebar_directory(cx));
                 self.form.table.sel = cx
                     .focus
                     .current
                     .filter(|key| key.entry == self.entry)
                     .and_then(|key| self.form.index_of_key(RowKey(key.elem)).map(|row| row as i32))
                     .unwrap_or(self.form.table.sel);
+                if ott_ui::theme::plex_ui() {
+                    self.plex_selected = cx.focus.current.and_then(|key| self.plex_rows.iter().enumerate()
+                        .find(|(i, row)| key.entry == self.entry && row.key(*i) == key.elem).map(|(i, _)| i))
+                        .unwrap_or(self.plex_selected.min(self.plex_rows.len().saturating_sub(1)));
+                }
                 self.form.table.update(tick.dt(), self.frame(cx.measure).h);
             }
             ScreenEvent::FocusMoved { to, .. } => {
-                if let Some(row) = self.form.index_of_key(RowKey(to.elem)) { self.form.table.sel = row as i32; }
+                if ott_ui::theme::plex_ui() {
+                    if let Some(row) = self.plex_rows.iter().enumerate().position(|(i, r)| r.key(i) == to.elem) { self.plex_selected = row; }
+                } else if let Some(row) = self.form.index_of_key(RowKey(to.elem)) { self.form.table.sel = row as i32; }
             }
-            ScreenEvent::Activate(elem) => self.activate(*elem, fx),
+            ScreenEvent::Activate(elem) => if ott_ui::theme::plex_ui() { self.activate_plex(*elem, fx) } else { self.activate(*elem, fx) },
             ScreenEvent::PressCommit(_) => {
                 if let Some(key) = cx.focus.current {
-                    self.activate(key.elem, fx);
+                    if ott_ui::theme::plex_ui() { self.activate_plex(key.elem, fx); }
+                    else { self.activate(key.elem, fx); }
                 }
             }
             ScreenEvent::Input(input) => {
@@ -406,6 +496,12 @@ impl<H: AuthLike> Machine<H> for AccountMenuScreen {
 
 impl<H: AppLike> Focusable<H> for AccountMenuScreen {
     fn groups(&self, cx: &Cx<'_, H>, out: &mut Vec<GroupSpec>) {
+        if ott_ui::theme::plex_ui() {
+            out.push(GroupSpec { id: GroupId(0), kind: GroupKind::Column, seat: Seat::Remembered,
+                reachable: AxisMask::BOTH, edge: [EdgeRule::Stop; 4], extent: self.frame(cx.measure),
+                len: self.plex_rows.len(), elem: ElemKind::Bare });
+            return;
+        }
         out.push(GroupSpec {
             id: GroupId(0),
             kind: GroupKind::Column,
@@ -418,9 +514,15 @@ impl<H: AppLike> Focusable<H> for AccountMenuScreen {
         });
     }
     fn group_of(&self, elem: &u32, _: &Cx<'_, H>) -> Option<GroupId> {
+        if ott_ui::theme::plex_ui() { return self.plex_rows.iter().enumerate().find(|(i, r)| r.key(*i) == *elem).map(|_| GroupId(0)); }
         self.form.index_of_key(RowKey(*elem)).map(|_| GroupId(0))
     }
     fn neighbour(&self, key: FocusKey<u32>, dir: Dir, _: &Cx<'_, H>) -> Step<u32> {
+        if ott_ui::theme::plex_ui() {
+            let Some(index) = self.plex_rows.iter().enumerate().position(|(i, r)| r.key(i) == key.elem) else { return Step::Edge };
+            return match dir { Dir::Up if index > 0 => Step::Move(FocusKey { entry: self.entry, elem: self.plex_rows[index - 1].key(index - 1) }),
+                Dir::Down if index + 1 < self.plex_rows.len() => Step::Move(FocusKey { entry: self.entry, elem: self.plex_rows[index + 1].key(index + 1) }), _ => Step::Edge };
+        }
         let delta = match dir {
             Dir::Up => -1,
             Dir::Down => 1,
@@ -432,6 +534,11 @@ impl<H: AppLike> Focusable<H> for AccountMenuScreen {
         }
     }
     fn place(&self, elem: &u32, cx: &Cx<'_, H>, _: At) -> Option<Placed> {
+        if ott_ui::theme::plex_ui() {
+            let index = self.plex_rows.iter().enumerate().position(|(i, r)| r.key(i) == *elem)?;
+            let rect = self.plex_row_frame(index)?;
+            return Some(Placed { rect, rest_rect: rect, clip: self.frame(cx.measure), index: Some(index as u32) });
+        }
         let row = self.form.index_of_key(RowKey(*elem))?;
         let rect = self.form.table.row_frame(self.frame(cx.measure), row as i32)?;
         Some(Placed {
@@ -442,6 +549,9 @@ impl<H: AppLike> Focusable<H> for AccountMenuScreen {
         })
     }
     fn reconcile(&self, want: FocusKey<u32>, cx: &Cx<'_, H>) -> FocusKey<u32> {
+        if ott_ui::theme::plex_ui() && self.group_of(&want.elem, cx).is_none() {
+            return FocusKey { entry: self.entry, elem: self.plex_rows.first().map(|r| r.key(0)).unwrap_or(100) };
+        }
         if self.group_of(&want.elem, cx).is_some() {
             want
         } else {
@@ -452,6 +562,7 @@ impl<H: AppLike> Focusable<H> for AccountMenuScreen {
         }
     }
     fn seat(&self, _: GroupId, _: Placed, _: &Cx<'_, H>) -> FocusKey<u32> {
+        if ott_ui::theme::plex_ui() { return FocusKey { entry: self.entry, elem: self.plex_rows.get(self.plex_selected).map(|r| r.key(self.plex_selected)).unwrap_or(100) }; }
         FocusKey {
             entry: self.entry,
             elem: self.form.selected_key().map_or(0, |k| k.0),
@@ -485,29 +596,68 @@ impl<H: AuthLike> Screen<H> for AccountMenuScreen {
     /// so the glass grows out from under it. The chip is chrome the bar draws, so it is named as a
     /// bar member rather than a page element.
     fn bar_opener(&self) -> Option<u32> {
-        Some(plx_ui::widgets::TAB_KEY_CHIP)
+        Some(ott_ui::widgets::TAB_KEY_CHIP)
     }
     /// The chip's LIVE drawn rect (the bar's tuck and its unfurl included): the rect the morph starts
     /// and ends on, re-read every frame, so a chip that moves while the menu opens or closes is
     /// followed (the Watchlist tucks the bar). The panel's settled placement is its own.
-    fn opener_rect(&mut self, drawn: plx_ui::Rect) {
+    fn opener_rect(&mut self, drawn: ott_ui::Rect) {
         self.popover.track_opener(drawn);
     }
     /// The modal dim: the COMPACT role, as every menu hung off a chip: how dark the page goes behind
     /// this menu, the peak the container ramps with the appear spring (`ModalStack::draw_scrims`).
     fn scrim(&self) -> Scrim {
-        Scrim::dim(plx_ui::theme::underlay::DIM_COMPACT)
+        Scrim::dim(if ott_ui::theme::plex_ui() { ott_ui::theme::underlay::DIM_SHEET } else { ott_ui::theme::underlay::DIM_COMPACT })
     }
     fn prepare(&mut self, _: &mut Budget, _: &Cx<'_, H>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let p = f.painter.alpha(f.page_alpha);
         let measure = f.measure;
         let r = self.frame(measure);
+        if ott_ui::theme::plex_ui() {
+            let p = f.painter.alpha(f.page_alpha);
+            p.rrect(r, 16.0, 16.0, [0.0, 0.0, 0.0, 1.0]);
+            p.text(self.header.as_ptr() as *const std::ffi::c_char, 141.0, 101.0,
+                ott_ui::theme::size::BODY, ott_ui::theme::TEXT_PRIMARY, 0, 0);
+            for (index, row) in self.plex_rows.iter().enumerate() {
+                let Some(rr) = self.plex_row_frame(index) else { continue };
+                let selected = index == self.plex_selected || matches!(row, PlexRow::Library { current: true, .. });
+                if selected { p.rrect(Rect::new(64.0, rr.y, 324.0, rr.h), 32.0, 32.0, ott_ui::theme::TEXT_PRIMARY); }
+                let ink = if selected { [0.03, 0.03, 0.03, 1.0] } else { ott_ui::theme::TEXT_PRIMARY };
+                let icon_rect = if matches!(row, PlexRow::Profile) {
+                    p.rrect(Rect::new(77.0, 77.0, 48.0, 48.0), 24.0, 24.0, ott_ui::theme::TEXT_SECONDARY);
+                    Rect::new(87.0, 87.0, 28.0, 28.0)
+                } else {
+                    Rect::new(77.0, rr.y + 18.0, 28.0, 28.0)
+                };
+                ott_ui::icons::draw(p, row.icon(), icon_rect, ink);
+                if !matches!(row, PlexRow::Profile) {
+                    p.text(row.label().as_ptr() as *const std::ffi::c_char, 121.0, rr.y + 40.0,
+                        ott_ui::theme::size::BODY, ink, 0, 0);
+                } else {
+                    ott_ui::icons::draw(p, ott_ui::icons::Icon::Chevron,
+                        Rect::new(356.0, rr.y + 20.0, 20.0, 20.0), ott_ui::theme::TEXT_PRIMARY);
+                }
+                if index == 3 {
+                    p.text(ott_platform::i18n::msg::browse_library_title().as_ptr() as *const std::ffi::c_char,
+                        80.0, 365.0, ott_ui::theme::size::CAPTION, ott_ui::theme::TEXT_TERTIARY, 0, 0);
+                    p.rect(Rect::new(80.0, 372.0, 292.0, 1.0), 0.0,
+                        [0.14, 0.14, 0.14, 1.0], [0.14, 0.14, 0.14, 1.0], 0.0);
+                }
+                let elem = row.key(index);
+                if let Some(placed) = <Self as Focusable<H>>::place(self, &elem, f.cx, At::Drawn) {
+                    f.stop(p, Stop { key: FocusKey { entry: self.entry, elem }, rect: placed.rect,
+                        rest_rect: placed.rest_rect, clip: placed.clip, hover: Hover::Focus,
+                        activate: Activate::Immediate });
+                }
+            }
+            return;
+        }
         // The glass and the rows ride the MORPH (`Popover::panel` / `morph_rows`), not the
         // container's appear: the panel begins and ends as the chip it grows from.
         let m = self.popover.content_painter_on(f.painter, 0.0);
-        self.popover.panel(m, r, PANEL_RAD, f.underlay, plx_ui::widgets::Ground::Menu);
-        plx_ui::profile::phase("glass.foreground", || {
+        self.popover.panel(m, r, PANEL_RAD, f.underlay, ott_ui::widgets::Ground::Menu);
+        ott_ui::profile::phase("glass.foreground", || {
             self.popover.morph_rows(m, r, PANEL_RAD, |m| self.form.table.draw(m, r, measure));
         });
         for elem in (0..self.form.table.n_rows() as usize).filter_map(|i| self.form.key_at(i).map(|k| k.0)) {
@@ -536,7 +686,12 @@ impl<H: AuthLike> Screen<H> for AccountMenuScreen {
 
 impl LogicalState for AccountMenuScreen {
     fn write(&self, c: &mut Canon) {
-        c.str(&self.header).seq(self.form.focusable_len());
+        c.str(&self.header).seq(if ott_ui::theme::plex_ui() { self.plex_rows.len() } else { self.form.focusable_len() });
+        if ott_ui::theme::plex_ui() {
+            for (i, row) in self.plex_rows.iter().enumerate() { c.u32(row.key(i)); }
+            c.u32(self.plex_selected as u32);
+            return;
+        }
         for i in 0..self.form.table.n_rows() as usize {
             if let Some(key) = self.form.key_at(i) {
                 c.u32(key.0);
@@ -556,11 +711,11 @@ impl LogicalState for AccountMenuScreen {
 /// All eleven moved by NAME from `ui/account_menu.rs` (restructure phase 10). They drive the pure
 /// functions — `Session::account`, [`account_form`] and the [`FormTable`] lookups over it (a press resolves by row identity, never by position) — with sessions built in the test,
 /// so they touch no global and need no lock; the seventh drives the live `session::set_current`
-/// and takes `plx_base::testlock::serial()` for its whole body.
+/// and takes `ott_base::testlock::serial()` for its whole body.
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_plex::plex::session::{HomeUserRef, ServerRef, Session, UserRef};
+    use ott_plex::plex::session::{HomeUserRef, ServerRef, Session, UserRef};
 
     /// The action of every row, in order — read back off the built form, the one place row order lives.
     fn ids(form: Form<Action, Action, Infallible>) -> Vec<Action> {
@@ -583,33 +738,33 @@ mod tests {
     fn the_account_menu_dims_the_page_by_the_compact_menus_one_weight() {
         let menu = AccountMenuScreen::new(EntryId(1));
         let scrim = <AccountMenuScreen as Screen<MenuHost>>::scrim(&menu);
-        assert_eq!(scrim.alpha, plx_ui::theme::underlay::DIM_COMPACT);
+        assert_eq!(scrim.alpha, ott_ui::theme::underlay::DIM_COMPACT);
     }
 
     /// A host whose only view is the Session publication — the one fact the menu reads off it.
     struct MenuHost;
-    impl plx_machine::machine::Host for MenuHost {
+    impl ott_machine::machine::Host for MenuHost {
         type Arg = super::super::family::SettingsPage;
         type Fx = AppFx;
         type Msg = crate::registry::AppMsg;
         type Elem = u32;
-        type Views<'a> = plx_session::auth::SessionRead<'a>;
+        type Views<'a> = ott_session::auth::SessionRead<'a>;
         type Init = super::super::family::NoInit;
         type Memory = ();
     }
     impl AuthLike for MenuHost {
-        fn auth<'a>(cx: &Cx<'a, Self>) -> plx_session::auth::SessionRead<'a> {
+        fn auth<'a>(cx: &Cx<'a, Self>) -> ott_session::auth::SessionRead<'a> {
             cx.views
         }
     }
 
-    fn published(switch_refused: bool) -> plx_session::auth::owner::SessionSnapshot {
-        plx_session::auth::owner::SessionSnapshot {
-            flow_epoch: 0, phase: plx_session::auth::Phase::Ready, qr_generation: 0,
+    fn published(switch_refused: bool) -> ott_session::auth::owner::SessionSnapshot {
+        ott_session::auth::owner::SessionSnapshot {
+            flow_epoch: 0, phase: ott_session::auth::Phase::Ready, qr_generation: 0,
             code: std::sync::Arc::from(""), png: std::sync::Arc::from(Vec::<u8>::new()),
             code_replaced: false, users: std::sync::Arc::from(Vec::new()),
             error: std::sync::Arc::from(""), pin_denied: false, profile: None,
-            scope: plx_session::auth::owner::ProfileScope(0), delete_leftovers: 0,
+            scope: ott_session::auth::owner::ProfileScope(0), delete_leftovers: 0,
             persistence_warning: None, incident: None, link_trouble: false,
             discovery_retry: None, plaintext: None, account: None,
             switch_refused, readout_back_resumes: false,
@@ -617,35 +772,35 @@ mod tests {
         }
     }
 
-    fn tick(menu: &mut AccountMenuScreen, read: &plx_session::auth::owner::SessionSnapshot) {
-        step(menu, read, ScreenEvent::Tick(plx_machine::machine::Tick::default()));
+    fn tick(menu: &mut AccountMenuScreen, read: &ott_session::auth::owner::SessionSnapshot) {
+        step(menu, read, ScreenEvent::Tick(ott_machine::machine::Tick::default()));
     }
 
-    fn cx_of(read: &plx_session::auth::owner::SessionSnapshot) -> Cx<'_, MenuHost> {
-        use plx_machine::machine::{InputOwner, Tick};
+    fn cx_of(read: &ott_session::auth::owner::SessionSnapshot) -> Cx<'_, MenuHost> {
+        use ott_machine::machine::{InputOwner, Tick};
         Cx::<MenuHost> {
             views: read.read(),
-            tick: Tick::default(), measure: &plx_ui::fixture::FixtureMeasure,
+            tick: Tick::default(), measure: &ott_ui::fixture::FixtureMeasure,
             press: Default::default(), focus: Default::default(),
             owner: InputOwner::Entry(EntryId(0)),
         }
     }
 
-    fn step(menu: &mut AccountMenuScreen, read: &plx_session::auth::owner::SessionSnapshot, ev: ScreenEvent<MenuHost>) {
-        use plx_machine::machine::MachineId;
+    fn step(menu: &mut AccountMenuScreen, read: &ott_session::auth::owner::SessionSnapshot, ev: ScreenEvent<MenuHost>) {
+        use ott_machine::machine::MachineId;
         let cx = cx_of(read);
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut fx = Effects::new(&mut out, MachineId::Session, &mut present);
         menu.step(&ev, &cx, &mut fx);
     }
 
     /// The glass this frame: the panel ground (a `rect_rimmed`, tag 8, on a host with no frozen
     /// field) the surface drew, `Rect::default()` when it drew none.
-    fn glass(menu: &mut AccountMenuScreen, read: &plx_session::auth::owner::SessionSnapshot) -> Rect {
+    fn glass(menu: &mut AccountMenuScreen, read: &ott_session::auth::owner::SessionSnapshot) -> Rect {
         let cx = cx_of(read);
-        plx_ui::draw_census::capture(|| {
-            let mut f = DrawFrame::new(&cx, plx_ui::Painter::recording());
+        ott_ui::draw_census::capture(|| {
+            let mut f = DrawFrame::new(&cx, ott_ui::Painter::recording());
             Screen::<MenuHost>::draw(menu, &mut f);
         })
         .into_iter()
@@ -662,18 +817,18 @@ mod tests {
     /// lands on the chip.
     #[test]
     fn the_panel_grows_out_of_the_chip_and_settles_on_its_frame() {
-        use plx_machine::machine::Tick;
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("account-menu-grows");
-        plx_plex::plex::session::save(&local(Session { client_id: "synthetic-client".into(),
+        use ott_machine::machine::Tick;
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("account-menu-grows");
+        ott_plex::plex::session::save(&local(Session { client_id: "synthetic-client".into(),
             account_token: "synthetic-token".into(), ..Default::default() }));
         let read = published(false);
         let mut menu = AccountMenuScreen::new(EntryId(0));
         step(&mut menu, &read, ScreenEvent::Mount);
         // the dispatcher hands the surface the chip's live drawn rect before every draw
         // (`Screen::opener_rect`); this rig has no dispatcher, so it plays that part
-        <AccountMenuScreen as Screen<MenuHost>>::opener_rect(&mut menu, plx_ui::widgets::chip_cap(0.0, 0.0));
-        let settled = menu.frame(&plx_ui::fixture::FixtureMeasure);
+        <AccountMenuScreen as Screen<MenuHost>>::opener_rect(&mut menu, ott_ui::widgets::chip_cap(0.0, 0.0));
+        let settled = menu.frame(&ott_ui::fixture::FixtureMeasure);
         assert!(settled.w > 120.0 && settled.h > 120.0, "rig: the menu built its rows ({settled:?})");
         let mut ms = 0;
         for _ in 0..3 {
@@ -721,9 +876,9 @@ mod tests {
             vec!["Settings", "OTT TV", "Sign out"]);
         assert_eq!(rows_of(&acc, false)[0], Action::ChangeProfile);
 
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("account-menu-verdict");
-        plx_plex::plex::session::save(&s);
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("account-menu-verdict");
+        ott_plex::plex::session::save(&s);
         let mut menu = AccountMenuScreen::new(EntryId(0));
         tick(&mut menu, &published(false));
         assert!(menu_rows(&menu).contains(&Action::ChangeProfile), "rig: switching is offered");
@@ -740,9 +895,9 @@ mod tests {
     /// menu (the verdict landing while *Change profile* is focused).
     #[test]
     fn a_refused_roster_never_opens_the_menu_on_sign_out() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("account-menu-safe-open");
-        plx_plex::plex::session::save(&local(Session { account_token: "acct".into(),
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("account-menu-safe-open");
+        ott_plex::plex::session::save(&local(Session { account_token: "acct".into(),
             ..Default::default() }));
 
         let mut menu = AccountMenuScreen::new(EntryId(0));
@@ -779,17 +934,17 @@ mod tests {
     }
     #[test]
     fn session_refresh_rebuilds_an_open_account_menu() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("account-menu-refresh");
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("account-menu-refresh");
         let mut saved = local(Session { client_id: "synthetic-client".into(),
             account_token: "synthetic-token".into(), ..Default::default() });
         saved.home_users = vec![HomeUserRef { title: "Synthetic owner".into(), admin: true,
             ..Default::default() }];
-        plx_plex::plex::session::install_transient_for_test(true);
+        ott_plex::plex::session::install_transient_for_test(true);
         let mut menu = AccountMenuScreen::new(EntryId(0));
         menu.build(false);
         assert!(!menu_rows(&menu).contains(&Action::SignOut));
-        plx_plex::plex::session::save(&saved);
+        ott_plex::plex::session::save(&saved);
         tick(&mut menu, &published(false));
         assert!(menu_rows(&menu).contains(&Action::SignOut));
         assert!(!menu_rows(&menu).contains(&Action::SignIn));
@@ -798,13 +953,13 @@ mod tests {
 
     #[test]
     fn session_refresh_preserves_action_identity_when_rows_move() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("account-action-identity");
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("account-action-identity");
         let mut menu = AccountMenuScreen::new(EntryId(0));
         menu.build(false);
         let settings_key = Action::Settings.focus_key();
         assert_eq!(menu.form.index_of_key(RowKey(settings_key)), Some(1));
-        plx_plex::plex::session::save(&local(Session { client_id: "synthetic-client".into(),
+        ott_plex::plex::session::save(&local(Session { client_id: "synthetic-client".into(),
             account_token: "synthetic-token".into(), ..Default::default() }));
         menu.built = false;
         menu.build(false);
@@ -829,7 +984,7 @@ mod tests {
         let acc = s.account(active);
         let rows = rows_of(&acc, false);
         (
-            acc.name.unwrap_or_else(|| plx_platform::i18n::msg::settings_account_title().to_string()),
+            acc.name.unwrap_or_else(|| ott_platform::i18n::msg::settings_account_title().to_string()),
             rows.iter().map(|a| label(*a)).collect(),
         )
     }
@@ -924,21 +1079,21 @@ mod tests {
     /// Takes `testlock::serial()` for the whole test — the publication resource is process-global.
     #[test]
     fn the_live_profile_global_feeds_the_header() {
-        let _serial = plx_base::testlock::serial();
-        let restore = plx_plex::plex::session::current_snapshot();
+        let _serial = ott_base::testlock::serial();
+        let restore = ott_plex::plex::session::current_snapshot();
         let s = local(Session {
             account_token: "acct".into(),
             home_users: vec![owner("Gleb"), managed("Kid")],
             ..Default::default()
         });
-        plx_plex::plex::session::publish_profile_for_test(Some(UserRef {
+        ott_plex::plex::session::publish_profile_for_test(Some(UserRef {
             title: "Kid".into(),
             ..Default::default()
         }), 41);
-        let picked = menu(&s, plx_plex::plex::session::current().as_ref()).0;
-        plx_plex::plex::session::publish_profile_for_test(None, 42);
-        let cleared = menu(&s, plx_plex::plex::session::current().as_ref()).0;
-        plx_plex::plex::session::publish_profile_for_test(restore.user.clone(), restore.generation);
+        let picked = menu(&s, ott_plex::plex::session::current().as_ref()).0;
+        ott_plex::plex::session::publish_profile_for_test(None, 42);
+        let cleared = menu(&s, ott_plex::plex::session::current().as_ref()).0;
+        ott_plex::plex::session::publish_profile_for_test(restore.user.clone(), restore.generation);
         assert_eq!(picked, "Kid");
         assert_eq!(cleared, "Gleb");
     }
@@ -973,7 +1128,7 @@ mod tests {
             ..Default::default()
         })
         .account(None);
-        assert_eq!(chip_label(&nameless), plx_platform::i18n::msg::settings_account_title());
+        assert_eq!(chip_label(&nameless), ott_platform::i18n::msg::settings_account_title());
 
         // Signed out: the chip says exactly what the ACCOUNT row behind it says. That row is
         // first, and the assertion is on `[0]` rather than on the whole set — the set also carries
@@ -1058,8 +1213,8 @@ mod tests {
         assert!(heads(&named_inputs).iter().all(String::is_empty), "named: no head repeats the chip: {:?}", heads(&named_inputs));
         // signed out the chip says "Sign in" and the menu "Account": different words, so the head stays
         let out = Session::default().account(None);
-        assert_ne!(chip_label(&out), plx_platform::i18n::msg::settings_account_title(), "premise: the chip says another word");
-        assert_eq!(heads(&AccountInputs::of(&out, false)), [plx_platform::i18n::msg::settings_account_title()],
+        assert_ne!(chip_label(&out), ott_platform::i18n::msg::settings_account_title(), "premise: the chip says another word");
+        assert_eq!(heads(&AccountInputs::of(&out, false)), [ott_platform::i18n::msg::settings_account_title()],
             "signed out: the \"Account\" head stays");
         // the rows are the same with the head or without
         assert_eq!(ids(account_form(&named_inputs).1), rows_of(&named, false));
@@ -1124,7 +1279,7 @@ mod tests {
     /// compact table `build` draws, at the shared menu cap.
     #[test]
     fn every_app_owned_run_fits_the_panel_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         let mut out = Vec::new();
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
@@ -1145,17 +1300,17 @@ mod tests {
                 // Only the nameless menu is app text end to end; a real profile name is server
                 // text that may push the hug to the cap, where it ellipsizes.
                 if name.is_none() {
-                    out.extend(table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, &what));
+                    out.extend(table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, &what));
                 }
-                out.extend(table.app_fit_failures(plx_ui::table::MENU_MAX_W, &what));
+                out.extend(table.app_fit_failures(ott_ui::table::MENU_MAX_W, &what));
                 out.extend(table.app_fit_failures_hugged(&what));
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
     #[test]
     fn locale_refresh_preserves_account_actions_and_accepted_name() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, Preference, msg};
+        use ott_platform::i18n::{language_on_this_thread_for_test, Preference, msg};
         let _english = language_on_this_thread_for_test(Preference::En);
         let mut menu = AccountMenuScreen::new(EntryId(8));
         let inputs = AccountInputs { name: Some("Household".into()), signed_in: true, can_switch: true, lab: false };

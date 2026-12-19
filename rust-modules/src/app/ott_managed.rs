@@ -4,9 +4,9 @@
 use super::*;
 use crate::app::ott_import::ManagedCandidate;
 use crate::app::ott_remote::plex_servers::{Error, Operation, Request, Row};
-use plx_session::auth::owner::{CredentialPatch, Identity, ManagedActivation};
+use ott_session::auth::owner::{CredentialPatch, Identity, ManagedActivation};
 use std::time::Duration;
-use plx_base::task::time::Deadline;
+use ott_base::task::time::Deadline;
 #[path = "ott_managed_context.rs"]
 mod context;
 #[path = "ott_managed_reentry.rs"]
@@ -20,8 +20,8 @@ pub(super) struct ParentalAuthority {
     operation: u64,
     cancelled: Arc<AtomicBool>,
     retired: Arc<AtomicBool>,
-    scope: plx_plex::plex::grant::GrantScope,
-    client: Arc<crate::app::ott_plex_prepare::CapturedAuthority>,
+    scope: ott_plex::plex::grant::GrantScope,
+    client: Arc<crate::app::plex_prepare::CapturedAuthority>,
 }
 impl ParentalAuthority {
     pub(super) fn same_authority(&self, other: &Self) -> bool {
@@ -46,16 +46,16 @@ pub(super) fn parental_authority(runtime: &Runtime, profile: &ProviderProfile)
         || !active.source.verified.proof.current()
     { return Err("Managed parental source was retired"); }
     let source = &active.source.verified.source;
-    let client = plx_plex::plex::id_of_machine(&source.machine_id)
-        .and_then(plx_plex::plex::client_for).ok_or("Managed parental source is unavailable")?;
+    let client = ott_plex::plex::id_of_machine(&source.machine_id)
+        .and_then(ott_plex::plex::client_for).ok_or("Managed parental source is unavailable")?;
     if source.origin().as_ref() != Some(client.origin()) || !client.uses_token(&source.token) {
         return Err("Managed parental credentials changed");
     }
-    let client = crate::app::ott_plex_prepare::CapturedAuthority::capture(client)
+    let client = crate::app::plex_prepare::CapturedAuthority::capture(client)
         .map_err(|_| "Managed parental source is unavailable")?;
     Ok(Some(ParentalAuthority { operation: active.operation,
         cancelled: active.cancel.clone(), retired: active.source.retired.clone(),
-        scope: plx_plex::plex::grant::scope(), client: Arc::new(client) }))
+        scope: ott_plex::plex::grant::scope(), client: Arc::new(client) }))
 }
 
 pub(super) type CandidateResult = Result<Option<ManagedCandidate>, &'static str>;
@@ -118,7 +118,7 @@ pub(super) struct State {
     reentry_ready: bool,
     metadata: Option<(u64, ProviderProfile, crate::app::adapters::session::ManagedRead)>,
     catalog: Option<(u64, ProviderProfile, crate::app::adapters::session::ManagedRead)>,
-    scope: Option<plx_plex::plex::grant::GrantScope>,
+    scope: Option<ott_plex::plex::grant::GrantScope>,
     scope_tag: u64,
     automatic: bool,
     initial_input: u32,
@@ -145,7 +145,7 @@ impl State {
         if !self.authority.as_ref().is_some_and(|a| a.current(app)) {
             self.retire(); return Err(Error::SourceChanged);
         }
-        let scope = plx_plex::plex::grant::scope();
+        let scope = ott_plex::plex::grant::scope();
         if self.scope != Some(scope) {
             self.scope_tag = self.scope_tag.checked_add(1).ok_or(Error::LimitExceeded)?;
             self.scope = Some(scope);
@@ -153,7 +153,7 @@ impl State {
         }
         if let Some(source) = &self.candidate {
             if source.retired.load(Ordering::Acquire)
-                || source.verified.proof.freshness() == plx_plex::plex::grant::ImportFreshness::Revoked {
+                || source.verified.proof.freshness() == ott_plex::plex::grant::ImportFreshness::Revoked {
                 self.retire(); return Err(Error::SourceChanged);
             }
             let s = &source.verified.source;
@@ -182,8 +182,8 @@ impl State {
         // A Saved string alone is never authorization. Preserve a user label and
         // collapse presentation only when the live registry proves the same source.
         let compatible = source.origin().is_some_and(|origin|
-            plx_plex::plex::id_of_machine(&source.machine_id)
-                .and_then(plx_plex::plex::client_for)
+            ott_plex::plex::id_of_machine(&source.machine_id)
+                .and_then(ott_plex::plex::client_for)
                 .is_some_and(|client| client.origin() == &origin && client.uses_token(&source.token)));
         let existing = compatible.then(|| runtime.saved.profiles.profiles.iter().find(|profile|
             profile.enabled && profile.kind == ProviderKind::Plex && profile.source == source.machine_id)).flatten();
@@ -217,7 +217,7 @@ fn token(runtime: &mut Runtime) -> Result<String, Error> {
     let mut input = Vec::from(entropy);
     input.extend_from_slice(b"managed-plex-context-v1");
     input.extend_from_slice(&runtime.uuid_counter.to_be_bytes());
-    Ok(plx_base::sha256::sha256(&input).iter().map(|b| format!("{b:02x}")).collect())
+    Ok(ott_base::sha256::sha256(&input).iter().map(|b| format!("{b:02x}")).collect())
 }
 fn policy(runtime: &mut Runtime, app: &App) -> Result<(), Error> {
     if !runtime.loaded || runtime.persistence_uncertain || runtime.saving || !app.running { return Err(Error::Unavailable); }
@@ -229,21 +229,21 @@ fn policy(runtime: &mut Runtime, app: &App) -> Result<(), Error> {
 pub(crate) fn start(app: &mut App) {
     let Some(mut runtime) = app.ott.take() else { return };
     start_with(&mut runtime, app, |saved, cancel, tx| {
-        plx_base::task::spawn_off_frame("ott-managed-plex", move |worker| {
+        ott_base::task::spawn_off_frame("ott-managed-plex", move |worker| {
             let result = crate::app::ott_import::load(worker, &saved, &cancel);
             if !cancel.load(Ordering::Acquire) { let _ = tx.send(result); }
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         })
     });
     app.ott = Some(runtime);
 }
 /// Production boot and its scheduling tests share this worker-admission seam.
 pub(super) fn start_with(runtime: &mut Runtime, app: &App,
-    spawn: impl FnOnce(plx_plex::plex::session::Session, Arc<AtomicBool>, Sender<CandidateResult>) -> bool) -> bool {
+    spawn: impl FnOnce(ott_plex::plex::session::Session, Arc<AtomicBool>, Sender<CandidateResult>) -> bool) -> bool {
     if runtime.managed.started { return false; }
     runtime.managed.started = true;
     runtime.managed.authority = Some(Authority::capture(app));
-    runtime.managed.scope = Some(plx_plex::plex::grant::scope());
+    runtime.managed.scope = Some(ott_plex::plex::grant::scope());
     runtime.managed.initial_input = app.last_input;
     runtime.managed.automatic = true;
     let saved = app.bridge.snapshot_session_init().persisted;
@@ -338,7 +338,7 @@ fn select(runtime: &mut Runtime, app: &mut App, server_id: &str, context: &str,
         let command_deadline = anchor.deadline_at_unix_ms(deadline);
         let context_deadline = anchor.deadline_at_unix_ms(state.offers.offered_deadline().ok_or(Error::Expired)?);
         let (tx, rx) = mpsc::channel();
-        if !plx_base::task::spawn_off_frame("ott-managed-select", move |worker| {
+        if !ott_base::task::spawn_off_frame("ott-managed-select", move |worker| {
             let remaining = || command_deadline.remaining(worker).min(context_deadline.remaining(worker));
             let result = (|| {
                 if worker_cancel.load(Ordering::Acquire) { return Err(Error::Cancelled); }
@@ -347,20 +347,20 @@ fn select(runtime: &mut Runtime, app: &mut App, server_id: &str, context: &str,
                 if worker_cancel.load(Ordering::Acquire) { return Err(Error::Cancelled); }
                 if remaining().is_zero() { return Err(Error::Expired); }
                 let selected = match work.verified.proof.freshness() {
-                    plx_plex::plex::grant::ImportFreshness::Current => work.clone(),
-                    plx_plex::plex::grant::ImportFreshness::NetworkChanged => work.reverify_before(&remaining, &worker_cancel)
+                    ott_plex::plex::grant::ImportFreshness::Current => work.clone(),
+                    ott_plex::plex::grant::ImportFreshness::NetworkChanged => work.reverify_before(&remaining, &worker_cancel)
                         .map_err(|_| if worker_cancel.load(Ordering::Acquire) { Error::Cancelled }
                             else if remaining().is_zero() { Error::Expired }
-                            else if work.recheck().is_err() || work.verified.proof.freshness() == plx_plex::plex::grant::ImportFreshness::Revoked { Error::SourceChanged }
+                            else if work.recheck().is_err() || work.verified.proof.freshness() == ott_plex::plex::grant::ImportFreshness::Revoked { Error::SourceChanged }
                             else { Error::Unavailable })?,
-                    plx_plex::plex::grant::ImportFreshness::Revoked => return Err(Error::SourceChanged),
+                    ott_plex::plex::grant::ImportFreshness::Revoked => return Err(Error::SourceChanged),
                 };
                 selected.recheck().map_err(|_| Error::SourceChanged)?;
                 if worker_cancel.load(Ordering::Acquire) { return Err(Error::Cancelled); }
                 if remaining().is_zero() { return Err(Error::Expired); }
                 Ok(selected)
             })();
-            let _ = tx.send(result); plx_machine::idle::invalidate();
+            let _ = tx.send(result); ott_machine::idle::invalidate();
         }) { return Err(Error::Unavailable); }
         state.automatic = false;
         state.pending = Some(Pending { operation, deadline, command_deadline, context_deadline, navigation: runtime.navigation_epoch,
@@ -384,7 +384,7 @@ pub(super) fn remote_intent(runtime: &mut Runtime, inv: &Invocation) {
 #[cfg(test)]
 #[test]
 fn notification_policy_is_not_a_managed_source_navigation_intent() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.managed.automatic=true;
     let mut inv=runtime.remote.request_for_test("notifications",json!({"operation":"get"}));
@@ -400,7 +400,7 @@ fn notification_policy_is_not_a_managed_source_navigation_intent() {
 /// Fence queued activation effects before this frame consumes new physical input.
 /// Key-up and pointer hover do not supersede a selection.
 pub(crate) fn input_fence(app: &mut App) {
-    use plx_machine::machine::{Edge, InputKind};
+    use ott_machine::machine::{Edge, InputKind};
     let intent = app.inputs.iter().any(|event| matches!(&event.kind,
         InputKind::Key { edge: Edge::Down | Edge::Repeat, .. }
         | InputKind::Click { .. } | InputKind::Drag { .. } | InputKind::Wheel { .. }
@@ -463,7 +463,7 @@ fn tick_with(runtime: &mut Runtime, app: &mut App,
     }
     if let Some(mut active) = state.active.take() {
         if app.bridge.snapshot_session_init().managed_operation() != Some(active.operation)
-            || active.source.verified.proof.freshness() == plx_plex::plex::grant::ImportFreshness::Revoked {
+            || active.source.verified.proof.freshness() == ott_plex::plex::grant::ImportFreshness::Revoked {
             state.retired_profile = Some(active.profile.clone());
             active.source.retired.store(true, Ordering::Release);
             active.cancel.store(true, Ordering::Release);
@@ -508,11 +508,11 @@ fn tick_with(runtime: &mut Runtime, app: &mut App,
             }
         } else {
             if state.refresh_requested && active.refresh.is_none()
-                && active.source.verified.proof.freshness() == plx_plex::plex::grant::ImportFreshness::NetworkChanged {
+                && active.source.verified.proof.freshness() == ott_plex::plex::grant::ImportFreshness::NetworkChanged {
                 let work = active.source.clone(); let (tx, rx) = mpsc::channel();
-                if plx_base::task::spawn_off_frame("ott-managed-refresh", move |worker| {
+                if ott_base::task::spawn_off_frame("ott-managed-refresh", move |worker| {
                     let result = work.reverify(worker, Duration::from_secs(8), &work.retired);
-                    let _ = tx.send(result); plx_machine::idle::invalidate();
+                    let _ = tx.send(result); ott_machine::idle::invalidate();
                 }) { active.refresh = Some(rx); }
             }
             if let Some(rx) = &active.refresh {
@@ -520,7 +520,7 @@ fn tick_with(runtime: &mut Runtime, app: &mut App,
                     Ok(Ok(candidate)) => {
                         active.refresh = None;
                         if !candidate.retired.load(Ordering::Acquire)
-                            && active.source.verified.proof.freshness() != plx_plex::plex::grant::ImportFreshness::Revoked
+                            && active.source.verified.proof.freshness() != ott_plex::plex::grant::ImportFreshness::Revoked
                             && app.bridge.refresh_managed(active.operation, candidate.verified.proof.clone()) {
                             active.source = candidate;
                         }
@@ -598,7 +598,7 @@ fn tick_with(runtime: &mut Runtime, app: &mut App,
                             .map_err(adapter_error)?;
                         state.offers.admit(runtime.now_ms(), pending.binding, runtime.remote.runtime(), &pending.server_id, &pending.context,
                             pending.operation, pending.deadline).map_err(context_error)?;
-                        bridge::execute_session_command(&mut app.pages, plx_session::auth::SessionCmd::ActivateManaged(activation));
+                        bridge::execute_session_command(&mut app.pages, ott_session::auth::SessionCmd::ActivateManaged(activation));
                         Ok(())
                     })();
                     match ready {
@@ -649,7 +649,7 @@ fn tick_with(runtime: &mut Runtime, app: &mut App,
     runtime.managed = state;
     reentry::observe(runtime, app);
     if start_catalog { runtime.managed_catalog(); }
-    if fallback { bridge::execute_session_command(&mut app.pages, plx_session::auth::SessionCmd::StartLogin); }
+    if fallback { bridge::execute_session_command(&mut app.pages, ott_session::auth::SessionCmd::StartLogin); }
     if let Some(row) = automatic_row { let _ = select(runtime, app, &row.server, &row.context); }
 }
 

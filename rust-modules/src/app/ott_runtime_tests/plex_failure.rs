@@ -35,33 +35,33 @@ fn row(id: &str, title: &str, media: MediaLocator) -> CatalogEntry {
 
 #[test]
 fn injected_plex_terminal_refusal_after_wrapper_admission_queues_local_favorite() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct RegistryCleanup;
     impl Drop for RegistryCleanup {
         fn drop(&mut self) {
-            plx_media::player::SHARED.reset_session();
-            plx_media::player::TX.reset();
-            plx_media::route::reset_player_control_for_test(
-                &plx_media::route::PlaybackSession::IDLE,
+            ott_media::player::SHARED.reset_session();
+            ott_media::player::TX.reset();
+            ott_media::route::reset_player_control_for_test(
+                &ott_media::route::PlaybackSession::IDLE,
             );
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _registry_cleanup = RegistryCleanup;
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test(
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test(
         "fixture-machine",
         "127.0.0.1",
         1,
         "fixture-token",
         "fixture-client",
     );
-    plx_plex::plex::client_for(sid).unwrap().disable_data_io();
+    ott_plex::plex::client_for(sid).unwrap().disable_data_io();
     let mut app = ready_app_fixture();
     app.running = true;
     let mut runtime = app.ott.take().unwrap();
     assert!(runtime.play_work_allowed(), "the actual foreground tick admitted source work");
-    let directory = plx_base::testscratch::process_dir("plex-failure-local-successor")
+    let directory = ott_base::testscratch::process_dir("plex-failure-local-successor")
         .canonicalize().expect("owned Local fixture directory");
     let plex = profile(
         "plex-fixture",
@@ -76,7 +76,7 @@ fn injected_plex_terminal_refusal_after_wrapper_admission_queues_local_favorite(
         directory.to_str().unwrap(),
     );
     let source = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         crate::app::ott_local_session::BoundSource {
             id: "plex-successor-root".into(), name: "Local".into(),
             kind: crate::app::ott_local_session::SourceKind::Folder,
@@ -144,7 +144,7 @@ fn injected_plex_terminal_refusal_after_wrapper_admission_queues_local_favorite(
         archive: None,
         transient_owner: None,
         local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile: plex,
         entry: plex_row,
         selection_id: plex_selection,
@@ -160,18 +160,18 @@ fn injected_plex_terminal_refusal_after_wrapper_admission_queues_local_favorite(
     runtime.resolver_busy = true;
     app.ott = Some(runtime);
 
-    plx_media::route::install_plex_identity_for_test(&mut app.player.session, sid, "42");
+    ott_media::route::install_plex_identity_for_test(&mut app.player.session, sid, "42");
     assert!(
         playing_matches(app.ott.as_ref().unwrap().playing.as_ref().unwrap(), &app),
         "premise: the failed native source belongs to the committed OTT Plex item"
     );
-    plx_media::route::refuse_for_test(
+    ott_media::route::refuse_for_test(
         &mut app.player.session,
-        plx_media::route::PlayVerdict::DirectPlayDisabled,
+        ott_media::route::PlayVerdict::DirectPlayDisabled,
     );
     assert_eq!(
-        plx_media::player::state(&app.player.session),
-        plx_media::player::PlaybackState::Error,
+        ott_media::player::state(&app.player.session),
+        ott_media::player::PlaybackState::Error,
         "premise: the native stage failed after OTT admitted the Plex item"
     );
 
@@ -196,5 +196,5 @@ fn injected_plex_terminal_refusal_after_wrapper_admission_queues_local_favorite(
     );
 
     // Do not let the deliberately injected verdict affect another test.
-    plx_media::route::cancel_play(&mut app.player.session);
+    ott_media::route::cancel_play(&mut app.player.session);
 }

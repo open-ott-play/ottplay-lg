@@ -3,7 +3,7 @@
 //! `viewstate::resolved_guid` does (`client.metadata(rk or show_rk).guid`). No server is asked: the
 //! "client" is a closure that hands back a parsed `Metadata`, exactly what `client.metadata` returns.
 
-use plx_plex::plex::{catalog_hex_of_guid, resolve_catalog_hex, Envelope, Metadata};
+use ott_plex::plex::{catalog_hex_of_guid, resolve_catalog_hex, Envelope, Metadata};
 
 use crate::watchlist::{decode_hex, encode_hex};
 
@@ -60,7 +60,7 @@ fn a_season_row_takes_its_show_guid_from_parent_guid() {
     let season = record(&format!(
         r#"{{"ratingKey":"21","type":"season","guid":"plex://season/5d7768264de0ee001fcc87e4","parentGuid":"plex://show/{HEX}"}}"#
     ));
-    let row = crate::pms::parse_item(&season, plx_plex::plex::ServerId::UNSET);
+    let row = crate::pms::parse_item(&season, ott_plex::plex::ServerId::UNSET);
     assert_eq!(row.show_guid, decode_hex(HEX));
     let (_, known, from_episode) = row.watchlist_subject().expect("a season acts on its show");
     assert!(from_episode);
@@ -68,6 +68,6 @@ fn a_season_row_takes_its_show_guid_from_parent_guid() {
     let episode = record(&format!(
         r#"{{"ratingKey":"22","type":"episode","parentGuid":"plex://season/5d7768264de0ee001fcc87e4","grandparentGuid":"plex://show/{HEX}"}}"#
     ));
-    let row = crate::pms::parse_item(&episode, plx_plex::plex::ServerId::UNSET);
+    let row = crate::pms::parse_item(&episode, ott_plex::plex::ServerId::UNSET);
     assert_eq!(row.show_guid, decode_hex(HEX), "an episode keeps grandparentGuid");
 }

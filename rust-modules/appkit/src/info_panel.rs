@@ -1,25 +1,25 @@
 //! In-player Info: Classic expands a read-only synopsis above the shared information footer;
 //! Modern retains its horizontal artwork, metadata and action card. The owner routes input and
-//! publishes the display sample; this module uses accepted plx_data::metadata only.
+//! publishes the display sample; this module uses accepted ott_data::metadata only.
 #![allow(dead_code)]
-use plx_data::metadata;
-use plx_ui::consts::{SCR_H, SCR_W};
-use plx_ui::frame::Budget;
-use plx_ui::geom::IndexElem;
-use plx_ui::hstack::{Align, HStack, Item, Kept};
-use plx_ui::icons::Icon;
-use plx_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host, UiMode};
-use plx_ui::screen::{
+use ott_data::metadata;
+use ott_ui::consts::{SCR_H, SCR_W};
+use ott_ui::frame::Budget;
+use ott_ui::geom::IndexElem;
+use ott_ui::hstack::{Align, HStack, Item, Kept};
+use ott_ui::icons::Icon;
+use ott_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host, UiMode};
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Focusable, GroupKind, GroupSpec,
     Hover, Part, Placed, Seat, Step, Stop,
 };
-use plx_ui::text_view::TextView;
-use plx_ui::theme;
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::widgets::{
+use ott_ui::text_view::TextView;
+use ott_ui::theme;
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::widgets::{
     badge, badge_w, resolve_tex_wh_on, BadgeStyle, DottedRun,
 };
-use plx_ui::{Painter, Rect, View};
+use ott_ui::{Painter, Rect, View};
 use std::ffi::CString;
 use std::os::raw::c_int;
 
@@ -74,10 +74,10 @@ pub struct InfoPresentation {
 /// takes the appear fraction as a parameter instead of stepping its own `Popover`.
 pub struct InfoPanelState {
     focus: c_int, // index into the action-button column
-    /// The action column's FOCUS POP — one spring per button ([`plx_ui::widgets::CtlPop`]). Two,
+    /// The action column's FOCUS POP — one spring per button ([`ott_ui::widgets::CtlPop`]). Two,
     /// the whole of [`actions`].
-    ctl_pop: plx_ui::widgets::CtlPop<2>,
-    classic_scroll: plx_ui::prose_scroll::ProseScroll,
+    ctl_pop: ott_ui::widgets::CtlPop<2>,
+    classic_scroll: ott_ui::prose_scroll::ProseScroll,
     classic_content: Option<(String, String, i64)>,
     classic_max_scroll: f32,
     classic_pages: usize,
@@ -106,8 +106,8 @@ impl InfoPanelState {
     pub fn new() -> Self {
         InfoPanelState {
             focus: 0,
-            ctl_pop: plx_ui::widgets::CtlPop::new(),
-            classic_scroll: plx_ui::prose_scroll::ProseScroll::new(),
+            ctl_pop: ott_ui::widgets::CtlPop::new(),
+            classic_scroll: ott_ui::prose_scroll::ProseScroll::new(),
             classic_content: None,
             classic_max_scroll: 0.0,
             classic_pages: 1,
@@ -177,7 +177,7 @@ impl InfoPanelState {
         }
     }
 
-    pub fn canon(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn canon(&self, c: &mut ott_machine::machine::Canon) {
         c.u32(self.focus as u32);
         c.bool(self.classic_content.is_some());
         if let Some((title, summary, duration)) = &self.classic_content {
@@ -189,8 +189,8 @@ impl InfoPanelState {
 
     /// Classic expands the existing bottom information band; Modern retains the card.
     pub fn draw_for_mode(
-        &mut self, ps: &plx_media::route::PlaybackSession, appear: f32,
-        measure: &dyn plx_machine::machine::Measure, meta: metadata::MetadataView<'_>, mode: UiMode,
+        &mut self, ps: &ott_media::route::PlaybackSession, appear: f32,
+        measure: &dyn ott_machine::machine::Measure, meta: metadata::MetadataView<'_>, mode: UiMode,
         presentation: InfoPresentation,
     ) {
         if mode != UiMode::Classic {
@@ -206,7 +206,7 @@ impl InfoPanelState {
     /// Reconcile at Enter/Tick/publication, never from draw or resource preparation.
     /// This is the only place metadata replacement resets the logical reading position.
     pub fn reconcile_classic(&mut self, meta: metadata::MetadataView<'_>,
-        measure: &dyn plx_machine::machine::Measure, wall_now_s: Option<i64>) -> bool {
+        measure: &dyn ott_machine::machine::Measure, wall_now_s: Option<i64>) -> bool {
         let copy = classic_copy(meta.now_playing(), fallback_detail(meta), wall_now_s);
         let footer_top = crate::player_hud::classic::classic_footer_top(meta.now_playing(), measure);
         self.reconcile_classic_copy(&copy, footer_top, measure)
@@ -215,21 +215,21 @@ impl InfoPanelState {
     /// Shared prose paging owns the scroll. The caller has reconciled the current
     /// publication before consuming the direction, including at the endpoints.
     pub fn scroll_classic(&mut self, down: bool) {
-        self.classic_scroll.step_page(if down { plx_ui::consts::SDLK_DOWN } else { plx_ui::consts::SDLK_UP });
+        self.classic_scroll.step_page(if down { ott_ui::consts::SDLK_DOWN } else { ott_ui::consts::SDLK_UP });
         self.classic_scroll.page = self.classic_scroll.page.clamp(1, self.classic_pages);
     }
 
     fn reconcile_classic_copy(&mut self, copy: &ClassicCopy<'_>, footer_top: f32,
-        measure: &dyn plx_machine::machine::Measure) -> bool {
+        measure: &dyn ott_machine::machine::Measure) -> bool {
         let replaced = self.classic_content.as_ref().is_none_or(|(title, summary, duration)|
             title != copy.title || summary != copy.summary || *duration != copy.duration_ms);
         if replaced {
-            self.classic_scroll = plx_ui::prose_scroll::ProseScroll::new();
+            self.classic_scroll = ott_ui::prose_scroll::ProseScroll::new();
             self.classic_content = Some((copy.title.to_owned(), copy.summary.to_owned(), copy.duration_ms));
         }
         let layout = ClassicLayout::new(copy, footer_top, measure);
-        let step = plx_ui::prose_scroll::step_for(measure.font_scale().points(CLASSIC_LEADING));
-        let (max_scroll, pages) = plx_ui::prose_scroll::paging(layout.content_h, layout.body.h, step);
+        let step = ott_ui::prose_scroll::step_for(measure.font_scale().points(CLASSIC_LEADING));
+        let (max_scroll, pages) = ott_ui::prose_scroll::paging(layout.content_h, layout.body.h, step);
         let page = self.classic_scroll.page.clamp(1, pages);
         let changed = replaced || max_scroll != self.classic_max_scroll || pages != self.classic_pages
             || step != self.classic_step || page != self.classic_scroll.page;
@@ -241,38 +241,38 @@ impl InfoPanelState {
     }
 
     fn draw_classic(&self, p: Painter, copy: &ClassicCopy<'_>, footer_top: f32,
-        measure: &dyn plx_machine::machine::Measure, opacity: crate::player_hud::model::OsdOpacity) {
+        measure: &dyn ott_machine::machine::Measure, opacity: crate::player_hud::model::OsdOpacity) {
         let layout = ClassicLayout::new(copy, footer_top, measure);
-        let background = theme::with_a(plx_ui::palette::color(plx_ui::palette::Role::Surface, theme::CLASSIC_BACKGROUND), opacity.background_alpha(0.78));
+        let background = theme::with_a(ott_ui::palette::color(ott_ui::palette::Role::Surface, theme::CLASSIC_BACKGROUND), opacity.background_alpha(0.78));
         p.rect(layout.panel, 0.0, background, background, 0.0);
         p.rect(Rect::new(layout.panel.x, layout.panel.y, layout.panel.w, 1.0), 0.0,
-            plx_ui::palette::color(plx_ui::palette::Role::Border, theme::CLASSIC_BORDER), plx_ui::palette::color(plx_ui::palette::Role::Border, theme::CLASSIC_BORDER), 0.0);
+            ott_ui::palette::color(ott_ui::palette::Role::Border, theme::CLASSIC_BORDER), ott_ui::palette::color(ott_ui::palette::Role::Border, theme::CLASSIC_BORDER), 0.0);
         classic_title(copy.title, measure).draw(p, layout.title);
         if copy.duration_ms > 0 {
-            TextView::new(&plx_ui::fmt::duration(copy.duration_ms), theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY))
+            TextView::new(&ott_ui::fmt::duration(copy.duration_ms), theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY))
                 .with_measure(measure).draw(p, layout.duration);
         }
         if !copy.summary.is_empty() {
-            plx_ui::prose_scroll::draw_measured(p, &[copy.summary], CLASSIC_LEADING, layout.body,
+            ott_ui::prose_scroll::draw_measured(p, &[copy.summary], CLASSIC_LEADING, layout.body,
                 self.classic_scroll.offset(self.classic_max_scroll), self.classic_max_scroll, measure);
-            plx_ui::prose_scroll::draw_rail(p, layout.body, layout.content_right,
+            ott_ui::prose_scroll::draw_rail(p, layout.body, layout.content_right,
                 self.classic_scroll.page, self.classic_pages);
         }
     }
 
     pub fn draw(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         appear: f32,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
         meta: metadata::MetadataView<'_>,
     ) {
         self.draw_with_wall_time(ps, appear, measure, meta, None);
     }
 
     fn draw_with_wall_time(
-        &mut self, ps: &plx_media::route::PlaybackSession, appear: f32,
-        measure: &dyn plx_machine::machine::Measure, meta: metadata::MetadataView<'_>,
+        &mut self, ps: &ott_media::route::PlaybackSession, appear: f32,
+        measure: &dyn ott_machine::machine::Measure, meta: metadata::MetadataView<'_>,
         wall_now_s: Option<i64>,
     ) {
         let np = meta.now_playing();
@@ -284,7 +284,7 @@ impl InfoPanelState {
         // `Popover::painter(0.0, 20.0)` (i.e. no scrim + `Popover::content_painter(20.0)`) drew.
         let p = Painter::root()
             .alpha(appear)
-            .translate(0.0, plx_ui::popover::Popover::RISE * (1.0 - appear));
+            .translate(0.0, ott_ui::popover::Popover::RISE * (1.0 - appear));
 
         // Resolve the playing leaf's fields: `now_playing` describes the episode (show title + SxEy
         // + its still) or the movie; the loaded `Detail` backs the capability badges + genres.
@@ -337,7 +337,7 @@ impl InfoPanelState {
         let (card, pad) = card_geometry();
         let (cx, cyt, _cw, ch) = (card.x, card.y, card.w, card.h);
         // near-opaque dark card keeps the title/synopsis legible over any scene
-        let cardbg = plx_ui::palette::color(plx_ui::palette::Role::Surface, theme::PANEL_TOP);
+        let cardbg = ott_ui::palette::color(ott_ui::palette::Role::Surface, theme::PANEL_TOP);
         p.rrect(card, 28.0, 28.0, cardbg);
 
         // still (16:9), left — the *episode's* thumbnail (or the movie's landscape art). `ch` is sized
@@ -349,17 +349,17 @@ impl InfoPanelState {
         let mut drawn = false;
         if let Some(art) = np.and_then(|playing| playing.ott.as_ref()).and_then(|info| info.art.as_ref()) {
             let art = match art {
-                metadata::MediaArt::Local { key } => plx_ui::widgets::Art::Local { key },
-                metadata::MediaArt::Http { url } => plx_ui::widgets::Art::Http { url, res: (480, 270) },
-                metadata::MediaArt::Plex { server, key } => plx_ui::widgets::Art::Thumb { sid: *server, key, res: (480, 270) },
+                metadata::MediaArt::Local { key } => ott_ui::widgets::Art::Local { key },
+                metadata::MediaArt::Http { url } => ott_ui::widgets::Art::Http { url, res: (480, 270) },
+                metadata::MediaArt::Plex { server, key } => ott_ui::widgets::Art::Thumb { sid: *server, key, res: (480, 270) },
             };
-            plx_ui::widgets::card_named(p, Rect::new(sx, sy, sw, sh), art, None, 16.0, false, 1.0, 0.0);
+            ott_ui::widgets::card_named(p, Rect::new(sx, sy, sw, sh), art, None, 16.0, false, 1.0, 0.0);
             drawn = true;
         }
         if !drawn && !np.is_some_and(|playing| playing.ott.is_some()) && !thumb_path.is_empty() {
             // the PLAYING item's server — the info panel describes what is on the video plane
             let (t, tw, th) = resolve_tex_wh_on(
-                plx_media::route::item_sid(plx_media::route::cur_sid(ps)).raw(),
+                ott_media::route::item_sid(ott_media::route::cur_sid(ps)).raw(),
                 &thumb_path,
                 480,
                 270,
@@ -369,15 +369,15 @@ impl InfoPanelState {
                 // cropped to the 16:9 box, never squashed: a 4:3 still or a movie's art of any
                 // aspect comes back at its own shape (`minSize=1` covers the box, it does not fit it)
                 let still = Rect::new(sx, sy, sw, sh);
-                let uv = still.cover_uv(tw, th, plx_ui::Crop::Centre);
+                let uv = still.cover_uv(tw, th, ott_ui::Crop::Centre);
                 p.tex_uv(t, uv, still, 16.0, theme::TINT_WHITE);
                 drawn = true;
             }
         }
         if !drawn {
-            plx_ui::placeholder::flat(
+            ott_ui::placeholder::flat(
                 p,
-                plx_ui::placeholder::Reason::InfoPanelStill,
+                ott_ui::placeholder::Reason::InfoPanelStill,
                 &thumb_path,
                 Rect::new(sx, sy, sw, sh),
                 16.0,
@@ -387,7 +387,7 @@ impl InfoPanelState {
         // action buttons (right column)
         let acts = actions(meta);
         let focus = self.focus;
-        let env = plx_ui::Env::inert();
+        let env = ott_ui::Env::inert();
         for (i, label) in acts.iter().take(action_count(detail_rk(meta).is_some())).enumerate() {
             let icon = if i == 0 {
                 Icon::Play
@@ -395,7 +395,7 @@ impl InfoPanelState {
                 Icon::Info
             };
             if let Ok(cs) = CString::new(*label) {
-                plx_ui::widgets::Button::new(cs.as_ptr(), theme::size::BODY, button_rect(i, measure))
+                ott_ui::widgets::Button::new(cs.as_ptr(), theme::size::BODY, button_rect(i, measure))
                     .icon(icon)
                     .focused(i as c_int == focus)
                     .scale(self.ctl_pop.scale(i))
@@ -410,8 +410,8 @@ impl InfoPanelState {
         let tx = sx + sw + 34.0;
         let tright = bx - 34.0;
         let tw = tright - tx;
-        let white = plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY);
-        let dim = plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY);
+        let white = ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY);
+        let dim = ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY);
 
         let info_title = if is_ep {
             ep_name.clone()
@@ -424,10 +424,10 @@ impl InfoPanelState {
         // universal-transcode `start.mkv` query is several hundred bytes) purely to test emptiness.
         // The `play_pending` half is the resolve window — see the doc.
         let now_fact = playback_now(
-            plx_media::route::has_url(ps) && !plx_media::route::play_pending(),
-            plx_media::route::is_transcoding(ps),
-            plx_media::route::is_remux(ps),
-            &plx_media::route::stream_vcodec(ps),
+            ott_media::route::has_url(ps) && !ott_media::route::play_pending(),
+            ott_media::route::is_transcoding(ps),
+            ott_media::route::is_remux(ps),
+            &ott_media::route::stream_vcodec(ps),
         );
         // metadata line (genres · year · duration) + capability badges. Built and FIT here, before the
         // title/synopsis layout below, rather than inside its own draw block further down — see
@@ -464,7 +464,7 @@ impl InfoPanelState {
                 meta.push(year.to_string());
             }
             if dur_ms > 0 {
-                meta.push(plx_ui::fmt::duration(dur_ms));
+                meta.push(ott_ui::fmt::duration(dur_ms));
             }
             // The item's own facts are ONE text run, its parts a dot apart exactly as the Detail
             // page's identity line spaces them (`widgets::DottedRun`: `space::SM` each side
@@ -496,7 +496,7 @@ impl InfoPanelState {
                     std::slice::from_ref(fact),
                     has_meta,
                     0,
-                    plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+                    ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
                     measure,
                 ));
             }
@@ -508,13 +508,13 @@ impl InfoPanelState {
                 chips.push(Chip::badge(tag, measure));
             }
             if !subs.is_empty() {
-                chips.push(Chip::badge(plx_platform::i18n::msg::widgets_badge_cc().to_string(), measure));
+                chips.push(Chip::badge(ott_platform::i18n::msg::widgets_badge_cc().to_string(), measure));
             }
             if subs.iter().any(|s| s.sdh) {
-                chips.push(Chip::badge(plx_platform::i18n::msg::widgets_badge_sdh().to_string(), measure));
+                chips.push(Chip::badge(ott_platform::i18n::msg::widgets_badge_sdh().to_string(), measure));
             }
             if audio.iter().any(|s| s.ad) {
-                chips.push(Chip::badge(plx_platform::i18n::msg::widgets_badge_ad().to_string(), measure));
+                chips.push(Chip::badge(ott_platform::i18n::msg::widgets_badge_ad().to_string(), measure));
             }
 
             let row = chips.row(tx);
@@ -637,8 +637,8 @@ fn classic_copy<'a>(now: Option<&'a metadata::NowPlaying>, detail: Option<&'a me
     }
 }
 
-fn classic_title<'a>(title: &'a str, measure: &'a dyn plx_machine::machine::Measure) -> TextView<'a> {
-    TextView::new(title, theme::size::BODY, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::CLASSIC_TEXT)).bold()
+fn classic_title<'a>(title: &'a str, measure: &'a dyn ott_machine::machine::Measure) -> TextView<'a> {
+    TextView::new(title, theme::size::BODY, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::CLASSIC_TEXT)).bold()
         .with_measure(measure).break_long_words().max_lines(2)
 }
 
@@ -651,26 +651,26 @@ struct ClassicLayout {
     content_right: f32,
 }
 impl ClassicLayout {
-    fn new(copy: &ClassicCopy<'_>, footer_top: f32, measure: &dyn plx_machine::machine::Measure) -> Self {
+    fn new(copy: &ClassicCopy<'_>, footer_top: f32, measure: &dyn ott_machine::machine::Measure) -> Self {
         // The shared Classic frame owns the safe reading edges. The expanded block is
         // attached to the footer, with no thumbnail or button column consuming its width.
-        let frame = plx_ui::classic::Layout::new(Rect::FULL, measure, false).body;
+        let frame = ott_ui::classic::Layout::new(Rect::FULL, measure, false).body;
         let x = frame.x + theme::space::LG;
         let width = (frame.w - 2.0 * theme::space::LG).max(1.0);
-        let body_w = plx_ui::prose_scroll::text_w(width);
+        let body_w = ott_ui::prose_scroll::text_w(width);
         let title_h = if copy.title.is_empty() { 0.0 } else { classic_title(copy.title, measure).measure_h(width) };
         let duration_h = if copy.duration_ms > 0 {
-            TextView::new(&plx_ui::fmt::duration(copy.duration_ms), theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY))
+            TextView::new(&ott_ui::fmt::duration(copy.duration_ms), theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY))
                 .with_measure(measure).measure_h(width)
         } else { 0.0 };
         let content_h = if copy.summary.is_empty() { 0.0 } else {
-            plx_ui::prose_scroll::content_h_measured(&[copy.summary], body_w, CLASSIC_LEADING, measure)
+            ott_ui::prose_scroll::content_h_measured(&[copy.summary], body_w, CLASSIC_LEADING, measure)
         };
         let pad = theme::space::MD;
         let gap = theme::space::SM;
         let heading = [if title_h > 0.0 { Item::new(title_h) } else { Item::absent() }, if duration_h > 0.0 { Item::new(duration_h) } else { Item::absent() }];
         let heading_h = VStack::new(&heading, gap, Anchor::Top(0.0)).height();
-        let room = (footer_top - plx_ui::consts::MARGIN_Y - 2.0 * pad - heading_h - gap).max(0.0);
+        let room = (footer_top - ott_ui::consts::MARGIN_Y - 2.0 * pad - heading_h - gap).max(0.0);
         let body_h = content_h.min(room.min(SCR_H * 0.40));
         let items = [heading[0], heading[1], if body_h > 0.0 { Item::new(body_h) } else { Item::absent() }];
         let stack = VStack::new(&items, gap, Anchor::Bottom(footer_top - pad));
@@ -761,13 +761,13 @@ where
         })
     }
     fn reconcile(&self, want: FocusKey<H::Elem>, _cx: &Cx<'_, H>) -> FocusKey<H::Elem> {
-        let i = plx_ui::geom::clamp_plain_index(want.elem.index().unwrap_or(0), self.action_count());
+        let i = ott_ui::geom::clamp_plain_index(want.elem.index().unwrap_or(0), self.action_count());
         FocusKey { entry: self.entry, elem: H::Elem::of_index(i as u32) }
     }
     fn seat(&self, _g: GroupId, _from: Placed, _cx: &Cx<'_, H>) -> FocusKey<H::Elem> {
         FocusKey {
             entry: self.entry,
-            elem: H::Elem::of_index(plx_ui::geom::clamp_plain_index(self.state.focus.max(0) as u32, self.action_count()) as u32),
+            elem: H::Elem::of_index(ott_ui::geom::clamp_plain_index(self.state.focus.max(0) as u32, self.action_count()) as u32),
         }
     }
 }
@@ -816,11 +816,11 @@ fn is_episode(meta: metadata::MetadataView<'_>) -> bool {
 /// is drawn ([`InfoPanelState::draw`]).
 fn actions(meta: metadata::MetadataView<'_>) -> [&'static str; 2] {
     [
-        plx_platform::i18n::msg::widgets_info_from_beginning(),
+        ott_platform::i18n::msg::widgets_info_from_beginning(),
         if is_episode(meta) {
-            plx_platform::i18n::msg::widgets_info_go_show()
+            ott_platform::i18n::msg::widgets_info_go_show()
         } else {
-            plx_platform::i18n::msg::widgets_info_go_movie()
+            ott_platform::i18n::msg::widgets_info_go_movie()
         },
     ]
 }
@@ -840,15 +840,15 @@ pub(crate) fn card_geometry() -> (Rect, f32) {
 /// The `i`-th action button's rect, widened for the longest translated action label. The same
 /// measured formula [`InfoPanelPart::place`] answers the focus engine with, so a stop built from it lands
 /// on the pixel the button was drawn at.
-pub(crate) fn button_rect(i: usize, measure: &dyn plx_machine::machine::Measure) -> Rect {
+pub(crate) fn button_rect(i: usize, measure: &dyn ott_machine::machine::Measure) -> Rect {
     let (card, pad) = card_geometry();
     let labels = [
-        plx_platform::i18n::msg::widgets_info_from_beginning_c(),
-        plx_platform::i18n::msg::widgets_info_go_show_c(),
-        plx_platform::i18n::msg::widgets_info_go_movie_c(),
+        ott_platform::i18n::msg::widgets_info_from_beginning_c(),
+        ott_platform::i18n::msg::widgets_info_go_show_c(),
+        ott_platform::i18n::msg::widgets_info_go_movie_c(),
     ];
     let bw = labels.iter().map(|label| {
-        plx_ui::widgets::Button::pill_w_measured(label, theme::size::BODY, true, None, measure)
+        ott_ui::widgets::Button::pill_w_measured(label, theme::size::BODY, true, None, measure)
     }).fold(352.0f32, f32::max);
     let bh = 70.0f32;
     let bx = card.x + card.w - pad - bw;
@@ -876,7 +876,7 @@ fn meta_badge(
     x: f32,
     cy: f32,
     text: &str,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     badge(
         p,
@@ -885,9 +885,9 @@ fn meta_badge(
         text,
         None,
         BadgeStyle::Outlined {
-            col: plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING),
-            border: plx_ui::palette::color(plx_ui::palette::Role::Border, theme::OVERLAY_BORDER),
-            bg: plx_ui::palette::color(plx_ui::palette::Role::Surface, theme::SURFACE_PANEL),
+            col: ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING),
+            border: ott_ui::palette::color(ott_ui::palette::Role::Border, theme::OVERLAY_BORDER),
+            bg: ott_ui::palette::color(ott_ui::palette::Role::Surface, theme::SURFACE_PANEL),
         },
         measure,
     )
@@ -953,17 +953,17 @@ pub fn playback_now(
         return None;
     }
     if !transcoding {
-        return Some(plx_platform::i18n::msg::widgets_playback_direct_play().to_string());
+        return Some(ott_platform::i18n::msg::widgets_playback_direct_play().to_string());
     }
     if remux {
-        return Some(plx_platform::i18n::msg::widgets_playback_direct_stream().to_string());
+        return Some(ott_platform::i18n::msg::widgets_playback_direct_stream().to_string());
     }
     let name = video_codec_name(vcodec);
     // a re-encode whose output codec we somehow do not know still converted — say that much
     Some(if name.is_empty() {
-        plx_platform::i18n::msg::widgets_playback_converting().to_string()
+        ott_platform::i18n::msg::widgets_playback_converting().to_string()
     } else {
-        plx_platform::i18n::msg::widgets_playback_converting_codec(&name)
+        ott_platform::i18n::msg::widgets_playback_converting_codec(&name)
     })
 }
 
@@ -1000,7 +1000,7 @@ impl Chip {
         lead_dot: bool,
         bold: c_int,
         col: [f32; 4],
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) -> Self {
         let w = Self::dotted(bold, lead_dot, col).width(measure, parts);
         let parts = parts.to_vec();
@@ -1018,7 +1018,7 @@ impl Chip {
     }
 
     /// An outlined badge saying `label`, as wide as [`badge_w`] says.
-    fn badge(label: String, measure: &dyn plx_machine::machine::Measure) -> Self {
+    fn badge(label: String, measure: &dyn ott_machine::machine::Measure) -> Self {
         let w = badge_w(&label, None, measure);
         Self { kind: ChipKind::Badge(label), w }
     }
@@ -1037,7 +1037,7 @@ const MAX_CHIPS: usize = 7;
 /// **The chip row: every candidate chip and its [`Item`], in priority order** — the input of
 /// `HStack::fit` (issue #26). Fixed storage, because the card draws ~60 times a second and a row
 /// of at most [`MAX_CHIPS`] kinds needs no heap of its own. Host-testable on purpose: no `Painter`,
-/// no `plx_gfx::text::text_width` (that needs a live SDL2_ttf font the host test binary never loads;
+/// no `ott_gfx::text::text_width` (that needs a live SDL2_ttf font the host test binary never loads;
 /// see `text.rs::text_width`'s own doc on why measurement is the "impure half"). `draw` measures
 /// every candidate chip FIRST — meta text (genres/year/duration), then the live playback fact, then
 /// the rating/audio/CC/SDH/AD badges, in that fixed priority order (see the call site for why that
@@ -1095,13 +1095,13 @@ fn draw_chip_row(
     chips: &ChipRow,
     row: HStack<'_>,
     my: f32,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
     for placed in row.placed() {
         let Some(chip) = chips.chips[placed.i].as_ref() else { continue };
         match &chip.kind {
             ChipKind::Run { parts, lead_dot, bold, col } => {
-                let y = plx_ui::typography::text_vcenter_y(theme::size::CAPTION, *bold, my);
+                let y = ott_ui::typography::text_vcenter_y(theme::size::CAPTION, *bold, my);
                 Chip::dotted(*bold, *lead_dot, *col).measured(measure).draw(p, parts, placed.x, y);
             }
             ChipKind::Badge(label) => {
@@ -1114,12 +1114,12 @@ fn draw_chip_row(
 #[cfg(test)]
 mod tests {
     use super::{draw_chip_row, playback_now, Chip, ChipKind, ChipRow};
-    use plx_ui::fixture::FixtureMeasure;
-    use plx_ui::theme::space;
+    use ott_ui::fixture::FixtureMeasure;
+    use ott_ui::theme::space;
 
     /// A text chip / badge chip of a given width, to grade the row's spacing and cut without a font.
     fn text(w: f32) -> Chip {
-        Chip { kind: ChipKind::Run { parts: vec![], lead_dot: false, bold: 0, col: plx_ui::theme::TEXT_PRIMARY }, w }
+        Chip { kind: ChipKind::Run { parts: vec![], lead_dot: false, bold: 0, col: ott_ui::theme::TEXT_PRIMARY }, w }
     }
     fn badge(w: f32) -> Chip {
         Chip { kind: ChipKind::Badge(String::new()), w }
@@ -1230,18 +1230,18 @@ mod tests {
     /// caller's `x`, so a baked "   ·   " (or a raw 18 / 12) cannot hide.
     #[test]
     fn the_meta_line_is_spaced_like_the_identity_line() {
-        use plx_machine::machine::Measure as _;
+        use ott_machine::machine::Measure as _;
         let m = FixtureMeasure;
-        let sz = plx_ui::theme::size::CAPTION;
+        let sz = ott_ui::theme::size::CAPTION;
         let w = |s: &str, bold: i32| m.width_str(s, sz, bold != 0);
-        let ink = plx_ui::theme::TEXT_PRIMARY;
+        let ink = ott_ui::theme::TEXT_PRIMARY;
         let meta = Chip::run(&["Action".into(), "2019".into(), "1h 32m".into()], false, 1, ink, &m);
-        let fact = Chip::run(&["Direct Play".into()], true, 0, plx_ui::theme::TEXT_TERTIARY, &m);
+        let fact = Chip::run(&["Direct Play".into()], true, 0, ott_ui::theme::TEXT_TERTIARY, &m);
         let chips = row_of([meta, fact, Chip::badge("PG-13".into(), &m), Chip::badge("CC".into(), &m)]);
         let row = chips.row(462.0);
-        let draw = || draw_chip_row(plx_ui::Painter::recording(), &chips, row, 600.0, &m);
-        let runs = plx_ui::draw_census::capture_runs(draw);
-        let rrects: Vec<_> = plx_ui::draw_census::capture(draw).into_iter().filter(|(tag, _)| *tag == 2).map(|(_, r)| r).collect();
+        let draw = || draw_chip_row(ott_ui::Painter::recording(), &chips, row, 600.0, &m);
+        let runs = ott_ui::draw_census::capture_runs(draw);
+        let rrects: Vec<_> = ott_ui::draw_census::capture(draw).into_iter().filter(|(tag, _)| *tag == 2).map(|(_, r)| r).collect();
         let texts: Vec<_> = runs.iter().map(|r| (r.text.clone(), r.at.x, r.bold, r.ink)).collect();
         let words: Vec<&str> = texts.iter().map(|(t, ..)| t.as_str()).collect();
         const DOT: &str = "\u{b7}";
@@ -1255,7 +1255,7 @@ mod tests {
         // the dots are regular weight in the separator ink; the meta parts are bold
         for (text, _, bold, ink) in &texts[..7] {
             if text == DOT {
-                assert!(!bold && *ink == plx_ui::theme::TEXT_SEPARATOR, "the dot idiom");
+                assert!(!bold && *ink == ott_ui::theme::TEXT_SEPARATOR, "the dot idiom");
             }
         }
         assert!(texts[0].2 && !texts[6].2, "the item's facts are bold, the playback fact regular");
@@ -1272,15 +1272,15 @@ mod tests {
     /// of it leads with none — no stray separator at the head of the row.
     #[test]
     fn a_lone_part_or_a_fact_without_a_meta_run_draws_no_dot() {
-        use plx_machine::machine::Measure as _;
+        use ott_machine::machine::Measure as _;
         let m = FixtureMeasure;
-        let sz = plx_ui::theme::size::CAPTION;
-        let ink = plx_ui::theme::TEXT_PRIMARY;
+        let sz = ott_ui::theme::size::CAPTION;
+        let ink = ott_ui::theme::TEXT_PRIMARY;
         let lone = Chip::run(&["2019".into()], false, 1, ink, &m);
         assert_eq!(lone.w, m.width_str("2019", sz, true), "one part: its width, no dot, no gap");
         let chips = row_of([lone, Chip::run(&["Direct Play".into()], false, 0, ink, &m)]);
-        let runs = plx_ui::draw_census::capture_runs(|| {
-            draw_chip_row(plx_ui::Painter::recording(), &chips, chips.row(0.0), 0.0, &m);
+        let runs = ott_ui::draw_census::capture_runs(|| {
+            draw_chip_row(ott_ui::Painter::recording(), &chips, chips.row(0.0), 0.0, &m);
         });
         assert_eq!(runs.iter().map(|r| r.text.as_str()).collect::<Vec<_>>(), ["2019", "Direct Play"]);
         let first = m.width_str("2019", sz, true);
@@ -1295,7 +1295,7 @@ mod tests {
         let chips = row_of([text(100.0), Chip::badge("CC".into(), &m)]);
         let all = chips.row(0.0);
         let row = all.kept(all.fit(100.0));
-        let log = plx_ui::draw_census::capture(|| draw_chip_row(plx_ui::Painter::recording(), &chips, row, 0.0, &m));
+        let log = ott_ui::draw_census::capture(|| draw_chip_row(ott_ui::Painter::recording(), &chips, row, 0.0, &m));
         assert!(log.iter().all(|(tag, _)| *tag != 2), "the badge was dropped, so no rrect is drawn");
     }
 
@@ -1355,33 +1355,33 @@ mod tests {
 #[cfg(test)]
 mod focus_tests {
     use super::*;
-    use plx_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
+    use ott_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
 
     // TEST ONLY: a thread-confined store, so `set_current_for_test`/`apply` and the `view()`
     // this test's `on_ok`/`is_episode` calls read from are the SAME owner, not two disconnected
     // `MetadataStore::default()`s (same pattern as `screens::detail::tests`'s `TEST_METADATA`).
     thread_local! {
-        static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-            std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+        static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+            std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
     }
 
-    fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+    fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
         TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
     }
 
     struct HostFixture;
     impl Host for HostFixture {
-        type Arg = plx_ui::fixture::FixtureArg;
-        type Fx = plx_ui::fixture::FixtureFx;
-        type Msg = plx_ui::fixture::FixtureMsg;
+        type Arg = ott_ui::fixture::FixtureArg;
+        type Fx = ott_ui::fixture::FixtureFx;
+        type Msg = ott_ui::fixture::FixtureMsg;
         type Elem = u32;
         type Views<'a> = ();
-        type Init = plx_ui::fixture::FixtureInit;
+        type Init = ott_ui::fixture::FixtureInit;
         type Memory = ();
     }
 
     fn with_cx<R>(entry: EntryId, test: impl FnOnce(&Cx<'_, HostFixture>) -> R) -> R {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         test(&Cx {
             views: (),
             tick: Tick::default(),
@@ -1439,7 +1439,7 @@ mod focus_tests {
     /// "From Beginning" above "Go to Show"/"Go to Movie".
     #[test]
     fn the_two_buttons_share_a_column_and_stack_in_draw_order() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let (a, b) = (button_rect(0, &measure), button_rect(1, &measure));
         assert_eq!(a.x, b.x);
         assert_eq!(a.w, b.w);
@@ -1489,12 +1489,12 @@ mod focus_tests {
 
     #[test]
     fn ott_playing_metadata_never_falls_back_to_an_unrelated_plex_detail() {
-        let _g = plx_base::testlock::serial();
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(plx_data::metadata::Detail {
+        let _g = ott_base::testlock::serial();
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(ott_data::metadata::Detail {
             rk: "unrelated".into(), kind: "movie".into(), summary: "Wrong description".into(),
             thumb: "/wrong-art".into(), ..Default::default()
         }));
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(metadata::NowPlaying {
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(metadata::NowPlaying {
             ott: Some(metadata::OttNowPlaying { live: None, archive: None, collection_label: "Folder".into(),
                 confirmed_start_unix_ms: None, next: None,
                 art: Some(metadata::MediaArt::Http { url: "https://example.test/poster.jpg".into() }) }),
@@ -1506,14 +1506,14 @@ mod focus_tests {
         assert!(detail_rk(test_store().view()).is_none());
         let mut panel = InfoPanelState::new(); panel.set_focus(1);
         assert_eq!(panel.on_ok(test_store().view()), InfoAction::None);
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
     }
 
     #[test]
     fn go_to_after_a_trailer_opens_the_loaded_parent() {
-        let _g = plx_base::testlock::serial();
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(plx_data::metadata::Detail {
+        let _g = ott_base::testlock::serial();
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(ott_data::metadata::Detail {
             rk: "parent-movie".into(),
             kind: "movie".into(),
             ..Default::default()
@@ -1526,7 +1526,7 @@ mod focus_tests {
         );
         assert!(!is_episode(test_store().view()), "a movie parent labels Go to Movie");
 
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(plx_data::metadata::Detail {
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(ott_data::metadata::Detail {
             rk: "parent-show".into(),
             kind: "show".into(),
             is_show: true,
@@ -1537,13 +1537,13 @@ mod focus_tests {
         assert_eq!(show.on_ok(test_store().view()), InfoAction::GoToDetail("parent-show".into()));
         assert!(is_episode(test_store().view()), "a show parent labels Go to Show");
 
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(plx_data::metadata::Detail {
-            sid: plx_plex::plex::ServerId::UNSET,
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(ott_data::metadata::Detail {
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "parent-show".into(),
             kind: "show".into(),
             is_show: true,
             title: "Show".into(),
-            extras: vec![plx_data::metadata::Extra {
+            extras: vec![ott_data::metadata::Extra {
                 rk: "9".into(),
                 title: "Official Trailer".into(),
                 dur_ms: 120_000,
@@ -1552,8 +1552,8 @@ mod focus_tests {
             }],
             ..Default::default()
         }));
-        let trailer = plx_data::metadata::trailer_now_playing(test_store().state(), plx_plex::plex::ServerId::UNSET, "9");
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(trailer));
+        let trailer = ott_data::metadata::trailer_now_playing(test_store().state(), ott_plex::plex::ServerId::UNSET, "9");
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(trailer));
         let mut playing = InfoPanelState::new();
         playing.set_focus(1);
         assert_eq!(playing.on_ok(test_store().view()), InfoAction::GoToDetail("parent-show".into()));
@@ -1564,8 +1564,8 @@ mod focus_tests {
             "the extra's duration, not the show's"
         );
 
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 }
 

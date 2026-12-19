@@ -140,7 +140,7 @@ fn backgrounding_an_unproven_original_rearms_frame_proof_on_a_new_load() {
     { let s = &mut ps; {
         s.url = "http://fixture.invalid/hls/master.m3u8".into();
         s.tsession = "foreground-held-hls".into();
-        s.cur_contract.delivery = plx_plex::plex::TranscodeDelivery::FixedHls {
+        s.cur_contract.delivery = ott_plex::plex::TranscodeDelivery::FixedHls {
             seconds_per_segment: 2,
         };
         s.cur_contract.ceiling = Some(crate::abr::Rung::P480.ceiling());
@@ -155,7 +155,7 @@ fn backgrounding_an_unproven_original_rearms_frame_proof_on_a_new_load() {
     { let s = &mut ps; {
         s.url = "https://example.invalid/source.mkv".into();
         s.tsession.clear();
-        s.cur_contract.delivery = plx_plex::plex::TranscodeDelivery::ProgressiveMkv;
+        s.cur_contract.delivery = ott_plex::plex::TranscodeDelivery::ProgressiveMkv;
         s.cur_contract.ceiling = None;
     } };
     set_pending_original(&ps, pending, true);
@@ -222,7 +222,7 @@ fn accepted_original_load_stays_in_trial_until_a_frame_or_rollback() {
     { let s = &mut ps; {
         s.url = "http://fixture.invalid/hls/master.m3u8".into();
         s.tsession = "held-hls".into();
-        s.cur_contract.delivery = plx_plex::plex::TranscodeDelivery::FixedHls {
+        s.cur_contract.delivery = ott_plex::plex::TranscodeDelivery::FixedHls {
             seconds_per_segment: 2,
         };
         s.cur_contract.ceiling = Some(crate::abr::Rung::P480.ceiling());
@@ -237,7 +237,7 @@ fn accepted_original_load_stays_in_trial_until_a_frame_or_rollback() {
     { let s = &mut ps; {
         s.url = "https://example.invalid/source.mkv".into();
         s.tsession.clear();
-        s.cur_contract.delivery = plx_plex::plex::TranscodeDelivery::ProgressiveMkv;
+        s.cur_contract.delivery = ott_plex::plex::TranscodeDelivery::ProgressiveMkv;
         s.cur_contract.ceiling = None;
     } };
     set_pending_original(&ps, pending, true);
@@ -351,8 +351,8 @@ fn quality_changed_during_resolve_cannot_land_the_old_contract() {
         contract_revision: old_contract,
         plan: Plan {
             url: "https://example.invalid/old-contract.mkv".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::FixedHls {
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::FixedHls {
                 seconds_per_segment: 2,
             },
                 ceiling: Some(crate::abr::Rung::P480.ceiling()),
@@ -365,7 +365,7 @@ fn quality_changed_during_resolve_cannot_land_the_old_contract() {
 
     // This is the reducer half of a quality edit after ResolveEnv was snapshotted.
     begin_user_contract_boundary();
-    assert_eq!(pump_play(&mut ps, &mut plx_data::stores::metadata::MetadataStore::default()), None);
+    assert_eq!(pump_play(&mut ps, &mut ott_data::stores::metadata::MetadataStore::default()), None);
     assert!(
         url(&ps).is_empty(),
         "the stale plan must never become the applied URL"
@@ -565,7 +565,7 @@ fn rejected_route_effect_restores_the_whole_applied_projection() {
         s.url = "http://fixture.invalid/applied-480.m3u8".into();
         s.tsession = "applied-480".into();
         s.cur_contract.remux = false;
-        s.cur_contract.delivery = plx_plex::plex::TranscodeDelivery::FixedHls {
+        s.cur_contract.delivery = ott_plex::plex::TranscodeDelivery::FixedHls {
             seconds_per_segment: 2,
         };
         s.cur_contract.no_video_copy = true;
@@ -576,7 +576,7 @@ fn rejected_route_effect_restores_the_whole_applied_projection() {
         s.stream_vcodec = "h264".into();
         s.stream_acodec = "aac".into();
         s.stream_fps = 0.0;
-        s.stream_dovi = plx_data::metadata::Dovi::NONE;
+        s.stream_dovi = ott_data::metadata::Dovi::NONE;
         s.stream_immersive = false;
     } };
     restore_quality(Quality::Auto);
@@ -586,7 +586,7 @@ fn rejected_route_effect_restores_the_whole_applied_projection() {
     { let s = &mut ps; {
         s.url = "http://fixture.invalid/not-yet-applied-4k.m3u8".into();
         s.tsession = "not-yet-applied-4k".into();
-        s.cur_contract.delivery = plx_plex::plex::TranscodeDelivery::ProgressiveMkv;
+        s.cur_contract.delivery = ott_plex::plex::TranscodeDelivery::ProgressiveMkv;
         s.cur_contract.no_video_copy = false;
         s.cur_contract.ceiling = Some(crate::abr::Rung::Uhd.ceiling());
         s.cur_auto_original_watched = true;
@@ -606,7 +606,7 @@ fn rejected_route_effect_restores_the_whole_applied_projection() {
     assert_eq!(restored.tsession, "applied-480");
     assert_eq!(
         restored.contract.delivery,
-        plx_plex::plex::TranscodeDelivery::FixedHls {
+        ott_plex::plex::TranscodeDelivery::FixedHls {
             seconds_per_segment: 2,
         },
     );
@@ -633,7 +633,7 @@ fn hls_commit_during_a_staged_user_contract_merges_only_physical_fields() {
     { let s = &mut ps; {
         s.url = "http://fixture.invalid/old-480.m3u8".into();
         s.tsession = "old-480".into();
-        s.cur_contract.delivery = plx_plex::plex::TranscodeDelivery::FixedHls {
+        s.cur_contract.delivery = ott_plex::plex::TranscodeDelivery::FixedHls {
             seconds_per_segment: 2,
         };
         s.cur_contract.ceiling = Some(crate::abr::Rung::P480.ceiling());
@@ -725,8 +725,8 @@ fn pinning_the_live_auto_hls_rung_fences_its_worker_before_projection_changes() 
             url: "http://fixture.invalid/4000/master.m3u8".into(),
             sess: "logical-auto".into(),
             tsession: "encoder-auto-720".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::FixedHls {
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::FixedHls {
                 seconds_per_segment: 2,
             },
                 ceiling: Some(crate::abr::Rung::P720.ceiling()),
@@ -753,7 +753,7 @@ fn pinning_the_live_auto_hls_rung_fences_its_worker_before_projection_changes() 
     assert_eq!(quality(), Quality::P720);
     assert_eq!(
         cur_delivery(&ps),
-        plx_plex::plex::TranscodeDelivery::ProgressiveMkv,
+        ott_plex::plex::TranscodeDelivery::ProgressiveMkv,
     );
     assert_eq!(
         publish_automatic_route_intent(AutomaticRouteIntent::HlsToOriginal {
@@ -787,8 +787,8 @@ fn reselecting_the_exact_quality_does_not_fence_the_current_worker() {
         Plan {
             url: "http://fixture.invalid/4000/master.m3u8".into(),
             tsession: "encoder-auto-720".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::FixedHls {
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::FixedHls {
                 seconds_per_segment: 2,
             },
                 ceiling: Some(crate::abr::Rung::P720.ceiling()),
@@ -840,8 +840,8 @@ fn subtitle_off_keeps_a_pending_original_recovery() {
         Plan {
             url: "http://fixture.invalid/4000/master.m3u8".into(),
             tsession: "encoder-subtitle-off".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::FixedHls {
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::FixedHls {
                 seconds_per_segment: 2,
             },
                 ceiling: Some(crate::abr::Rung::P720.ceiling()),
@@ -886,8 +886,8 @@ fn a_direct_subtitle_change_keeps_the_original_watchdog_ticket_current() {
     apply_plan(&mut ps,
         Plan {
             url: "https://example.invalid/source.mkv".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::ProgressiveMkv,
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::ProgressiveMkv,
                 ceiling: None,
                 ..Default::default()
             },
@@ -925,8 +925,8 @@ fn subtitle_on_invalidates_a_pending_original_recovery() {
         Plan {
             url: "http://fixture.invalid/4000/master.m3u8".into(),
             tsession: "encoder-subtitle-on".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::FixedHls {
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::FixedHls {
                 seconds_per_segment: 2,
             },
                 ceiling: Some(crate::abr::Rung::P720.ceiling()),
@@ -964,8 +964,8 @@ fn audio_change_invalidates_a_pending_original_recovery() {
         Plan {
             url: "http://fixture.invalid/4000/master.m3u8".into(),
             tsession: "encoder-audio-change".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::FixedHls {
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::FixedHls {
                 seconds_per_segment: 2,
             },
                 ceiling: Some(crate::abr::Rung::P720.ceiling()),
@@ -1265,7 +1265,7 @@ fn abandoned_resolves_retire_the_streaming_resources_they_created() {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
         let mut requests = Vec::new();
         while std::time::Instant::now() < deadline && requests.len() < 2 {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((mut socket, _)) => {
                     let mut request = String::new();
                     let mut reader = BufReader::new(socket.try_clone().expect("clone socket"));
@@ -1287,7 +1287,7 @@ fn abandoned_resolves_retire_the_streaming_resources_they_created() {
         }
         tx.send(requests).unwrap();
     });
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "stale-resolve",
         "127.0.0.1",
         port,
@@ -1310,7 +1310,7 @@ fn abandoned_resolves_retire_the_streaming_resources_they_created() {
     });
 
     assert_eq!(
-        pump_play(&mut ps, &mut plx_data::stores::metadata::MetadataStore::default()),
+        pump_play(&mut ps, &mut ott_data::stores::metadata::MetadataStore::default()),
         None,
         "the superseded plan may not be installed"
     );
@@ -1328,7 +1328,7 @@ fn abandoned_resolves_retire_the_streaming_resources_they_created() {
         },
         rk: "refused-rk".into(),
     });
-    assert_eq!(pump_play(&mut ps, &mut plx_data::stores::metadata::MetadataStore::default()), None, "a refusal has no playable URL");
+    assert_eq!(pump_play(&mut ps, &mut ott_data::stores::metadata::MetadataStore::default()), None, "a refusal has no playable URL");
     assert!(
         play_refused(&ps),
         "its server verdict still reaches the error read-out"
@@ -1353,7 +1353,7 @@ fn abandoned_resolves_retire_the_streaming_resources_they_created() {
         assert!(request.contains("closeResourceSession=1"), "{request}");
     }
 
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
 }
 
@@ -1371,7 +1371,7 @@ fn abandoned_resolves_retire_the_streaming_resources_they_created() {
 /// against a value from before the film started.
 #[test]
 fn the_visible_switch_stamp_is_the_frame_tick_and_a_landing_cannot_rewind_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut player = crate::player::machine::Player::new();
 
     player.set_now(10_000);
@@ -1405,7 +1405,7 @@ fn the_visible_switch_stamp_is_the_frame_tick_and_a_landing_cannot_rewind_it() {
 /// genuinely new request (no retry) still starts at 0.
 #[test]
 fn a_retry_keeps_the_subtitle_offset_a_new_item_does_not() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     crate::player::reset_subtitle();
     crate::player::set_subtitle_offset(2_000);
     let retry = RetryContext {
@@ -1418,24 +1418,24 @@ fn a_retry_keeps_the_subtitle_offset_a_new_item_does_not() {
         suppress_enhancement: false,
         sub_mode: SubMode::Track,
     };
-    reset_track_selection(plx_plex::plex::ServerId::UNSET, "rk-no-memory", Some(retry));
+    reset_track_selection(ott_plex::plex::ServerId::UNSET, "rk-no-memory", Some(retry));
     assert_eq!(
         crate::player::subtitle_offset_ms(),
         2_000,
         "a retry of the same item must keep the offset tuned against its subtitle",
     );
-    reset_track_selection(plx_plex::plex::ServerId::UNSET, "rk-no-memory", None);
+    reset_track_selection(ott_plex::plex::ServerId::UNSET, "rk-no-memory", None);
     assert_eq!(crate::player::subtitle_offset_ms(), 0, "a new item with no remembered correction starts at 0");
 
     // A sidecar's advance survives the reset (which deselects the sidecar) and is held to the
     // range of whatever the landing re-selected: kept for the sidecar, dropped for anything else.
     let advanced = RetryContext { sub_offset_ms: -2_000, ..retry };
-    reset_track_selection(plx_plex::plex::ServerId::UNSET, "rk-no-memory", Some(advanced));
+    reset_track_selection(ott_plex::plex::ServerId::UNSET, "rk-no-memory", Some(advanced));
     assert_eq!(crate::player::subtitle_offset_ms(), -2_000);
     crate::player::sidecar::select_without_fetch_for_test(23);
     crate::player::reclamp_subtitle_offset();
     assert_eq!(crate::player::subtitle_offset_ms(), -2_000, "the sidecar landed again");
-    reset_track_selection(plx_plex::plex::ServerId::UNSET, "rk-no-memory", Some(advanced));
+    reset_track_selection(ott_plex::plex::ServerId::UNSET, "rk-no-memory", Some(advanced));
     crate::player::reclamp_subtitle_offset();
     assert_eq!(
         crate::player::subtitle_offset_ms(),
@@ -1449,7 +1449,7 @@ fn a_retry_keeps_the_subtitle_offset_a_new_item_does_not() {
 #[test]
 fn a_refused_retry_keeps_its_position_and_full_request_for_the_next_quality() {
     let mut ps = crate::route::PlaybackSession::IDLE;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     reset_session(&mut ps);
     let request = PlaybackRequest {
         sid: ServerId::UNSET,
@@ -1617,7 +1617,7 @@ fn source_probe_reuses_live_hls_resource_instead_of_entering_adhoc_mde() {
     use std::io::{BufRead, BufReader};
 
     let _g = fresh_registry(&mut ps);
-    if !plx_net::net::global_init() || !crate::curlio::available() {
+    if !ott_net::net::global_init() || !crate::curlio::available() {
         return;
     }
     const SOURCE_KBPS: u32 = 25_264;
@@ -1649,7 +1649,7 @@ fn source_probe_reuses_live_hls_resource_instead_of_entering_adhoc_mde() {
         write_partial(&mut socket, probe_bytes);
     });
 
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "probe-lifecycle",
         "127.0.0.1",
         port,
@@ -1662,7 +1662,7 @@ fn source_probe_reuses_live_hls_resource_instead_of_entering_adhoc_mde() {
     let active_route = worker_ticket();
     let control = HlsAbrControl {
         trace_generation: 0,
-        caps: plx_platform::devcaps::caps(),
+        caps: ott_platform::devcaps::caps(),
         sid,
         rating_key: "1".into(),
         media_index: 0,
@@ -1713,7 +1713,7 @@ fn source_probe_reuses_live_hls_resource_instead_of_entering_adhoc_mde() {
 
     server.join().unwrap();
     install_active_encoder("");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
 }
 
@@ -1727,7 +1727,7 @@ fn a_rejected_original_probe_keeps_hls_and_produces_no_capacity_observation() {
     use std::io::{BufRead, BufReader, Write};
 
     let _g = fresh_registry(&mut ps);
-    if !plx_net::net::global_init() || !crate::curlio::available() {
+    if !ott_net::net::global_init() || !crate::curlio::available() {
         return;
     }
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
@@ -1753,7 +1753,7 @@ fn a_rejected_original_probe_keeps_hls_and_produces_no_capacity_observation() {
             .expect("server refusal");
     });
 
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "probe-bodyless",
         "127.0.0.1",
         port,
@@ -1766,7 +1766,7 @@ fn a_rejected_original_probe_keeps_hls_and_produces_no_capacity_observation() {
     let active_route = worker_ticket();
     let control = HlsAbrControl {
         trace_generation: 0,
-        caps: plx_platform::devcaps::caps(),
+        caps: ott_platform::devcaps::caps(),
         sid,
         rating_key: "1".into(),
         media_index: 0,
@@ -1805,7 +1805,7 @@ fn a_rejected_original_probe_keeps_hls_and_produces_no_capacity_observation() {
 
     server.join().unwrap();
     install_active_encoder("");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
 }
 
@@ -1819,7 +1819,7 @@ fn a_source_sample_from_a_superseded_hls_resource_is_discarded() {
     use std::io::{BufRead, BufReader};
 
     let _g = fresh_registry(&mut ps);
-    if !plx_net::net::global_init() || !crate::curlio::available() {
+    if !ott_net::net::global_init() || !crate::curlio::available() {
         return;
     }
     let plan = crate::abr::source_probe_plan(320, crate::abr::PROBE_BUDGET_MS).unwrap();
@@ -1844,7 +1844,7 @@ fn a_source_sample_from_a_superseded_hls_resource_is_discarded() {
         write_partial(&mut socket, probe_bytes);
     });
 
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "probe-stale",
         "127.0.0.1",
         port,
@@ -1860,7 +1860,7 @@ fn a_source_sample_from_a_superseded_hls_resource_is_discarded() {
     let active_route = worker_ticket();
     let control = HlsAbrControl {
         trace_generation: 0,
-        caps: plx_platform::devcaps::caps(),
+        caps: ott_platform::devcaps::caps(),
         sid,
         rating_key: "1".into(),
         media_index: 0,
@@ -1892,7 +1892,7 @@ fn a_source_sample_from_a_superseded_hls_resource_is_discarded() {
 
     server.join().unwrap();
     install_active_encoder("");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
 }
 
@@ -1906,7 +1906,7 @@ fn cold_source_preflight_uses_the_playback_identity_and_does_not_close_it() {
     use std::io::{BufRead, BufReader};
 
     let _g = fresh_registry(&mut ps);
-    if !plx_net::net::global_init() || !crate::curlio::available() {
+    if !ott_net::net::global_init() || !crate::curlio::available() {
         return;
     }
     let plan = crate::abr::source_probe_plan(320, crate::abr::PROBE_BUDGET_MS).unwrap();
@@ -1934,7 +1934,7 @@ fn cold_source_preflight_uses_the_playback_identity_and_does_not_close_it() {
 
         listener.set_nonblocking(true).unwrap();
         for _ in 0..50 {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((socket, _)) => {
                     let mut extra = String::new();
                     BufReader::new(socket)
@@ -1951,14 +1951,14 @@ fn cold_source_preflight_uses_the_playback_identity_and_does_not_close_it() {
         tx.send(requests).expect("publish cold request set");
     });
 
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "probe-cold",
         "127.0.0.1",
         port,
         "tok",
         "cid-probe-cold",
     );
-    let client = plx_plex::plex::client_for(sid).expect("test server installed");
+    let client = ott_plex::plex::client_for(sid).expect("test server installed");
     let url = client
         .direct_play_url("/library/parts/1/file.mkv", "cold-logical")
         .to_url();
@@ -1984,7 +1984,7 @@ fn cold_source_preflight_uses_the_playback_identity_and_does_not_close_it() {
     );
 
     server.join().unwrap();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     reset_session(&mut ps);
 }
 
@@ -2054,13 +2054,13 @@ fn the_preview_tells_a_container_remux_apart_from_a_re_encode() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     restore_quality(Quality::Original);
-    fn item(vcodec: &str, part: &str, acodec: &str) -> plx_data::metadata::Detail {
-        plx_data::metadata::Detail {
+    fn item(vcodec: &str, part: &str, acodec: &str) -> ott_data::metadata::Detail {
+        ott_data::metadata::Detail {
             vcodec: vcodec.to_string(),
             part: part.to_string(),
             width: 3840,
             height: 2160,
-            audio: vec![plx_data::metadata::Stream {
+            audio: vec![ott_data::metadata::Stream {
                 codec: acodec.to_string(),
                 ..Default::default()
             }],
@@ -2109,13 +2109,13 @@ fn the_preview_names_a_converted_audio_only_when_the_track_that_plays_needs_it()
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     restore_quality(Quality::Original);
-    fn track(id: i64, codec: &str, channels: i64, lang: &str, default: bool) -> plx_data::metadata::Stream {
-        plx_data::metadata::Stream {
+    fn track(id: i64, codec: &str, channels: i64, lang: &str, default: bool) -> ott_data::metadata::Stream {
+        ott_data::metadata::Stream {
             id, codec: codec.into(), channels, lang_code: lang.into(), default, ..Default::default()
         }
     }
-    fn item(vcodec: &str, audio: Vec<plx_data::metadata::Stream>) -> plx_data::metadata::Detail {
-        plx_data::metadata::Detail {
+    fn item(vcodec: &str, audio: Vec<ott_data::metadata::Stream>) -> ott_data::metadata::Detail {
+        ott_data::metadata::Detail {
             vcodec: vcodec.into(),
             part: "/library/parts/1/2/file.mkv".into(),
             width: 1920,
@@ -2158,17 +2158,17 @@ fn the_preview_follows_the_subtitle_stand_in_and_the_media_audio_codec() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     restore_quality(Quality::Original);
-    let sid = plx_plex::plex::register_for_test("preview-stand-in", "127.0.0.1", 1, "token", "preview-stand-in");
-    fn track(id: i64, codec: &str, channels: i64, lang: &str, default: bool) -> plx_data::metadata::Stream {
-        plx_data::metadata::Stream {
+    let sid = ott_plex::plex::register_for_test("preview-stand-in", "127.0.0.1", 1, "token", "preview-stand-in");
+    fn track(id: i64, codec: &str, channels: i64, lang: &str, default: bool) -> ott_data::metadata::Stream {
+        ott_data::metadata::Stream {
             id, codec: codec.into(), channels, lang_code: lang.into(), default, ..Default::default()
         }
     }
-    let sub = plx_data::metadata::Stream {
+    let sub = ott_data::metadata::Stream {
         id: 9, index: 3, codec: "srt".into(), selected: true, ..Default::default()
     };
-    let item = |audio: Vec<plx_data::metadata::Stream>, acodec: &str, subs: Vec<plx_data::metadata::Stream>, kbps: i64| {
-        plx_data::metadata::Detail {
+    let item = |audio: Vec<ott_data::metadata::Stream>, acodec: &str, subs: Vec<ott_data::metadata::Stream>, kbps: i64| {
+        ott_data::metadata::Detail {
             sid,
             vcodec: "h264".into(),
             acodec: acodec.into(),
@@ -2193,7 +2193,7 @@ fn the_preview_follows_the_subtitle_stand_in_and_the_media_audio_codec() {
         Some(Preview::DirectPlay)
     );
     // local link + moderate bitrate: the side reader draws it, the English track is converted
-    plx_plex::plex::client_for(sid).expect("registered").set_link(plx_plex::plex::probe::Location::Local);
+    ott_plex::plex::client_for(sid).expect("registered").set_link(ott_plex::plex::probe::Location::Local);
     assert_eq!(
         playback_preview(&item(eng_fra(), "truehd", vec![sub.clone()], 10_000)),
         Some(Preview::OriginalAudioConverted)
@@ -2216,26 +2216,26 @@ fn the_preview_follows_the_subtitle_stand_in_and_the_media_audio_codec() {
 #[test]
 fn on_deck_hevc_p5_preview_uses_the_selected_episodes_codec() {
     // `playback_preview_with_capability_for_test` reads the process-global quality ceiling
-    // (`quality()`) and the server registry (`plx_plex::plex::client_for`), same as
+    // (`quality()`) and the server registry (`ott_plex::plex::client_for`), same as
     // `the_preview_tells_a_container_remux_apart_from_a_re_encode` above it. Without this guard
     // another thread's test can move either between the two assertions below and flip
-    // DirectPlay/Converts out from under this one — see `plx_base::testlock` for why the lock (not a
+    // DirectPlay/Converts out from under this one — see `ott_base::testlock` for why the lock (not a
     // retry) is the fix.
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     restore_quality(Quality::Original);
-    let mut show = plx_data::metadata::Detail {
+    let mut show = ott_data::metadata::Detail {
         is_show: true,
         part: String::new(),
         vcodec: String::new(),
         width: 3840,
         height: 1602,
         dovi: p5(),
-        audio: vec![plx_data::metadata::Stream {
+        audio: vec![ott_data::metadata::Stream {
             codec: "eac3".into(),
             ..Default::default()
         }],
-        on_deck: Some(plx_data::metadata::Episode {
+        on_deck: Some(ott_data::metadata::Episode {
             part: "/library/parts/1/2/on-deck.mkv".into(),
             vcodec: "hevc".into(),
             acodec: "eac3".into(),
@@ -2247,7 +2247,7 @@ fn on_deck_hevc_p5_preview_uses_the_selected_episodes_codec() {
     assert_eq!(
         playback_preview_with_capability_for_test(
             &show,
-            plx_platform::devcaps::dv::DvCapability::Supported,
+            ott_platform::devcaps::dv::DvCapability::Supported,
         ),
         Some(Preview::DirectPlay),
     );
@@ -2255,7 +2255,7 @@ fn on_deck_hevc_p5_preview_uses_the_selected_episodes_codec() {
     assert_eq!(
         playback_preview_with_capability_for_test(
             &show,
-            plx_platform::devcaps::dv::DvCapability::Supported,
+            ott_platform::devcaps::dv::DvCapability::Supported,
         ),
         Some(Preview::Converts),
         "the test must prove the selected episode codec reaches DV policy",
@@ -2267,9 +2267,9 @@ fn restored_sidecar_is_part_of_the_route_contract() {
     let mut ps = PlaybackSession::IDLE;
     let _guard = fresh_registry(&mut ps);
     let sid = ServerId::from_raw(0);
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
     let playing = Some(fourk_item_with_subs(
-        sid, vec![], vec![plx_data::metadata::Stream {
+        sid, vec![], vec![ott_data::metadata::Stream {
             id: 77, external: true, selected: true, codec: "srt".into(),
             key: "/library/streams/77".into(), ..Default::default()
         }],
@@ -2291,8 +2291,8 @@ fn sidecar_on_invalidates_a_pending_original_recovery() {
         Plan {
             url: "http://fixture.invalid/4000/master.m3u8".into(),
             tsession: "encoder-subtitle-on".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::FixedHls {
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::FixedHls {
                 seconds_per_segment: 2,
             },
                 ceiling: Some(crate::abr::Rung::P720.ceiling()),
@@ -2331,8 +2331,8 @@ fn picking_a_different_subtitle_track_resets_the_offset_and_re_picking_it_keeps_
     apply_plan(&mut ps,
         Plan {
             url: "https://example.invalid/source.mkv".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::ProgressiveMkv,
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::ProgressiveMkv,
                 ceiling: None,
                 ..Default::default()
             },
@@ -2369,18 +2369,18 @@ fn picking_a_different_subtitle_track_resets_the_offset_and_re_picking_it_keeps_
 fn a_subtitle_offset_survives_a_resume_of_the_same_item() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let session = plx_plex::plex::session::TempSession::new("subtitle-offset-resume");
+    let session = ott_plex::plex::session::TempSession::new("subtitle-offset-resume");
     // The memory door needs a seat (P-d11): a profile signed in and published under its account stamp.
     session.seated("u-resume", "acct-resume");
     // The memory the player reads is seeded at a restore (boot, the credentials handoff).
-    seed_memory_for_test::<plx_plex::plex::session::SubtitleOffsetEntry>(&plx_plex::plex::session::peek());
-    let sid = plx_plex::plex::register_for_test("machine-resume", "10.0.0.9", 32400, "tok", "cid-resume");
+    seed_memory_for_test::<ott_plex::plex::session::SubtitleOffsetEntry>(&ott_plex::plex::session::peek());
+    let sid = ott_plex::plex::register_for_test("machine-resume", "10.0.0.9", 32400, "tok", "cid-resume");
     apply_plan(&mut ps, Plan::default(), "rk-resume-a");
     swap_cur_sid_for_test(&mut ps, sid);
 
     crate::player::set_subtitle_offset(1_800);
     persist_subtitle_offset(&ps, 1_800);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 
     // a resume of the SAME item restores the correction before the resolve even starts
     reset_track_selection(sid, "rk-resume-a", None);
@@ -2392,11 +2392,11 @@ fn a_subtitle_offset_survives_a_resume_of_the_same_item() {
 
     // setting it back to Original forgets the record
     persist_subtitle_offset(&ps, 0);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     reset_track_selection(sid, "rk-resume-a", None);
     assert_eq!(crate::player::subtitle_offset_ms(), 0, "Original forgets the correction");
 
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     crate::player::reset_subtitle();
     crate::player::set_subtitle_offset(0);
 }
@@ -2409,11 +2409,11 @@ fn a_subtitle_offset_survives_a_resume_of_the_same_item() {
 fn retry_after_start_failure_suppresses_enhancement() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let enh = plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: true };
+    let enh = ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: true };
     crate::player::restore_audio_enhancements(enh);
     let sid = unregistered_sid();
     let fresh_env = |ps: &PlaybackSession| {
-        ResolveEnv::snapshot(ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-r")
+        ResolveEnv::snapshot(ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-r")
     };
     assert_eq!(fresh_env(&ps).audio_enhancements, enh, "the snapshot carries the preference");
 
@@ -2423,7 +2423,7 @@ fn retry_after_start_failure_suppresses_enhancement() {
     assert!(rescue.suppress_enhancement);
     let mut env = fresh_env(&ps);
     apply_retry_enhancement(&mut env, rescue);
-    assert_eq!(env.audio_enhancements, plx_plex::plex::AudioEnhancements::NONE);
+    assert_eq!(env.audio_enhancements, ott_plex::plex::AudioEnhancements::NONE);
 
     // The contract-change re-resolve of the same playback does not suppress.
     let inflight = current_retry_context(&ps, 5_000);
@@ -2433,7 +2433,7 @@ fn retry_after_start_failure_suppresses_enhancement() {
     assert_eq!(env.audio_enhancements, enh);
 
     // Nor does a rescue of a playback that carried no enhancement.
-    ps.cur_contract.audio = plx_plex::plex::AudioEnhancements::NONE;
+    ps.cur_contract.audio = ott_plex::plex::AudioEnhancements::NONE;
     let plain = rescue_retry_context(&ps, 5_000);
     assert!(!plain.suppress_enhancement);
     let mut env = fresh_env(&ps);
@@ -2441,7 +2441,7 @@ fn retry_after_start_failure_suppresses_enhancement() {
     assert_eq!(env.audio_enhancements, enh, "the viewer's preference is never rewritten");
     assert_eq!(crate::player::audio_enhancements(), enh, "suppression is per-resolve, not persisted");
 
-    crate::player::restore_audio_enhancements(plx_plex::plex::AudioEnhancements::NONE);
+    crate::player::restore_audio_enhancements(ott_plex::plex::AudioEnhancements::NONE);
 }
 
 /// One cold `build_stream` against a loopback PMS that answers every `/decision` with `mde`.
@@ -2458,10 +2458,10 @@ fn cold_audio_resolve(
     name: &'static str,
     expected_requests: usize,
     mde: &'static [u8],
-    audio: Vec<plx_data::metadata::Stream>,
-    subs: Vec<plx_data::metadata::Stream>,
+    audio: Vec<ott_data::metadata::Stream>,
+    subs: Vec<ott_data::metadata::Stream>,
     acodec: &str,
-    tweak: impl FnOnce(&mut ResolveEnv, &mut plx_data::metadata::PlayingItem),
+    tweak: impl FnOnce(&mut ResolveEnv, &mut ott_data::metadata::PlayingItem),
 ) -> (Plan, Vec<String>) {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
@@ -2478,35 +2478,35 @@ fn cold_audio_resolve_held(
     name: &'static str,
     expected_requests: usize,
     mde: &'static [u8],
-    audio: Vec<plx_data::metadata::Stream>,
-    subs: Vec<plx_data::metadata::Stream>,
+    audio: Vec<ott_data::metadata::Stream>,
+    subs: Vec<ott_data::metadata::Stream>,
     acodec: &str,
-    tweak: impl FnOnce(&mut ResolveEnv, &mut plx_data::metadata::PlayingItem),
+    tweak: impl FnOnce(&mut ResolveEnv, &mut ott_data::metadata::PlayingItem),
 ) -> (Plan, Vec<String>) {
     let (port, rx, server) = plan_pms(expected_requests, mde);
-    let sid = plx_plex::plex::register_for_test(name, "127.0.0.1", port, "token", name);
-    let mut env = ResolveEnv::snapshot(ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let sid = ott_plex::plex::register_for_test(name, "127.0.0.1", port, "token", name);
+    let mut env = ResolveEnv::snapshot(ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     let mut item = fourk_item_with_subs(sid, audio, subs);
     tweak(&mut env, &mut item);
     env.cached_item = Some(item);
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", acodec, &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", acodec, &env);
     let requests = rx.recv_timeout(std::time::Duration::from_secs(15)).expect("PMS never saw the resolve");
     server.join().unwrap();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     assert_eq!(requests.len(), expected_requests, "the scenario's request count changed: {requests:#?}");
     (plan, requests)
 }
 
 #[cfg(feature = "devtriggers")]
-fn cold_track(id: i64, codec: &str, lang: &str, default: bool, title: &str) -> plx_data::metadata::Stream {
+fn cold_track(id: i64, codec: &str, lang: &str, default: bool, title: &str) -> ott_data::metadata::Stream {
     cold_track_ch(id, codec, lang, default, title, 6)
 }
 
 /// [`cold_track`] with the source's channel count: the app's stereo decode is a downmix of a 5.1
 /// track (`cold_track`'s) and no downmix of a 2.0 one.
 #[cfg(feature = "devtriggers")]
-fn cold_track_ch(id: i64, codec: &str, lang: &str, default: bool, title: &str, channels: i64) -> plx_data::metadata::Stream {
-    plx_data::metadata::Stream {
+fn cold_track_ch(id: i64, codec: &str, lang: &str, default: bool, title: &str, channels: i64) -> ott_data::metadata::Stream {
+    ott_data::metadata::Stream {
         id,
         index: id,
         lang_code: lang.into(),
@@ -2537,7 +2537,7 @@ fn a_cold_start_whose_default_cannot_direct_play_remuxes_and_names_the_default()
         Vec::new(),
         "truehd",
         // a recorded LAN link is what makes Auto capture its Original candidate
-        |env, _| plx_plex::plex::client_for(env.sid).expect("registered").set_link(plx_plex::plex::probe::Location::Local),
+        |env, _| ott_plex::plex::client_for(env.sid).expect("registered").set_link(ott_plex::plex::probe::Location::Local),
     );
     let mde = request_with(&requests, "hasMDE=1");
     assert!(!mde.is_empty() && mde.iter().all(|l| query_param(l, "audioStreamID") == Some("1")), "{requests:?}");
@@ -2607,7 +2607,7 @@ fn a_file_with_no_stand_in_and_a_subtitle_is_not_newly_burned() {
         vec![cold_track(1, "truehd", "eng", true, "")],
         vec![selected_sub(50, "srt")],
         "truehd",
-        |env, _| plx_plex::plex::client_for(env.sid).expect("registered").set_link(plx_plex::plex::probe::Location::Local),
+        |env, _| ott_plex::plex::client_for(env.sid).expect("registered").set_link(ott_plex::plex::probe::Location::Local),
     );
     let tc = requests.iter().find(|l| l.contains("/decision?") && !l.contains("hasMDE=1")).expect("transcode decision");
     assert_eq!(query_param(tc, "directStreamAudio"), Some("1"), "{tc}");
@@ -2706,9 +2706,9 @@ fn forced_audio_refusal_names_the_codec() {
 #[test]
 fn forced_audio_refusal_without_a_codec_keeps_the_generic_sentence() {
     let blank = PlayVerdict::Forced(ForcedFailure::Audio { codec: String::new() });
-    assert_eq!(blank.text(), plx_platform::i18n::msg::widgets_verdict_forced_audio());
+    assert_eq!(blank.text(), ott_platform::i18n::msg::widgets_verdict_forced_audio());
     let blank = PlayVerdict::Forced(ForcedFailure::AudioNeedsConversion { codec: String::new() });
-    assert_eq!(blank.text(), plx_platform::i18n::msg::widgets_verdict_forced_audio_conversion());
+    assert_eq!(blank.text(), ott_platform::i18n::msg::widgets_verdict_forced_audio_conversion());
     let named = PlayVerdict::Forced(ForcedFailure::AudioNeedsConversion { codec: "DTS".into() });
     assert!(named.text().contains("DTS"), "{}", named.text());
 }
@@ -2750,7 +2750,7 @@ fn uncopyable_video_keeps_its_stand_in() {
         Vec::new(),
         "truehd",
         |env, item| {
-            env.dv_capability = Some(plx_platform::devcaps::dv::DvCapability::Supported);
+            env.dv_capability = Some(ott_platform::devcaps::dv::DvCapability::Supported);
             item.dovi = p5();
         },
     );
@@ -2791,9 +2791,9 @@ fn forced_direct_play_refuses_dca_without_a_dts_row() {
 #[cfg(feature = "devtriggers")]
 fn forced_resolve_on_a_learned_dts_refusal(
     name: &'static str,
-    audio: Vec<plx_data::metadata::Stream>,
+    audio: Vec<ott_data::metadata::Stream>,
 ) -> (Plan, Vec<String>) {
-    forced_resolve_on_a_learned_dts_refusal_with(name, audio, plx_platform::devcaps::AppLossy::Off)
+    forced_resolve_on_a_learned_dts_refusal_with(name, audio, ott_platform::devcaps::AppLossy::Off)
 }
 
 /// [`forced_resolve_on_a_learned_dts_refusal`] on a set whose lossy policy is `lossy` (`Off` is the
@@ -2801,31 +2801,31 @@ fn forced_resolve_on_a_learned_dts_refusal(
 #[cfg(feature = "devtriggers")]
 fn forced_resolve_on_a_learned_dts_refusal_with(
     name: &'static str,
-    audio: Vec<plx_data::metadata::Stream>,
-    lossy: plx_platform::devcaps::AppLossy,
+    audio: Vec<ott_data::metadata::Stream>,
+    lossy: ott_platform::devcaps::AppLossy,
 ) -> (Plan, Vec<String>) {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let _session = plx_plex::plex::session::TempSession::new(name);
-    let _set = plx_platform::devcaps::firmware_on_this_thread_for_test(
+    let _session = ott_plex::plex::session::TempSession::new(name);
+    let _set = ott_platform::devcaps::firmware_on_this_thread_for_test(
         "fw",
         "B",
-        plx_platform::devcaps::Caps {
+        ott_platform::devcaps::Caps {
             audio: "aac,ac3,eac3,dts".into(),
             audio_channels: [("dts".into(), 6)].into(),
             app_lossy: lossy,
-            ..plx_platform::devcaps::Caps::assumed()
+            ..ott_platform::devcaps::Caps::assumed()
         },
     );
     assert!(
-        audio_direct_plays_with(&plx_platform::devcaps::caps(), DirectPlayMode::Forced, "dca", 6, 48_000),
+        audio_direct_plays_with(&ott_platform::devcaps::caps(), DirectPlayMode::Forced, "dca", 6, 48_000),
         "sanity: the boot value feeds DTS 5.1 under Force Direct Play before the row"
     );
-    let dts6 = plx_platform::devcaps::Facet::Audio { codec: "dca".into(), channels: 6 };
-    assert!(plx_plex::plex::session::record_named_refusal(&dts6), "the write is queued");
-    plx_base::storage_worker::drain_for_test();
-    assert_eq!(plx_plex::plex::session::peek().native_audio_refused().len(), 1, "the row is stored");
-    let start = plx_platform::devcaps::start_caps(&plx_plex::plex::session::peek().applied_refusals());
+    let dts6 = ott_platform::devcaps::Facet::Audio { codec: "dca".into(), channels: 6 };
+    assert!(ott_plex::plex::session::record_named_refusal(&dts6), "the write is queued");
+    ott_base::storage_worker::drain_for_test();
+    assert_eq!(ott_plex::plex::session::peek().native_audio_refused().len(), 1, "the row is stored");
+    let start = ott_platform::devcaps::start_caps(&ott_plex::plex::session::peek().applied_refusals());
     cold_audio_resolve_held(
         &ps,
         name,
@@ -2886,13 +2886,13 @@ fn forced_direct_play_plays_the_ac3_sibling_of_a_learned_dts() {
 #[cfg(feature = "devtriggers")]
 fn forced_resolve_with_policy(
     name: &'static str,
-    audio: Vec<plx_data::metadata::Stream>,
+    audio: Vec<ott_data::metadata::Stream>,
     acodec: &str,
-    lossy: plx_platform::devcaps::AppLossy,
+    lossy: ott_platform::devcaps::AppLossy,
 ) -> (Plan, Vec<String>) {
     cold_audio_resolve(name, 2, MDE_DIRECTPLAY, audio, Vec::new(), acodec, |env, _| {
         env.direct_play_mode = DirectPlayMode::Forced;
-        env.caps = std::sync::Arc::new(plx_platform::devcaps::Caps { app_lossy: lossy, ..plx_platform::devcaps::Caps::assumed() });
+        env.caps = std::sync::Arc::new(ott_platform::devcaps::Caps { app_lossy: lossy, ..ott_platform::devcaps::Caps::assumed() });
     })
 }
 
@@ -2908,7 +2908,7 @@ fn forced_resolve_decodes_dts_in_the_app_when_the_set_has_no_dts_row() {
         "cold-forced-dca-app",
         vec![cold_track_ch(1, "dca", "eng", true, "", 2)],
         "dca",
-        plx_platform::devcaps::AppLossy::Measured,
+        ott_platform::devcaps::AppLossy::Measured,
     );
     assert!(plan.verdict.is_none(), "{:?}", plan.verdict);
     assert!(plan.url.contains("/library/parts/36013/"), "a direct Part reaches the Load: {}", plan.url);
@@ -2927,7 +2927,7 @@ fn forced_resolve_refuses_a_surround_dts_track_instead_of_mixing_it_down() {
         "cold-forced-dca-surround",
         vec![cold_track(1, "dca", "eng", true, "")],
         "dca",
-        plx_platform::devcaps::AppLossy::Measured,
+        ott_platform::devcaps::AppLossy::Measured,
     );
     let Some(PlayVerdict::Forced(ForcedFailure::Audio { codec })) = &plan.verdict else {
         panic!("a 5.1 DTS track must not be decoded to stereo under Force Direct Play, got {:?}", plan.verdict);
@@ -2952,7 +2952,7 @@ fn auto_resolve_picks_a_codec_in_force_in_one_pass() {
         vec![cold_track(1, "dca", "eng", true, "")],
         Vec::new(),
         "dca",
-        |env, _| env.caps = std::sync::Arc::new(plx_platform::devcaps::Caps::assumed().with_app_lossy()),
+        |env, _| env.caps = std::sync::Arc::new(ott_platform::devcaps::Caps::assumed().with_app_lossy()),
     );
     assert!(plan.verdict.is_none(), "{:?}", plan.verdict);
     assert!(plan.url.contains("/library/parts/36013/"), "a direct Part reaches the Load: {}", plan.url);
@@ -2969,7 +2969,7 @@ fn forced_resolve_keeps_a_native_sibling_over_an_app_decoded_track() {
         "cold-forced-dca-sibling",
         vec![cold_track_ch(1, "dca", "eng", true, "", 2), cold_track(2, "ac3", "eng", false, "")],
         "dca",
-        plx_platform::devcaps::AppLossy::Measured,
+        ott_platform::devcaps::AppLossy::Measured,
     );
     assert!(plan.verdict.is_none(), "{:?}", plan.verdict);
     let probes = request_with(&requests, "hasMDE=1");
@@ -2982,8 +2982,8 @@ fn forced_resolve_keeps_a_native_sibling_over_an_app_decoded_track() {
 /// The intended track of a Force Direct Play on a set with no DTS row (policy `Measured`) is the one
 /// the app decodes: the audio probes of `audio` name stream `want`, the verdict is none.
 #[cfg(feature = "devtriggers")]
-fn forced_measured_probes_stream(name: &'static str, audio: Vec<plx_data::metadata::Stream>, acodec: &str, want: &str, why: &str) {
-    let (plan, requests) = forced_resolve_with_policy(name, audio, acodec, plx_platform::devcaps::AppLossy::Measured);
+fn forced_measured_probes_stream(name: &'static str, audio: Vec<ott_data::metadata::Stream>, acodec: &str, want: &str, why: &str) {
+    let (plan, requests) = forced_resolve_with_policy(name, audio, acodec, ott_platform::devcaps::AppLossy::Measured);
     assert!(plan.verdict.is_none(), "{why}: {:?}", plan.verdict);
     let probes = request_with(&requests, "hasMDE=1");
     assert!(
@@ -3060,7 +3060,7 @@ fn forced_resolve_keeps_the_native_stand_in_when_the_intended_codec_is_not_enabl
 #[test]
 #[cfg(feature = "devtriggers")]
 fn forced_resolve_still_refuses_an_unmeasured_lossy_codec() {
-    use plx_platform::devcaps::AppLossy;
+    use ott_platform::devcaps::AppLossy;
     let (plan, _) = forced_resolve_with_policy(
         "cold-forced-truehd-unmeasured",
         vec![cold_track(1, "truehd", "eng", true, "")],
@@ -3092,7 +3092,7 @@ fn forced_resolve_refuses_a_learned_surround_dts_refusal_instead_of_mixing_it_do
     let (plan, _) = forced_resolve_on_a_learned_dts_refusal_with(
         "forced-learned-dts-app",
         vec![cold_track(1, "dca", "eng", true, "")],
-        plx_platform::devcaps::AppLossy::Measured,
+        ott_platform::devcaps::AppLossy::Measured,
     );
     let Some(PlayVerdict::Forced(ForcedFailure::Audio { codec })) = &plan.verdict else {
         panic!("a learned DTS 5.1 refusal must still refuse under Force Direct Play, got {:?}", plan.verdict);
@@ -3109,31 +3109,31 @@ fn forced_resolve_refuses_a_learned_surround_dts_refusal_instead_of_mixing_it_do
 fn the_facts_row_reads_the_start_value() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let _session = plx_plex::plex::session::TempSession::new("facts-row-start-value");
-    let _set = plx_platform::devcaps::firmware_on_this_thread_for_test(
+    let _session = ott_plex::plex::session::TempSession::new("facts-row-start-value");
+    let _set = ott_platform::devcaps::firmware_on_this_thread_for_test(
         "fw",
         "B",
-        plx_platform::devcaps::Caps {
+        ott_platform::devcaps::Caps {
             audio: "aac,ac3,eac3,dts".into(),
             audio_channels: [("dts".into(), 6)].into(),
-            ..plx_platform::devcaps::Caps::assumed()
+            ..ott_platform::devcaps::Caps::assumed()
         },
     );
     restore_direct_play_mode(DirectPlayMode::Forced);
-    let detail = plx_data::metadata::Detail {
+    let detail = ott_data::metadata::Detail {
         vcodec: "h264".into(),
         part: "/library/parts/1/2/file.mkv".into(),
         width: 1920,
         height: 1080,
-        audio: vec![plx_data::metadata::Stream { codec: "dca".into(), channels: 6, ..Default::default() }],
+        audio: vec![ott_data::metadata::Stream { codec: "dca".into(), channels: 6, ..Default::default() }],
         ..Default::default()
     };
     assert_eq!(playback_preview(&detail), Some(Preview::DirectPlay), "sanity: the set decodes DTS 5.1 and no row says otherwise");
 
-    let dts6 = plx_platform::devcaps::Facet::Audio { codec: "dca".into(), channels: 6 };
-    assert!(plx_plex::plex::session::record_named_refusal(&dts6), "the write is queued");
-    plx_base::storage_worker::drain_for_test();
-    assert_eq!(plx_plex::plex::session::peek().native_audio_refused().len(), 1, "the row is stored");
+    let dts6 = ott_platform::devcaps::Facet::Audio { codec: "dca".into(), channels: 6 };
+    assert!(ott_plex::plex::session::record_named_refusal(&dts6), "the write is queued");
+    ott_base::storage_worker::drain_for_test();
+    assert_eq!(ott_plex::plex::session::peek().native_audio_refused().len(), 1, "the row is stored");
     assert_ne!(
         playback_preview(&detail),
         Some(Preview::DirectPlay),
@@ -3149,23 +3149,23 @@ fn the_facts_row_reads_the_start_value() {
 fn the_converted_mark_reads_the_attempt_not_the_boot() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let _set = plx_platform::devcaps::firmware_on_this_thread_for_test(
+    let _set = ott_platform::devcaps::firmware_on_this_thread_for_test(
         "fw",
         "B",
-        plx_platform::devcaps::Caps {
+        ott_platform::devcaps::Caps {
             audio: "aac,ac3,eac3,dts".into(),
             audio_channels: [("dts".into(), 6)].into(),
-            ..plx_platform::devcaps::Caps::assumed()
+            ..ott_platform::devcaps::Caps::assumed()
         },
     );
-    let boot = plx_platform::devcaps::caps();
+    let boot = ott_platform::devcaps::caps();
     ps.begin_attempt(boot.clone());
     assert!(!audio_converted_by_server(&ps, "dts", 6, 48_000), "sanity: the boot value decodes DTS 5.1");
-    let dts6 = plx_platform::devcaps::Facet::Audio { codec: "dts".into(), channels: 6 };
+    let dts6 = ott_platform::devcaps::Facet::Audio { codec: "dts".into(), channels: 6 };
     ps.begin_attempt(std::sync::Arc::new(boot.without(&dts6)));
     assert!(audio_converted_by_server(&ps, "dts", 6, 48_000), "the attempt lost DTS 5.1: the server converts it");
     assert!(!audio_converted_by_server(&ps, "ac3", 6, 48_000), "an untouched codec still plays");
-    assert!(plx_platform::devcaps::caps().audio_supports("dts", 6), "the boot value is untouched");
+    assert!(ott_platform::devcaps::caps().audio_supports("dts", 6), "the boot value is untouched");
     ps.direct_play_mode = DirectPlayMode::Forced;
     assert!(!audio_converted_by_server(&ps, "dts", 6, 48_000), "Forced Direct Play refuses instead of converting");
 }

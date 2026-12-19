@@ -2,7 +2,7 @@
 // entry points. Worker results are delivered through the existing typed inbox.
 
 fn lifecycle_return_batch(id: &str) -> Catalog {
-    plx_data::ott::parse_vportal_response(
+    ott_data::ott::parse_vportal_response(
         &json!({"type":"videoportal","items":[{
             "type":"stream","id":id,"title":id,"request":{"id":id}
         }]}).to_string(),
@@ -35,7 +35,7 @@ fn lifecycle_return_app() -> Box<App> {
     assert!(!runtime.catalog_done.load(Ordering::Acquire));
     assert!(runtime.catalog_next.is_none() && runtime.catalog_return.is_none());
     assert!(!runtime.saving);
-    assert_eq!(app.bridge.ui_mode(), plx_machine::machine::UiMode::Modern);
+    assert_eq!(app.bridge.ui_mode(), ott_machine::machine::UiMode::Modern);
     lifecycle_return_no_play(&app);
     app
 }
@@ -45,7 +45,7 @@ fn lifecycle_return_no_play(app: &App) {
     assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
     assert!(runtime.playing.is_none() && runtime.resume_pending.is_none());
     assert!(runtime.pending_play.is_none());
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
 }
 
 fn lifecycle_return_sleep_wake(app: &mut App) {
@@ -67,7 +67,7 @@ fn lifecycle_return_sleep_wake(app: &mut App) {
 
 #[test]
 fn interrupted_vportal_return_survives_lifecycle_and_reloads_without_playing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for cycles in [1, 2] {
         let mut app = lifecycle_return_app();
         let runtime = app.ott.as_ref().unwrap();
@@ -145,7 +145,7 @@ fn interrupted_vportal_return_survives_lifecycle_and_reloads_without_playing() {
 
 #[test]
 fn catalog_return_lifecycle_does_not_reauthorize_a_changed_source_or_generation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in ["profile", "source", "generation", "disabled"] {
         let mut app = lifecycle_return_app();
         press_back(&mut app);
@@ -189,7 +189,7 @@ fn catalog_return_lifecycle_does_not_reauthorize_a_changed_source_or_generation(
 
 #[test]
 fn terminal_vportal_outcome_survives_lifecycle_without_creating_reload_intent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for completed in [false, true] {
         for backed_out in [false, true] {
             let mut app = lifecycle_return_app();

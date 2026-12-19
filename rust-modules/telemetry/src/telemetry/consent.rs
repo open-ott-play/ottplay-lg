@@ -230,8 +230,8 @@ struct CanonicalIds {
 
 #[cfg(any(all(target_os = "linux", target_arch = "arm", not(feature = "hostsim"), not(any(test, feature = "test-support"))), test, feature = "test-support"))]
 /// Split consent into the three DB8-public slots the canonical state clears atomically on logout.
-pub fn split_canonical(consent: &Consent) -> Result<plx_platform::storage::state::ConsentPayload, ()> {
-    Ok(plx_platform::storage::state::ConsentPayload {
+pub fn split_canonical(consent: &Consent) -> Result<ott_platform::storage::state::ConsentPayload, ()> {
+    Ok(ott_platform::storage::state::ConsentPayload {
         consent: serde_json::to_value(CanonicalDecision {
             asked_version: consent.asked_version,
             errors: consent.errors,
@@ -255,7 +255,7 @@ pub fn split_canonical(consent: &Consent) -> Result<plx_platform::storage::state
 }
 
 #[cfg(any(all(target_os = "linux", target_arch = "arm", not(feature = "hostsim"), not(any(test, feature = "test-support"))), test, feature = "test-support"))]
-pub fn join_canonical(payload: &plx_platform::storage::state::ConsentPayload) -> Result<Consent, ()> {
+pub fn join_canonical(payload: &ott_platform::storage::state::ConsentPayload) -> Result<Consent, ()> {
     let decision: CanonicalDecision = serde_json::from_value(payload.consent.clone()).map_err(|_| ())?;
     let scopes: CanonicalScopes = serde_json::from_value(payload.scopes.clone()).map_err(|_| ())?;
     let ids: CanonicalIds = serde_json::from_value(payload.ids.clone()).map_err(|_| ())?;
@@ -476,7 +476,7 @@ pub fn errors_id() -> Option<String> {
 /// the one consumer (`capture_initial`) rather than in `dev::scenarios`, which the telemetry layer
 /// may not name.
 pub fn state_override() -> Option<Consent> {
-    let spec = plx_base::devtrig::read("consentstate")?;
+    let spec = ott_base::devtrig::read("consentstate")?;
     // An answered record as `consent::apply` would have written it: errors on at `scope` with a
     // freshly minted Crash report ID, or errors off with nothing kept.
     let answered = |errors: bool, scope: u32| Consent {
@@ -492,11 +492,11 @@ pub fn state_override() -> Option<Consent> {
         "yes7" => answered(true, ONBOARDING_REPORT_SCOPE),
         "no" => answered(false, 0),
         other => {
-            plx_base::eventlog::log(&format!("dev: consentstate — unknown value {other:?}, ignored"));
+            ott_base::eventlog::log(&format!("dev: consentstate — unknown value {other:?}, ignored"));
             return None;
         }
     };
-    plx_base::eventlog::log(&format!("dev: consentstate={spec} — booting with that consent record"));
+    ott_base::eventlog::log(&format!("dev: consentstate={spec} — booting with that consent record"));
     Some(consent)
 }
 
@@ -577,7 +577,7 @@ mod tests {
 
     #[test]
     fn report_permission_now_reads_the_snapshot() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let saved = CURRENT.read().ok().and_then(|g| g.clone());
         if let Ok(mut g) = CURRENT.write() {
             *g = None;
@@ -796,7 +796,7 @@ mod tests {
     /// stale-policy yes, or an unanswered decision, yields no id however the field is set.
     #[test]
     fn the_errors_id_accessor_fails_closed_with_the_gate() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let saved = CURRENT.read().ok().and_then(|g| g.clone());
         install(Consent {
             asked_version: POLICY_VERSION - 1,
@@ -838,7 +838,7 @@ mod tests {
             "an answer to an older policy is not an answer to this one"
         );
         assert!(should_ask(&old, false));
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let saved = CURRENT.read().ok().and_then(|g| g.clone());
         install(old);
         assert!(
@@ -861,7 +861,7 @@ mod tests {
     /// The event path fails CLOSED: with nothing installed, nothing is allowed.
     #[test]
     fn the_event_path_fails_closed() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let saved = CURRENT.read().ok().and_then(|g| g.clone());
 
         install(Consent::default());
@@ -889,7 +889,7 @@ mod tests {
 
     #[test]
     fn every_published_decision_invalidates_an_in_flight_sender_batch() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let saved = CURRENT.read().ok().and_then(|g| g.clone());
         let before = revision();
         install(Consent {

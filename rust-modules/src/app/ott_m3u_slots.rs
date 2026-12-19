@@ -70,11 +70,11 @@ impl Runtime {
 
     fn m3u_slot_inventory(&self) -> String {
         let slots: Vec<_> = self.saved.settings.iter().filter(|(key, _)| key.starts_with("slot:")).collect();
-        plx_data::ott::favorites_wire::hash(json!([self.saved.profiles, slots]).to_string().as_bytes())
+        ott_data::ott::favorites_wire::hash(json!([self.saved.profiles, slots]).to_string().as_bytes())
     }
 
     fn m3u_slot_context(&self, number: usize) -> String {
-        plx_data::ott::favorites_wire::hash(json!([
+        ott_data::ott::favorites_wire::hash(json!([
             self.remote.runtime(), self.profile_edit_epoch, self.navigation_epoch,
             self.page, self.provider, number, self.m3u_slot_inventory(),
         ]).to_string().as_bytes())
@@ -110,7 +110,7 @@ impl Runtime {
                 rows.extend(items);
             } else {
                 let target = format!("m3u-slot/{number}");
-                let context = plx_data::ott::favorites_wire::hash(json!([
+                let context = ott_data::ott::favorites_wire::hash(json!([
                     self.remote.runtime(), self.profile_edit_epoch, self.navigation_epoch,
                     self.page, self.provider, number, inventory,
                 ]).to_string().as_bytes());

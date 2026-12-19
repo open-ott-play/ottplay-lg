@@ -1,6 +1,6 @@
 //! Source-owned category projection without navigation or playback effects.
 use super::*;
-use plx_data::ott::{CategoryHierarchy, CategoryMembership, CategoryNode};
+use ott_data::ott::{CategoryHierarchy, CategoryMembership, CategoryNode};
 
 fn fixture() -> Box<App> {
     let mut app = Box::new(ready_app_fixture());
@@ -9,7 +9,7 @@ fn fixture() -> Box<App> {
     runtime.saved.profiles.profiles = vec![synthetic_profile()];
     runtime.saved.profiles.active_profile = Some("portal-fixture".into());
     runtime.saved.settings.insert("interfaceMode".into(), json!(1));
-    runtime.catalog = plx_data::ott::parse_vportal_response(&json!({
+    runtime.catalog = ott_data::ott::parse_vportal_response(&json!({
         "type":"videoportal", "items":[
             {"type":"stream","id":"one","title":"One","request":{"id":"one"}},
             {"type":"stream","id":"two","title":"Two","request":{"id":"two"}}
@@ -36,13 +36,13 @@ fn fixture() -> Box<App> {
 
 #[test]
 fn modern_all_shelves_reference_one_canonical_catalogue() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let app = fixture();
     let runtime = app.ott.as_ref().unwrap();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
     let view = runtime.view();
     assert_eq!(view.rows.len(), 2);
-    assert_eq!(view.shelves.iter().map(|shelf| shelf.title.as_str()).collect::<Vec<_>>(), [plx_platform::i18n::msg::browse_library_all(), "Films", "3D"]);
+    assert_eq!(view.shelves.iter().map(|shelf| shelf.title.as_str()).collect::<Vec<_>>(), [ott_platform::i18n::msg::browse_library_all(), "Films", "3D"]);
     assert_eq!(view.shelves[0].rows, [0, 1]);
     assert_eq!(view.shelves[1].rows, [0, 1]);
     assert_eq!(view.shelves[2].rows, [1]);
@@ -56,7 +56,7 @@ fn modern_all_shelves_reference_one_canonical_catalogue() {
 
 #[test]
 fn shelf_memory_context_is_presentation_only_and_retires_with_the_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     let context = runtime.view().shelf_context.unwrap();
@@ -69,7 +69,7 @@ fn shelf_memory_context_is_presentation_only_and_retires_with_the_source() {
 
 #[test]
 fn category_membership_and_user_order_use_the_existing_projection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     let source = catalog_organization::Source::new(&synthetic_profile()).unwrap();
@@ -92,7 +92,7 @@ fn category_membership_and_user_order_use_the_existing_projection() {
 
 #[test]
 fn classic_filtered_and_favorites_keep_the_flat_view() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for case in 0..3 {
         let mut app = fixture();
         let runtime = app.ott.as_mut().unwrap();
@@ -109,7 +109,7 @@ fn classic_filtered_and_favorites_keep_the_flat_view() {
 
 #[test]
 fn uncategorised_all_preserves_canonical_rows_and_real_category_identity() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     let before = runtime.view();
@@ -131,7 +131,7 @@ fn uncategorised_all_preserves_canonical_rows_and_real_category_identity() {
 
 #[test]
 fn all_occurrence_identity_survives_append_and_reorder_in_the_same_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     let before = runtime.view();
@@ -154,7 +154,7 @@ fn all_occurrence_identity_survives_append_and_reorder_in_the_same_source() {
 
 #[test]
 fn m3u_and_local_parsers_share_all_without_replacing_playback_identity() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for kind in [ProviderKind::M3u, ProviderKind::Local] {
         let mut app = fixture();
         let runtime = app.ott.as_mut().unwrap();
@@ -163,12 +163,12 @@ fn m3u_and_local_parsers_share_all_without_replacing_playback_identity() {
         profile.source = if kind == ProviderKind::Local { "/fixture/videos".into() }
             else { "https://playlist.invalid/list.m3u".into() };
         runtime.catalog = if kind == ProviderKind::Local {
-            plx_data::ott::catalog_from_local_files(&[
-                plx_data::ott::LocalFile { relative_path:"Family/One.mp4".into(), size:1, duration_ms:None },
-                plx_data::ott::LocalFile { relative_path:"Two.mkv".into(), size:1, duration_ms:None },
+            ott_data::ott::catalog_from_local_files(&[
+                ott_data::ott::LocalFile { relative_path:"Family/One.mp4".into(), size:1, duration_ms:None },
+                ott_data::ott::LocalFile { relative_path:"Two.mkv".into(), size:1, duration_ms:None },
             ], &profile).unwrap()
         } else {
-            plx_data::ott::parse_m3u(concat!("#EXTM3U\n",
+            ott_data::ott::parse_m3u(concat!("#EXTM3U\n",
                 "#EXTINF:-1 group-title=\"Family\",One\nhttps://media.invalid/one.ts\n",
                 "#EXTINF:-1,Two\nhttps://media.invalid/two.ts\n"), &profile).unwrap()
         };
@@ -179,7 +179,7 @@ fn m3u_and_local_parsers_share_all_without_replacing_playback_identity() {
         let saved = serde_json::to_value(&runtime.saved).unwrap();
         let view = runtime.view();
         assert_eq!(view.shelves[0].rows, [0, 1]);
-        assert_eq!(view.shelves[0].title, plx_platform::i18n::msg::browse_library_all());
+        assert_eq!(view.shelves[0].title, ott_platform::i18n::msg::browse_library_all());
         for (row, entry) in view.rows.iter().zip(&entries) {
             assert_eq!(row.id, entry.id);
             assert_eq!(row.action, OttAction::Play(entry.id.clone()));
@@ -195,11 +195,11 @@ fn m3u_and_local_parsers_share_all_without_replacing_playback_identity() {
 
 #[test]
 fn all_plus_membership_overflow_keeps_every_canonical_row_in_the_flat_view() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     let template = runtime.catalog.entries[0].clone();
-    let count = plx_data::ott::MAX_CATALOG_ENTRIES / 2 + 1;
+    let count = ott_data::ott::MAX_CATALOG_ENTRIES / 2 + 1;
     runtime.catalog.entries = (0..count).map(|index| {
         let mut entry = template.clone();
         entry.id = format!("bounded-item-{index}");

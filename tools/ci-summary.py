@@ -131,12 +131,12 @@ WAITS = ("pr_wait", "push_wait")
 LOCAL_ORDER = ("bench.app", "bench.screens", "bench.ui", "bench.leaf", "bench.tests", "bench.check")
 HEALTH_ROW = "bench.noop"
 # What each benchmark row IS, in a developer's words, keyed by the row id (never by the label a record stored: the
-# first records called these "app crate" and "plx_base"). An id not listed keeps the record's own label.
+# first records called these "app crate" and "ott_base"). An id not listed keeps the record's own label.
 LOCAL_LABEL = {
     "app": "Rebuild after editing the app crate",
-    "screens": "Rebuild after editing plx_screens",
-    "ui": "Rebuild after editing plx_ui",
-    "leaf": "Rebuild after editing plx_base",
+    "screens": "Rebuild after editing ott_screens",
+    "ui": "Rebuild after editing ott_ui",
+    "leaf": "Rebuild after editing ott_base",
     "tests": "Unit suite",
     "noop": "No-op build",
     "check": "make check, the whole gate",

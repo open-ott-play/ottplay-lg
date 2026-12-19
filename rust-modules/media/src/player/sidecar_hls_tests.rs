@@ -21,7 +21,7 @@ fn identity_for(source: crate::ff::ExternalSource) -> PlaybackIdentity {
     let mut ps = crate::route::PlaybackSession::IDLE;
     crate::route::reset_player_control_for_test(&ps);
     crate::route::request_external_source(&mut ps, &info, source,
-        "Synthetic", "Fixture", plx_platform::devcaps::assumed_shared()).unwrap();
+        "Synthetic", "Fixture", ott_platform::devcaps::assumed_shared()).unwrap();
     crate::route::reset_player_control_for_test(&ps);
     crate::route::playback_identity(&ps).unwrap()
 }
@@ -41,7 +41,7 @@ const CAPTION: &str = "WEBVTT\n\n00:05.000 --> 00:07.000 line:0\nMapped <b>capti
 
 #[test]
 fn hls_preparation_and_wrong_owner_install_preserve_the_current_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cleanup = Cleanup;
     reset();
     let first = identity();
@@ -71,12 +71,12 @@ fn hls_preparation_and_wrong_owner_install_preserve_the_current_source() {
 
 #[test]
 fn hls_install_uses_the_shared_text_script_and_allows_a_complete_empty_track() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cleanup = Cleanup;
     reset();
     let playback = identity();
     let id = HlsSubtitleId(1);
-    let style = TextStyle { size: plx_plex::plex::session::SubtitleSize::Large,
+    let style = TextStyle { size: ott_plex::plex::session::SubtitleSize::Large,
         ..TextStyle::default() };
     assert!(install_hls(&playback, id, ready(&playback, id, CAPTION, style)));
     let source = ass_source(false, style).unwrap();
@@ -98,7 +98,7 @@ fn hls_install_uses_the_shared_text_script_and_allows_a_complete_empty_track() {
 
 #[test]
 fn hls_reset_is_isolated_and_install_retires_a_previous_local_read() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cleanup = Cleanup;
     reset();
     let playback = identity();
@@ -130,7 +130,7 @@ fn hls_reset_is_isolated_and_install_retires_a_previous_local_read() {
 
 #[test]
 fn hls_new_item_reset_removes_the_source_and_prepared_debug_has_no_cue_text() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cleanup = Cleanup;
     reset();
     let playback = identity();
@@ -146,7 +146,7 @@ fn hls_new_item_reset_removes_the_source_and_prepared_debug_has_no_cue_text() {
 
 #[test]
 fn hls_complete_timeline_preserves_overlapping_cue_ends() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cleanup = Cleanup;
     reset();
     let playback = identity();
@@ -167,7 +167,7 @@ fn hls_complete_timeline_preserves_overlapping_cue_ends() {
 
 #[test]
 fn hls_expanded_script_limit_and_cancel_preserve_the_current_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cleanup = Cleanup;
     reset();
     let playback = identity();
@@ -207,7 +207,7 @@ fn hls_expanded_script_limit_and_cancel_preserve_the_current_source() {
 
 #[test]
 fn live_refresh_tokens_cancel_on_reselection_off_and_foreign_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cleanup = Cleanup;
     reset();
     let owner = identity();
@@ -244,7 +244,7 @@ fn live_refresh_tokens_cancel_on_reselection_off_and_foreign_source() {
 
 #[test]
 fn live_refresh_replaces_only_current_generation_and_epoch_and_hides_retired_cues() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _cleanup = Cleanup;
     reset();
     let owner = identity();

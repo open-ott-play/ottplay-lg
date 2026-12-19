@@ -1,8 +1,8 @@
 //! Ephemeral return from the existing Session-owned Plex PIN flow. No account
 //! decision, credential, saved profile or cached screen is owned by this module.
 use super::*;
-use plx_session::auth::owner::{LoginCancelDisposition, LoginOrigin, ProfileScope, ReplyTo};
-use plx_screens::registry::AppFx;
+use ott_session::auth::owner::{LoginCancelDisposition, LoginOrigin, ProfileScope, ReplyTo};
+use ott_screens::registry::AppFx;
 
 #[derive(Clone)]
 struct Request {
@@ -33,7 +33,7 @@ pub(super) struct State {
 
 fn fence(runtime: &Runtime) -> String {
     // Only the digest is retained. Source credentials never enter a continuation.
-    plx_data::ott::favorites_wire::hash(json!([
+    ott_data::ott::favorites_wire::hash(json!([
         runtime.page, runtime.provider, runtime.navigation_epoch, runtime.generation,
         runtime.profile_edit_epoch, runtime.remote.authority_generation(),
         runtime.saved.profiles, runtime.saved.settings.get("selectedProvider"),
@@ -65,7 +65,7 @@ pub(super) fn finalize(runtime: &mut Runtime, app: &mut App) {
     let request = runtime.auth_return.request.as_mut().unwrap();
     request.fence = Some(captured);
     app.pages.emit(MachineId::Nav, Fx::App(AppFx::Loop(
-        plx_screens::registry::LoopReq::OttSignIn { origin: request.id })));
+        ott_screens::registry::LoopReq::OttSignIn { origin: request.id })));
 }
 
 pub(super) fn navigation(runtime: &mut Runtime) {
@@ -90,7 +90,7 @@ fn return_input_ready(app: &App, instance: u32) -> bool {
         || app.pages.has_pending_surface_navigation() {
         return false;
     }
-    let Some(plx_machine::machine::InputOwner::Entry(id)) = app.pages.nav.input_owner() else { return false; };
+    let Some(ott_machine::machine::InputOwner::Entry(id)) = app.pages.nav.input_owner() else { return false; };
     app.pages.nav.entry(id).is_some_and(|entry|
         matches!(entry.arg, AppArg::Login | AppArg::Profiles)
             && entry.inst.as_ref().is_some_and(|body| body.id.0 == instance && !body.staged))
@@ -106,7 +106,7 @@ pub(in crate::app) fn start(app: &mut App, id: u32) {
     if let Some(request) = offered {
         runtime.auth_return.request.as_mut().unwrap().started = true;
         bridge::execute_session_command(&mut app.pages,
-            plx_session::auth::SessionCmd::StartLoginFrom {
+            ott_session::auth::SessionCmd::StartLoginFrom {
                 origin: u64::from(id), reply: ReplyTo { instance: request.owner.0, correlation: id },
             });
     }
@@ -154,7 +154,7 @@ pub(in crate::app) fn poll(app: &mut App) -> bool {
                         if accepted && current && can_return {
                             // Retire only our superseded start, never a newer flow.
                             bridge::execute_session_command(&mut app.pages,
-                                plx_session::auth::SessionCmd::CancelLoginFrom { origin, reply: to });
+                                ott_session::auth::SessionCmd::CancelLoginFrom { origin, reply: to });
                         }
                     }
                 }

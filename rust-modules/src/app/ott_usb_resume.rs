@@ -5,8 +5,8 @@ use crate::app::ott_local_root::LocalSource;
 use crate::app::ott_local_session::{BoundSource, SourceKind};
 use crate::app::ott_local_sources::{FolderDescriptor, RememberedFolders, UsbBinding};
 use crate::app::ott_usb::VerifiedRelocation;
-use plx_data::ott::favorites::{Favorite, Locator};
-use plx_data::ott::{ProviderKind, ProviderProfile};
+use ott_data::ott::favorites::{Favorite, Locator};
+use ott_data::ott::{ProviderKind, ProviderProfile};
 use std::collections::BTreeMap;
 
 /// A projection retained by the existing USB install until its addressed Saved

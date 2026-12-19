@@ -28,7 +28,7 @@ normal build.
 
 Five pieces of this feature already exist, and the design is mostly wiring them together.
 
-* **One log sink.** Every diagnostic line in the app goes through `plx_base::eventlog::log(&str)`,
+* **One log sink.** Every diagnostic line in the app goes through `ott_base::eventlog::log(&str)`,
   which is also where `redact_tokens` already strips `X-Plex-Token=…`. A ring buffer tapped there
   sees *everything* the app knows and inherits the redaction that is already the shipped policy.
 * **One structured state snapshot, already audited for secrets.** `player::Diag` (`player/mod.rs`,
@@ -219,7 +219,7 @@ budget is declared in `appinfo.json`, which is why both caps exist rather than a
 
 **The overlay**: `Uploading diagnostics…` → `Diagnostics uploaded (142 KB)` / `Upload failed: <reason>`,
 auto-dismissing after ~4 s, drawn from `theme` tokens through the existing `Label`/card widgets, and
-calling `plx_machine::idle::invalidate()` on every state change — it animates from a clock, not a spring, so
+calling `ott_machine::idle::invalidate()` on every state change — it animates from a clock, not a spring, so
 the present gate cannot see it otherwise (`docs/agent-reference.md`, the `Xfade`/`Spinner` precedent).
 
 **Threading.** `Diag` is main-thread-only by contract, so the snapshot is built on the SDL thread
@@ -445,7 +445,7 @@ not pretending the old filesystem contract exists.
 
 * `make check` is green in both configurations. **Take the counts yourself** — this repository has
   rotted four written test counts already and the fifth is not going to be this one:
-  `cd rust-modules && cargo test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens -- --list | grep -c ': test'`, with and without
+  `cd rust-modules && cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens -- --list | grep -c ': test'`, with and without
   `--features lab-diagnostics`. What the feature's own tests cover: the ring's two caps and its
   `dropped` delta, the `lab.json` parse and each refusal it names, the five scrub rewrites and the
   outright refusal (including the bare address and the household name the device test found), the

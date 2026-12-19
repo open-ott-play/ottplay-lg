@@ -1,7 +1,7 @@
 //! Retained-view prose for the existing Library status surface.
 use std::ffi::{CStr, CString};
 use super::*;
-use plx_ui::widgets::{StatusKind, StatusOverlay};
+use ott_ui::widgets::{StatusKind, StatusOverlay};
 
 impl LibraryScreen {
     pub(super) fn status_overlay<'a, H: LibraryLike>(&self, cx: &Cx<'_, H>, caption: &'a CStr, reason: Option<&'a CStr>) -> StatusOverlay<'a> {
@@ -15,7 +15,7 @@ impl LibraryScreen {
         // empty answer keep the region.
         // Same untyped "can't reach" verdict as Home's — no typed cause here either, so the two
         // pages share the glyph.
-        let glyph = self.clock_cause().map_or(plx_ui::icons::Icon::ServerBadgeMinus, |(_, glyph)| glyph);
+        let glyph = self.clock_cause().map_or(ott_ui::icons::Icon::ServerBadgeMinus, |(_, glyph)| glyph);
         let mut overlay = StatusOverlay::new(self.status_frame(), caption, kind)
             .page(glyph).phase(cx.tick.ms)
             .focused(cx.focus.current == Some(self.key(RETRY)));
@@ -38,7 +38,7 @@ impl LibraryScreen {
     /// and the glyph alike: only a Failed read-out, and only when no plaintext offer holds the
     /// reason slot (that cause is the one the person can act on). From the held
     /// [`ClockWatch`](super::super::clock_readout::ClockWatch), so a frame's draw and hit rect agree.
-    fn clock_cause(&self) -> Option<(&'static CStr, plx_ui::icons::Icon)> {
+    fn clock_cause(&self) -> Option<(&'static CStr, ott_ui::icons::Icon)> {
         if self.readout != Readout::Failed || self.plaintext.verdict().is_some() { return None; }
         self.clock.reason()
     }
@@ -50,7 +50,7 @@ impl LibraryScreen {
     pub(super) fn watch_readout<H: LibraryLike>(&mut self, cx: &Cx<'_, H>) -> bool {
         use super::super::plaintext_question::{asks, Near};
         let machine = (self.readout == Readout::Failed)
-            .then(|| H::directory(cx).source().and_then(|(sid, _)| plx_plex::plex::client_for(*sid)))
+            .then(|| H::directory(cx).source().and_then(|(sid, _)| ott_plex::plex::client_for(*sid)))
             .flatten()
             .map(|client| client.machine_id());
         let offer_moved = self.plaintext.refresh(machine, Near::Only);
@@ -77,39 +77,39 @@ impl LibraryScreen {
         let (caption, reason) = match self.readout {
             Readout::Failed => {
                 let source = directory.source().map(|(_, source)| source);
-                let name = source.map(|source| source.name.as_str()).filter(|name| !name.is_empty()).unwrap_or(plx_platform::i18n::msg::browse_library_server());
+                let name = source.map(|source| source.name.as_str()).filter(|name| !name.is_empty()).unwrap_or(ott_platform::i18n::msg::browse_library_server());
                 let owner = source.map(|source| source.handle.as_str()).filter(|owner| !owner.is_empty());
                 // Your own server is "your Plex server", the words Home uses for the same fault;
                 // a borrowed one is named, since "your" would be untrue of it.
                 let caption = match owner {
-                    None => plx_platform::i18n::msg::browse_home_failed().to_string(),
-                    Some(_) => plx_platform::i18n::msg::browse_library_unreachable(name),
+                    None => ott_platform::i18n::msg::browse_home_failed().to_string(),
+                    Some(_) => ott_platform::i18n::msg::browse_library_unreachable(name),
                 };
                 // A server discovery offers "Connect without encryption?" for says why instead,
                 // and names what *Connect* / *Try again* does (`auth::plaintext_copy`).
                 let reason = match self.plaintext.verdict() {
-                    Some(verdict) => Some(plx_session::auth::plaintext_copy(Some(verdict),
-                        plx_session::auth::ReadoutSurface::SignedIn).into_owned()),
+                    Some(verdict) => Some(ott_session::auth::plaintext_copy(Some(verdict),
+                        ott_session::auth::ReadoutSurface::SignedIn).into_owned()),
                     // else a wrong clock, then who shares the server.
                     None => match self.clock_cause() {
                         Some((reason, _)) => Some(reason.to_string_lossy().into_owned()),
-                        None => owner.map(|owner| plx_platform::i18n::msg::browse_library_shared_unreachable(owner)),
+                        None => owner.map(|owner| ott_platform::i18n::msg::browse_library_shared_unreachable(owner)),
                     },
                 };
                 (caption, reason)
             }
             Readout::Empty => {
-                let caption = if self.wanted_kind.is_some() { plx_platform::i18n::msg::browse_library_no_matches().into() }
-                    else if directory.sections().is_empty() { plx_platform::i18n::msg::browse_library_empty().into() }
-                    else if listing.unwatched() || listing.genre().is_some() { plx_platform::i18n::msg::browse_library_no_matches().into() }
+                let caption = if self.wanted_kind.is_some() { ott_platform::i18n::msg::browse_library_no_matches().into() }
+                    else if directory.sections().is_empty() { ott_platform::i18n::msg::browse_library_empty().into() }
+                    else if listing.unwatched() || listing.genre().is_some() { ott_platform::i18n::msg::browse_library_no_matches().into() }
                     else if let Some(section) = directory.current().and_then(|i| directory.sections().get(i)) {
                         if self.listing == Listing::Collections { super::collections_page::empty_text(&section.row.title) }
                         else { listing.library_type().empty_readout(section.kind, &section.row.title) }
-                    } else { plx_platform::i18n::msg::browse_library_no_matches().into() };
+                    } else { ott_platform::i18n::msg::browse_library_no_matches().into() };
                 (caption, None)
             }
             // placeholder-exempt: builds the caption only; a Loading readout draws as the Library spinner (draw_page, LibrarySpinner)
-            Readout::Loading => (plx_platform::i18n::msg::browse_library_loading().into(), None),
+            Readout::Loading => (ott_platform::i18n::msg::browse_library_loading().into(), None),
             Readout::Grid => (String::new(), None),
         };
         (CString::new(caption).unwrap_or_default(), reason.map(|reason| CString::new(reason).unwrap_or_default()))
@@ -119,7 +119,7 @@ impl LibraryScreen {
         // The readout occupies the fixed content region, inside the overscan frame.
         const STATUS_TOP: f32 = 232.0;
         Rect::new(MARGIN_X, STATUS_TOP, SCR_W - 2.0 * MARGIN_X,
-            SCR_H - STATUS_TOP - plx_ui::consts::MARGIN_Y)
+            SCR_H - STATUS_TOP - ott_ui::consts::MARGIN_Y)
     }
 }
 

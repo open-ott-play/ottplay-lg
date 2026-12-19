@@ -1,6 +1,6 @@
 //! Pure admission regressions. No worker, provider, clock, storage or UI is run.
 use super::*;
-use plx_data::ott::{
+use ott_data::ott::{
     epg::Programme,
     guide::{ChannelMetadata, Context, Coverage},
     MediaLocator,
@@ -34,7 +34,7 @@ fn fixture(outer_selection: &str, resolved_id: &str) -> Guide {
     Guide { row_guide: None,
         source_profile: ProviderProfile {
             id: "profile-a".into(), name: "Guide fixture".into(),
-            kind: plx_data::ott::ProviderKind::M3u,
+            kind: ott_data::ott::ProviderKind::M3u,
             source: "https://media.example.invalid/list.m3u".into(),
             source_alias: String::new(), enabled: true,
         },

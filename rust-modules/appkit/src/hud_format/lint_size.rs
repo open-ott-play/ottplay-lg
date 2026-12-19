@@ -18,8 +18,8 @@
 //! The pointer is the control's item (`CompiledState::control_pointer`), or the keyed value's own for
 //! E0604. Pure: no IO, no globals.
 
-use plx_ui::widgets::{StatusOverlay, TAB_PILL_H};
-use plx_ui::Rect;
+use ott_ui::widgets::{StatusOverlay, TAB_PILL_H};
+use ott_ui::Rect;
 
 use super::compile::{CompileFinding, SkipKind};
 use super::lint::{ctx_for, named, LangCtx, StateCtx};
@@ -69,7 +69,7 @@ pub(crate) const MIN_CONTROL_SIZE: f32 = 26.0;
 /// hint of `HUD-E0603` prints their range, and `min_control_size_is_the_narrowest_seat` checks the floor
 /// against them, so neither keeps a copy of a number.
 const APP_FACES: [f32; 5] =
-    [plx_ui::page_header::HEIGHT, StatusOverlay::CTRL_H, TAB_PILL_H, plx_ui::table::ROW_H, classic::CTRL_H];
+    [ott_ui::page_header::HEIGHT, StatusOverlay::CTRL_H, TAB_PILL_H, ott_ui::table::ROW_H, classic::CTRL_H];
 
 /// Report this module's findings for the language of `cx`.
 pub(super) fn check(cx: &LangCtx<'_>, out: &mut Vec<Finding>) {
@@ -198,7 +198,7 @@ pub(super) const UNIT_ONLY: &[(&str, &str)] = &[];
 mod tests {
     use std::collections::BTreeSet;
 
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
     use super::*;
     use crate::hud_format::compile::{compile, CompileCtx};
@@ -258,7 +258,7 @@ mod tests {
             assert!(face >= MIN_CONTROL_SIZE, "a control face of {face} px is under the floor");
         }
         assert_eq!(faces.iter().copied().fold(f32::INFINITY, f32::min), 56.0);
-        assert_eq!(plx_ui::page_header::HEIGHT, 56.0);
+        assert_eq!(ott_ui::page_header::HEIGHT, 56.0);
     }
 
     #[test]

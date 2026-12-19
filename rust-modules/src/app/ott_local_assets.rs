@@ -4,7 +4,7 @@
 //! the existing LocalSelection and playback ticket around this result, then opens
 //! the selected file through its authorized read-only root and rechecks admission.
 //! Directory enumeration, body reads, decoding and publication belong to that caller.
-use plx_data::ott::{is_local_video_path, valid_local_relative_path};
+use ott_data::ott::{is_local_video_path, valid_local_relative_path};
 use std::collections::HashSet;
 
 pub(super) struct SelectInput<'a> {

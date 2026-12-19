@@ -8,7 +8,7 @@
 //!
 //! ## The endpoint, and what it actually returns
 //!
-//! `GET /hubs/search?query=…&limit=…` ([`plx_plex::plex::Client::search`], written long before this
+//! `GET /hubs/search?query=…&limit=…` ([`ott_plex::plex::Client::search`], written long before this
 //! screen and dead until now). The spec says it "is intended to be very fast, and called as the
 //! user types", which is the design this store is built for. Three things were measured against
 //! PMS 1.43.3 rather than taken from the spec, each of which decides something here:
@@ -18,7 +18,7 @@
 //! - **Hub ORDER moves per query** — `sta` ranks people first, `star` ranks films first. So the
 //!   shelf order here is FIXED ([`KINDS`]) and ranking is honoured only *inside* a shelf.
 //!   Reordering shelves per keystroke would move the row under the user's focus while they type.
-//! - **Items arrive in two different containers** — see [`plx_plex::plex::Hub::directory`]. That is
+//! - **Items arrive in two different containers** — see [`ott_plex::plex::Hub::directory`]. That is
 //!   why [`Item`] is an enum instead of one struct. Collections are asked for with
 //!   `includeCollections=1`, which makes them full `Metadata[]` rows ([`Item::Collection`]) rather
 //!   than tag rows; a server that ignores the flag still sends tags, which [`project`] turns into
@@ -28,7 +28,7 @@
 //!
 //! Search is single-server: `/hubs/search` answers for the machine you asked, and
 //! `docs/shared-servers.md` states that nothing aggregates server-side — the merge is the client's
-//! job. So this fans out one query per [`plx_plex::plex::server_ids`] and merges into the shelves
+//! job. So this fans out one query per [`ott_plex::plex::server_ids`] and merges into the shelves
 //! below, which is why every [`Item`] carries its own `ServerId`.
 //!
 //! The merge is **round robin** ([`merge`]), not source-by-source the way Home groups its shelves.
@@ -76,7 +76,7 @@
 //! the results for `wallace`. Debounce is `ui/detail.rs`'s `season_settle` accumulator. Two rules
 //! that are easy to miss and both wedge the screen forever if missed: the in-flight flag must come
 //! back when the runner REFUSES the request ([`SearchPort`]'s `refused`, which the next pump reads
-//! to back the source off), and [`plx_machine::idle::invalidate`] must be called on every landing
+//! to back the source off), and [`ott_machine::idle::invalidate`] must be called on every landing
 //! including the failure branch.
 //!
 //! ## A fetch is a store job
@@ -105,9 +105,9 @@
 //! generation (a changed roster supersedes every answer) and by the runner's check of the client.
 #![allow(dead_code)]
 
-use plx_machine::job::{Job, Port};
-use plx_machine::machine::{Addr, MachineId, RequestId};
-use plx_plex::plex::{Client, ClientKey, ClientKeys, ServerId};
+use ott_machine::job::{Job, Port};
+use ott_machine::machine::{Addr, MachineId, RequestId};
+use ott_plex::plex::{Client, ClientKey, ClientKeys, ServerId};
 use crate::pms::{parse_item, PmsMovie};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -151,11 +151,11 @@ impl Kind {
     /// The shelf heading.
     pub fn title(self) -> &'static str {
         match self {
-            Kind::Movie => plx_platform::i18n::msg::browse_kind_movies(),
-            Kind::Show => plx_platform::i18n::msg::browse_kind_tv_shows(),
-            Kind::Episode => plx_platform::i18n::msg::browse_kind_episodes(),
-            Kind::Person => plx_platform::i18n::msg::browse_detail_cast(),
-            Kind::Collection => plx_platform::i18n::msg::browse_kind_collections(),
+            Kind::Movie => ott_platform::i18n::msg::browse_kind_movies(),
+            Kind::Show => ott_platform::i18n::msg::browse_kind_tv_shows(),
+            Kind::Episode => ott_platform::i18n::msg::browse_kind_episodes(),
+            Kind::Person => ott_platform::i18n::msg::browse_detail_cast(),
+            Kind::Collection => ott_platform::i18n::msg::browse_kind_collections(),
         }
     }
     /// The count read-out beside it — how many RESULTS are on this shelf, as one complete
@@ -166,8 +166,8 @@ impl Kind {
     /// answered by two different formatters.
     pub fn count_label(self, n: usize) -> String {
         match self {
-            Kind::Person => plx_platform::i18n::msg::browse_search_people(n as i64),
-            _ => plx_platform::i18n::msg::browse_search_count(n as i64),
+            Kind::Person => ott_platform::i18n::msg::browse_search_people(n as i64),
+            _ => ott_platform::i18n::msg::browse_search_count(n as i64),
         }
     }
     /// Which hub identifiers feed this shelf.
@@ -187,7 +187,7 @@ impl Kind {
 /// it, because the two open different screens and a struct with half its fields permanently empty
 /// invites code that forgets which half it is holding.
 ///
-/// It is a projection of [`plx_plex::plex::Tag`] — the SAME record the detail page's cast row is
+/// It is a projection of [`ott_plex::plex::Tag`] — the SAME record the detail page's cast row is
 /// built from, which is what lets a search hit be handed to the person page unchanged (and lets
 /// `Tag::is_person` match one against a credit).
 #[derive(Clone, Default)]
@@ -235,7 +235,7 @@ pub struct TagHit {
     /// the user can play.
     ///
     /// It has to be carried rather than derived, and that is the whole reason this field exists:
-    /// the wire's `Tag` has a `library_section_id` ([`plx_plex::plex::Tag`]) and this projection drops
+    /// the wire's `Tag` has a `library_section_id` ([`ott_plex::plex::Tag`]) and this projection drops
     /// it, because a tag arrives once per SECTION and the two folds below — per response, then
     /// across servers — sum those rows into one. After the fold there is no section left to ask
     /// about. So the bit is attached before the first fold and **OR'd** at both: a person in one
@@ -244,7 +244,7 @@ pub struct TagHit {
 }
 
 /// A collection result as the server sends it when asked with `includeCollections=1`
-/// ([`plx_plex::plex::Client::search`]): a full `type=collection` `Metadata[]` row. The row itself is
+/// ([`ott_plex::plex::Client::search`]): a full `type=collection` `Metadata[]` row. The row itself is
 /// the ordinary card DTO ([`crate::pms::KIND_COLLECTION`], so the poster, the ambient blur and the
 /// poster store's keying are the ones every other tile uses); the two numbers beside it are the
 /// one [`PmsMovie`] has no field for and the collection route needs (its `child_count` is the
@@ -260,7 +260,7 @@ pub struct CollectionHit {
 
 impl CollectionHit {
     /// WORKER THREAD: one `type=collection` search row.
-    pub fn from_row(m: &plx_plex::plex::Metadata, sid: ServerId) -> Self {
+    pub fn from_row(m: &ott_plex::plex::Metadata, sid: ServerId) -> Self {
         Self { item: parse_item(m, sid), tag: m.index }
     }
 
@@ -284,7 +284,7 @@ impl CollectionHit {
     pub fn route(&self) -> Option<crate::stores::ContentArg> {
         let by_tag = self.tag > 0 && self.item.sec > 0;
         (!self.item.rk.is_empty() || by_tag).then(|| crate::stores::ContentArg::Collection(
-            plx_plex::plex::collections::CollectionRef {
+            ott_plex::plex::collections::CollectionRef {
                 sid: self.item.sid,
                 rk: self.item.rk.clone(),
                 sec: self.item.sec,
@@ -361,7 +361,7 @@ pub struct Shelf {
     pub items: Vec<Item>,
     pub window: Window,
     /// How many slides of this row have committed, one that left `window` and `items` as they were
-    /// included (`plx_ui::cards::CardSource::page_epoch`): what tells the shelf an ask was
+    /// included (`ott_ui::cards::CardSource::page_epoch`): what tells the shelf an ask was
     /// answered when the window it sees did not move. A failed read does not count.
     pub epoch: u32,
 }
@@ -785,7 +785,7 @@ impl Source {
 /// window is not necessarily contiguous. One index per live server is the honest shape, whatever
 /// the slot numbers have reached.
 fn slots() -> Vec<usize> {
-    plx_plex::plex::server_ids().map(|id| id.raw() as usize).collect()
+    ott_plex::plex::server_ids().map(|id| id.raw() as usize).collect()
 }
 
 /// How many sources this store fans out over — the width of [`slots`].
@@ -961,7 +961,7 @@ impl SearchState {
     #[cfg(any(test, feature = "test-support"))]
     pub fn pump(&mut self, adapter: &Arc<SearchAdapter>, dt: f32) -> bool {
         pump_with_optional_directory(self, adapter, dt, None,
-            plx_machine::landgate::fixture_gate(), &crate::pms::registry_keys_for_test())
+            ott_machine::landgate::fixture_gate(), &crate::pms::registry_keys_for_test())
     }
 
     /// Advance the debounce, land whatever arrived under this frame's retained directory policy and
@@ -973,7 +973,7 @@ impl SearchState {
         adapter: &Arc<SearchAdapter>,
         dt: f32,
         directory: crate::stores::browse::DirectoryView<'_>,
-        gate: &plx_machine::landgate::Gate,
+        gate: &ott_machine::landgate::Gate,
         keys: &ClientKeys,
     ) -> bool {
         pump_with_optional_directory(self, adapter, dt, Some(directory), gate, keys)
@@ -983,7 +983,7 @@ impl SearchState {
     pub fn pump_with_directory(&mut self, adapter: &Arc<SearchAdapter>, dt: f32,
         directory: crate::stores::browse::DirectoryView<'_>) -> bool {
         self.pump_with_directory_and_gate(adapter, dt, directory,
-            plx_machine::landgate::fixture_gate(), &crate::pms::registry_keys_for_test())
+            ott_machine::landgate::fixture_gate(), &crate::pms::registry_keys_for_test())
     }
 
     /// Publish a bounded catalog through the real retained-view boundary, without network work.
@@ -1003,10 +1003,10 @@ impl SearchState {
 
     #[cfg(any(test, feature = "test-support"))]
     fn publish_shelves(&mut self, shelves: Vec<Shelf>, snapshot: impl FnOnce(&mut Self)) {
-        plx_base::testlock::assert_held("the search store (publish_shelves_for_test)");
+        ott_base::testlock::assert_held("the search store (publish_shelves_for_test)");
         // A published catalog represents completed source answers, not merely painted rows over
         // still-pending requests. Keep it valid when a real owned-screen Tick pumps the store.
-        self.visible = plx_plex::plex::server_roster_gen();
+        self.visible = ott_plex::plex::server_roster_gen();
         snapshot(self);
         for i in slots() {
             let items = std::array::from_fn(|k| {
@@ -1035,7 +1035,7 @@ impl SearchState {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn debounce_elapsed_for_test(&self) -> f32 {
-        plx_base::testlock::assert_held("the search store (debounce_elapsed_for_test)");
+        ott_base::testlock::assert_held("the search store (debounce_elapsed_for_test)");
         self.settle_us as f32 / 1_000_000.0
     }
 }
@@ -1086,7 +1086,7 @@ fn set_query_with_directory(
         state.settle_us = 0;
         state.armed = real_query;
     }
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// Apply a view-state change to every result row it covers — the optimistic half of a view-state
@@ -1226,7 +1226,7 @@ fn favs_match_directory(
 #[cfg(any(test, feature = "test-support"))]
 fn pump(state: &mut SearchState, adapter: &Arc<SearchAdapter>, dt: f32) -> bool {
     pump_with_optional_directory(state, adapter, dt, None,
-        plx_machine::landgate::fixture_gate(), &crate::pms::registry_keys_for_test())
+        ott_machine::landgate::fixture_gate(), &crate::pms::registry_keys_for_test())
 }
 
 fn pump_with_optional_directory(
@@ -1234,11 +1234,11 @@ fn pump_with_optional_directory(
     adapter: &Arc<SearchAdapter>,
     dt: f32,
     directory: Option<crate::stores::browse::DirectoryView<'_>>,
-    gate: &plx_machine::landgate::Gate,
+    gate: &ott_machine::landgate::Gate,
     keys: &ClientKeys,
 ) -> bool {
     let live = slots();
-    let visible = plx_plex::plex::server_roster_gen();
+    let visible = ott_plex::plex::server_roster_gen();
     let roster_changed = state.visible != visible;
     state.visible = visible;
     if roster_changed {
@@ -1287,7 +1287,7 @@ fn pump_with_optional_directory(
         if state.settle_us >= SETTLE_US_TARGET {
             state.armed = false;
             if let Some(q) = terms(state.query()) {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "search: q[{}ch] settled, asking {} source(s)",
                     q.chars().count(),
                     nsrc()
@@ -1305,7 +1305,7 @@ fn pump_with_optional_directory(
         if counted.retry_cd > 0 {
             counted.retry_cd -= 1;
         }
-        // the landing GATE (§3.3 step 3, `plx_machine::landgate`): under a replay a source's answer is
+        // the landing GATE (§3.3 step 3, `ott_machine::landgate`): under a replay a source's answer is
         // taken on the frame the recording took it on. The debounce above and `maybe_spawn` below
         // are outside it, so the query still goes out when it went out.
         // the take releases the single-flight claim with the mail that answers the CLAIMED
@@ -1354,7 +1354,7 @@ fn pump_with_optional_directory(
     let new_state = state_from_refs(&sources, asking);
     let moved = new_state != state.state;
     if moved {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "search: q[{}ch] state={}",
             state.query().trim().chars().count(),
             new_state.name()
@@ -1366,7 +1366,7 @@ fn pump_with_optional_directory(
     }
     // every landing repaints, the failure branch included: without this the screen sits on a
     // spinner that has already been answered until the next keypress happens to invalidate it
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     true
 }
 
@@ -1389,7 +1389,7 @@ fn record(state: &mut SearchState, i: usize, what: Option<Projection>) {
         // source's already-drawn results out of the merge for a two-second backoff, over an error
         // about a request whose answer we are holding.
         None if source(state, i).status == Status::Answered => {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "search: q[{qlen}ch] sid={i} late failure ignored — already answered"
             ));
         }
@@ -1397,7 +1397,7 @@ fn record(state: &mut SearchState, i: usize, what: Option<Projection>) {
             let s = source_mut(state, i);
             s.status = Status::Failed;
             s.retry_cd = RETRY_FRAMES;
-            plx_base::eventlog::log(&format!("search: q[{qlen}ch] sid={i} FAILED, retry in {RETRY_FRAMES}f"));
+            ott_base::eventlog::log(&format!("search: q[{qlen}ch] sid={i} FAILED, retry in {RETRY_FRAMES}f"));
         }
         Some(items) => {
             let counts: Vec<String> = KINDS
@@ -1405,7 +1405,7 @@ fn record(state: &mut SearchState, i: usize, what: Option<Projection>) {
                 .enumerate()
                 .map(|(k, kind)| format!("{}={}", kind.hubs()[0], items[k].len()))
                 .collect();
-            plx_base::eventlog::log(&format!("search: q[{qlen}ch] sid={i} hubs {}", counts.join(" ")));
+            ott_base::eventlog::log(&format!("search: q[{qlen}ch] sid={i} hubs {}", counts.join(" ")));
             // The two fields an answer decides, and `retry_cd` is deliberately not one of them: a
             // source that has answered is refused by `maybe_spawn` on `status` alone, and the next
             // query resets the whole record through `Source::EMPTY`.
@@ -1452,7 +1452,7 @@ fn rebuild(state: &mut SearchState) {
     let epochs: [u32; NKIND] = std::array::from_fn(|k| state.wins[k].committed);
     let shelves = merge_refs(&sources, &favs(state), &los, &epochs);
     let items: usize = shelves.iter().map(|s| s.items.len()).sum();
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "search: q[{}ch] shelves={} items={}",
         state.query().trim().chars().count(),
         shelves.len(),
@@ -1678,11 +1678,11 @@ fn maybe_spawn(state: &mut SearchState, adapter: &Arc<SearchAdapter>, i: usize,
     let work = if source(state, i).status == Status::Answered {
         let Some((k, range)) = owed_read(state, i) else { mailbox.release(); return };
         let (lane, tv) = (source(state, i).tails[k].clone(), source(state, i).tv);
-        plx_base::eventlog::log(&format!("search: q[{}ch] sid={i} reading {} depths {}..{}",
+        ott_base::eventlog::log(&format!("search: q[{}ch] sid={i} reading {} depths {}..{}",
             q.chars().count(), KINDS[k].hubs()[0], range.start, range.end));
         SearchWork::Tail { k, range, lane, tv }
     } else {
-        plx_base::eventlog::log(&format!("search: q[{}ch] sid={i} asking limit={LIMIT}", q.chars().count()));
+        ott_base::eventlog::log(&format!("search: q[{}ch] sid={i} asking limit={LIMIT}", q.chars().count()));
         SearchWork::First
     };
     let Some(key) = keys.key(sid) else {
@@ -1749,8 +1749,8 @@ struct LiveIo {
 }
 
 impl tail::Io for LiveIo {
-    fn listing(&mut self, kind: plx_plex::plex::SearchKind, req: plx_plex::plex::PageReq)
-        -> Option<plx_plex::plex::MediaContainer> {
+    fn listing(&mut self, kind: ott_plex::plex::SearchKind, req: ott_plex::plex::PageReq)
+        -> Option<ott_plex::plex::MediaContainer> {
         self.client.search_typed(&self.q, kind, req)
     }
     fn hubs(&mut self, limit: usize) -> Option<Projection> {
@@ -1777,7 +1777,7 @@ fn land_read(state: &mut SearchState, i: usize, t: TailMail) -> bool {
             s.tails[k] = lane;
             s.tv = tv;
         }
-        None => plx_base::eventlog::log(&format!("search: sid={i} lane read failed, it stays owed")),
+        None => ott_base::eventlog::log(&format!("search: sid={i} lane read failed, it stays owed")),
     }
     let waited_on = state.wins[k].pending.as_ref().filter(|p| p.todo.contains(&i)).map(|p| p.lo..p.hi);
     let Some(range) = waited_on else {
@@ -1789,7 +1789,7 @@ fn land_read(state: &mut SearchState, i: usize, t: TailMail) -> bool {
             return false;
         }
         source_mut(state, i).skipped[k] = false;
-        plx_base::eventlog::log(&format!("search: sid={i} caught up, its hits join the window"));
+        ott_base::eventlog::log(&format!("search: sid={i} caught up, its hits join the window"));
         return true;
     };
     if source(state, i).tails[k].needs(&range) {
@@ -1803,7 +1803,7 @@ fn land_read(state: &mut SearchState, i: usize, t: TailMail) -> bool {
         };
         if tries < LANDING_TRIES { return false }
         // out of tries: the slide stops waiting for this source and moves on without it
-        plx_base::eventlog::log(&format!("search: sid={i} failed {tries} reads in a row, the window moves without it"));
+        ott_base::eventlog::log(&format!("search: sid={i} failed {tries} reads in a row, the window moves without it"));
         p.todo.retain(|&x| x != i);
         source_mut(state, i).skipped[k] = true;
         return commit_if_done(state, k);
@@ -1926,7 +1926,7 @@ fn cancel_page(state: &mut SearchState, kind: Kind, seen: usize) -> bool {
 /// Person shelf, in hub order, which is the ONE place the "one shelf, two hubs" rule of
 /// [`Kind::hubs`] is actually applied.
 fn project(
-    mc: &plx_plex::plex::MediaContainer,
+    mc: &ott_plex::plex::MediaContainer,
     sid: ServerId,
     favs: &[(ServerId, i64, bool)],
 ) -> Projection {
@@ -2006,7 +2006,7 @@ fn same_tag(a: &TagHit, b: &TagHit) -> bool {
 /// Matched on `hubIdentifier` — the stable, locale-independent name — with `type` as a fallback:
 /// on `/hubs/search` this server sets both to the same slug (as does `plex-openapi.json`'s own
 /// worked example), so the fallback costs nothing and covers a server that prefixes one of them.
-fn kind_index(hub: &plx_plex::plex::Hub) -> Option<usize> {
+fn kind_index(hub: &ott_plex::plex::Hub) -> Option<usize> {
     KINDS.iter().position(|k| {
         k.hubs()
             .iter()
@@ -2019,7 +2019,7 @@ fn kind_index(hub: &plx_plex::plex::Hub) -> Option<usize> {
 /// The numeric id is carried as a STRING and left empty when the server sent none, because 0 is
 /// "absent" on the wire (`Tag::id`) and a literal `"0"` downstream would address a person that does
 /// not exist — the same trap `Tag::is_person` documents from the other side.
-fn tag_hit(t: &plx_plex::plex::Tag, sid: ServerId, favs: &[(ServerId, i64, bool)]) -> TagHit {
+fn tag_hit(t: &ott_plex::plex::Tag, sid: ServerId, favs: &[(ServerId, i64, bool)]) -> TagHit {
     TagHit {
         sid,
         fav: section_is_fav(favs, sid, t.library_section_id),
@@ -2041,7 +2041,7 @@ fn tag_hit(t: &plx_plex::plex::Tag, sid: ServerId, favs: &[(ServerId, i64, bool)
 /// else. Called beside the Browse `BrowseCmd::Reset` command.
 fn reset(state: &mut SearchState, adapter: &Arc<SearchAdapter>) {
     supersede(state, adapter);
-    state.visible = plx_plex::plex::server_roster_gen();
+    state.visible = ott_plex::plex::server_roster_gen();
     state.query = None;
     state.shelves = None;
     state.state = State::Idle;
@@ -2080,7 +2080,7 @@ fn run_with_optional_directory(
             true
         }
         SearchCmd::SetQueryScoped { profile_generation, query } => {
-            if profile_generation != plx_plex::plex::session::current_gen() { return false; }
+            if profile_generation != ott_plex::plex::session::current_gen() { return false; }
             match directory {
                 Some(directory) => set_query_from_directory(state, adapter, &query, directory),
                 None => set_query(state, adapter, &query),

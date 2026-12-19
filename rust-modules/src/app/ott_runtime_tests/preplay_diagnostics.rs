@@ -89,18 +89,18 @@ fn observation(value: &Value) -> Value {
 
 fn ready(id: &str) -> (CatalogEntry, ReadySource) {
     (entry(id), ReadySource::External(
-        plx_media::ff::ExternalSource::Http("https://preplay.invalid/media?token=preplay-token".into()),
+        ott_media::ff::ExternalSource::Http("https://preplay.invalid/media?token=preplay-token".into()),
         unsupported_info(), None))
 }
 
 #[test]
 fn preplay_progress_uses_job_ingress_and_preserves_legacy_status_and_saved() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let before = read(&mut app, "status", 1);
     assert_eq!(before["data"]["preplay"]["phase"], "idle");
     let saved = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     let (generation, mut worker) = begin(&mut app, "first");
     worker.phase(preplay::Phase::Resolving);
     runtime_tick(&mut app);
@@ -117,14 +117,14 @@ fn preplay_progress_uses_job_ingress_and_preserves_legacy_status_and_saved() {
     assert_eq!(inspecting["data"]["ready"], resolving["data"]["ready"]);
     assert_eq!(inspecting["data"]["playback"], resolving["data"]["playback"]);
     assert_eq!(serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap(), saved);
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
     let runtime = app.ott.as_ref().unwrap();
     assert!(runtime.resolver_next.is_none() && !runtime.saving && runtime.playing.is_none());
 }
 
 #[test]
 fn preplay_resolve_and_inspect_failures_stay_distinct_after_terminal_job() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for inspecting in [false, true] {
         let mut app = fixture();
         let (generation, mut worker) = begin(&mut app, "first");
@@ -133,7 +133,7 @@ fn preplay_resolve_and_inspect_failures_stay_distinct_after_terminal_job() {
         }
         worker.failed();
         send(&app, Job::Play(generation, profile(), Err(PRIVATE_ERROR)));
-        let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+        let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
         tick_with_start(&mut app, clock, |_, _, _, _, _| panic!("failed worker cannot admit playback"));
         let status = read(&mut app, "status", 1);
         assert_eq!(status["data"]["preplay"]["phase"], "failed");
@@ -150,12 +150,12 @@ fn preplay_resolve_and_inspect_failures_stay_distinct_after_terminal_job() {
 
 #[test]
 fn preplay_native_admission_failure_is_not_reported_as_inspect_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let (generation, mut worker) = begin(&mut app, "first");
     worker.inspect(|| Ok::<_, &'static str>(())).unwrap();
     send(&app, Job::Play(generation, profile(), Ok(ready("first"))));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     let mut starts = 0;
     tick_with_start(&mut app, clock, |runtime, _, _, _, _| {
         starts += 1;
@@ -166,18 +166,18 @@ fn preplay_native_admission_failure_is_not_reported_as_inspect_failure() {
     let status = read(&mut app, "status", 1);
     assert_eq!(status["data"]["preplay"]["phase"], "failed");
     assert_eq!(status["data"]["preplay"]["last_failure"], "admission_failed");
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
     assert!(app.ott.as_ref().unwrap().playing.is_none());
 }
 
 #[test]
 fn preplay_admitted_means_callback_acceptance_not_playback_progress() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let (generation, mut worker) = begin(&mut app, "first");
     worker.inspect(|| Ok::<_, &'static str>(())).unwrap();
     send(&app, Job::Play(generation, profile(), Ok(ready("first"))));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     let mut starts = 0;
     tick_with_start(&mut app, clock, |runtime, _, _, _, _| {
         starts += 1;
@@ -190,12 +190,12 @@ fn preplay_admitted_means_callback_acceptance_not_playback_progress() {
     assert_eq!(status["data"]["preplay"]["attempt_generation"], generation);
     assert!(status["data"]["preplay"]["last_failure"].is_null());
     assert_eq!(status["data"]["playback"]["state"], "idle");
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
 }
 
 #[test]
 fn preplay_old_worker_cannot_relabel_a_replacement_attempt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let (old, mut worker) = begin(&mut app, "first");
     let (current, _current_worker) = begin(&mut app, "second");
@@ -205,7 +205,7 @@ fn preplay_old_worker_cannot_relabel_a_replacement_attempt() {
     worker.failed();
     send(&app, Job::Play(old, profile(), Err(PRIVATE_ERROR)));
     send(&app, Job::Play(old, profile(), Ok(ready("first"))));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(&mut app, clock, |_, _, _, _, _| panic!("retired attempt cannot reach native admission"));
     let after = read(&mut app, "state", 2);
     assert_eq!(observation(&after), observation(&before));
@@ -215,7 +215,7 @@ fn preplay_old_worker_cannot_relabel_a_replacement_attempt() {
 
 #[test]
 fn preplay_same_generation_changed_captured_source_rejects_old_observations() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let (generation, mut worker) = begin(&mut app, "first");
     let before = read(&mut app, "status", 1);
@@ -234,7 +234,7 @@ fn preplay_same_generation_changed_captured_source_rejects_old_observations() {
 
 #[test]
 fn preplay_reports_source_rebind_refusal_without_authorizing_or_cancelling_itself() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let (generation, mut worker) = begin(&mut app, "first");
     worker.inspect(|| Ok::<_, &'static str>(())).unwrap();
@@ -247,20 +247,20 @@ fn preplay_reports_source_rebind_refusal_without_authorizing_or_cancelling_itsel
     assert_eq!(inspecting["data"]["preplay"]["attempt_generation"], generation);
     assert!(app.ott.as_ref().unwrap().play_target.is_some());
     send(&app, Job::Play(generation, profile(), Ok(ready("first"))));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(&mut app, clock, |_, _, _, _, _| panic!("changed source cannot reach native start"));
     let status = read(&mut app, "state", 2);
     assert_eq!(status["data"]["preplay"]["phase"], "failed");
     assert_eq!(status["data"]["preplay"]["attempt_generation"], generation);
     assert_eq!(status["data"]["preplay"]["last_failure"], "admission_failed");
     assert!(status["data"]["preplay"]["cancel_reason"].is_null());
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
     assert!(app.ott.as_ref().unwrap().playing.is_none());
 }
 
 #[test]
 fn preplay_cancel_reason_survives_generic_cleanup_and_late_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let (generation, mut worker) = begin(&mut app, "first");
     let runtime = app.ott.as_mut().unwrap();

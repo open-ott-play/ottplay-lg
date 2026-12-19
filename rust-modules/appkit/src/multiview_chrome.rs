@@ -4,10 +4,10 @@
 
 use crate::multiview_layout::{GeometryError, Layout, PointerAction, PointerMap, RasterPlan, SlotId};
 use crate::player_hud::{model::OsdOpacity, pending::PendingFooter};
-use plx_data::metadata::NowPlaying;
-use plx_data::ott::multiview::{MediaRef, SourceRef};
-use plx_machine::machine::{Measure, UiMode};
-use plx_ui::{screen::Dir, Painter, Rect, Zoom};
+use ott_data::metadata::NowPlaying;
+use ott_data::ott::multiview::{MediaRef, SourceRef};
+use ott_machine::machine::{Measure, UiMode};
+use ott_ui::{screen::Dir, Painter, Rect, Zoom};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +28,7 @@ impl ProviderNotice {
         }
     }
     fn message(self) -> &'static str {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         match self {
             Self::SessionDenied => msg::multiview_provider_session_denied(),
             Self::Interrupted => msg::multiview_provider_interrupted(),
@@ -277,12 +277,12 @@ impl WindowFooters {
             let bounds = slot.bounds;
             let scale = (bounds.w / Rect::FULL.w).min(bounds.h / Rect::FULL.h);
             for clip in visible_regions(bounds, frame.slots[index + 1..].iter().map(|above| above.bounds)) {
-                let _scope = plx_ui::screen::ClipScope::open_in(painter, clip);
+                let _scope = ott_ui::screen::ClipScope::open_in(painter, clip);
                 let target = painter.clipped(clip).translate(bounds.x + (bounds.w - Rect::FULL.w * scale) * 0.5,
                     bounds.y + bounds.h - Rect::FULL.h * scale).zoomed(Zoom { ox: 0.0, oy: 0.0, s: scale });
                 if painter.is_recording() { painter.clip(clip); }
                 if let Some(notice) = slot.notice {
-                    use plx_ui::{theme, text_view::TextView};
+                    use ott_ui::{theme, text_view::TextView};
                     let text = TextView::new(notice.message(), theme::size::OTT_FOOTER, theme::TEXT_PRIMARY)
                         .max_lines(2).break_long_words().with_measure(measure);
                     let pad = theme::space::LG;

@@ -19,13 +19,13 @@ impl Fixture {
             kind: local::SourceKind::Folder, available: true, authority_ref: local::AuthorityRef(1),
             generation: 7, canonical_path: Some(self.0.to_str().unwrap().into()) };
         let source = LocalSource::acquire_authorized(&OffFrame::for_test(), descriptor.clone(), &mut || true).unwrap();
-        let profiles = plx_data::ott::ProviderProfiles::default();
+        let profiles = ott_data::ott::ProviderProfiles::default();
         let read = capture_source_read(std::slice::from_ref(&source), &profiles, 7, &descriptor).unwrap();
         (source, read, source_profile(&descriptor).unwrap())
     }
 }
 impl Drop for Fixture {
-    fn drop(&mut self) { plx_base::testscratch::remove_tree(&self.0); }
+    fn drop(&mut self) { ott_base::testscratch::remove_tree(&self.0); }
 }
 fn entry(relative: &str) -> CatalogEntry {
     CatalogEntry { protection: None, synopsis: None, live: None, id: "local-video".into(), title: "Video".into(), category: String::new(),
@@ -35,13 +35,13 @@ fn entry(relative: &str) -> CatalogEntry {
 
 #[test]
 fn actual_local_worker_holds_the_authorized_file_and_uses_the_root_withdrawal() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let fixture = Fixture::new();
     std::fs::write(fixture.0.join("video.mp4"), b"original").unwrap();
     let (mut source, read, profile) = fixture.binding();
     let opened = open_video_source(&OffFrame::for_test(), Some(&read), &profile,
         &entry("video.mp4"), &AtomicBool::new(false)).unwrap();
-    let plx_media::ff::ExternalSource::HeldLocal(held) = opened else { panic!("must retain file"); };
+    let ott_media::ff::ExternalSource::HeldLocal(held) = opened else { panic!("must retain file"); };
     assert!(held.is_live());
     std::fs::rename(fixture.0.join("video.mp4"), fixture.0.join("old.mp4")).unwrap();
     std::fs::write(fixture.0.join("video.mp4"), b"replacement").unwrap();
@@ -54,7 +54,7 @@ fn actual_local_worker_holds_the_authorized_file_and_uses_the_root_withdrawal() 
 
 #[test]
 fn actual_local_worker_refuses_symlink_components_and_cancelled_requests() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let outside = Fixture::new();
     std::fs::write(outside.0.join("video.mp4"), b"outside").unwrap();
@@ -74,7 +74,7 @@ fn actual_local_worker_refuses_symlink_components_and_cancelled_requests() {
 
 #[test]
 fn server_library_keeps_http_authority_without_a_local_root() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     let mut profile = ProviderProfile { id: "server-library".into(), name: "Library".into(),
         kind: ProviderKind::Local, source: "https://library.invalid/media/".into(),
@@ -87,7 +87,7 @@ fn server_library_keeps_http_authority_without_a_local_root() {
 
 #[test]
 fn selected_single_file_reuses_the_admitted_object_and_never_opens_siblings() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let path = fixture.0.join("video.mp4");
     std::fs::write(&path, b"original").unwrap();
@@ -97,7 +97,7 @@ fn selected_single_file_reuses_the_admitted_object_and_never_opens_siblings() {
         generation: 7, canonical_path: Some(path.to_str().unwrap().into()) };
     let mut source = LocalSource::acquire_authorized(&OffFrame::for_test(), descriptor, &mut || true).unwrap();
     let profile = source_profile(source.descriptor()).unwrap();
-    let read = capture_source_read(std::slice::from_ref(&source), &plx_data::ott::ProviderProfiles::default(),
+    let read = capture_source_read(std::slice::from_ref(&source), &ott_data::ott::ProviderProfiles::default(),
         7, source.descriptor()).unwrap();
     assert!(read.folder_read().is_none());
     let admitted = source.single_file("video.mp4").unwrap();
@@ -105,7 +105,7 @@ fn selected_single_file_reuses_the_admitted_object_and_never_opens_siblings() {
     std::fs::write(&path, b"replacement").unwrap();
     let opened = open_video_source(&OffFrame::for_test(), Some(&read), &profile,
         &entry("video.mp4"), &AtomicBool::new(false)).unwrap();
-    assert!(matches!(opened, plx_media::ff::ExternalSource::HeldLocal(ref held) if held == &admitted));
+    assert!(matches!(opened, ott_media::ff::ExternalSource::HeldLocal(ref held) if held == &admitted));
     for relative in ["neighbor.mp4", "original.mp4", "../video.mp4", "video.mp4/child.mp4"] {
         assert!(open_video_source(&OffFrame::for_test(), Some(&read), &profile,
             &entry(relative), &AtomicBool::new(false)).is_err());
@@ -120,7 +120,7 @@ fn selected_single_file_reuses_the_admitted_object_and_never_opens_siblings() {
 
 #[test]
 fn single_file_read_cannot_be_used_with_another_profile_path() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let path = fixture.0.join("video.mp4");
     std::fs::write(&path, b"original").unwrap();
@@ -129,7 +129,7 @@ fn single_file_read_cannot_be_used_with_another_profile_path() {
         generation: 7, canonical_path: Some(path.to_str().unwrap().into()) };
     let source = LocalSource::acquire_authorized(&OffFrame::for_test(), descriptor, &mut || true).unwrap();
     let mut profile = source_profile(source.descriptor()).unwrap();
-    let read = capture_source_read(std::slice::from_ref(&source), &plx_data::ott::ProviderProfiles::default(),
+    let read = capture_source_read(std::slice::from_ref(&source), &ott_data::ott::ProviderProfiles::default(),
         7, source.descriptor()).unwrap();
     profile.source = fixture.0.join("neighbor.mp4").to_str().unwrap().into();
     assert!(open_video_source(&OffFrame::for_test(), Some(&read), &profile,

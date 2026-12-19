@@ -65,16 +65,16 @@
 //! said, which is what `appkit::track_menu` already does with the same tracks — the app must not name
 //! one track two ways on two screens — and `appfont.ttf` (Inter) covers Cyrillic in full.
 #[cfg_attr(not(test), allow(unused_imports))]
-use plx_data::metadata::{self, Detail, Stream};
-use plx_ui::consts::{SCR_H, SCR_W, SDLK_DOWN, SDLK_UP};
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::icons::Icon;
-use plx_ui::label::{HAlign, Label, VAlign};
-use plx_ui::popover::Popover;
-use plx_ui::theme;
-use plx_ui::vstack::{Anchor, AlertHead, HeadRule, VStack};
-use plx_ui::widgets;
-use plx_ui::{Painter, Rect, Spring};
+use ott_data::metadata::{self, Detail, Stream};
+use ott_ui::consts::{SCR_H, SCR_W, SDLK_DOWN, SDLK_UP};
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::icons::Icon;
+use ott_ui::label::{HAlign, Label, VAlign};
+use ott_ui::popover::Popover;
+use ott_ui::theme;
+use ott_ui::vstack::{Anchor, AlertHead, HeadRule, VStack};
+use ott_ui::widgets;
+use ott_ui::{Painter, Rect, Spring};
 use std::ffi::CString;
 use std::os::raw::c_int;
 
@@ -127,7 +127,7 @@ const GAP_RULE_BODY: f32 = theme::space::MD;
 /// a fixed band, which is what the design's `82x36` KeyCap is — a 32 band would be overflowed by
 /// 2px top and bottom, and the overflow would have been invisible in review because nothing draws
 /// an edge there.
-const FOOTER_H: f32 = plx_ui::widgets::KeyHint::height();
+const FOOTER_H: f32 = ott_ui::widgets::KeyHint::height();
 /// The footer's scroll hint: the two chevron marks and "to scroll", on one gap that is the VISIBLE
 /// gap between the chevron inks and the label (the marks are placed by ink, `Item::glyph`).
 const FOOTER_SCROLL_GAP: f32 = theme::space::SM;
@@ -148,14 +148,14 @@ fn footer_scroll_items() -> [Item; 3] {
 /// on `cy` and the label in the footer band at `fy`. Marks, not controls — there is nothing to
 /// focus, so they are drawn at their natural size with no frame (the Library A–Z rail's idiom).
 fn draw_scroll_hint(p: Painter, x: f32, cy: f32, fy: f32, cw: f32) {
-    let hint = plx_platform::i18n::msg::widgets_hint_scroll_c();
+    let hint = ott_platform::i18n::msg::widgets_hint_scroll_c();
     let items = footer_scroll_items();
     for (span, icon) in HStack::new(&items, FOOTER_SCROLL_GAP, Align::Leading(x))
         .placed()
         .zip([Some(Icon::ChevronUp), Some(Icon::ChevronDown), None])
     {
         match icon {
-            Some(icon) => plx_ui::icons::draw(
+            Some(icon) => ott_ui::icons::draw(
                 p,
                 icon,
                 Rect::new(span.box_x, cy - FOOTER_GLYPH * 0.5, FOOTER_GLYPH, FOOTER_GLYPH),
@@ -228,7 +228,7 @@ struct Footer {
 fn footer() -> Footer {
     let r = panel_rect();
     let items = [Item::new(0.0), Item::new(widgets::HAIRLINE_H), Item::new(FOOTER_H)];
-    let stack = VStack::new(&items, theme::space::MD, Anchor::Bottom(r.y + PANEL_H - plx_ui::widgets::KeyHint::pad_below()));
+    let stack = VStack::new(&items, theme::space::MD, Anchor::Bottom(r.y + PANEL_H - ott_ui::widgets::KeyHint::pad_below()));
     let at = |i| stack.span(i).map_or(0.0, |(y, _)| y);
     Footer { body_bottom: at(0), rule: at(1), top: at(2) }
 }
@@ -272,9 +272,9 @@ pub fn fmt_size(bytes: i64) -> Option<String> {
     }
     // Below a kilobyte the Info panel spells the count in words rather than as a bare `B`.
     Some(if bytes < 1024 {
-        plx_platform::i18n::msg::widgets_tracks_bytes(bytes)
+        ott_platform::i18n::msg::widgets_tracks_bytes(bytes)
     } else {
-        plx_ui::fmt::bytes(bytes, (2, 2, 2))
+        ott_ui::fmt::bytes(bytes, (2, 2, 2))
     })
 }
 
@@ -283,7 +283,7 @@ pub fn fmt_size(bytes: i64) -> Option<String> {
 pub fn fmt_bitrate(kbps: i64) -> Option<String> {
     match kbps {
         k if k <= 0 => None,
-        k => Some(plx_ui::fmt::bitrate(k)),
+        k => Some(ott_ui::fmt::bitrate(k)),
     }
 }
 
@@ -291,7 +291,7 @@ pub fn fmt_bitrate(kbps: i64) -> Option<String> {
 /// profile Title-Cased in brackets. A codec with no profile is the bare name; no codec at all is
 /// no row.
 pub fn fmt_codec_profile(codec: &str, profile: &str) -> Option<String> {
-    let name = plx_appkit::info_panel::video_codec_name(codec);
+    let name = ott_appkit::info_panel::video_codec_name(codec);
     if name.is_empty() {
         return None;
     }
@@ -323,7 +323,7 @@ fn title_case(s: &str) -> String {
 /// `"10-bit · 4:2:0"` — bit depth and chroma as ONE fact, because neither is meaningful without
 /// the other. Either half alone still draws, so a container that reports only one is not silent.
 pub fn fmt_depth_chroma(bit_depth: i64, chroma: &str) -> Option<String> {
-    let d = (bit_depth > 0).then(|| plx_platform::i18n::msg::widgets_tracks_depth(bit_depth));
+    let d = (bit_depth > 0).then(|| ott_platform::i18n::msg::widgets_tracks_depth(bit_depth));
     let c = (!chroma.trim().is_empty()).then(|| chroma.trim().to_string());
     match (d, c) {
         (Some(d), Some(c)) => Some(format!("{d} \u{b7} {c}")),
@@ -347,7 +347,7 @@ pub fn fmt_fps(fps: f64) -> Option<String> {
         return None;
     }
     let rate = localized_precision(fps, 3);
-    Some(plx_platform::i18n::msg::widgets_tracks_fps(&rate))
+    Some(ott_platform::i18n::msg::widgets_tracks_fps(&rate))
 }
 
 /// `"2.35"` — the display aspect as PMS sends it, trailing zeros trimmed.
@@ -366,7 +366,7 @@ fn localized_precision(value: f64, max_scale: i16) -> String {
         coefficient /= 10;
         scale -= 1;
     }
-    plx_platform::i18n::current().decimal(coefficient, scale)
+    ott_platform::i18n::current().decimal(coefficient, scale)
 }
 
 /// A channel layout in the design's spelling: `"5.1(side)"` → `"5.1"`, `"stereo"` → `"Stereo"`.
@@ -380,9 +380,9 @@ pub fn fmt_layout(layout: &str, channels: i64) -> String {
     if base.is_empty() {
         return match channels {
             0 => String::new(),
-            1 => plx_platform::i18n::msg::widgets_tracks_mono().to_string(),
-            2 => plx_platform::i18n::msg::widgets_tracks_stereo().to_string(),
-            n => plx_platform::i18n::msg::widgets_tracks_channels(n),
+            1 => ott_platform::i18n::msg::widgets_tracks_mono().to_string(),
+            2 => ott_platform::i18n::msg::widgets_tracks_stereo().to_string(),
+            n => ott_platform::i18n::msg::widgets_tracks_channels(n),
         };
     }
     // a numeric layout ("5.1", "7.1") is already how it is written; a word one is capitalised
@@ -390,8 +390,8 @@ pub fn fmt_layout(layout: &str, channels: i64) -> String {
         base.to_string()
     } else {
         match base {
-            "mono" => plx_platform::i18n::msg::widgets_tracks_mono().to_string(),
-            "stereo" => plx_platform::i18n::msg::widgets_tracks_stereo().to_string(),
+            "mono" => ott_platform::i18n::msg::widgets_tracks_mono().to_string(),
+            "stereo" => ott_platform::i18n::msg::widgets_tracks_stereo().to_string(),
             _ => title_case(base),
         }
     }
@@ -438,7 +438,7 @@ pub fn audio_detail(s: &Stream) -> String {
         parts.push(b);
     }
     if s.selected {
-        parts.push(plx_platform::i18n::msg::widgets_tracks_playing().to_string());
+        parts.push(ott_platform::i18n::msg::widgets_tracks_playing().to_string());
     }
     parts.join(" \u{b7} ")
 }
@@ -454,7 +454,7 @@ pub fn audio_rows(audio: &[Stream]) -> Vec<TrackRow> {
         .iter()
         .map(|s| TrackRow {
             name: if s.lang.trim().is_empty() {
-                plx_platform::i18n::msg::widgets_tracks_unknown().to_string()
+                ott_platform::i18n::msg::widgets_tracks_unknown().to_string()
             } else {
                 s.lang.clone()
             },
@@ -476,13 +476,13 @@ pub fn audio_rows(audio: &[Stream]) -> Vec<TrackRow> {
 /// tell them apart; a forced track never merges into a full one. First-seen order is preserved,
 /// which is the server's order, so the list still reads in container sequence.
 pub fn subtitle_rows(subs: &[Stream]) -> Vec<TrackRow> {
-    use plx_data::metadata::track_label;
+    use ott_data::metadata::track_label;
     // (key, name, detail-head, count) — a Vec rather than a map so first-seen order survives; a
     // subtitle list is a handful of entries, so the linear scan is not worth a hash.
     let mut out: Vec<(String, String, String, usize)> = Vec::new();
     for s in subs {
         let name = if s.lang.trim().is_empty() {
-            plx_platform::i18n::msg::widgets_tracks_unknown().to_string()
+            ott_platform::i18n::msg::widgets_tracks_unknown().to_string()
         } else {
             s.lang.clone()
         };
@@ -496,9 +496,9 @@ pub fn subtitle_rows(subs: &[Stream]) -> Vec<TrackRow> {
         // has; the parsed kind only ADDS a flag the title spelled out.
         let (forced, sdh) = track_label::flags(&label, s.forced, s.sdh);
         for (on, tag) in [
-            (forced, plx_platform::i18n::msg::widgets_tracks_forced()),
-            (sdh, plx_platform::i18n::msg::widgets_badge_sdh()),
-            (s.external, plx_platform::i18n::msg::widgets_tracks_external()),
+            (forced, ott_platform::i18n::msg::widgets_tracks_forced()),
+            (sdh, ott_platform::i18n::msg::widgets_badge_sdh()),
+            (s.external, ott_platform::i18n::msg::widgets_tracks_external()),
         ] {
             if on {
                 head = if head.is_empty() {
@@ -525,9 +525,9 @@ pub fn subtitle_rows(subs: &[Stream]) -> Vec<TrackRow> {
         .map(|(_, name, head, n)| {
             let detail = match (head.is_empty(), n) {
                 (true, 1) => String::new(),
-                (true, n) => plx_platform::i18n::msg::widgets_tracks_count(n as i64),
+                (true, n) => ott_platform::i18n::msg::widgets_tracks_count(n as i64),
                 (false, 1) => head,
-                (false, n) => plx_platform::i18n::msg::widgets_tracks_count_detail(n as i64, &head),
+                (false, n) => ott_platform::i18n::msg::widgets_tracks_count_detail(n as i64, &head),
             };
             TrackRow { name, detail }
         })
@@ -543,16 +543,16 @@ pub fn file_rows(d: &Detail) -> Vec<Pair> {
         }
     };
     push(
-        plx_platform::i18n::msg::widgets_tracks_container(),
+        ott_platform::i18n::msg::widgets_tracks_container(),
         (!d.container.is_empty()).then(|| d.container.to_uppercase()),
     );
-    push(plx_platform::i18n::msg::widgets_tracks_size(), fmt_size(d.size));
-    push(plx_platform::i18n::msg::widgets_tracks_total_bitrate(), fmt_bitrate(d.bitrate));
+    push(ott_platform::i18n::msg::widgets_tracks_size(), fmt_size(d.size));
+    push(ott_platform::i18n::msg::widgets_tracks_total_bitrate(), fmt_bitrate(d.bitrate));
     push(
-        plx_platform::i18n::msg::widgets_tracks_duration(),
-        (d.dur_ms > 0).then(|| plx_ui::fmt::clock(d.dur_ms)),
+        ott_platform::i18n::msg::widgets_tracks_duration(),
+        (d.dur_ms > 0).then(|| ott_ui::fmt::clock(d.dur_ms)),
     );
-    push(plx_platform::i18n::msg::widgets_tracks_aspect(), fmt_aspect(d.aspect_ratio));
+    push(ott_platform::i18n::msg::widgets_tracks_aspect(), fmt_aspect(d.aspect_ratio));
     v
 }
 
@@ -572,14 +572,14 @@ pub fn video_rows(d: &Detail) -> Vec<Pair> {
         .filter(|s| !s.is_empty())
         .unwrap_or(d.vcodec.as_str());
     let profile = vs.map(|s| s.profile.as_str()).unwrap_or("");
-    push(plx_platform::i18n::msg::widgets_tracks_codec(), fmt_codec_profile(codec, profile));
-    push(plx_platform::i18n::msg::widgets_tracks_resolution(), fmt_frame_size(d.width, d.height));
-    push(plx_platform::i18n::msg::widgets_tracks_frame_rate(), fmt_fps(d.video_fps));
+    push(ott_platform::i18n::msg::widgets_tracks_codec(), fmt_codec_profile(codec, profile));
+    push(ott_platform::i18n::msg::widgets_tracks_resolution(), fmt_frame_size(d.width, d.height));
+    push(ott_platform::i18n::msg::widgets_tracks_frame_rate(), fmt_fps(d.video_fps));
     // the STREAM's bitrate, not the file's — `d.bitrate` is already the FILE column's own row, and
     // repeating it here would state the same number twice under two different labels
-    push(plx_platform::i18n::msg::widgets_tracks_bitrate(), vs.and_then(|s| fmt_bitrate(s.bitrate)));
+    push(ott_platform::i18n::msg::widgets_tracks_bitrate(), vs.and_then(|s| fmt_bitrate(s.bitrate)));
     push(
-        plx_platform::i18n::msg::widgets_tracks_bit_depth(),
+        ott_platform::i18n::msg::widgets_tracks_bit_depth(),
         vs.and_then(|s| fmt_depth_chroma(s.bit_depth, &s.chroma)),
     );
     v
@@ -600,17 +600,17 @@ pub fn dovi_rows(d: &Detail) -> Vec<Pair> {
             v.push(Pair { label, value });
         }
     };
-    push(plx_platform::i18n::msg::widgets_tracks_profile(), (dv.profile > 0).then(|| dv.profile.to_string()));
-    push(plx_platform::i18n::msg::widgets_tracks_level(), (dv.level > 0).then(|| dv.level.to_string()));
-    push(plx_platform::i18n::msg::widgets_tracks_version(), dv.version_str());
-    push(plx_platform::i18n::msg::widgets_tracks_base_layer(), dv.bl_present.then(|| plx_platform::i18n::msg::widgets_tracks_present().to_string()));
-    push("RPU", dv.rpu_present.then(|| plx_platform::i18n::msg::widgets_tracks_present().to_string()));
+    push(ott_platform::i18n::msg::widgets_tracks_profile(), (dv.profile > 0).then(|| dv.profile.to_string()));
+    push(ott_platform::i18n::msg::widgets_tracks_level(), (dv.level > 0).then(|| dv.level.to_string()));
+    push(ott_platform::i18n::msg::widgets_tracks_version(), dv.version_str());
+    push(ott_platform::i18n::msg::widgets_tracks_base_layer(), dv.bl_present.then(|| ott_platform::i18n::msg::widgets_tracks_present().to_string()));
+    push("RPU", dv.rpu_present.then(|| ott_platform::i18n::msg::widgets_tracks_present().to_string()));
     v
 }
 
 /// A section head as it is drawn: `AUDIO · 8 TRACKS`. Caps, because the head names the group.
 pub fn track_head(word: &str, n: usize) -> String {
-    plx_platform::i18n::msg::widgets_tracks_count_heading(n as i64, word)
+    ott_platform::i18n::msg::widgets_tracks_count_heading(n as i64, word)
 }
 
 // ---- the scroll: pages, mask edges and the rail (also PURE) --------------------------------------
@@ -704,8 +704,8 @@ pub struct TracksPanelArg {
     pub page: c_int,
 }
 
-impl plx_machine::machine::LogicalState for TracksPanelArg {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for TracksPanelArg {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         c.u32(self.page as u32);
     }
     fn probe(&self, out: &mut String) {
@@ -714,7 +714,7 @@ impl plx_machine::machine::LogicalState for TracksPanelArg {
 }
 
 pub struct TracksPanelScreen {
-    entry: plx_machine::machine::EntryId,
+    entry: ott_machine::machine::EntryId,
     /// 1-based page. The panel's whole cursor: it has no focusable control, so there is nothing else
     /// a key press can move.
     page: c_int,
@@ -729,7 +729,7 @@ pub struct TracksPanelScreen {
 }
 
 impl TracksPanelScreen {
-    pub fn new(entry: plx_machine::machine::EntryId, arg: TracksPanelArg) -> Self {
+    pub fn new(entry: ott_machine::machine::EntryId, arg: TracksPanelArg) -> Self {
         Self {
             entry,
             page: arg.page.max(1),
@@ -776,7 +776,7 @@ impl TracksPanelScreen {
         }
         let target = scroll_for(self.page, self.content_h, view);
         self.scroll.step(target, K_SCROLL, dt);
-        plx_ui::anim::probe("tracks.scroll", self.scroll.pos, self.scroll.vel, target, dt);
+        ott_ui::anim::probe("tracks.scroll", self.scroll.pos, self.scroll.vel, target, dt);
     }
 }
 
@@ -798,7 +798,7 @@ struct Flow<'a> {
     /// The text-measurement capability (spec §4.3, D4) — named `tm` rather than `measure` because
     /// this struct's own `measure` field already means "measuring pass, not drawing" (see the doc
     /// above); the two are unrelated booleans-vs-capability and sharing a name would read as one.
-    tm: &'a dyn plx_machine::machine::Measure,
+    tm: &'a dyn ott_machine::machine::Measure,
 }
 
 impl Flow<'_> {
@@ -835,7 +835,7 @@ impl Flow<'_> {
                 // elide by CHARACTER, which `text::elide` does — the file path and every language
                 // name here can be non-ASCII (`"Українська"`), and a byte-wise cut would split a
                 // UTF-8 sequence
-                let cut = plx_gfx::text::elide_by(s, w, false, |t| self.tm.width_str(t, sz, bold));
+                let cut = ott_gfx::text::elide_by(s, w, false, |t| self.tm.width_str(t, sz, bold));
                 if let Ok(cs) = CString::new(cut) {
                     let mut l = Label::new(cs.as_ptr(), sz, col).v(VAlign::CapTop).h(align);
                     if bold {
@@ -850,7 +850,7 @@ impl Flow<'_> {
     /// Is a block at the cursor inside the viewport at all? The shared cull test, so a long track
     /// list costs only the rows on screen — `on_axis` is the app's ONE off-axis predicate.
     fn visible(&self, h: f32) -> bool {
-        plx_ui::on_axis(self.y - self.band.y, h, self.band.h, 0.0)
+        ott_ui::on_axis(self.y - self.band.y, h, self.band.h, 0.0)
     }
 }
 
@@ -919,7 +919,7 @@ fn track_line(f: &mut Flow, row: &TrackRow, x: f32, w: f32) {
         if a > 0.002 {
             let pa = f.p.alpha(a);
             let nw = w * NAME_FRAC;
-            if let Ok(cs) = CString::new(plx_gfx::text::elide_by(&row.name, nw, false, |t| {
+            if let Ok(cs) = CString::new(ott_gfx::text::elide_by(&row.name, nw, false, |t| {
                 f.tm.width_str(t, theme::size::LABEL, true)
             })) {
                 Label::new(cs.as_ptr(), theme::size::LABEL, theme::TEXT_HEADING)
@@ -933,8 +933,8 @@ fn track_line(f: &mut Flow, row: &TrackRow, x: f32, w: f32) {
                 // which at a smaller rung is not the same cap-top — `baseline_y` is the helper
                 // that exists so this is not a hand-tuned offset
                 let dy =
-                    plx_ui::typography::baseline_y(theme::size::CAPTION, 0, theme::size::LABEL, 1, f.y);
-                if let Ok(cs) = CString::new(plx_gfx::text::elide_by(&row.detail, dw, false, |t| {
+                    ott_ui::typography::baseline_y(theme::size::CAPTION, 0, theme::size::LABEL, 1, f.y);
+                if let Ok(cs) = CString::new(ott_gfx::text::elide_by(&row.detail, dw, false, |t| {
                     f.tm.width_str(t, theme::size::CAPTION, false)
                 })) {
                     Label::new(cs.as_ptr(), theme::size::CAPTION, theme::TEXT_TERTIARY)
@@ -970,8 +970,8 @@ struct Content {
 fn content_of(d: &Detail) -> Content {
     Content {
         cols: [
-            (plx_platform::i18n::msg::widgets_tracks_file_heading(), file_rows(d)),
-            (plx_platform::i18n::msg::widgets_tracks_video_heading(), video_rows(d)),
+            (ott_platform::i18n::msg::widgets_tracks_file_heading(), file_rows(d)),
+            (ott_platform::i18n::msg::widgets_tracks_video_heading(), video_rows(d)),
             ("DOLBY VISION", dovi_rows(d)),
         ],
         audio: (d.audio.len(), audio_rows(&d.audio)),
@@ -989,7 +989,7 @@ fn body_flow(
     edges: (bool, bool),
     p: Painter,
     measure: bool,
-    tm: &dyn plx_machine::machine::Measure,
+    tm: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     let mut f = Flow {
         p,
@@ -1029,7 +1029,7 @@ fn body_flow(
     // subtitles those are different numbers — that is the whole point of grouping them, and
     // passing `rows.len()` here is how the head came to say "SUBTITLES · 3 TRACKS" over a list
     // describing nine of them.
-    for (word, (total, rows)) in [(plx_platform::i18n::msg::widgets_tracks_audio_heading(), &c.audio), (plx_platform::i18n::msg::widgets_tracks_subtitles_heading(), &c.subs)] {
+    for (word, (total, rows)) in [(ott_platform::i18n::msg::widgets_tracks_audio_heading(), &c.audio), (ott_platform::i18n::msg::widgets_tracks_subtitles_heading(), &c.subs)] {
         if rows.is_empty() {
             continue;
         }
@@ -1054,23 +1054,23 @@ impl TracksPanelScreen {
         &mut self,
         d: &Detail,
         appear: f32,
-        measure: &dyn plx_machine::machine::Measure,
-        field: Option<&plx_ui::underlay::UnderlayField>,
+        measure: &dyn ott_machine::machine::Measure,
+        field: Option<&ott_ui::underlay::UnderlayField>,
     ) {
         let r = panel_rect();
         let p = sheet_painter(appear);
-        plx_ui::widgets::panel_ground(p, r, theme::ALERT_PANEL_RAD, field, plx_ui::widgets::Ground::Sheet);
+        ott_ui::widgets::panel_ground(p, r, theme::ALERT_PANEL_RAD, field, ott_ui::widgets::Ground::Sheet);
 
         // ---- header ------------------------------------------------------------------------------
         let cx = r.x + PAD;
         let cw = PANEL_W - 2.0 * PAD;
         let hd = header(r.y + PAD);
-        let eyebrow = plx_platform::i18n::msg::widgets_tracks_heading_c();
+        let eyebrow = ott_platform::i18n::msg::widgets_tracks_heading_c();
         Label::new(eyebrow.as_ptr(), theme::size::CAPTION, theme::TEXT_TERTIARY).h(theme::alert::TEXT_ALIGN)
             .bold()
             .v(VAlign::CapTop)
             .draw(p, Rect::new(cx, hd.head.eyebrow.y, cw, hd.head.eyebrow.h));
-        if let Ok(cs) = CString::new(plx_gfx::text::elide_by(&d.title, cw, false, |t| {
+        if let Ok(cs) = CString::new(ott_gfx::text::elide_by(&d.title, cw, false, |t| {
             measure.width_str(t, theme::size::TITLE, true)
         })) {
             Label::new(cs.as_ptr(), theme::size::TITLE, theme::TEXT_PRIMARY).h(theme::alert::TEXT_ALIGN)
@@ -1081,7 +1081,7 @@ impl TracksPanelScreen {
         // the server's own path for the part. One line, ellipsised, micro, tertiary — it is the
         // panel's subject, not its content, and it can be arbitrarily long.
         if let Some(path) = hd.head.sub.filter(|_| !d.file.is_empty()) {
-            if let Ok(cs) = CString::new(plx_gfx::text::elide_by(&d.file, cw, false, |t| {
+            if let Ok(cs) = CString::new(ott_gfx::text::elide_by(&d.file, cw, false, |t| {
                 measure.width_str(t, theme::size::MICRO, false)
             })) {
                 Label::new(cs.as_ptr(), theme::size::MICRO, theme::TEXT_TERTIARY).h(theme::alert::TEXT_ALIGN)
@@ -1134,23 +1134,23 @@ impl TracksPanelScreen {
         // `right - width()`. (This was a local `key_cap_hint` that built its cap out of `keyline_chip`
         // — which HUGS its label's cap band, where the design's KeyCap is a fixed 82x36 with a MICRO
         // bold label. The shared cap is the fixed band, so the panels all draw one object.)
-        let back_hint = plx_ui::widgets::KeyHint::translated(plx_platform::i18n::msg::widgets_hint_return("\u{fffc}"), c"BACK");
+        let back_hint = ott_ui::widgets::KeyHint::translated(ott_platform::i18n::msg::widgets_hint_return("\u{fffc}"), c"BACK");
         back_hint.draw(p, cx + cw - back_hint.width(measure), cy, measure);
     }
 }
 
 // ---- the Screen contract --------------------------------------------------------------------
 
-impl<H: crate::registry::AppLike> plx_machine::machine::Machine<H> for TracksPanelScreen {
-    type Ev = plx_ui::screen::ScreenEvent<H>;
+impl<H: crate::registry::AppLike> ott_machine::machine::Machine<H> for TracksPanelScreen {
+    type Ev = ott_ui::screen::ScreenEvent<H>;
     fn step(
         &mut self,
         ev: &Self::Ev,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-        fx: &mut plx_machine::machine::Effects<'_, H>,
-    ) -> plx_machine::machine::Handled {
-        use plx_machine::machine::{Edge, Fx, Handled, InputKind, Key, NavOp};
-        use plx_ui::screen::ScreenEvent;
+        _cx: &ott_machine::machine::Cx<'_, H>,
+        fx: &mut ott_machine::machine::Effects<'_, H>,
+    ) -> ott_machine::machine::Handled {
+        use ott_machine::machine::{Edge, Fx, Handled, InputKind, Key, NavOp};
+        use ott_ui::screen::ScreenEvent;
         match ev {
             ScreenEvent::Tick(t) => {
                 self.tick(t.dt());
@@ -1177,7 +1177,7 @@ impl<H: crate::registry::AppLike> plx_machine::machine::Machine<H> for TracksPan
                     ..
                 } => {
                     if self.step_page(sym as c_int) {
-                        fx.invalidate(plx_machine::present::Provenance::Input);
+                        fx.invalidate(ott_machine::present::Provenance::Input);
                     }
                     Handled::Yes
                 }
@@ -1199,40 +1199,40 @@ impl<H: crate::registry::AppLike> plx_machine::machine::Machine<H> for TracksPan
 /// [`TracksPanelScreen::step`], which already declines nothing (BACK/OK/paging keys are all
 /// `Handled::Yes`), so the engine's own direction/OK arms in `after_step` never fire for this
 /// screen — the mechanism swap changes nothing this sheet's keys or clicks do.
-impl<H: crate::registry::AppLike> plx_ui::screen::Focusable<H> for TracksPanelScreen {
-    fn groups(&self, _cx: &plx_machine::machine::Cx<'_, H>, out: &mut Vec<plx_ui::screen::GroupSpec>) {
-        out.push(plx_ui::screen::GroupSpec {
-            id: plx_machine::machine::GroupId(0),
-            kind: plx_ui::screen::GroupKind::Document,
-            seat: plx_ui::screen::Seat::First,
-            reachable: plx_ui::screen::AxisMask::BOTH,
-            edge: [plx_ui::screen::EdgeRule::Stop; 4],
+impl<H: crate::registry::AppLike> ott_ui::screen::Focusable<H> for TracksPanelScreen {
+    fn groups(&self, _cx: &ott_machine::machine::Cx<'_, H>, out: &mut Vec<ott_ui::screen::GroupSpec>) {
+        out.push(ott_ui::screen::GroupSpec {
+            id: ott_machine::machine::GroupId(0),
+            kind: ott_ui::screen::GroupKind::Document,
+            seat: ott_ui::screen::Seat::First,
+            reachable: ott_ui::screen::AxisMask::BOTH,
+            edge: [ott_ui::screen::EdgeRule::Stop; 4],
             extent: panel_rect(),
             len: 1,
-            elem: plx_ui::screen::ElemKind::Control,
+            elem: ott_ui::screen::ElemKind::Control,
         });
     }
-    fn group_of(&self, key: &u32, _cx: &plx_machine::machine::Cx<'_, H>) -> Option<plx_machine::machine::GroupId> {
-        (*key == 0).then_some(plx_machine::machine::GroupId(0))
+    fn group_of(&self, key: &u32, _cx: &ott_machine::machine::Cx<'_, H>) -> Option<ott_machine::machine::GroupId> {
+        (*key == 0).then_some(ott_machine::machine::GroupId(0))
     }
     fn neighbour(
         &self,
-        _key: plx_machine::machine::FocusKey<u32>,
-        _dir: plx_ui::screen::Dir,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-    ) -> plx_ui::screen::Step<u32> {
+        _key: ott_machine::machine::FocusKey<u32>,
+        _dir: ott_ui::screen::Dir,
+        _cx: &ott_machine::machine::Cx<'_, H>,
+    ) -> ott_ui::screen::Step<u32> {
         // The one element never MOVES — paging is the screen's own arm, not the engine's (see the
         // impl doc) — so every direction answers `Edge`, which `EdgeRule::Stop` turns into "stay
         // put" rather than an escape off this standalone sheet.
-        plx_ui::screen::Step::Edge
+        ott_ui::screen::Step::Edge
     }
     fn place(
         &self,
         key: &u32,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-        _at: plx_ui::screen::At,
-    ) -> Option<plx_ui::screen::Placed> {
-        (*key == 0).then(|| plx_ui::screen::Placed {
+        _cx: &ott_machine::machine::Cx<'_, H>,
+        _at: ott_ui::screen::At,
+    ) -> Option<ott_ui::screen::Placed> {
+        (*key == 0).then(|| ott_ui::screen::Placed {
             rect: panel_rect(),
             rest_rect: panel_rect(),
             clip: panel_rect(),
@@ -1241,13 +1241,13 @@ impl<H: crate::registry::AppLike> plx_ui::screen::Focusable<H> for TracksPanelSc
     }
     fn reconcile(
         &self,
-        want: plx_machine::machine::FocusKey<u32>,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+        want: ott_machine::machine::FocusKey<u32>,
+        _cx: &ott_machine::machine::Cx<'_, H>,
+    ) -> ott_machine::machine::FocusKey<u32> {
         if want.elem == 0 {
             want
         } else {
-            plx_machine::machine::FocusKey {
+            ott_machine::machine::FocusKey {
                 entry: self.entry,
                 elem: 0,
             }
@@ -1255,19 +1255,19 @@ impl<H: crate::registry::AppLike> plx_ui::screen::Focusable<H> for TracksPanelSc
     }
     fn seat(
         &self,
-        _g: plx_machine::machine::GroupId,
-        _from: plx_ui::screen::Placed,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
-        plx_machine::machine::FocusKey {
+        _g: ott_machine::machine::GroupId,
+        _from: ott_ui::screen::Placed,
+        _cx: &ott_machine::machine::Cx<'_, H>,
+    ) -> ott_machine::machine::FocusKey<u32> {
+        ott_machine::machine::FocusKey {
             entry: self.entry,
             elem: 0,
         }
     }
 }
 
-impl plx_machine::machine::LogicalState for TracksPanelScreen {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for TracksPanelScreen {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         c.u32(self.page as u32)
             .f32(self.scroll.pos)
             .f32(self.scroll.vel)
@@ -1278,17 +1278,17 @@ impl plx_machine::machine::LogicalState for TracksPanelScreen {
     }
 }
 
-impl<H: crate::registry::AppLike + crate::registry::MetadataLike> plx_ui::screen::Screen<H> for TracksPanelScreen {
+impl<H: crate::registry::AppLike + crate::registry::MetadataLike> ott_ui::screen::Screen<H> for TracksPanelScreen {
     fn name(&self) -> &'static str {
         "tracks"
     }
-    fn state(&self) -> &dyn plx_machine::machine::LogicalState {
+    fn state(&self) -> &dyn ott_machine::machine::LogicalState {
         self
     }
-    fn crumb(&self, _cx: &plx_machine::machine::Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
+    fn crumb(&self, _cx: &ott_machine::machine::Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
         None
     }
-    fn prepare(&mut self, _b: &mut plx_ui::frame::Budget, _cx: &plx_machine::machine::Cx<'_, H>) {}
+    fn prepare(&mut self, _b: &mut ott_ui::frame::Budget, _cx: &ott_machine::machine::Cx<'_, H>) {}
     /// The modal dim, asked for rather than drawn — the design's `scrimStill`, at the PANEL role
     /// ([`theme::underlay::DIM_PANEL`]). Nothing is lifted: this sheet replaces the middle of the frame and holds no
     /// control, so there is no element under it the dim must spare.
@@ -1300,10 +1300,10 @@ impl<H: crate::registry::AppLike + crate::registry::MetadataLike> plx_ui::screen
     /// earlier than the surface pass this `draw` runs in — and multiplies by the appear spring and
     /// by `nav::page_alpha`, which is `Popover::scrim`'s own arithmetic and one factor more than
     /// the in-`draw` version could reach.
-    fn scrim(&self) -> plx_ui::screen::Scrim {
-        plx_ui::screen::Scrim::dim(theme::underlay::DIM_PANEL)
+    fn scrim(&self) -> ott_ui::screen::Scrim {
+        ott_ui::screen::Scrim::dim(theme::underlay::DIM_PANEL)
     }
-    fn draw(&mut self, f: &mut plx_ui::screen::DrawFrame<'_, '_, H>) {
+    fn draw(&mut self, f: &mut ott_ui::screen::DrawFrame<'_, '_, H>) {
         // **The item is the one that LANDED, not the page's.** The panel is presented over exactly
         // one page and dismissed with it, so in practice they are the same item; reading
         // `metadata::current()` keeps this module's own dependency at the store it always had
@@ -1318,16 +1318,16 @@ impl<H: crate::registry::AppLike + crate::registry::MetadataLike> plx_ui::screen
         // `main.ui` total. It is the scene `fps:page-panel` grades.
         let measure = f.measure;
         let field = f.underlay;
-        plx_ui::profile::phase("dt.tracks", || self.paint(d, appear, measure, field));
+        ott_ui::profile::phase("dt.tracks", || self.paint(d, appear, measure, field));
     }
-    fn render(&self) -> plx_ui::screen::RenderStrategy {
-        plx_ui::screen::RenderStrategy::Page
+    fn render(&self) -> ott_ui::screen::RenderStrategy {
+        ott_ui::screen::RenderStrategy::Page
     }
-    fn focus_source(&self) -> plx_ui::screen::FocusSource {
-        plx_ui::screen::FocusSource::Engine
+    fn focus_source(&self) -> ott_ui::screen::FocusSource {
+        ott_ui::screen::FocusSource::Engine
     }
-    fn hit_source(&self) -> plx_ui::screen::HitSource {
-        plx_ui::screen::HitSource::Engine
+    fn hit_source(&self) -> ott_ui::screen::HitSource {
+        ott_ui::screen::HitSource::Engine
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
@@ -1362,20 +1362,20 @@ mod tests {
     /// The footer is PAINTED through a recording painter and read back off the glyph and run census.
     #[test]
     fn the_painted_scroll_hint_footer_keeps_one_visible_gap_between_chevron_inks_and_label() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut runs = Vec::new();
-        let icons = plx_ui::draw_census::capture_icons(|| {
-            runs = plx_ui::draw_census::capture_runs(|| {
+        let icons = ott_ui::draw_census::capture_icons(|| {
+            runs = ott_ui::draw_census::capture_runs(|| {
                 draw_scroll_hint(Painter::recording(), 100.0, 300.0, 280.0, 600.0);
             });
         });
-        let label = runs.iter().find(|r| r.text == plx_platform::i18n::msg::widgets_hint_scroll_c().to_str().unwrap()).expect("the label is painted");
+        let label = runs.iter().find(|r| r.text == ott_platform::i18n::msg::widgets_hint_scroll_c().to_str().unwrap()).expect("the label is painted");
         assert_eq!((label.size, label.ink), (theme::size::CAPTION, theme::TEXT_TERTIARY));
         let ink = |icon: Icon| {
             let (_, r) = icons.iter().find(|(i, _)| *i == icon).unwrap_or_else(|| panic!("{icon:?} is painted"));
             assert_eq!((r.w, r.h), (FOOTER_GLYPH, FOOTER_GLYPH));
             assert!((r.y + r.h * 0.5 - 300.0).abs() < 0.01, "centred on the footer band");
-            let (l, rt) = plx_ui::icons::ink_x(icon);
+            let (l, rt) = ott_ui::icons::ink_x(icon);
             (r.x + l * r.w, r.x + rt * r.w)
         };
         let (up, down) = (ink(Icon::ChevronUp), ink(Icon::ChevronDown));
@@ -1558,7 +1558,7 @@ mod tests {
             Some("448 kbps"),
             "below a megabit stays kbps"
         );
-        assert_eq!(plx_ui::fmt::clock(9_610_336), "2:40:10");
+        assert_eq!(ott_ui::fmt::clock(9_610_336), "2:40:10");
         assert_eq!(fmt_aspect(2.35).as_deref(), Some("2.35"));
         assert_eq!(
             fmt_codec_profile("hevc", "main 10").as_deref(),
@@ -1914,24 +1914,24 @@ mod tests {
     // `Outcome::Nothing`). These tests pin exactly that bookkeeping, plus the unchanged step()
     // contract, against ANY future regression that tries to grow this sheet a second cursor.
     use crate::registry::{AppFx, AppMsg};
-    use plx_machine::machine::{
+    use ott_machine::machine::{
         Edge, EntryId, FocusKey, FocusRead, GroupId, Handled, Host, InputEvent, InputKind,
         InputOwner, Key, LogicalState, Machine, PressRead, Source, Tick,
     };
-    use plx_ui::screen::{At, Dir, Focusable, ScreenArg, ScreenEvent, Step};
+    use ott_ui::screen::{At, Dir, Focusable, ScreenArg, ScreenEvent, Step};
 
     #[derive(Clone)]
     struct FixtureArg;
     impl LogicalState for FixtureArg {
-        fn write(&self, _: &mut plx_machine::machine::Canon) {}
+        fn write(&self, _: &mut ott_machine::machine::Canon) {}
         fn probe(&self, _: &mut String) {}
     }
     impl ScreenArg for FixtureArg {
-        fn chrome(&self) -> plx_machine::machine::Chrome {
-            plx_machine::machine::Chrome::None
+        fn chrome(&self) -> ott_machine::machine::Chrome {
+            ott_machine::machine::Chrome::None
         }
-        fn id(&self) -> plx_machine::machine::ScreenId {
-            plx_machine::machine::ScreenId(1)
+        fn id(&self) -> ott_machine::machine::ScreenId {
+            ott_machine::machine::ScreenId(1)
         }
         fn title(&self) -> Option<&str> {
             None
@@ -1953,24 +1953,24 @@ mod tests {
     thread_local! {
         // TEST ONLY: see `screens::detail::tests`'s `TEST_METADATA` for why this lives here
         // rather than being threaded as a parameter.
-        static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-            std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+        static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+            std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
     }
 
-    fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+    fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
         TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
     }
 
     impl crate::registry::MetadataLike for HostFixture {
-        fn metadata<'a>(_cx: &plx_machine::machine::Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+        fn metadata<'a>(_cx: &ott_machine::machine::Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
             test_store().view()
         }
     }
-    fn fixture_cx(focus: Option<FocusKey<u32>>) -> plx_machine::machine::Cx<'static, HostFixture> {
-        plx_machine::machine::Cx {
+    fn fixture_cx(focus: Option<FocusKey<u32>>) -> ott_machine::machine::Cx<'static, HostFixture> {
+        ott_machine::machine::Cx {
             views: (),
             tick: Tick::default(),
-            measure: &plx_ui::fixture::FixtureMeasure,
+            measure: &ott_ui::fixture::FixtureMeasure,
             focus: FocusRead { current: focus, ..Default::default() },
             press: PressRead::default(),
             owner: InputOwner::Entry(EntryId(9)),
@@ -1991,12 +1991,12 @@ mod tests {
     fn focus_and_hit_source_are_engine() {
         let p = panel(EntryId(1));
         assert_eq!(
-            <TracksPanelScreen as plx_ui::screen::Screen<HostFixture>>::focus_source(&p),
-            plx_ui::screen::FocusSource::Engine
+            <TracksPanelScreen as ott_ui::screen::Screen<HostFixture>>::focus_source(&p),
+            ott_ui::screen::FocusSource::Engine
         );
         assert_eq!(
-            <TracksPanelScreen as plx_ui::screen::Screen<HostFixture>>::hit_source(&p),
-            plx_ui::screen::HitSource::Engine
+            <TracksPanelScreen as ott_ui::screen::Screen<HostFixture>>::hit_source(&p),
+            ott_ui::screen::HitSource::Engine
         );
     }
 
@@ -2015,8 +2015,8 @@ mod tests {
         assert_eq!(groups.len(), 1, "one group: the page itself");
         let g = groups[0];
         assert_eq!(g.len, 1, "one element: there are no rows to walk");
-        assert!(matches!(g.kind, plx_ui::screen::GroupKind::Document));
-        assert!(g.edge.iter().all(|e| matches!(e, plx_ui::screen::EdgeRule::Stop)));
+        assert!(matches!(g.kind, ott_ui::screen::GroupKind::Document));
+        assert!(g.edge.iter().all(|e| matches!(e, ott_ui::screen::EdgeRule::Stop)));
         assert_eq!(
             (g.extent.x, g.extent.y, g.extent.w, g.extent.h),
             (panel_rect().x, panel_rect().y, panel_rect().w, panel_rect().h)
@@ -2062,31 +2062,31 @@ mod tests {
         let mut p = panel(entry);
         let cx = fixture_cx(Some(FocusKey { entry, elem: 0 }));
         let mut buf = Vec::new();
-        let mut present = plx_machine::present::Present::default();
+        let mut present = ott_machine::present::Present::default();
 
         {
-            let mut fx = plx_machine::machine::Effects::new(&mut buf, plx_machine::machine::MachineId::Input, &mut present);
+            let mut fx = ott_machine::machine::Effects::new(&mut buf, ott_machine::machine::MachineId::Input, &mut present);
             let back = key_event(Key::Back, 0);
             assert_eq!(Machine::step(&mut p, &back, &cx, &mut fx), Handled::Yes);
         }
         assert!(
             matches!(
                 buf.last().map(|s| &s.fx),
-                Some(plx_machine::machine::Fx::Nav(plx_machine::machine::NavOp::Dismiss(e))) if *e == entry
+                Some(ott_machine::machine::Fx::Nav(ott_machine::machine::NavOp::Dismiss(e))) if *e == entry
             ),
             "BACK dismisses the sheet exactly as it always did"
         );
         buf.clear();
 
         {
-            let mut fx = plx_machine::machine::Effects::new(&mut buf, plx_machine::machine::MachineId::Input, &mut present);
+            let mut fx = ott_machine::machine::Effects::new(&mut buf, ott_machine::machine::MachineId::Input, &mut present);
             let ok = key_event(Key::Ok, 0);
             assert_eq!(Machine::step(&mut p, &ok, &cx, &mut fx), Handled::Yes);
         }
         assert!(
             matches!(
                 buf.last().map(|s| &s.fx),
-                Some(plx_machine::machine::Fx::Nav(plx_machine::machine::NavOp::Dismiss(e))) if *e == entry
+                Some(ott_machine::machine::Fx::Nav(ott_machine::machine::NavOp::Dismiss(e))) if *e == entry
             ),
             "OK dismisses too — there is nothing here to commit"
         );
@@ -2095,7 +2095,7 @@ mod tests {
         p.content_h = body_rect().h * 3.0; // several pages of content
         assert_eq!(p.page, 1);
         {
-            let mut fx = plx_machine::machine::Effects::new(&mut buf, plx_machine::machine::MachineId::Input, &mut present);
+            let mut fx = ott_machine::machine::Effects::new(&mut buf, ott_machine::machine::MachineId::Input, &mut present);
             let down = key_event(Key::Down, SDLK_DOWN);
             assert_eq!(Machine::step(&mut p, &down, &cx, &mut fx), Handled::Yes);
         }
@@ -2130,7 +2130,7 @@ mod footer_tests {
     #[test]
     fn the_footer_stack_is_the_old_sums_to_the_bit() {
         let (r, f) = (panel_rect(), footer());
-        let fy = r.y + PANEL_H - plx_ui::widgets::KeyHint::pad_below() - FOOTER_H;
+        let fy = r.y + PANEL_H - ott_ui::widgets::KeyHint::pad_below() - FOOTER_H;
         assert_eq!(f.top, fy);
         assert_eq!(f.rule, fy - theme::space::MD - widgets::HAIRLINE_H);
         assert_eq!(f.body_bottom, fy - theme::space::MD - widgets::HAIRLINE_H - theme::space::MD);

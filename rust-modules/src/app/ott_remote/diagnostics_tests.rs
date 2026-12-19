@@ -47,8 +47,8 @@ fn pairing_reports_http_failure_even_when_response_body_is_not_a_pairing_documen
     assert!(!snapshot.to_string().contains("private.invalid"));
 }
 
-fn failure(cause: plx_net::net::RequestError, code: Option<i32>) -> plx_net::net::RequestFailure {
-    plx_net::net::RequestFailure {
+fn failure(cause: ott_net::net::RequestError, code: Option<i32>) -> ott_net::net::RequestFailure {
+    ott_net::net::RequestFailure {
         cause,
         curl_rc: code,
         status: None,
@@ -57,7 +57,7 @@ fn failure(cause: plx_net::net::RequestError, code: Option<i32>) -> plx_net::net
     }
 }
 
-fn failed(failure: plx_net::net::RequestFailure) -> Outcome {
+fn failed(failure: ott_net::net::RequestFailure) -> Outcome {
     Outcome::Http {
         response: Err(failure),
         elapsed_ms: 8000,
@@ -66,7 +66,7 @@ fn failed(failure: plx_net::net::RequestFailure) -> Outcome {
 
 #[test]
 fn typed_transport_evidence_maps_to_bounded_safe_labels() {
-    use plx_net::net::RequestError::{TimedOut, Transport};
+    use ott_net::net::RequestError::{TimedOut, Transport};
     for (cause, code, label) in [
         (TimedOut, Some(28), "Request timed out"),
         (TimedOut, None, "Request timed out"),
@@ -94,7 +94,7 @@ fn typed_transport_evidence_maps_to_bounded_safe_labels() {
 
 #[test]
 fn certificate_verification_and_partial_http_evidence_are_not_lost() {
-    use plx_net::net::RequestError::Transport;
+    use ott_net::net::RequestError::Transport;
     let mut tls = failure(Transport, Some(60));
     tls.verify = Some(20);
     let mut remote = Remote::disabled_for_test("dev_test", "runtime");
@@ -115,7 +115,7 @@ fn certificate_verification_and_partial_http_evidence_are_not_lost() {
 
 #[test]
 fn pairing_transport_failure_is_visible_immediately_without_changing_retry_policy() {
-    use plx_net::net::RequestError::Transport;
+    use ott_net::net::RequestError::Transport;
     let mut remote = Remote::disabled_for_test("dev_test", "runtime");
     remote
         .begin_pairing("https://control.invalid", "home", 0)
@@ -150,7 +150,7 @@ fn pairing_transport_failure_is_visible_immediately_without_changing_retry_polic
 
 #[test]
 fn successful_pairing_response_and_new_discovery_clear_stale_network_evidence() {
-    use plx_net::net::RequestError::TimedOut;
+    use ott_net::net::RequestError::TimedOut;
     let mut remote = Remote::disabled_for_test("dev_test", "runtime");
     remote
         .begin_pairing("https://control.invalid", "home", 0)

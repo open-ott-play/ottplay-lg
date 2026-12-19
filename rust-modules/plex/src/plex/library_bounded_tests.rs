@@ -46,7 +46,7 @@ fn response(body: String, inspect: impl FnOnce(&Client)) -> String {
     let port = listener.local_addr().unwrap().port();
     let server = std::thread::spawn(move || {
         let (mut socket, _) =
-            plx_base::testnet::accept_within(&listener, Duration::from_secs(2)).unwrap();
+            ott_base::testnet::accept_within(&listener, Duration::from_secs(2)).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(2)))
             .unwrap();

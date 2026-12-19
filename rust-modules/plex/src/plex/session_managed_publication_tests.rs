@@ -12,13 +12,13 @@ impl Drop for Restore {
 }
 #[test]
 fn pms_only_publication_cannot_borrow_blank_id_saved_account_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _restore = Restore { cache: CACHE.lock().unwrap().clone(), profile: CURRENT.lock().unwrap().clone() };
     let stored = Session { account_token: "saved-account".into(), ..Default::default() };
     *CACHE.lock().unwrap() = Cached::Settled(std::sync::Arc::new(ReadState::Ready {
         session: std::sync::Arc::new(stored.clone()), plaintext: false, retry_canonical: false }));
     assert_eq!(plex_tv_credential(&stored.user).as_deref(), Some("saved-account"));
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     let mut publisher = ProfilePublisher::new(&mt);
     publisher.publish_pms_only(Some(UserRef { token: "imported-pms".into(), ..Default::default() }), 9, "nonempty".into());
     let captured = current().unwrap();

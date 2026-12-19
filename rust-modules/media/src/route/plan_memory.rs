@@ -15,7 +15,7 @@ use super::super::track_memory::memory_show;
 /// The profile's remembered picks for the show being played, for an episode of a known show only.
 /// `memory` is the env's capture, already filtered to this server and empty for a known retry.
 pub(super) fn show_memory<'a>(
-    memory: &'a [TrackMemoryEntry], playing: &plx_data::metadata::PlayingItem,
+    memory: &'a [TrackMemoryEntry], playing: &ott_data::metadata::PlayingItem,
 ) -> Option<&'a TrackMemoryEntry> {
     memory_show(&playing.kind, &playing.show_rk).and_then(|show| memory.iter().find(|e| e.show_rk == show))
 }
@@ -24,9 +24,9 @@ pub(super) fn show_memory<'a>(
 /// (a retry) or when the server has a sidecar selected, which outranks memory. What a later
 /// re-match may hold the landing to.
 pub(super) fn consulted_memory<'a>(
-    item: &plx_data::metadata::PlayingItem, override_id: Option<i64>, memo: Option<&'a SubtitleMemo>,
+    item: &ott_data::metadata::PlayingItem, override_id: Option<i64>, memo: Option<&'a SubtitleMemo>,
 ) -> Option<&'a SubtitleMemo> {
-    memo.filter(|_| override_id.is_none() && plx_data::metadata::server_selected_sidecar(item).is_none())
+    memo.filter(|_| override_id.is_none() && ott_data::metadata::server_selected_sidecar(item).is_none())
 }
 
 /// **Which of the three subtitle states a landing is in** ([`SubMode`]). A retry carries the mode
@@ -64,7 +64,7 @@ pub(super) fn memory_subtitle_id(decision: Option<&SubDecision>) -> Option<i64> 
 pub(super) fn write_back_of(
     env: &ResolveEnv, rk: &str, audio_memory: Option<&Result<usize, Miss>>,
     audio_sel: Option<&(i32, String, i64)>, sub: Option<&SubDecision>,
-    playing: Option<&plx_data::metadata::PlayingItem>,
+    playing: Option<&ott_data::metadata::PlayingItem>,
 ) -> Option<WriteBack> {
     let playing = playing.filter(|_| env.fresh_play && !rk.is_empty())?;
     let audio = audio_memory
@@ -90,7 +90,7 @@ pub(super) fn write_back_of(
 /// written for it. One predicate for the resolve ([`write_back_of`]) and for the parked write that
 /// a later re-match re-points (`decision::repoint_parked_subtitle`), and for the re-match's own commit
 /// when nothing is parked (`decision::rematch_subtitle_with_names`).
-pub(in super::super) fn external_on_part(subs: &[plx_data::metadata::Stream]) -> bool {
+pub(in super::super) fn external_on_part(subs: &[ott_data::metadata::Stream]) -> bool {
     subs.iter().any(|s| s.external)
 }
 
@@ -107,7 +107,7 @@ pub(in super::super) fn external_on_part(subs: &[plx_data::metadata::Stream]) ->
 /// opens the line whenever either half applied, and the subtitle half goes before the audio half so
 /// `track-memory: applied forced-only` does too when audio applied beside it.
 pub(super) fn memory_log(
-    audio: Option<&Result<usize, Miss>>, tracks: &[plx_data::metadata::Stream],
+    audio: Option<&Result<usize, Miss>>, tracks: &[ott_data::metadata::Stream],
     memo: Option<&SubtitleMemo>, sub: Option<&SubDecision>, not_shown: bool,
 ) -> Option<String> {
     let mut applied = Vec::new();

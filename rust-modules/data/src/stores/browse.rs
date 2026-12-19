@@ -3,8 +3,8 @@
 //! main-thread state, worker adapter and notice while `crate::browse` retains the core
 //! implementation.
 
-use plx_plex::plex::{ClientKeys, ServerId};
-use plx_machine::machine::{Cx, Effects, Handled, Machine};
+use ott_plex::plex::{ClientKeys, ServerId};
+use ott_machine::machine::{Cx, Effects, Handled, Machine};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
@@ -27,7 +27,7 @@ pub use crate::browse::view::{
 /// Browse publication for this Bridge. The session is handed by the caller (boot and login each
 /// read it where they ask), never read here.
 pub mod onboard {
-    pub fn asks(directory: super::DirectoryView<'_>, session: &plx_plex::plex::session::Session) -> bool {
+    pub fn asks(directory: super::DirectoryView<'_>, session: &ott_plex::plex::session::Session) -> bool {
         asks_for_sources(directory.sources().len(), session)
     }
 
@@ -35,9 +35,9 @@ pub mod onboard {
     /// (`plex::pins::asks`): everyone is asked once, so the profile matters only for its recorded
     /// answer. The profile is the published profile key the record is filed under
     /// (`current_profile_key`), which is not a session read.
-    pub fn asks_for_sources(sources: usize, session: &plx_plex::plex::session::Session) -> bool {
-        let profile = plx_plex::plex::session::current_profile_key();
-        plx_plex::plex::pins::asks(sources, session.pins_for(&profile))
+    pub fn asks_for_sources(sources: usize, session: &ott_plex::plex::session::Session) -> bool {
+        let profile = ott_plex::plex::session::current_profile_key();
+        ott_plex::plex::pins::asks(sources, session.pins_for(&profile))
     }
 }
 
@@ -168,11 +168,11 @@ impl BrowseStore {
     pub fn run(&mut self, cmd: BrowseCmd, keys: &ClientKeys) -> bool {
         if matches!(cmd, BrowseCmd::ApplyPins(_) | BrowseCmd::Discovery(_)) {
             debug_assert!(false, "a pin or discovery command reached a step handed no session");
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "browse: a pin or discovery command reached a step handed no session — dropped");
             return false;
         }
-        self.run_with_session(cmd, keys, &plx_plex::plex::session::Session::default())
+        self.run_with_session(cmd, keys, &ott_plex::plex::session::Session::default())
     }
 
     /// Run one command; `keys` is the registry's answer as of this call (the Bridge fills it
@@ -183,7 +183,7 @@ impl BrowseStore {
         &mut self,
         cmd: BrowseCmd,
         keys: &ClientKeys,
-        session: &plx_plex::plex::session::Session,
+        session: &ott_plex::plex::session::Session,
     ) -> bool {
         use crate::viewstate::ViewEdit;
         let change_sensitive = matches!(&cmd, BrowseCmd::Discovery(_) | BrowseCmd::Addressed {
@@ -214,7 +214,7 @@ impl BrowseStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn run_for_test(&mut self, cmd: BrowseCmd) -> bool {
         self.observe_pin_write();
-        let session = plx_plex::plex::session::peek();
+        let session = ott_plex::plex::session::peek();
         self.run_with_session(cmd, &ClientKeys::default(), &session)
     }
 
@@ -226,9 +226,9 @@ impl BrowseStore {
 
     pub fn pump_with_gate(
         &mut self,
-        gate: &plx_machine::landgate::Gate,
+        gate: &ott_machine::landgate::Gate,
         keys: &ClientKeys,
-        session: &plx_plex::plex::session::Session,
+        session: &ott_plex::plex::session::Session,
     ) -> super::StoreOutcome {
         if !self.state.pump_needs_work(&self.adapter) {
             return Default::default();
@@ -247,8 +247,8 @@ impl BrowseStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn pump(&mut self) -> super::StoreOutcome {
         self.observe_pin_write();
-        let session = plx_plex::plex::session::peek();
-        self.pump_with_gate(plx_machine::landgate::fixture_gate(), &ClientKeys::default(), &session)
+        let session = ott_plex::plex::session::peek();
+        self.pump_with_gate(ott_machine::landgate::fixture_gate(), &ClientKeys::default(), &session)
     }
 
     /// One discovery pass: land the answer waiting, and ask for the next source's discovery if none
@@ -257,9 +257,9 @@ impl BrowseStore {
     /// (`Bridge::browse_discover_pump`).
     pub fn discover_pump_with_gate(
         &mut self,
-        gate: &plx_machine::landgate::Gate,
+        gate: &ott_machine::landgate::Gate,
         keys: &ClientKeys,
-        session: &plx_plex::plex::session::Session,
+        session: &ott_plex::plex::session::Session,
     ) -> super::StoreOutcome {
         if !self.state.discovery_needs_pump(&self.adapter) {
             return Default::default();
@@ -274,8 +274,8 @@ impl BrowseStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn discover_pump(&mut self) -> super::StoreOutcome {
         self.observe_pin_write();
-        let session = plx_plex::plex::session::peek();
-        self.discover_pump_with_gate(plx_machine::landgate::fixture_gate(), &ClientKeys::default(), &session)
+        let session = ott_plex::plex::session::peek();
+        self.discover_pump_with_gate(ott_machine::landgate::fixture_gate(), &ClientKeys::default(), &session)
     }
 
     /// The items the addressed Library page holds (see [`BrowseState::held_keys`]).
@@ -386,7 +386,7 @@ impl BrowseStore {
     pub fn apply_discovery(
         &mut self,
         result: &crate::browse::record::Result,
-        preferences: &plx_plex::plex::session::Session,
+        preferences: &ott_plex::plex::session::Session,
     ) -> super::StoreOutcome {
         let outcome = crate::browse::record::apply_to(
             &mut self.state, &self.adapter, result, preferences, "");
@@ -399,7 +399,7 @@ impl BrowseStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn spawn_page_for_test(
         &mut self,
-        client: &'static plx_plex::plex::Client,
+        client: &'static ott_plex::plex::Client,
         title: &str,
     ) -> (std::sync::mpsc::SyncSender<()>, std::sync::mpsc::Receiver<()>) {
         crate::browse::spawn_owned_page_for_test(&self.state, &self.adapter, client, title)
@@ -630,7 +630,7 @@ impl BrowseStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn queue_discovery_for_test(
         &mut self,
-        client: &'static plx_plex::plex::Client,
+        client: &'static ott_plex::plex::Client,
         token_gen: u32,
         ok: bool,
     ) {
@@ -651,12 +651,12 @@ impl BrowseStore {
     }
 
     #[cfg(test)]
-    fn queue_genre_for_test(&mut self, client: &'static plx_plex::plex::Client) {
+    fn queue_genre_for_test(&mut self, client: &'static ott_plex::plex::Client) {
         crate::browse::queue_genre_for_owner_test(&mut self.state, &self.adapter, client);
     }
 
     #[cfg(test)]
-    fn queue_page_failure_for_test(&mut self, client: &'static plx_plex::plex::Client) {
+    fn queue_page_failure_for_test(&mut self, client: &'static ott_plex::plex::Client) {
         crate::browse::queue_page_failure_for_owner_test(&mut self.state, &self.adapter, client);
     }
 
@@ -744,7 +744,7 @@ impl<H: super::StoreEffectHost> Machine<H> for BrowseStore {
     type Ev = StoreEv<BrowseCmd>;
     fn step(&mut self, ev: &Self::Ev, _cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Handled {
         match ev {
-            // The registry is read by the host, never in a step (`plx_plex::plex::ClientKeys`, and
+            // The registry is read by the host, never in a step (`ott_plex::plex::ClientKeys`, and
             // the session `Bridge::browse_session` reads), and a machine step is handed no keys and
             // no session: this arm cannot decide a section-hubs or directory read, and `run` refuses
             // a pin or discovery command it would have to read the session for. It is
@@ -758,8 +758,8 @@ impl<H: super::StoreEffectHost> Machine<H> for BrowseStore {
             }
             StoreEv::Pump { .. } => {
                 let mut due = std::mem::take(&mut self.endpoint_carry);
-                due.merge(self.pump_with_gate(&plx_machine::landgate::Gate::default(), &ClientKeys::default(),
-                    &plx_plex::plex::session::Session::default()).endpoints);
+                due.merge(self.pump_with_gate(&ott_machine::landgate::Gate::default(), &ClientKeys::default(),
+                    &ott_plex::plex::session::Session::default()).endpoints);
                 self.endpoint_carry = due.emit(fx);
             }
         }
@@ -773,7 +773,7 @@ mod contract_tests {
 
     #[test]
     fn explicit_store_commands_answer_now_and_capture_one_consistent_publication() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let stores = crate::stores::Stores::default();
         {
             let mut browse = stores.browse.borrow_mut();
@@ -808,7 +808,7 @@ mod contract_tests {
 
     #[test]
     fn separate_store_aggregates_never_share_state_transport_or_notices() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let first = crate::stores::Stores::default();
         let second = crate::stores::Stores::default();
         first.browse.borrow_mut().seed_two_source_table_for_test();
@@ -834,8 +834,8 @@ mod contract_tests {
 
     #[test]
     fn snapshots_and_an_idle_pump_are_quiet() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let stores = crate::stores::Stores::default();
         let _ = stores.take_notices();
         let before = stores.browse.borrow().gen();
@@ -856,8 +856,8 @@ mod contract_tests {
     /// rows inside the wanted window of the current section, deduplicated; a stale address holds nothing.
     #[test]
     fn held_keys_match_hold_window() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let mut browse = BrowseStore::default();
         browse.seed_two_source_table_for_test();
         browse.seed_items_for_test(30);
@@ -882,8 +882,8 @@ mod contract_tests {
     /// while a landing is only staged behind the gate; a stale address has none.
     #[test]
     fn hubs_committed_reads_the_drawn_set_not_the_staged_one() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let mut browse = BrowseStore::default();
         browse.seed_two_source_table_for_test();
         let id = browse.hubs_snapshot().view().id().unwrap();
@@ -898,8 +898,8 @@ mod contract_tests {
 
     #[test]
     fn hubs_housekeeping_notices_only_a_new_publication() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let mut browse = BrowseStore::default();
         browse.seed_two_source_table_for_test();
         browse.seed_shelves_for_test(0, &["published"], 1);
@@ -930,13 +930,13 @@ mod contract_tests {
 
     #[test]
     fn an_owned_discovery_landing_is_consumed_once_and_noticed_once() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("browse-preowner");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("browse-preowner");
         session.watching("u-browse-preowner");
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "browse-preowner", "127.0.0.1", 9, "synthetic", "fixture");
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let client = ott_plex::plex::client_for(sid).unwrap();
         let stores = crate::stores::Stores::default();
         stores.browse.borrow_mut().queue_discovery_for_test(
             client, client.token_gen(), false);
@@ -949,26 +949,26 @@ mod contract_tests {
             "one discovery landing owes one notice on the addressed Browse owner");
         assert_eq!(stores.browse.borrow_mut().discover_pump().endpoints.iter().count(), 0,
             "the transferred adapter result is consumed exactly once");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn controlled_discovery_apply_and_directory_landing_each_bump_exactly_once() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "browse-owned-landings", "127.0.0.1", 9, "synthetic", "fixture");
         let stores = crate::stores::Stores::default();
         stores.browse.borrow_mut().seed_registered_table_for_test([sid, sid]);
         let _ = stores.take_notices();
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let client = ott_plex::plex::client_for(sid).unwrap();
 
         stores.browse.borrow_mut().queue_discovery_for_test(
             client, client.token_gen(), true);
         let result = stores.browse.borrow_mut().take_discovery().unwrap();
         let before_discovery = stores.browse.borrow().gen();
         let _ = stores.browse.borrow_mut().apply_discovery(
-            &result, &plx_plex::plex::session::Session::default());
+            &result, &ott_plex::plex::session::Session::default());
         assert_eq!(stores.browse.borrow().gen(), before_discovery + 1);
         assert_eq!(stores.take_notices(), [(StoreId::Browse, before_discovery + 1)]);
         assert!(stores.take_notices().is_empty());
@@ -981,18 +981,18 @@ mod contract_tests {
         assert_eq!(stores.take_notices(), [(StoreId::Browse, before_directory + 1)]);
         assert!(stores.take_notices().is_empty());
 
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn reset_rotates_the_adapter_away_from_a_late_old_worker() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "browse-reset-worker", "127.0.0.1", 9, "synthetic", "fixture");
         let stores = crate::stores::Stores::default();
         stores.browse.borrow_mut().seed_registered_table_for_test([sid, sid]);
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let client = ott_plex::plex::client_for(sid).unwrap();
         stores.browse.borrow_mut().prepare_page_for_test(sid);
         let old = Arc::clone(&stores.browse.borrow().adapter);
         let (release, landed) = stores.browse.borrow_mut()
@@ -1010,24 +1010,24 @@ mod contract_tests {
         assert!(crate::browse::adapter_fetching_for_test(&new),
             "a retired worker must not clear the replacement flight");
 
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn roster_removal_rotates_transport_away_from_a_held_old_worker() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "browse-roster-retire", "127.0.0.1", 9, "synthetic", "fixture");
         let stores = crate::stores::Stores::default();
         stores.browse.borrow_mut().seed_registered_table_for_test([sid, sid]);
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let client = ott_plex::plex::client_for(sid).unwrap();
         stores.browse.borrow_mut().prepare_page_for_test(sid);
         let old = Arc::clone(&stores.browse.borrow().adapter);
         let (release, landed) = stores.browse.borrow_mut()
             .spawn_page_for_test(client, "retired-by-roster");
 
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         assert!(stores.browse.borrow_mut().pump().changed);
         let new = Arc::clone(&stores.browse.borrow().adapter);
         assert!(!Arc::ptr_eq(&old, &new),
@@ -1043,13 +1043,13 @@ mod contract_tests {
 
     #[test]
     fn extracted_discovery_result_cannot_clear_the_post_reset_source_flight() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "browse-result-retire", "127.0.0.1", 9, "synthetic", "fixture");
         let stores = crate::stores::Stores::default();
         stores.browse.borrow_mut().seed_registered_table_for_test([sid, sid]);
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let client = ott_plex::plex::client_for(sid).unwrap();
         stores.browse.borrow_mut().queue_discovery_for_test(
             client, client.token_gen(), true);
         let result = stores.browse.borrow_mut().take_discovery().unwrap();
@@ -1060,14 +1060,14 @@ mod contract_tests {
         let _ = stores.take_notices();
         let before = stores.browse.borrow().gen();
         let outcome = stores.browse.borrow_mut().apply_discovery(
-            &result, &plx_plex::plex::session::Session::default());
+            &result, &ott_plex::plex::session::Session::default());
         assert!(!outcome.changed);
         assert_eq!(stores.browse.borrow().gen(), before);
         assert!(stores.take_notices().is_empty());
         assert!(crate::browse::adapter_src_fetching_for_test(&replacement),
             "a result extracted from the retired adapter must not release the new source flight");
 
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// One controlled discovery step on `stores`, then the runner's work for what it left: every
@@ -1079,7 +1079,7 @@ mod contract_tests {
         for job in stores.browse.borrow_mut().take_jobs() {
             if let crate::stores::StoreJob::BrowseDiscovery(job, port) = job {
                 asked += 1;
-                plx_machine::job::Port::refused(&port, job.addr);
+                ott_machine::job::Port::refused(&port, job.addr);
             }
         }
         asked
@@ -1087,16 +1087,16 @@ mod contract_tests {
 
     #[test]
     fn controlled_roster_addition_is_one_published_change_even_when_spawn_is_refused() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         // `sync_roster_owned` also watches the process-global session generation. Keep it settled
         // so the exact notice count below grades this roster addition, not an async session read.
-        let _session = plx_plex::plex::session::TempSession::new("controlled-roster-spawn-refused");
-        plx_plex::plex::reset_servers_for_test();
+        let _session = ott_plex::plex::session::TempSession::new("controlled-roster-spawn-refused");
+        ott_plex::plex::reset_servers_for_test();
         let stores = crate::stores::Stores::default();
         let _ = stores.take_notices();
         let before_notice = stores.browse.borrow().gen();
         let before_sources = stores.browse.borrow().source_list_gen_for_test();
-        plx_plex::plex::register_for_test(
+        ott_plex::plex::register_for_test(
             "", "127.0.0.1", 9, "synthetic", "fixture");
         let launches = refused_discovery_step(&stores);
         assert_eq!(launches, 1);
@@ -1105,7 +1105,7 @@ mod contract_tests {
         assert_eq!(stores.browse.borrow().gen(), before_notice + 1);
         assert_eq!(stores.take_notices(), [(StoreId::Browse, before_notice + 1)]);
         assert!(stores.take_notices().is_empty());
-        let _ = plx_machine::idle::take_local_damage();
+        let _ = ott_machine::idle::take_local_damage();
 
         let settled_notice = stores.browse.borrow().gen();
         let settled_sources = stores.browse.borrow().source_list_gen_for_test();
@@ -1114,10 +1114,10 @@ mod contract_tests {
         assert_eq!(stores.browse.borrow().gen(), settled_notice);
         assert_eq!(stores.browse.borrow().source_list_gen_for_test(), settled_sources);
         assert!(stores.take_notices().is_empty());
-        assert_eq!(plx_machine::idle::take_local_damage(), 0,
+        assert_eq!(ott_machine::idle::take_local_damage(), 0,
             "an empty-to-empty machine identity must not invalidate the settled frame");
 
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// A source whose first discovery was refused AND whose client is retokened before the next
@@ -1127,42 +1127,42 @@ mod contract_tests {
     /// waiting out the full countdown.
     #[test]
     fn a_refused_discovery_is_asked_again_at_once_when_the_client_is_repointed() {
-        let _guard = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("refused-then-repointed");
-        plx_plex::plex::reset_servers_for_test();
+        let _guard = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("refused-then-repointed");
+        ott_plex::plex::reset_servers_for_test();
         let stores = crate::stores::Stores::default();
-        let sid = plx_plex::plex::register_for_test("", "127.0.0.1", 9, "synthetic", "fixture");
+        let sid = ott_plex::plex::register_for_test("", "127.0.0.1", 9, "synthetic", "fixture");
         assert_eq!(refused_discovery_step(&stores), 1, "the first step asks and is refused");
 
-        plx_plex::plex::client_for(sid).expect("registered").set_token("retokened");
+        ott_plex::plex::client_for(sid).expect("registered").set_token("retokened");
 
         assert_eq!(refused_discovery_step(&stores), 1,
             "the retoken re-armed the source: it is asked again in the next step, not after the backoff");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// The control: with the client unchanged, the refusal's backoff holds.
     #[test]
     fn a_refused_discovery_backs_off_when_the_client_is_unchanged() {
-        let _guard = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("refused-unchanged");
-        plx_plex::plex::reset_servers_for_test();
+        let _guard = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("refused-unchanged");
+        ott_plex::plex::reset_servers_for_test();
         let stores = crate::stores::Stores::default();
-        plx_plex::plex::register_for_test("", "127.0.0.1", 9, "synthetic", "fixture");
+        ott_plex::plex::register_for_test("", "127.0.0.1", 9, "synthetic", "fixture");
         assert_eq!(refused_discovery_step(&stores), 1);
         assert_eq!(refused_discovery_step(&stores), 0, "no change to the client: the source backs off");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn direct_controlled_discovery_mutates_only_the_addressed_owner() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let selected = crate::stores::Stores::default();
         let decoy = crate::stores::Stores::default();
         let selected_before = selected.browse.borrow().source_list_gen_for_test();
         let decoy_before = decoy.browse.borrow().source_list_gen_for_test();
-        plx_plex::plex::register_for_test(
+        ott_plex::plex::register_for_test(
             "", "127.0.0.1", 9, "synthetic", "fixture");
 
         let launches = refused_discovery_step(&selected);
@@ -1177,19 +1177,19 @@ mod contract_tests {
             "the direct call owes exactly one notice from the addressed Browse owner");
         assert!(decoy.take_notices().is_empty());
 
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn isolated_current_page_failure_is_one_observable_change_and_notice() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test(
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test(
             "browse-page-failure", "127.0.0.1", 9, "synthetic", "fixture");
-        plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unreachable);
+        ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unreachable);
         let stores = crate::stores::Stores::default();
         stores.browse.borrow_mut().seed_registered_table_for_test([sid, sid]);
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let client = ott_plex::plex::client_for(sid).unwrap();
         stores.browse.borrow_mut().prepare_page_for_test(sid);
         let _ = stores.browse.borrow_mut().discover_pump();
         let _ = stores.take_notices();
@@ -1204,25 +1204,25 @@ mod contract_tests {
         assert_eq!(stores.take_notices(), [(StoreId::Browse, before + 1)]);
         assert!(stores.take_notices().is_empty());
 
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn library_switch_events_count_only_new_committed_choices() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("library-switch-events");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("library-switch-events");
         session.watching("u-library-switch-events");
         struct Cleanup;
         impl Drop for Cleanup {
             fn drop(&mut self) {
-                plx_plex::plex::reset_servers_for_test();
+                ott_plex::plex::reset_servers_for_test();
             }
         }
         let _cleanup = Cleanup;
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let own =
-            plx_plex::plex::register_for_test("switch-own", "127.0.0.1", 9, "synthetic", "fixture");
-        let shared = plx_plex::plex::register_for_test(
+            ott_plex::plex::register_for_test("switch-own", "127.0.0.1", 9, "synthetic", "fixture");
+        let shared = ott_plex::plex::register_for_test(
             "switch-shared",
             "127.0.0.1",
             10,
@@ -1253,10 +1253,10 @@ mod contract_tests {
             })
         };
         let observe = |target, select, choice| {
-            plx_telemetry::diag::test_events::capture(|| commit(target, select, choice))
+            ott_telemetry::diag::test_events::capture(|| commit(target, select, choice))
         };
-        let switched = plx_telemetry::diag::schema::DiagEvent::FeatureUsed {
-            feature: plx_telemetry::diag::schema::Feature::LibrarySwitch,
+        let switched = ott_telemetry::diag::schema::DiagEvent::FeatureUsed {
+            feature: ott_telemetry::diag::schema::Feature::LibrarySwitch,
         };
 
         // Same-current includes the final A commit after a pending A→B→A was superseded.
@@ -1305,7 +1305,7 @@ mod contract_tests {
             (true, vec![switched]),
             "a later real switch counts once"
         );
-        let (accepted, events) = plx_telemetry::diag::test_events::capture(|| {
+        let (accepted, events) = ott_telemetry::diag::test_events::capture(|| {
             stores.browse_run_for_test(BrowseCmd::Addressed {
                 target: b,
                 work: LibraryWork::Commit {

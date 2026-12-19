@@ -3,7 +3,7 @@
 use super::*;
 use crate::app::ott_local_root::LocalSource;
 use crate::app::ott_local_session::{AuthorityRef, BoundSource, SourceKind};
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use std::path::PathBuf;
 
 struct Files(PathBuf);
@@ -40,7 +40,7 @@ impl Files {
             source: source.canonical_path.unwrap(), source_alias: source.name, enabled: true }
     }
 }
-impl Drop for Files { fn drop(&mut self) { plx_base::testscratch::remove_tree(&self.0); } }
+impl Drop for Files { fn drop(&mut self) { ott_base::testscratch::remove_tree(&self.0); } }
 fn runtime(source: LocalSource) -> Runtime {
     let mut runtime = runtime_fixture();
     runtime.loaded = true;
@@ -52,7 +52,7 @@ fn runtime(source: LocalSource) -> Runtime {
 
 #[test]
 fn inventory_refresh_retains_file_grant_then_replacement_revokes_the_old_reader() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let files = Files::new();
     let original = files.acquire(SourceKind::File);
     let held = original.single_file("movie.mp4").unwrap();
@@ -82,7 +82,7 @@ fn inventory_refresh_retains_file_grant_then_replacement_revokes_the_old_reader(
 
 #[test]
 fn file_selection_has_generic_capture_but_never_directory_or_sibling_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let files = Files::new(); let source = files.acquire(SourceKind::File);
     let runtime = runtime(source.clone());
     let selected = runtime.bind_local_selection(source.descriptor()).unwrap();
@@ -101,7 +101,7 @@ fn file_selection_has_generic_capture_but_never_directory_or_sibling_authority()
 
 #[test]
 fn exact_file_profile_dispatches_the_held_source_to_the_one_row_catalogue_task() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let files = Files::new(); let source = files.acquire(SourceKind::File);
     let runtime = runtime(source.clone()); let expected = files.profile(SourceKind::File);
     let task = runtime.local_catalog_task(expected.clone()).unwrap();
@@ -118,7 +118,7 @@ fn exact_file_profile_dispatches_the_held_source_to_the_one_row_catalogue_task()
 
 #[test]
 fn unavailable_or_ambiguous_file_source_never_falls_back_to_provider_io() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let files = Files::new(); let source = files.acquire(SourceKind::File);
     let mut runtime = runtime(source.clone()); let profile = files.profile(SourceKind::File);
     runtime.local_inventory.install(vec![LocalSource::unavailable(source.descriptor().clone())], 8);
@@ -135,7 +135,7 @@ fn unavailable_or_ambiguous_file_source_never_falls_back_to_provider_io() {
 
 #[test]
 fn folder_source_keeps_directory_capture_in_its_catalogue_task() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let files = Files::new(); let source = files.acquire(SourceKind::Folder);
     let runtime = runtime(source.clone());
     let selected = runtime.bind_local_selection(source.descriptor()).unwrap();
@@ -154,7 +154,7 @@ fn folder_source_keeps_directory_capture_in_its_catalogue_task() {
 
 #[test]
 fn dropping_the_runtime_inventory_revokes_retained_file_captures() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let files = Files::new(); let source = files.acquire(SourceKind::File);
     let runtime = runtime(source.clone());
     let selected = runtime.bind_local_selection(source.descriptor()).unwrap();

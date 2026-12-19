@@ -3,7 +3,7 @@
 //! a profile in.
 use super::prefs_characterisation_tests::{picked, sign_in};
 use super::*;
-use plx_plex::plex::session::{SubtitlePosition, SubtitlePositionPref, SubtitleSize, SubtitleSizePref};
+use ott_plex::plex::session::{SubtitlePosition, SubtitlePositionPref, SubtitleSize, SubtitleSizePref};
 use std::sync::mpsc;
 
 /// Restore the two atomics the tests move, whatever the outcome.
@@ -24,8 +24,8 @@ fn recv(rx: &mpsc::Receiver<bool>) -> bool {
 /// reports the durable write, which the next load reads back.
 #[test]
 fn select_publishes_the_live_value_before_the_write_and_persists_it() {
-    let _g = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("select-style");
+    let _g = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("select-style");
     sign_in(&session);
     let _restore = Restore(subtitle_size(), subtitle_position());
     restore_subtitle_size(SubtitleSize::Medium);
@@ -49,8 +49,8 @@ fn select_publishes_the_live_value_before_the_write_and_persists_it() {
 /// survive the older write's completion: the worker touches the durable file only.
 #[test]
 fn select_never_republishes_when_the_write_completes() {
-    let _g = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("select-no-republish");
+    let _g = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("select-no-republish");
     sign_in(&session);
     let _restore = Restore(subtitle_size(), subtitle_position());
     restore_subtitle_size(SubtitleSize::Medium);
@@ -66,8 +66,8 @@ fn select_never_republishes_when_the_write_completes() {
 /// stays for this session (it is the durable write that failed, not the pick).
 #[test]
 fn select_reports_a_failed_write_and_keeps_the_live_value() {
-    let _g = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("select-failed");
+    let _g = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("select-failed");
     sign_in(&session);
     let _restore = Restore(subtitle_size(), subtitle_position());
     restore_subtitle_size(SubtitleSize::Medium);
@@ -76,13 +76,13 @@ fn select_reports_a_failed_write_and_keeps_the_live_value() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("blocker"), b"x").unwrap();
-    plx_plex::plex::session::redirect_for_test(Some(dir.join("blocker").join("auth.json")));
+    ott_plex::plex::session::redirect_for_test(Some(dir.join("blocker").join("auth.json")));
 
     let (tx, rx) = mpsc::channel();
     select_subtitle_size(SubtitleSize::ExtraLarge, Some(tx));
     assert!(!recv(&rx), "an unwritable session is not durable");
     assert_eq!(subtitle_size(), SubtitleSize::ExtraLarge, "the live pick stands");
-    plx_plex::plex::session::redirect_for_test(None);
+    ott_plex::plex::session::redirect_for_test(None);
     let _ = std::fs::remove_dir_all(&dir);
     drop(session);
 }

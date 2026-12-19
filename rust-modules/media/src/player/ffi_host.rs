@@ -65,8 +65,8 @@
 //! `player::sink()` in the hostsim tests. The `*_for_test` hooks stay here, next to the statics
 //! they touch, and the tests reach them as `crate::player::ffi_host::<hook>`.
 
-use plx_base::task::MainThread;
-use plx_platform::tv::sink::VideoSink;
+use ott_base::task::MainThread;
+use ott_platform::tv::sink::VideoSink;
 use std::ffi::CStr;
 use std::os::raw::{c_char, c_int, c_long, c_uint};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering::Relaxed};
@@ -161,7 +161,7 @@ pub(super) static PLAY_CALLS: AtomicU64 = AtomicU64::new(0);
 pub(super) static FORCE_PAUSE_RESULT: AtomicI32 = AtomicI32::new(i32::MIN);
 /// The host pipeline's volume (`setVolume`); a fresh pipeline starts at `PIPELINE_DEFAULT_VOLUME`.
 #[cfg(any(test, feature = "test-support"))]
-pub(super) static HOST_VOLUME: AtomicI32 = AtomicI32::new(plx_platform::tv::sink::PIPELINE_DEFAULT_VOLUME);
+pub(super) static HOST_VOLUME: AtomicI32 = AtomicI32::new(ott_platform::tv::sink::PIPELINE_DEFAULT_VOLUME);
 /// Every Play / Pause / `set_volume(n)` the sink saw, in order, as `"play"`, `"pause"`,
 /// `"volume:n"`: what a test reads to prove the paused preroll mutes BEFORE its Play and restores
 /// AFTER its re-pause. Cleared by [`reset_volume_probe_for_test`].
@@ -447,9 +447,9 @@ fn enabled() -> bool {
     }
     static ONCE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ONCE.get_or_init(|| {
-        let on = plx_base::devtrig::flag("clocksink");
+        let on = ott_base::devtrig::flag("clocksink");
         if on {
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "clocksink: ARMED — AUs are accepted and discarded, and the presentation clock \
                  advances at real time. NOTHING IS DECODED and no number from this run is a \
                  device measurement.",
@@ -852,7 +852,7 @@ impl Clock {
             });
         if spawned.is_err() {
             TICKING.store(false, Relaxed);
-            plx_base::eventlog::log("clocksink: could not spawn the position thread; no position will report");
+            ott_base::eventlog::log("clocksink: could not spawn the position thread; no position will report");
         }
     }
 }
@@ -929,13 +929,13 @@ static REFUSALS_LEFT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI6
 fn take_refusal() -> bool {
     static ONCE: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     ONCE.get_or_init(|| {
-        let n = match plx_base::devtrig::read("refuseload") {
+        let n = match ott_base::devtrig::read("refuseload") {
             None => 0,
             Some(v) if v.trim().is_empty() => i64::MAX,
             Some(v) => v.trim().parse::<i64>().unwrap_or(0),
         };
         if n > 0 {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "clocksink: plxnative-refuseload armed — the next {} Load(s) get the webOS 10.3.1 \
                  type=18 num=601 refusal after Load() returns ok=1",
                 if n == i64::MAX { "∞".to_string() } else { n.to_string() }
@@ -1212,9 +1212,9 @@ unsafe fn sf_quarantine() {
 /// rather than faked. Faking ACB would mean modelling a bind order this file cannot verify.
 unsafe fn vp_mode() -> c_int {
     if enabled() {
-        plx_platform::tv::sink::VP_EXPORTED
+        ott_platform::tv::sink::VP_EXPORTED
     } else {
-        plx_platform::tv::sink::VP_NONE
+        ott_platform::tv::sink::VP_NONE
     }
 }
 #[cfg(any(test, feature = "test-support"))]
@@ -1365,7 +1365,7 @@ impl VideoSink for HostSink {
     unsafe fn seek(&self, _: &MainThread, ms: i64) -> c_int {
         sf_seek_ms(ms)
     }
-    unsafe fn seek_with_target(&self, mt: &MainThread, decode_ms: i64, target_ms: i64) -> plx_platform::tv::sink::SeekLanding {
+    unsafe fn seek_with_target(&self, mt: &MainThread, decode_ms: i64, target_ms: i64) -> ott_platform::tv::sink::SeekLanding {
         let result = self.seek(mt, decode_ms);
         let exact = result != 0 && target_ms >= 0 && crate::player::sim_video::exact_seek_available();
         if exact {
@@ -1373,9 +1373,9 @@ impl VideoSink for HostSink {
             BASE_NS.store(target_ns, Relaxed);
             crate::player::sim_video::seek(target_ns);
         }
-        plx_platform::tv::sink::SeekLanding { result, presentation_ms: if exact { target_ms } else { decode_ms }, clips_preroll: exact }
+        ott_platform::tv::sink::SeekLanding { result, presentation_ms: if exact { target_ms } else { decode_ms }, clips_preroll: exact }
     }
-    fn seek_preroll(&self) -> plx_platform::tv::sink::SeekPreroll {
+    fn seek_preroll(&self) -> ott_platform::tv::sink::SeekPreroll {
         crate::player::sim_video::preroll_status()
     }
     unsafe fn cancel_seek_preroll(&self, _: &MainThread) {
@@ -1395,7 +1395,7 @@ impl VideoSink for HostSink {
     ) -> c_char {
         sf_feed(p, size, pts, es_data)
     }
-    unsafe fn unload(&self, _: &plx_platform::tv::sink::UnloadTicket) {
+    unsafe fn unload(&self, _: &ott_platform::tv::sink::UnloadTicket) {
         sf_unload()
     }
     unsafe fn callback_gate_retire(&self, _: &MainThread) -> c_int {
@@ -1474,8 +1474,8 @@ mod tests {
     /// The seam state is process-global and the engine's hostsim tests drive the same atomics.
     /// Use the crate-wide lock rather than a module-local mutex: two different locks made both
     /// suites individually serial while still allowing them to overwrite `FED_MAX_NS` together.
-    fn lock() -> plx_base::testlock::Serial {
-        plx_base::testlock::serial()
+    fn lock() -> ott_base::testlock::Serial {
+        ott_base::testlock::serial()
     }
 
     fn fresh() {
@@ -1715,7 +1715,7 @@ mod tests {
 #[cfg(test)]
 mod exact_seek_clock_tests {
     use super::*;
-    use plx_platform::tv::sink::{SeekPreroll, VideoSink};
+    use ott_platform::tv::sink::{SeekPreroll, VideoSink};
 
     struct Restore;
     impl Drop for Restore {
@@ -1735,7 +1735,7 @@ mod exact_seek_clock_tests {
 
     #[test]
     fn exact_seek_clock_waits_for_output_and_keeps_all_reference_aus() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _clock = manual_clock_for_test();
         let _restore = ready();
         let probe = crate::player::sim_video::exact_seek_for_test();
@@ -1757,7 +1757,7 @@ mod exact_seek_clock_tests {
 
     #[test]
     fn exact_seek_clock_pause_before_ready_prevents_deferred_resume() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _clock = manual_clock_for_test();
         let _restore = ready();
         let probe = crate::player::sim_video::exact_seek_for_test();
@@ -1773,7 +1773,7 @@ mod exact_seek_clock_tests {
 
     #[test]
     fn exact_seek_clock_replacement_cancels_old_deferred_resume() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _clock = manual_clock_for_test();
         let _restore = ready();
         let probe = crate::player::sim_video::exact_seek_for_test();
@@ -1792,7 +1792,7 @@ mod exact_seek_clock_tests {
 
     #[test]
     fn exact_seek_clock_empty_tail_never_fabricates_position_or_eos() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _clock = manual_clock_for_test();
         let _restore = ready();
         let probe = crate::player::sim_video::exact_seek_for_test();

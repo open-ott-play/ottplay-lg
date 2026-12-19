@@ -66,9 +66,9 @@ fn rig(sources: usize) -> Rig {
 /// [`rig`] with each source's first answer chosen: `builds[i](slot)`.
 fn rig_of(builds: Vec<Box<dyn Fn(u16) -> SourceBuild>>) -> Rig {
     let mut o = Owner::default();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let slots: Vec<u16> = (0..builds.len())
-        .map(|i| plx_plex::plex::register_for_test(&format!("staged-{i}"), "127.0.0.1", 9 + i as i32,
+        .map(|i| ott_plex::plex::register_for_test(&format!("staged-{i}"), "127.0.0.1", 9 + i as i32,
             "synthetic", "cid").raw())
         .collect();
     reset(&mut o.state, &o.adapter);
@@ -120,13 +120,13 @@ impl Rig {
 impl Drop for Rig {
     fn drop(&mut self) {
         reset(&mut self.o.state, &self.o.adapter);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 #[test]
 fn quiet_refetch_stages_without_commit() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     let (gen, published) = (r.o.state.catalog_gen, r.rows());
     let mut asked = r.quiet(0);
@@ -146,7 +146,7 @@ fn quiet_refetch_stages_without_commit() {
 
 #[test]
 fn quiet_refetch_never_bumps_hub_gen() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(2);
     let hub_gen = r.o.state.hub_gen;
     let other = (r.o.state.srcs[1].seq, r.o.state.srcs[1].fetching, r.o.state.srcs[1].state);
@@ -164,7 +164,7 @@ fn quiet_refetch_never_bumps_hub_gen() {
 
 #[test]
 fn quiet_refetch_moves_the_sequence_so_a_superseded_landing_is_dropped() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     let before = r.o.state.srcs[0].seq;
     let mut asked = r.quiet(0);
@@ -179,7 +179,7 @@ fn quiet_refetch_moves_the_sequence_so_a_superseded_landing_is_dropped() {
 
 #[test]
 fn quiet_refetch_skipped_while_source_fetching_or_paging() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(2);
     r.o.state.srcs[0].fetching = true;
     assert!(r.quiet(0).is_empty(), "the source is out already");
@@ -200,7 +200,7 @@ fn quiet_refetch_skipped_while_source_fetching_or_paging() {
 
 #[test]
 fn a_quiet_ask_the_gate_deferred_is_still_quiet_when_a_tick_launches_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     {
         let s = &mut r.o.state.srcs[0];
@@ -219,7 +219,7 @@ fn a_quiet_ask_the_gate_deferred_is_still_quiet_when_a_tick_launches_it() {
 
 #[test]
 fn prompted_refetch_supersedes_and_clears_staged() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     let mut quiet = r.quiet(0);
     assert_eq!(quiet.len(), 1, "premise: a quiet read is out");
@@ -242,7 +242,7 @@ fn prompted_refetch_supersedes_and_clears_staged() {
 
 #[test]
 fn a_reset_clears_staged() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, cw_moved(r.slots[0]));
     reset(&mut r.o.state, &r.o.adapter);
@@ -251,7 +251,7 @@ fn a_reset_clears_staged() {
 
 #[test]
 fn edit_during_staging_survives_commit() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, top_moved(r.slots[0]));
     let sid0 = r.sid(0);
@@ -267,7 +267,7 @@ fn edit_during_staging_survives_commit() {
 
 #[test]
 fn edit_item_commit_leaves_staged_alone() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, top_moved(r.slots[0]));
     let sid0 = r.sid(0);
@@ -280,7 +280,7 @@ fn edit_item_commit_leaves_staged_alone() {
 
 #[test]
 fn publish_not_visible_commits_at_once() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, cw_moved(r.slots[0]));
     let gen = r.o.state.catalog_gen;
@@ -296,7 +296,7 @@ fn publish_not_visible_commits_at_once() {
 
 #[test]
 fn publish_visible_holds_focused_row() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, top_moved(r.slots[0]));
     let (gen, published) = (r.o.state.catalog_gen, r.rows());
@@ -314,7 +314,7 @@ fn publish_visible_holds_focused_row() {
 
 #[test]
 fn publish_visible_commits_unfocused_cw() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, cw_moved(r.slots[0]));
     let (gen, published) = (r.o.state.catalog_gen, r.rows());
@@ -328,7 +328,7 @@ fn publish_visible_commits_unfocused_cw() {
 
 #[test]
 fn publish_visible_commits_cw_when_the_focus_is_not_in_a_row() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, cw_moved(r.slots[0]));
     assert!(r.publish(true, None, false).changed, "the hero or the top bar holds the focus");
@@ -336,7 +336,7 @@ fn publish_visible_commits_cw_when_the_focus_is_not_in_a_row() {
 
 #[test]
 fn publish_visible_holds_structural() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for staged in [shelf_removed as fn(u16) -> SourceBuild, shelves_swapped] {
         let mut r = rig(1);
         r.o.state.hold = (0, 0); // every changed row is off screen, and it still waits
@@ -351,7 +351,7 @@ fn publish_visible_holds_structural() {
 
 #[test]
 fn publish_visible_commits_offscreen_rows() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, top_moved(r.slots[0]));
     assert!(!r.publish(true, Some(0), false).changed, "row 2 is inside the held window (0..=15)");
@@ -362,7 +362,7 @@ fn publish_visible_commits_offscreen_rows() {
 
 #[test]
 fn unprompted_visible_commit_preserves_heroes() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut visible = rig(1);
     assert_eq!(hero_pool_item(&visible.o.state, 0).unwrap().rk, "c1", "premise: the billboard opens on c1");
     visible.stage(0, cw_moved(visible.slots[0]));
@@ -379,7 +379,7 @@ fn unprompted_visible_commit_preserves_heroes() {
 
 #[test]
 fn a_staged_commit_is_the_catalog_a_prompted_landing_would_have_made() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut prompted = rig(1);
     let mut asked = prompted.run(Some(HubsCmd::RefetchHubs), 0.0).1;
     let landing = asked.remove(0).complete_for_test(Some(cw_moved(prompted.slots[0])));
@@ -396,7 +396,7 @@ fn a_staged_commit_is_the_catalog_a_prompted_landing_would_have_made() {
 
 #[test]
 fn failed_quiet_fetch_leaves_published_and_generation() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     let (gen, hub_gen, published) = (r.o.state.catalog_gen, r.o.state.hub_gen, r.rows());
     let mut asked = r.quiet(0);
@@ -415,7 +415,7 @@ fn failed_quiet_fetch_leaves_published_and_generation() {
 
 #[test]
 fn a_quiet_launch_the_system_refused_leaves_the_source_alone() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     let sid0 = r.sid(0);
     let outcome = controlled_work(&mut r.o.state, &r.o.adapter, Some(HubsCmd::RefetchSourceQuiet { sid: sid0 }), 0.0,
@@ -432,7 +432,7 @@ fn a_quiet_launch_the_system_refused_leaves_the_source_alone() {
 
 #[test]
 fn a_page_landing_drops_what_was_staged_for_its_source() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, top_moved(r.slots[0]));
     r.o.state.srcs[0].staged = Some(top_moved(r.slots[0]));
@@ -452,7 +452,7 @@ fn a_page_landing_drops_what_was_staged_for_its_source() {
 
 #[test]
 fn a_quiet_read_in_flight_does_not_unsettle_the_source() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     let sid0 = r.sid(0);
     assert!(source_settled(&r.o.state, sid0), "premise: nothing is out");
@@ -480,7 +480,7 @@ fn lane_json(r: &Rig, i: usize) -> String {
 
 #[test]
 fn a_waiting_publish_leaves_every_other_sources_deck_lane_alone() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig_of(vec![Box::new(many_cw("p", 1000, 14)), Box::new(many_cw("q", 500, 14))]);
     let (lane0, lane1) = (lane_json(&r, 0), lane_json(&r, 1));
     // source 0 now has more, newer cards than its share of the bound: fitting the deck shrinks
@@ -495,7 +495,7 @@ fn a_waiting_publish_leaves_every_other_sources_deck_lane_alone() {
 
 #[test]
 fn an_unrelated_edit_after_a_waiting_publish_leaves_the_published_deck_alone() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig_of(vec![Box::new(many_cw("p", 1000, 14)), Box::new(many_cw("q", 500, 14))]);
     let deck = rks(&r.o.state, 0);
     r.stage(0, many_cw("n", 2000, 20)(r.slots[0]));
@@ -507,7 +507,7 @@ fn an_unrelated_edit_after_a_waiting_publish_leaves_the_published_deck_alone() {
 
 #[test]
 fn a_page_ask_supersedes_a_deferred_quiet_read() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     {
         let s = &mut r.o.state.srcs[0];
@@ -529,7 +529,7 @@ fn a_page_ask_supersedes_a_deferred_quiet_read() {
 
 #[test]
 fn a_page_landing_that_dropped_the_staging_asks_the_quiet_read_again() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, top_moved(r.slots[0]));
     {
@@ -550,7 +550,7 @@ fn a_page_landing_that_dropped_the_staging_asks_the_quiet_read_again() {
 
 #[test]
 fn a_quiet_ask_refused_for_the_sources_own_page_flight_is_owed() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     {
         let s = &mut r.o.state.srcs[0];
@@ -570,7 +570,7 @@ fn a_quiet_ask_refused_for_the_sources_own_page_flight_is_owed() {
 
 #[test]
 fn another_sources_page_flight_does_not_block_a_quiet_ask() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(2);
     r.o.state.srcs[1].fetching = true;
     r.o.state.srcs[1].page = Some(PageQuery { id: "home.theirs".into(), key: "k".into(), start: 3, before: false,
@@ -580,7 +580,7 @@ fn another_sources_page_flight_does_not_block_a_quiet_ask() {
 
 #[test]
 fn a_deck_advance_owes_the_quiet_read_for_what_it_dropped() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, cw_moved(r.slots[0]));
     advance_deck(&mut r.o.state.srcs, false, 1);
@@ -591,7 +591,7 @@ fn a_deck_advance_owes_the_quiet_read_for_what_it_dropped() {
 
 #[test]
 fn quiet_asks_inside_the_spacing_coalesce_into_one_later_read() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     r.stage(0, cw_moved(r.slots[0]));
     assert!(r.quiet(0).is_empty(), "a second ask straight after the first read is coalesced");
@@ -602,7 +602,7 @@ fn quiet_asks_inside_the_spacing_coalesce_into_one_later_read() {
 
 #[test]
 fn a_failed_quiet_read_backs_off_before_the_next() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     let mut asked = r.quiet(0);
     let _ = r.apply(&asked.remove(0).complete_for_test(None));
@@ -613,7 +613,7 @@ fn a_failed_quiet_read_backs_off_before_the_next() {
 
 #[test]
 fn a_metadata_only_change_commits_even_under_a_visible_home() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     let mut build = first_build(r.slots[0]);
     build.shelves[1].total = 90; // "Top" now reports a longer listing; its cards are the same
@@ -626,7 +626,7 @@ fn a_metadata_only_change_commits_even_under_a_visible_home() {
 
 #[test]
 fn nothing_staged_is_known_without_a_scope() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig(1);
     assert!(!has_staged(&r.o.state));
     r.stage(0, cw_moved(r.slots[0]));
@@ -653,7 +653,7 @@ fn show_build(slot: u16, lead: Option<&str>, episode: Option<&str>) -> SourceBui
 /// facts it fed must go back with the lanes.
 #[test]
 fn a_trial_merge_that_waits_leaves_nothing_behind() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut r = rig_of(vec![
         Box::new(|slot| show_build(slot, None, Some("a-e"))),
         Box::new(|slot| show_build(slot, None, Some("b-e"))),

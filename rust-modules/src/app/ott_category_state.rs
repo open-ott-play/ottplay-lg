@@ -122,10 +122,10 @@ impl Runtime {
             self.transient.accepted.as_ref().map(transient::TransientMedia::owner).map(|owner| owner.0),
             self.saved.settings.get(catalog_organization::KEY),
         ]);
-        plx_data::ott::favorites_wire::hash(value.to_string().as_bytes())
+        ott_data::ott::favorites_wire::hash(value.to_string().as_bytes())
     }
     pub(super) fn category_action_context(&self) -> String {
-        plx_data::ott::favorites_wire::hash(json!([
+        ott_data::ott::favorites_wire::hash(json!([
             self.category_source_context(), self.navigation_epoch
         ]).to_string().as_bytes())
     }

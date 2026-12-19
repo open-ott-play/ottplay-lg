@@ -1,11 +1,11 @@
 //! T1: the Collections page's own rules: Sort visibility, the section-sync guard, the crumb's
 //! geometry and focus order, the tile caption (Belarusian plurals 1/2/5/21).
 use super::*;
-use plx_ui::caption_policy::{CaptionFacts, CaptionPolicy, DetailsKind};
-use plx_base::fontcov::advances::ShippedMeasure;
-use plx_platform::i18n::{self, language_on_this_thread_for_test, Language, Preference};
-use plx_ui::page_header::{self, HeaderLayout, ItemRect, PageHeader, Slot};
-use plx_machine::machine::Measure;
+use ott_ui::caption_policy::{CaptionFacts, CaptionPolicy, DetailsKind};
+use ott_base::fontcov::advances::ShippedMeasure;
+use ott_platform::i18n::{self, language_on_this_thread_for_test, Language, Preference};
+use ott_ui::page_header::{self, HeaderLayout, ItemRect, PageHeader, Slot};
+use ott_machine::machine::Measure;
 
 /// The header row the page declares, laid out at the screen's width by the shared widget.
 fn row(library: &str, kind: SecKind, declared_sorts: usize, sort_value: &str, measure: &dyn Measure) -> (PageHeaderSpec, HeaderLayout) {
@@ -25,7 +25,7 @@ fn films(n: u32) -> CaptionFacts {
 
 fn lines(tag: &str, stored: CaptionPolicy, f: &CaptionFacts) -> [Option<String>; 2] {
     let _g = language_on_this_thread_for_test(Preference::from_tag(tag));
-    plx_ui::caption_policy::caption_lines(&stored, f, i18n::current())
+    ott_ui::caption_policy::caption_lines(&stored, f, i18n::current())
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn the_empty_sentence_exists_in_every_language_and_fit_a_centred_line() {
         let _g = language_on_this_thread_for_test(Preference::from_tag(l.tag()));
         let e = empty_text("Documentaries & Concerts");
         assert!(e.contains("Documentaries & Concerts"), "{}: {e}", l.tag());
-        let w = std::ffi::CString::new(e.clone()).map_or(0.0, |c| m.width(&c, plx_ui::theme::size::BODY, false));
+        let w = std::ffi::CString::new(e.clone()).map_or(0.0, |c| m.width(&c, ott_ui::theme::size::BODY, false));
         assert!(w < 1200.0, "{}: {e} is {w}px", l.tag());
         if l.tag() != "en" {
             assert_ne!(empty_text("Films"), en, "{}", l.tag());

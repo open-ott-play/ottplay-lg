@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::registry::{
     unlive_excess, Compaction, EvictOrder, LibraryIdentity, LibraryKey, LibraryMemory, LibrarySectionIdentity,
 };
-use plx_machine::machine::GroupId;
+use ott_machine::machine::GroupId;
 
 const LIBRARY_BASE: u32 = 0x2100_0000;
 const SHELF_BASE: u32 = 0x2200_0000;
@@ -232,13 +232,13 @@ mod tests {
     use super::*;
 
     fn section(sid: u16) -> LibrarySectionIdentity {
-        LibrarySectionIdentity { sid: plx_plex::plex::ServerId::from_raw(sid), key: 1 }
+        LibrarySectionIdentity { sid: ott_plex::plex::ServerId::from_raw(sid), key: 1 }
     }
 
     fn grid(sid: u16, rk: &str) -> LibraryIdentity {
         LibraryIdentity::Grid {
             section: section(sid),
-            sid: plx_plex::plex::ServerId::from_raw(sid),
+            sid: ott_plex::plex::ServerId::from_raw(sid),
             rk: rk.into(),
         }
     }

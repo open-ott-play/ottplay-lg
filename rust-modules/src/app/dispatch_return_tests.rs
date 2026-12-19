@@ -8,18 +8,18 @@
 //! `stores` it names, and not in the UI library (docs/module-layers.md, step L13).
 
 use super::AppHost;
-use plx_screens::registry::{AppFx, LibraryReq};
-use plx_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
-use plx_data::stores::{StoreCmd, StoreId, StoreWork};
-use plx_ui::dispatch::{CxParts, Dispatcher, FrameReport, NoTap, Rig, Split};
-use plx_ui::fixture::{FixtureArg, FixtureMeasure};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_screens::registry::{AppFx, LibraryReq};
+use ott_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
+use ott_data::stores::{StoreCmd, StoreId, StoreWork};
+use ott_ui::dispatch::{CxParts, Dispatcher, FrameReport, NoTap, Rig, Split};
+use ott_ui::fixture::{FixtureArg, FixtureMeasure};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Effects, FocusKey, Fx, GroupId, Handled, Host, InstanceId, LogicalState, Machine,
     MachineId, NavOp, Stamped, Tick, TimerId,
 };
-use plx_machine::present::Present;
-use plx_ui::screen::{
+use ott_machine::present::Present;
+use ott_ui::screen::{
     At, Dir, DrawFrame, Focusable, GroupSpec, Mounter, Placed, ReturnState, Screen, ScreenEvent,
     Step,
 };
@@ -70,7 +70,7 @@ impl Screen<ProbeHost> for Probe {
     fn crumb(&self, _: &Cx<'_, ProbeHost>) -> Option<std::borrow::Cow<'_, str>> { None }
     fn prepare(&mut self, _: &mut Budget, _: &Cx<'_, ProbeHost>) {}
     fn draw(&mut self, _: &mut DrawFrame<'_, '_, ProbeHost>) {}
-    fn render(&self) -> plx_ui::screen::RenderStrategy { plx_ui::screen::RenderStrategy::Page }
+    fn render(&self) -> ott_ui::screen::RenderStrategy { ott_ui::screen::RenderStrategy::Page }
     fn memory_at(&self, _: Option<FocusKey<u32>>) -> Memory {
         self.captures.set(self.captures.get() + 1);
         Memory(self.value.get())
@@ -114,7 +114,7 @@ fn booted() -> (Dispatcher<ProbeHost>, ProbeRig) {
     (d, rig)
 }
 fn housekeeping() -> Vec<AppFx> {
-    let target = SectionAddress { epoch: 0, sid: plx_plex::plex::ServerId::from_raw(0), section: 1 };
+    let target = SectionAddress { epoch: 0, sid: ott_plex::plex::ServerId::from_raw(0), section: 1 };
     vec![
         AppFx::Store(StoreId::Browse, StoreCmd::Browse(BrowseCmd::Addressed {
             target, work: LibraryWork::Want { lo: 0, hi: 24, focus: None },
@@ -134,7 +134,7 @@ fn drain(d: &mut Dispatcher<ProbeHost>, rig: &mut ProbeRig, max: u32) {
 
 #[test]
 fn housekeeping_never_captures_page_memory_at_emission_or_execution() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for absorb in [false, true] {
         let (mut d, mut rig) = booted();
         rig.probe.value.set(525);
@@ -147,7 +147,7 @@ fn housekeeping_never_captures_page_memory_at_emission_or_execution() {
 
 #[test]
 fn interleaved_housekeeping_keeps_navigation_bookmarks_at_emission_time_across_carry() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for absorb in [false, true] {
         let (mut d, mut rig) = booted();
         rig.probe.value.set(11);

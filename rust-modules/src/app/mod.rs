@@ -4,7 +4,7 @@
 //! (main.c) sets up the log and fallback crash tracer, calls the Rust image-marker and native-spool
 //! entries when required, then calls `plex_run` (port.rs), which hands over to `run_application`.
 //! The only application subsystem left in C is the starfish.c C++/ACB seam (the engine itself is
-//! Rust: plx_media::player).
+//! Rust: ott_media::player).
 #![allow(non_upper_case_globals)]
 use std::os::raw::{c_char, c_int, c_uint, c_void};
 use std::sync::atomic::Ordering::Relaxed;
@@ -81,14 +81,14 @@ const SDL_TEXTEDITING: u32 = 0x302;
 pub(crate) const SDL_TEXTINPUT: u32 = 0x303;
 // keysyms, the OK/BACK predicates and `classify` — the key VOCABULARY the ladder below dispatches
 // on — live in ui::consts (the single keycode home)
-use plx_ui::consts::{
+use ott_ui::consts::{
     classify, is_bound, is_ok, Key, SDLK_DOWN, SDLK_ESCAPE, SDLK_LEFT, SDLK_PAGEDOWN,
     SDLK_PAGEUP, SDLK_RETURN, SDLK_RIGHT, SDLK_UP, WCODE_CH_DOWN_KEY, WCODE_CH_UP_KEY, WCODE_PAUSE,
     WCODE_PLAY, WCODE_POINTER_HIDDEN, WCODE_STOP,
 };
 // The window we ASK SDL for. `surface::probe` then reads back what we actually got.
-const SCR_W: c_int = plx_base::surface::LOGICAL_W as c_int;
-const SCR_H: c_int = plx_base::surface::LOGICAL_H as c_int;
+const SCR_W: c_int = ott_base::surface::LOGICAL_W as c_int;
+const SCR_H: c_int = ott_base::surface::LOGICAL_H as c_int;
 pub(crate) const COLS: c_int = 10;
 
 // Desktop-only window management. Apart for the mirror-image reason: a television owns the whole
@@ -127,10 +127,10 @@ mod player_geometry;
 mod ott_companion;
 mod ott_metadata;
 mod ott_worker;
-mod ott_plex;
-mod ott_plex_setup;
-mod ott_plex_queue;
-mod ott_plex_prepare;
+mod plex_source;
+mod plex_setup;
+mod plex_queue;
+mod plex_prepare;
 mod ott_local_session;
 mod ott_local_root;
 mod ott_local_sources;
@@ -240,12 +240,12 @@ extern "C" {
     fn glClear(mask: c_uint);
 }
 
-use plx_base::eventlog::log;
+use ott_base::eventlog::log;
 // **The screen ARGUMENT is `screens::registry`'s** since restructure phase 10 (§2.1): the
 // registry owns the concrete `ScreenArg` and the one `mount` match, so `app/` reads it here
 // rather than declaring it. Imported at the tree's root because every module under `app/`
 // that requests a navigation names it.
-use plx_screens::registry::AppArg;
+use ott_screens::registry::AppArg;
 /// The shared top strip's vocabulary: what a pill INDEX means. Every site that turns a pill into a
 /// destination `match`es on this, so a pill the app has not been taught about is a compile error
 /// rather than a silent library open — see `widgets::Pill`.
@@ -254,8 +254,8 @@ use plx_screens::registry::AppArg;
 /// The adapter tree (spec §2.2). An adapter owns OS/FFI resources and holds no logical state; the
 /// decisions live in the machines beside it.
 pub(crate) struct Adapters {
-    /// The Starfish/ACB session slot and the `MainThread` token — see [`plx_media::player::adapter`].
-    pub(crate) player: plx_media::player::adapter::PlayerAdapter,
+    /// The Starfish/ACB session slot and the `MainThread` token — see [`ott_media::player::adapter`].
+    pub(crate) player: ott_media::player::adapter::PlayerAdapter,
 }
 
 /// The app core's state, gathered from `run_application`'s loop-locals (UI restructure spec v4
@@ -319,9 +319,9 @@ pub(crate) struct App {
     pub(crate) diagnostics: diagnostics::Diagnostics,
     /// **The Player machine** (restructure spec §2.2, phase 9): the playback session that was
     /// `route::decision::SESSION`, the app-switch lifecycle that was `App.foreground`, and this
-    /// frame's tick. Reached as a parameter from here down — `plx_media::player::machine`'s doc says
+    /// frame's tick. Reached as a parameter from here down — `ott_media::player::machine`'s doc says
     /// why the pipeline's own handles are a separate field.
-    pub(crate) player: plx_media::player::machine::Player,
+    pub(crate) player: ott_media::player::machine::Player,
     /// **The ADAPTERS** (restructure spec §2.2, phase 9) — the OS/FFI resources the machines act
     /// through. One so far: the Player's, which holds the native session that was
     /// `player::engine::ENGINE` together with the main-thread token that confines it.
@@ -362,7 +362,7 @@ pub(crate) struct App {
     pub(crate) return_hold: playback::ReturnHold,
     /// The HTTPS retry for servers on a plaintext grant (`plex::grant::UpgradeRetry`), stepped
     /// every frame beside the view-state pump (`app/run.rs`).
-    pub(crate) plaintext_upgrade: plx_plex::plex::grant::UpgradeRetry,
+    pub(crate) plaintext_upgrade: ott_plex::plex::grant::UpgradeRetry,
     /// The re-read of covered pages and of the visible one on resume, stepped once per loop
     /// iteration beside the view-state pumps (`app/reread.rs`).
     pub(crate) reread: reread::Reread,
@@ -381,24 +381,24 @@ pub(crate) struct App {
     pub(crate) t0: u32,
     /// The frame's instruments: the eight phase stamps, FRAMEDROP, the per-second peaks
     /// (`diag::heartbeat`), armed by `plxnative-framedrop`.
-    instr: plx_base::diag::heartbeat::Instruments,
+    instr: ott_base::diag::heartbeat::Instruments,
     /// Every dev-trigger arm's own state — oscillator phases, retry latches, boot-time flags
     /// (formerly `DevFlags`) — gathered on ONE struct (spec: `dev/scenarios.rs`'s module doc).
     pub(crate) scenarios: crate::dev::scenarios::Scenarios,
     /// The Input machine: owner of the press (restructure spec §2.2); the ladders borrow it.
-    pub(crate) input: plx_ui::input::Input,
+    pub(crate) input: ott_ui::input::Input,
     /// `text::take_measure_fault` has been reported once (the report is once per process).
     measure_fault_logged: bool,
     /// The recorder / replay driver (`plxnative-rec` / `plxnative-recplay`, spec §5.3/§5.5).
     pub(crate) rec: recorder::Recplay,
     pub(crate) boot_initial: Option<bootstrap::Initial>,
-    pub(crate) telemetry_guard: Option<plx_telemetry::telemetry::native::Guard>,
-    /// The present gate as a machine (spec §4.4). `plx_machine::idle` is still the product's verdict on
+    pub(crate) telemetry_guard: Option<ott_telemetry::telemetry::native::Guard>,
+    /// The present gate as a machine (spec §4.4). `ott_machine::idle` is still the product's verdict on
     /// this loop; this one receives the render cache's notes and is what `dispatch` takes over.
-    present: plx_machine::present::Present,
+    present: ott_machine::present::Present,
     /// The frame plan's GLASS half (spec §8.3): the layer/region source registry, shared chrome
     /// material and dev load dial. The budget half lives on the `Dispatcher` (§2.2).
-    pub(crate) glass: plx_ui::frame::glass::GlassPlan,
+    pub(crate) glass: ott_ui::frame::glass::GlassPlan,
     /// **The container tree, and since phase 12 (D1) it is the ONE navigation authority.** It was
     /// a shadow through 3b and a half-real tree through 5b, kept in step with an `App.route` field
     /// by `bridge::sync_page` on every frame; both the field and the mirror are deleted. Every
@@ -411,9 +411,9 @@ pub(crate) struct App {
     /// poster upload spent that one while the dispatcher's step-8 present decision consulted the
     /// other, whose queue flag had no writer at all, so the two halves of one mechanism could
     /// never agree with each other.
-    pub(crate) pages: plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+    pub(crate) pages: ott_ui::dispatch::Dispatcher<bridge::AppHost>,
     /// Inputs collected for the dispatcher this iteration (`bridge` module doc).
-    pub(crate) inputs: Vec<plx_machine::machine::InputEvent<u32>>,
+    pub(crate) inputs: Vec<ott_machine::machine::InputEvent<u32>>,
     /// What that dispatcher borrows: the mounter, the real `TtfMeasure`, the store deliveries,
     /// the consent machine and the queue of requests an owned screen makes of this loop.
     pub(crate) bridge: bridge::Bridge,
@@ -425,7 +425,7 @@ impl App {
         initial.session = self.bridge.snapshot_session_init();
         Some(initial)
     }
-    /// `instr`'s own narrow read — see [`plx_base::diag::heartbeat::Instruments::last_frame_ms`]. A
+    /// `instr`'s own narrow read — see [`ott_base::diag::heartbeat::Instruments::last_frame_ms`]. A
     /// method rather than `pub(crate) instr` because the field otherwise stays module-private on
     /// purpose (`app::run` is `instr`'s only other reader, and it reaches the field directly as a
     /// descendant module); `dev::scenarios`'s stress-bench oscillators (`bench_frame_tick`) are
@@ -434,14 +434,14 @@ impl App {
         self.instr.last_frame_ms()
     }
     /// `instr`'s present-to-present read — see
-    /// [`plx_base::diag::heartbeat::Instruments::present_interval_ms`].
+    /// [`ott_base::diag::heartbeat::Instruments::present_interval_ms`].
     pub(crate) fn frame_present_interval_ms(&self) -> Option<f64> {
         self.instr.present_interval_ms()
     }
     /// Controlled construction receives decoded/captured inputs before bootstrap effects.
     pub(crate) unsafe fn from_init(initial: bootstrap::Initial, mode: bootstrap::Preflight,
-        pms_host: *const c_char, pms_port: c_int, mt: plx_base::task::MainThread,
-        deferred: Option<plx_plex::plex::session::DeferredLoad>) -> Result<Self, c_int> {
+        pms_host: *const c_char, pms_port: c_int, mt: ott_base::task::MainThread,
+        deferred: Option<ott_plex::plex::session::DeferredLoad>) -> Result<Self, c_int> {
         boot::construct(pms_host, pms_port, mt, mode, Some(initial), deferred)
     }
     /// **Which page is on top** (spec §15.2) — the container's answer, and since D1 the ONLY one.
@@ -463,12 +463,12 @@ impl App {
 /// phase-function split of ONGOING per-frame work like `app/run.rs`'s, but the one-shot bring-up sequence, and
 /// splitting it out changes nothing about when any of it runs.
 ///
-/// Returns the telemetry guard, which MUST outlive the whole process — `plx_telemetry::telemetry::boot`'s
+/// Returns the telemetry guard, which MUST outlive the whole process — `ott_telemetry::telemetry::boot`'s
 /// own doc: the crash channel's scope is snapshotted here, and `diag::event` reads its live
 /// published decision for the rest of the run, not only for as long as this function's own stack
 /// frame exists. `run_application` binds it as `_telemetry_guard` for exactly that reason: a bare
 /// `pre_boot_diagnostics();` would drop it at the end of THIS call, before a single frame ran.
-fn pre_boot_diagnostics() -> plx_telemetry::telemetry::native::Guard {
+fn pre_boot_diagnostics() -> ott_telemetry::telemetry::native::Guard {
     install_panic_logger();
     // WHICH INSTALL wrote this log. First line, before anything can fail.
     //
@@ -488,10 +488,10 @@ fn pre_boot_diagnostics() -> plx_telemetry::telemetry::native::Guard {
     // device question into something every single run answers for free.
     log(&format!(
         "install: id={} flavour={} runtime={} features={} APPID_env={}",
-        plx_base::paths::app_id(),
-        plx_base::paths::flavour().unwrap_or("-"),
-        plx_base::paths::runtime_dir().display(),
-        if plx_base::devtrig::ENABLED {
+        ott_base::paths::app_id(),
+        ott_base::paths::flavour().unwrap_or("-"),
+        ott_base::paths::runtime_dir().display(),
+        if ott_base::devtrig::ENABLED {
             "dev"
         } else {
             "release"
@@ -507,13 +507,13 @@ fn pre_boot_diagnostics() -> plx_telemetry::telemetry::native::Guard {
     // The pair stays two lines, `install:` first, rather than an `appdir=` field on `install:`:
     // every document that tells a human to read the first line to learn which install wrote a log
     // means the `install:` one.
-    log(&plx_base::paths::app_dir_line());
+    log(&ott_base::paths::app_dir_line());
     // Before the crash backend is armed, identify the firmware it would need to report. Sentry's
     // scope is snapshotted into the crash event file during `telemetry::boot`; probing afterwards
     // leaves only `Linux 4.4.84`, which does not distinguish webOS releases at all. This reads one
     // flat platform file and cannot fail the boot. The crash channel receives only the reviewed
     // compatibility fields (webOS/API/model/SoC/hardware revision), never device identifiers.
-    plx_platform::tv::probe_device();
+    ott_platform::tv::probe_device();
     // libwayland reads `WAYLAND_DEBUG` when SDL connects the display: same "before anything can
     // read it" rule. It writes the environment, so it runs BEFORE `telemetry::boot`: sentry-native's
     // `sentry_init` starts its own "sentry-tele" worker threads (logs/metrics are on by default in
@@ -522,7 +522,7 @@ fn pre_boot_diagnostics() -> plx_telemetry::telemetry::native::Guard {
     // The stored telemetry decision, BEFORE the first event can be reported — `diag::event` reads
     // a snapshot this publishes, and with none installed it refuses everything. So the ordering is
     // the fail-closed guarantee, not a convenience.
-    let telemetry_guard = plx_telemetry::telemetry::boot();
+    let telemetry_guard = ott_telemetry::telemetry::boot();
     // …and then, if asked, DIE. `plxnative-crashtest` is the instrument for the instrument: both
     // the C fallback and (when consented/configured) the out-of-process native recorder are now
     // armed, so this trigger grades the reporter users actually run. It remains before SDL so a
@@ -533,15 +533,15 @@ fn pre_boot_diagnostics() -> plx_telemetry::telemetry::native::Guard {
     // The first reportable event, and it is a marker with no fields on purpose — everything that
     // would qualify a launch (model, firmware, version, locale) is a session constant and belongs
     // in a sender's envelope, not repeated on every record. It reaches PostHog when the usage
-    // switch is on and this build carries a key; `plx_telemetry::diag::event` is the gate and fails closed
+    // switch is on and this build carries a key; `ott_telemetry::diag::event` is the gate and fails closed
     // on either. (This comment said "nothing listens today" for as long as that was true and for a
     // while after.)
-    plx_telemetry::diag::event(plx_telemetry::diag::schema::DiagEvent::AppLaunch);
+    ott_telemetry::diag::event(ott_telemetry::diag::schema::DiagEvent::AppLaunch);
     // And what it DECODES, from the device's own codec table — the capability profile and the
     // direct-play gate derive from this instead of asserting the dev TV's abilities as universal
     // (issue #22's bug class; docs/plex-pass-audit.md's closing section). Same contract as
     // above: one file read, cannot fail the boot, falls back to the profile that always shipped.
-    plx_platform::devcaps::probe();
+    ott_platform::devcaps::probe();
     // …and, in a LAB build only, the diagnostics bridge: read `lab.json` out of the app directory
     // and start the ring's clock. After the two probes above so its first log line can be read
     // beside the firmware and codec lines it will be uploaded with; a no-op at compile time in
@@ -558,7 +558,7 @@ fn pre_boot_diagnostics() -> plx_telemetry::telemetry::native::Guard {
     crate::dev::scenarios::pre_boot();
     // Last: the worker must observe every boot-time environment/trigger mutation above, while a
     // controlled replay which deliberately skips this preflight keeps the conservative Unknown.
-    plx_platform::tv::start_capability_probe();
+    ott_platform::tv::start_capability_probe();
     telemetry_guard
 }
 
@@ -569,7 +569,7 @@ unsafe fn run_and_shutdown(app: &mut App) -> ! {
     run::run(app);
     ott_runtime::shutdown(app);
     // The crash record's phase (`src/crashtrace.c`): from here a fault is in the teardown.
-    plx_base::task::watchdog::set_crash_phase(plx_base::task::watchdog::CrashPhase::Shutdown);
+    ott_base::task::watchdog::set_crash_phase(ott_base::task::watchdog::CrashPhase::Shutdown);
     // Quit: the last screen's visit has not been reported, and no route change will.
     run::end_route_visit(app, false);
     let failed = finish_recording(&mut app.rec, app.bridge.landgate())
@@ -586,10 +586,10 @@ unsafe fn run_and_shutdown(app: &mut App) -> ! {
 /// Only ordinary app exits reach this off-frame fence. Gfx/framedump/fatal exits keep the
 /// immediate process path, and no logger wait is inserted into `process::exit_now` itself.
 fn exit_application(code: c_int) -> ! {
-    plx_base::process::exit_now(plx_base::eventlog::normal_exit_code(code))
+    ott_base::process::exit_now(ott_base::eventlog::normal_exit_code(code))
 }
 
-fn finish_recording(rec: &mut recorder::Recplay, gate: &plx_machine::landgate::Gate) -> bool {
+fn finish_recording(rec: &mut recorder::Recplay, gate: &ott_machine::landgate::Gate) -> bool {
     std::mem::replace(rec, recorder::Recplay::Off).finish(gate)
 }
 
@@ -611,23 +611,23 @@ pub fn synthetic_home_initial(seed: u32, port: u16, settings: Option<String>)
 }
 
 fn enter_application(pms_host: *const c_char, pms_port: c_int) -> Result<App,c_int> {
-    // What `plx_plex` reports as `X-Plex-Version` is this build's `PLX_VERSION`, which a
+    // What `ott_plex` reports as `X-Plex-Version` is this build's `PLX_VERSION`, which a
     // `cargo:rustc-env` makes visible to this crate only; before anything can build a header.
-    plx_plex::plex::identity::set_version(env!("PLX_VERSION"));
+    ott_plex::plex::identity::set_version(env!("PLX_VERSION"));
     // The release every telemetry report carries, composed here because the packaged binary is
     // graded for this exact contiguous string (`ci/check-package.py`); second, before anything can
     // build an envelope or an SDK option.
-    plx_telemetry::telemetry::set_release(concat!("plxnative@", env!("PLX_VERSION")));
+    ott_telemetry::telemetry::set_release(concat!("plxnative@", env!("PLX_VERSION")));
     // The commit About and Source print: `PLX_BUILD_SHA` reaches this crate only, so the screens
     // crate is handed it (it panics in a shipping build if asked first); third, before any screen
     // can draw.
-    plx_screens::legal::set_build_sha(env!("PLX_BUILD_SHA"));
+    ott_screens::legal::set_build_sha(env!("PLX_BUILD_SHA"));
     // The hooks `plex` is handed for what it cannot name; first, so no session load precedes them.
     install_plex_seams();
     // Telemetry erases the player's in-memory error trace (withdrawal, sign-out, its own boot load
     // below) through a hook that is a no-op while unset. On every boot, before anything can play:
     // a failed preview seals a trace without ever passing `player::report::requested`.
-    plx_media::player::report::install_trace_eraser();
+    ott_media::player::report::install_trace_eraser();
     let preflight = match bootstrap::Preflight::detect() {
         Ok(mode) => mode,
         Err(reason) => { log(&format!("replay: REFUSED — {reason}")); return Err(1); }
@@ -635,19 +635,19 @@ fn enter_application(pms_host: *const c_char, pms_port: c_int) -> Result<App,c_i
     // The player's `…` menu draws the Stats for nerds switch from the read-out's own flag, which
     // this layer owns and `appkit` cannot name, so it is handed the reader on EVERY boot (a
     // controlled replay builds the same menu) and before any screen exists.
-    plx_appkit::more_menu::install_stats_reader(crate::app::diagnostics::enabled);
+    ott_appkit::more_menu::install_stats_reader(crate::app::diagnostics::enabled);
     // Replay preflight and typed decoding precede identity mint, telemetry and bootstrap work.
     let telemetry_guard = (!preflight.controlled()).then(pre_boot_diagnostics);
     // After the preamble and environment setup, before any frame or player can run.
-    plx_base::eventlog::start();
+    ott_base::eventlog::start();
     // Unlike the capability worker, these existing diagnostic latches are needed by controlled
     // replay too. Resolve their filesystem state outside `FrameScope` on every boot so a preview
     // or synthetic payload cannot perform its first `stat` from a render frame.
-    plx_data::metadata::prewarm_dv_latches();
+    ott_data::metadata::prewarm_dv_latches();
     // A live boot's `install:`/`appdir:` preamble above owns the first two event-log lines.
     // Diagnostics probes `app_dir()` on its worker, so starting it earlier races that preamble.
-    plx_platform::storage::diagnostics::start(env!("PLX_VERSION"));
-    let main_thread = unsafe { plx_base::task::MainThread::assume() };
+    ott_platform::storage::diagnostics::start(env!("PLX_VERSION"));
+    let main_thread = unsafe { ott_base::task::MainThread::assume() };
     let mut app = unsafe { boot(pms_host,pms_port,main_thread,preflight) }?;
     if telemetry_guard.is_some() { app.telemetry_guard = telemetry_guard; }
     Ok(app)

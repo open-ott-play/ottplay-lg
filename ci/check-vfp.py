@@ -52,9 +52,9 @@ CONFIG = ROOT / "rust-modules" / ".cargo" / "config.toml"
 PROBE = """#![no_std]
 // Rust-ABI float arithmetic, not `extern "C"`: the question is what OUR crates compile to.
 #[no_mangle]
-pub fn plx_vfp_probe_f32(a: f32, b: f32, c: f32) -> f32 { a * b + c }
+pub fn ott_vfp_probe_f32(a: f32, b: f32, c: f32) -> f32 { a * b + c }
 #[no_mangle]
-pub fn plx_vfp_probe_f64(a: f64, b: f64, c: f64) -> f64 { a * b + c }
+pub fn ott_vfp_probe_f64(a: f64, b: f64, c: f64) -> f64 { a * b + c }
 """
 
 # VFP arithmetic on s (f32) / d (f64) registers. NEON would print q registers or `.f32 d`-pair forms
