@@ -91,6 +91,18 @@ impl<H: Host> TabContainer<H> {
             .iter()
             .fold(None::<Rect>, |acc, member| Some(acc.map_or(member.target, |a| a.union(member.target))))
             .unwrap_or(Rect::new(0.0, 0.0, 0.0, 0.0));
+        if crate::theme::plex_ui() {
+            return GroupSpec {
+                id: STRIP,
+                kind: GroupKind::Column,
+                seat: Seat::Nearest,
+                reachable: AxisMask::HORIZONTAL,
+                edge: [EdgeRule::Stop; 4],
+                extent,
+                len: self.strip.len(),
+                elem: ElemKind::Control,
+            };
+        }
         GroupSpec {
             id: STRIP,
             kind: GroupKind::Row { wrap: false },

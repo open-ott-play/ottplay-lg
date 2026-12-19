@@ -540,7 +540,7 @@ impl DetailScreen {
 
     pub fn new(entry: EntryId, sid: ServerId, rk: String, hubs: ott_data::pms::HubsView<'_>) -> Self {
         let selected = hubs.find(sid, &rk).cloned();
-        let mut ground = AmbientWash::flat(theme::SURFACE_APP);
+        let mut ground = AmbientWash::flat(theme::app_ground());
         if let Some(m) = selected.as_ref().filter(|m| m.has_blur) {
             ground.jump(AmbientWash::keyed(m.blur, [AmbientWash::GROUND_W; 4]));
         }
@@ -2524,7 +2524,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Screen<H> for DetailScreen 
             ott_gfx::gfx::frame_clear_through();
         } else {
             {
-                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::app_ground());
                 ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         }
@@ -3897,7 +3897,7 @@ impl DetailScreen {
             let target = if d.has_blur {
                 AmbientWash::keyed(d.blur, [AmbientWash::GROUND_W; 4])
             } else {
-                [theme::SURFACE_APP; 4]
+                [theme::app_ground(); 4]
             };
             self.ground.step(target, AmbientWash::K, dt);
         }

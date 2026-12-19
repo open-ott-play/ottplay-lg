@@ -79,6 +79,44 @@ where
         }
     }
     fn neighbour(&self, k: FocusKey<H::Elem>, dir: Dir, cx: &Cx<'_, H>) -> Step<H::Elem> {
+        if crate::theme::plex_ui() {
+            if let Some((_, members)) = &self.strip {
+                if let Some(i) = members.iter().position(|m| m.elem == k.elem) {
+                    match dir {
+                        Dir::Up if i > 0 => return Step::Move(FocusKey { entry: self.entry, elem: members[i - 1].elem }),
+                        Dir::Down if i + 1 < members.len() => {
+                            return Step::Move(FocusKey { entry: self.entry, elem: members[i + 1].elem });
+                        }
+                        Dir::Right => {
+                            let mut groups = Vec::new();
+                            self.page.groups(cx, &mut groups);
+                            if let Some(spec) = groups.iter().find(|spec| spec.len > 0) {
+                                let member = &members[i];
+                                let from = Placed { rect: member.target, rest_rect: member.target,
+                                    clip: member.clip, index: Some(i as u32) };
+                                return Step::Move(self.page.seat(spec.id, from, cx));
+                            }
+                            return Step::Edge;
+                        }
+                        _ => return Step::Edge,
+                    }
+                }
+            }
+            let step = self.page.neighbour(k, dir, cx);
+            if dir == Dir::Left && matches!(step, Step::Edge) {
+                if let (Some((_, members)), Some(placed)) =
+                    (&self.strip, self.page.place(&k.elem, cx, At::Drawn))
+                {
+                    if let Some(member) = members.iter().min_by(|a, b|
+                        (a.drawn.cy() - placed.rect.cy()).abs().total_cmp(
+                            &(b.drawn.cy() - placed.rect.cy()).abs()))
+                    {
+                        return Step::Move(FocusKey { entry: self.entry, elem: member.elem });
+                    }
+                }
+            }
+            return step;
+        }
         match (k.elem.index(), &self.strip) {
             (Some(i), Some((_, members))) if i >= STRIP_BASE => {
                 let Some(i) = members.iter().position(|m| m.elem == k.elem) else { return Step::Edge };
@@ -296,7 +334,8 @@ pub trait Rig<H: Host> {
 fn chrome_presented<H: Host>(navigation: super::screen::NavPresentation, screen: &dyn Screen<H>)
     -> Option<super::screen::NavPresentation>
 {
-    let presented = navigation.tucked(screen.chrome_tuck());
+    let presented = if crate::theme::plex_ui() { navigation }
+        else { navigation.tucked(screen.chrome_tuck()) };
     presented.chrome_drawn().then_some(presented)
 }
 
@@ -1781,7 +1820,9 @@ where
                     }
                     set.pages += 1;
                     set.bytes += inst.screen.render_report().bytes;
-                    if Z::CHROME < ceiling && top_entry == Some(e.id) && e.arg.chrome() == ott_machine::machine::Chrome::TabBar
+                    if Z::CHROME < ceiling && top_entry == Some(e.id)
+                        && matches!(e.arg.chrome(), ott_machine::machine::Chrome::TabBar
+                            | ott_machine::machine::Chrome::PlexRail)
                         && inst.screen.focus_source() == FocusSource::Engine {
                         let mut chrome_parts = parts.clone();
                         chrome_parts.owner = InputOwner::Entry(e.id);

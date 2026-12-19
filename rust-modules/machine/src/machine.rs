@@ -138,6 +138,9 @@ pub enum Leave {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Chrome {
     TabBar,
+    /// The television's Plex shell: a persistent collapsed left rail with a sidebar opener, rather
+    /// than the centred top tab bar. Host tests keep [`Chrome::TabBar`] on Plex pages.
+    PlexRail,
     None,
 }
 

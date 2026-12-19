@@ -2161,6 +2161,18 @@ impl ott_ui::screen::ScreenArg for AppArg {
     /// under it. Detail and Person have no bar, which is what makes every transition to or from
     /// them fade the bar with the page.
     fn chrome(&self) -> Chrome {
+        if ott_ui::theme::plex_ui() {
+            return match self {
+                AppArg::Home
+                | AppArg::Library
+                | AppArg::LibraryCollections { .. }
+                | AppArg::LibraryRecommended { .. }
+                | AppArg::Search
+                | AppArg::Watchlist
+                | AppArg::Content(_) => Chrome::PlexRail,
+                _ => Chrome::None,
+            };
+        }
         match self {
             AppArg::Home | AppArg::Library | AppArg::Search | AppArg::Watchlist => Chrome::TabBar,
             // The two sub-pages of a library keep the bar, as the Library they are pushed over.

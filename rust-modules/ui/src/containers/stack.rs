@@ -241,7 +241,8 @@ impl<H: Host> NavStack<H> {
             NavOp::PopTo(id) | NavOp::Dismiss(id) => self.entry(*id).map(|e| e.arg.chrome()),
             NavOp::Cancel => None,
         };
-        matches!((top, dest), (Some(Chrome::TabBar), Some(Chrome::TabBar)))
+        matches!((top, dest), (Some(Chrome::TabBar), Some(Chrome::TabBar))
+            | (Some(Chrome::PlexRail), Some(Chrome::PlexRail)))
     }
 
     /// Withdraw the pending op iff the entry that asked is still the top and the transition has

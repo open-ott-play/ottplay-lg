@@ -133,7 +133,7 @@ fn count_keys(shelves: &[ott_data::search::Shelf]) -> [Option<(Kind, usize)>; 5]
 
 pub(super) fn draw<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>) {
     {
-                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::app_ground());
                 ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
     let p = f.painter.alpha(f.page_alpha);

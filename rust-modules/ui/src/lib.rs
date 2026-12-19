@@ -1667,7 +1667,7 @@ impl Painter {
     /// scales what is left.
     fn wash_corners(self, k: [[f32; 3]; 4]) -> [[f32; 3]; 4] {
         let a = self.a.clamp(0.0, 1.0);
-        let g = palette::color(palette::Role::Background, theme::SURFACE_APP); // `theme::mix` is rgba; a wash corner is rgb
+        let g = palette::color(palette::Role::Background, theme::app_ground()); // `theme::mix` is rgba; a wash corner is rgb
         let k = if a >= 1.0 {
             k
         } else {
@@ -1776,7 +1776,7 @@ impl Painter {
         // The cascade's alpha is spent HERE, on the mix, so neither draw may take it again.
         let full = Self { a: 1.0, ..self };
         if a < 1.0 {
-            let g = palette::color(palette::Role::Background, theme::SURFACE_APP);
+            let g = palette::color(palette::Role::Background, theme::app_ground());
             full.rect(r, 0.0, g, g, 0.0);
         }
         full.field(r, tex, theme::with_a(theme::TINT_WHITE, a));

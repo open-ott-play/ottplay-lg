@@ -2408,12 +2408,16 @@ impl Rig<AppHost> for Bridge {
         let p = ott_ui::Painter::root().alpha(nav.chrome_alpha).translate(0.0, -nav.chrome_lift);
         let chrome = self.chrome.read(self.strip.chip_expand_pos());
         self.strip.draw(chrome.labels, p, glass.tab_band_mut());
-        ott_ui::widgets::profile_chip_with(
-            p,
-            chrome.profile,
-            chrome.chip_expand,
-            glass.tab_face(),
-        );
+        if ott_ui::theme::plex_ui() {
+            ott_ui::widgets::plex_rail_profile(p, chrome.profile, chrome.labels.faces.len());
+        } else {
+            ott_ui::widgets::profile_chip_with(
+                p,
+                chrome.profile,
+                chrome.chip_expand,
+                glass.tab_face(),
+            );
+        }
     }
     /// The chip's DRAWN rect: `chip_cap` at the strip's live unfurl and the captured name's width,
     /// through the host page's tuck (`presented`), exactly what [`Bridge::draw_chrome`] draws.
@@ -3889,7 +3893,8 @@ pub(crate) fn nav_push_with_return(
 /// route at all: the chip and pills are stops of the hit map, registered where the bar is drawn.)
 pub(crate) fn wears_tab_bar(arg: &AppArg) -> bool {
     use ott_ui::screen::ScreenArg;
-    arg.chrome() == ott_machine::machine::Chrome::TabBar
+    matches!(arg.chrome(), ott_machine::machine::Chrome::TabBar
+        | ott_machine::machine::Chrome::PlexRail)
 }
 
 /// **Which PILL of the shared strip a page argument is**, for the pending selection the capsule

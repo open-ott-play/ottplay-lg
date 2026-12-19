@@ -4274,8 +4274,8 @@ impl PageGround {
     /// until something focused hands it colours.
     pub const fn new() -> Self {
         PageGround {
-            wash: AmbientWash::flat(theme::SURFACE_APP),
-            target: [theme::SURFACE_APP; 4],
+            wash: AmbientWash::flat(theme::app_ground()),
+            target: [theme::app_ground(); 4],
         }
     }
 
@@ -6756,6 +6756,11 @@ pub struct StripRender {
     /// (`idle::note_motion`), never with `idle::invalidate`: it starts on the frame the item menu
     /// is dismissed, and damage under that fading menu re-captured the host on every frame.
     pulse: Option<TabPulse>,
+    /// The Plex rail's selected face index and focused face index (-1 when focus is elsewhere),
+    /// cached here for the rail paint. The rail has no travelling plate: its selected/focused icons
+    /// are simply inked brighter at the same resting slots.
+    rail_selected: i32,
+    rail_focused: i32,
 }
 
 /// How long the tab pulse runs, seconds: up to its peak and back, one beat (the design session:
@@ -6837,6 +6842,8 @@ impl StripRender {
             top_strip: TabStrip::new(),
             chip_expand: crate::Spring::at(0.0),
             pulse: None,
+            rail_selected: 0,
+            rail_focused: -1,
         }
     }
 
@@ -7583,6 +7590,91 @@ pub enum TabFace {
     Icon(crate::icons::Icon),
 }
 
+/// The Plex presentation's fixed collapsed rail: one vertical capsule at the left edge, with the
+/// profile avatar above the destination marks. It replaces the centred pill strip on the television.
+pub const PLEX_RAIL_X: f32 = 28.0;
+const PLEX_RAIL_SLOT_H: f32 = 48.0;
+
+/// The rail's item rect for the profile avatar (slot 0) or a destination face (slot 1..). The rail is
+/// vertically centred on the screen, so its height follows the number of captured faces.
+pub fn plex_rail_slot(faces: usize, slot: usize) -> Rect {
+    let slots = faces + 1;
+    let total = PLEX_RAIL_SLOT_H * slots as f32;
+    let y = (crate::consts::SCR_H - total) * 0.5;
+    let cy = y + 24.0 + PLEX_RAIL_SLOT_H * slot as f32;
+    if slot == 0 {
+        Rect::new(44.0, cy - 20.0, 40.0, 40.0)
+    } else {
+        Rect::new(52.0, cy - 12.0, 24.0, 24.0)
+    }
+}
+
+pub fn plex_rail_capsule(faces: usize) -> Rect {
+    let slots = faces + 1;
+    let total = PLEX_RAIL_SLOT_H * slots as f32;
+    let y = (crate::consts::SCR_H - total) * 0.5;
+    Rect::new(PLEX_RAIL_X, y - 12.0, 72.0, total + 24.0)
+}
+
+/// Draw the profile avatar at the top of the Plex rail. The picture is the same captured avatar the
+/// top profile chip uses; with no picture it falls back to the initial or person glyph on a dark disc.
+pub fn plex_rail_profile(p: Painter, data: ProfileChipRead<'_>, faces: usize) {
+    let r = plex_rail_slot(faces, 0);
+    let d = r.w;
+    let fill = crate::palette::color(crate::palette::Role::Surface, theme::CONTROL_IDLE_FILL);
+    p.rect(r, d * 0.5, fill, fill, 0.0);
+    if !data.thumb.is_empty() {
+        let (t, tw, th) = resolve_tex_wh_on(data.src, data.thumb, 128, 128, 0);
+        if t != 0 {
+            let uv = r.cover_uv(tw, th, crate::Crop::Centre);
+            p.tex_stroked(t, uv, r, d * 0.5, theme::TINT_WHITE, 1.0);
+            return;
+        }
+    }
+    if data.initial.to_bytes().is_empty() {
+        crate::icons::draw(p, crate::icons::Icon::User, r.inset(10.0),
+            crate::palette::color(crate::palette::Role::Muted, theme::TEXT_SECONDARY));
+    } else {
+        let ty = crate::typography::text_vcenter_y(theme::size::HEADLINE, 1, r.y + d * 0.5);
+        p.text(data.initial.as_ptr(), r.x + d * 0.5, ty, theme::size::HEADLINE,
+            crate::palette::color(crate::palette::Role::Text, theme::TEXT_PRIMARY), 1, 1);
+    }
+}
+
+fn plex_rail_mark(face: &TabFace, label_index: &mut usize) -> Option<crate::icons::Icon> {
+    match face {
+        TabFace::Icon(icon) => Some(*icon),
+        TabFace::Label(_) => {
+            let icon = match *label_index {
+                0 => Some(crate::icons::Icon::Home),
+                1 => Some(crate::icons::Icon::Film),
+                2 => Some(crate::icons::Icon::Tv),
+                _ => None,
+            };
+            *label_index += 1;
+            icon
+        }
+    }
+}
+
+fn draw_plex_rail(p: Painter, data: TabLabels<'_>, selected: i32, focused: i32,
+    pulse: Option<(usize, f32)>) {
+    let faces = data.faces;
+    let capsule = plex_rail_capsule(faces.len());
+    let fill = theme::scrim_black(0.58);
+    p.rect(capsule, capsule.w * 0.5, fill, fill, 0.0);
+    let white = crate::palette::color(crate::palette::Role::Text, theme::TEXT_PRIMARY);
+    let dim = theme::with_a(white, 0.66);
+    let mut label_index = 0;
+    for (i, face) in faces.iter().enumerate() {
+        let Some(icon) = plex_rail_mark(face, &mut label_index) else { continue };
+        let rect = plex_rail_slot(faces.len(), i + 1);
+        let lit = focused == i as i32 || selected == i as i32;
+        let env = pulse.filter(|(idx, _)| *idx == i).map_or(0.0, |(_, e)| e);
+        draw_tab_mark(p, icon, rect, if lit { white } else { dim }, env);
+    }
+}
+
 /// The shared strip's captured faces, in pill order (Home first, Search's mark last), as the
 /// application built them. Supplied by the application; no Browse/Plex type is part of the
 /// renderer's vocabulary.
@@ -7630,6 +7722,14 @@ pub fn tab_members(widths: &[f32], keys: &[u32], selected: c_int, focus: TopFocu
 fn tab_members_at(widths: &[f32], keys: &[u32], scroll: f32, target: f32,
     out: &mut Vec<crate::containers::tabs::StripMember<u32>>) {
     debug_assert_eq!(widths.len(), keys.len());
+    if theme::plex_ui() {
+        let clip = plex_rail_capsule(widths.len());
+        for (i, &elem) in keys.iter().enumerate() {
+            let rect = plex_rail_slot(widths.len(), i + 1);
+            out.push(crate::containers::tabs::StripMember { elem, drawn: rect, target: rect, clip });
+        }
+        return;
+    }
     let drawn = tab_geometry(widths, scroll);
     let resting = tab_geometry(widths, target);
     for (i, (_, &elem)) in widths.iter().zip(keys).enumerate() {
@@ -7789,6 +7889,8 @@ fn tab_scroll_target(widths: &[f32], idx: usize, cur: f32) -> f32 {
 impl StripRender {
     pub fn update(&mut self, data: TabLabels<'_>, selected: c_int, focus: TopFocus, dt: f32) {
         let focused = focus.pill();
+        self.rail_selected = selected;
+        self.rail_focused = focused;
         // The chip is the bar's other stop, so its unfurl is stepped here rather than by whichever
         // screen happens to own the focus this frame — the same reason the capsules and the track's
         // weight are. It is also why [`TopFocus`] is one value: with a separate `chip: bool` beside
@@ -7868,11 +7970,12 @@ impl StripRender {
 /// `Bridge::draw` -> `self.strip.draw(self.chrome.labels(), …)` directly.
 impl StripRender {
     pub fn draw(&mut self, data: TabLabels<'_>, p: Painter, band: &mut TabBand) {
-                   // The band's material resets first: every early
-                   // return below must leave [`profile_chip_with`] on the flat capsule rather than on the stops some
-                   // previous frame solved. See [`BarMaterial`].
-    band.reset_material();
-    let pulse = self.pulse_read();
+        band.reset_material();
+        if theme::plex_ui() {
+            draw_plex_rail(p, data, self.rail_selected, self.rail_focused, self.pulse_read());
+            return;
+        }
+        let pulse = self.pulse_read();
     with_tab_metrics_for(data, |faces, words, widths| {
         let n = faces.len();
         if n == 0 {
