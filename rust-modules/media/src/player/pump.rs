@@ -13,16 +13,14 @@ use std::time::Duration;
 
 /// issue #74 D.1.4: the longest the `loadCompleted` arm will wait for `sf_load` to actually
 /// return before giving up and publishing `load_failed`. Kodi's own precedent
-/// (`MediaPipelineWebOS.cpp:795-801`) is a 1s `wait_for` then `PLAYER_ABORT`; this budget is
-/// deliberately far larger because a real `Load` on the dev set measures in the HUNDREDS OF
-/// MILLISECONDS for a cold pipeline (investigation.md §A.0's own citation), and the point of this
-/// timeout is to catch a genuine hang — the k5lp `DirectVoInit` block investigation.md §B
-/// describes — not to interrupt an ordinary slow one. It exists so a Load that never returns
-/// becomes a failure read-out instead of a permanent Connecting spinner.
+/// (`MediaPipelineWebOS.cpp:795-801`) is a 1s `wait_for` then `PLAYER_ABORT`; this product budget
+/// allows a genuinely cold pipeline several seconds while keeping a hung native Load from
+/// leaving a permanent Connecting spinner. It applies both while the call has not returned and
+/// while the returned object has not delivered `loadCompleted`.
 ///
 /// Its clock is the wall clock from `begin_native_session`, so it counts the Load thread's
 /// sound-output read in front of `Load`; the Load-timing log and telemetry do not (`threads::load_alone`).
-pub const NATIVE_LOAD_BUDGET: Duration = Duration::from_secs(20);
+pub const NATIVE_LOAD_BUDGET: Duration = Duration::from_secs(5);
 
 /// The issued→return gate shared by the constructor wait and the loadCompleted arm.
 /// Ready objects retain the existing demux-failure precedence before this gate is evaluated.
@@ -76,7 +74,7 @@ fn native_load_gate_ready(epoch: u32) -> bool {
             // honest floor for "still deferred when Active was lost".
             super::report::note_load_gate_for(
                 crate::route::playback_trace_generation(),
-                super::report::LoadElapsedClass::Over20s,
+                super::report::LoadElapsedClass::from_ms(NATIVE_LOAD_BUDGET.as_millis() as i64),
             );
         }
     }
@@ -2348,7 +2346,7 @@ fn pump_with_before_feed(
                 SHARED.load_timed_out.store(true, Release);
                 super::report::note_load_gate_for(
                     crate::route::playback_trace_generation(),
-                    super::report::LoadElapsedClass::Over20s,
+                    super::report::LoadElapsedClass::from_ms(NATIVE_LOAD_BUDGET.as_millis() as i64),
                 );
             }
         }

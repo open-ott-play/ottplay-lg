@@ -513,12 +513,13 @@ trait PlaylistFetchIo {
 fn fetch_with_retry(io: &mut impl PlaylistFetchIo, deadline: Instant, stage: PlaylistStage)
     -> Result<(String, String), FetchFailure>
 {
-    // Preserve the caller's absolute allowance across open, body, waits and
-    // retries. A healthy cold proxy may need most of this allowance for its
-    // first response. Retry fast transient failures from what remains, never
-    // shorten that first request or grant another allowance after a timeout.
-    let deadline = deadline.min(io.now() + Duration::from_secs(15));
-    let attempts = if matches!(stage, PlaylistStage::Shared) { 1 } else { 3 };
+    // The first playback walk is deliberately a different policy from a live
+    // refresh. It gets one immediate retry and a short absolute allowance; a
+    // deadline is terminal, rather than an invitation to spend the steady
+    // state's 15-second recovery window before the first frame.
+    let startup = matches!(stage, PlaylistStage::Initial | PlaylistStage::Selected);
+    let deadline = deadline.min(io.now() + if startup { Duration::from_secs(3) } else { Duration::from_secs(15) });
+    let attempts = if matches!(stage, PlaylistStage::Shared) { 1 } else if startup { 2 } else { 3 };
     let cancelled = || FetchFailure { reason: "HLS request cancelled",
         outcome: TraceOutcome::Refused, cancelled: true };
     for attempt in 0..attempts {
@@ -532,11 +533,19 @@ fn fetch_with_retry(io: &mut impl PlaylistFetchIo, deadline: Instant, stage: Pla
             Err(failure) => failure,
         };
         if io.stopped() { return Err(cancelled()); }
-        if !failure.retryable() || attempt + 1 == attempts { return Err(failure); }
-        let wake = io.now() + Duration::from_millis(200 * u64::from(attempt + 1));
+        let retryable = failure.retryable()
+            && (!startup || failure.outcome != TraceOutcome::Deadline);
+        if !retryable || attempt + 1 == attempts { return Err(failure); }
+        let wake = if startup {
+            io.now()
+        } else {
+            io.now() + Duration::from_millis(200 * u64::from(attempt + 1))
+        };
         if wake >= deadline { return Err(failure); }
         io.retrying(attempt + 1);
-        io.wait_until(wake);
+        if wake > io.now() {
+            io.wait_until(wake);
+        }
     }
     unreachable!("the final manifest attempt always settles")
 }
@@ -785,17 +794,25 @@ fn inspected_hls_source<'a>(source: &'a str, selected: &'a str, ended: bool, pre
 trait InitialPlaylistIo {
     fn now(&self) -> Instant;
     fn stopped(&self) -> bool;
+    fn begin_startup(&mut self) {}
     fn fetch(&mut self, url: &str, deadline: Instant, depth: u8) -> Result<(String, String), HlsExit>;
 }
 struct PlaybackPlaylist<'a> {
     owner: Owner<'a>,
     transport: &'a mut Option<Box<crate::curlio::CurlSource>>,
+    startup: bool,
 }
 impl InitialPlaylistIo for PlaybackPlaylist<'_> {
     fn now(&self) -> Instant { Instant::now() }
     fn stopped(&self) -> bool { self.owner.stopped() }
+    fn begin_startup(&mut self) { self.startup = true; }
     fn fetch(&mut self, url: &str, deadline: Instant, depth: u8) -> Result<(String, String), HlsExit> {
-        fetch_in_session(url, &mut self.owner, self.transport, deadline, PlaylistStage::Playback, depth).map_err(FetchFailure::into_hls)
+        let stage = if self.startup {
+            if depth == 0 { PlaylistStage::Initial } else { PlaylistStage::Selected }
+        } else {
+            PlaylistStage::Playback
+        };
+        fetch_in_session(url, &mut self.owner, self.transport, deadline, stage, depth).map_err(FetchFailure::into_hls)
     }
 }
 
@@ -819,10 +836,36 @@ struct AdmittedMedia {
 /// The longest a note may be reused, in seconds. Admission and playback are seconds apart on a
 /// channel change, and a step back to a channel read this recently is the same case; a note older
 /// than this belongs to a request nobody is starting.
-const ADMITTED_MEDIA_MAX_AGE_S: u64 = 15;
+const ADMITTED_MEDIA_MAX_AGE_S: u64 = 3;
+
+/// Provider session tokens rotate between inspection and playback. Keep the
+/// stable URL shape, and the names/values of non-credential profile options,
+/// while ignoring values that identify only the current provider session.
+fn logical_media_source(source: &str) -> String {
+    let (base, query) = source.split_once('?').unwrap_or((source, ""));
+    let mut key = base.to_owned();
+    let stable: Vec<_> = query.split('&').filter_map(|part| {
+        let (name, value) = part.split_once('=').unwrap_or((part, ""));
+        let volatile = name.to_ascii_lowercase();
+        if volatile.contains("token") || volatile.contains("auth")
+            || volatile == "key" || volatile.contains("signature")
+            || volatile == "sig" || volatile.contains("session") {
+            Some(name.to_owned())
+        } else if part.is_empty() {
+            None
+        } else {
+            Some(format!("{name}={value}"))
+        }
+    }).collect();
+    if !stable.is_empty() {
+        key.push('?');
+        key.push_str(&stable.join("&"));
+    }
+    key
+}
 
 fn note_admitted_media(source: &str, landed: &str, text: &str) {
-    let note = AdmittedMedia { source: source.to_string(), landed: landed.to_string(),
+    let note = AdmittedMedia { source: logical_media_source(source), landed: landed.to_string(),
         text: text.to_string(), at: Instant::now() };
     *ADMITTED_MEDIA.lock().unwrap_or_else(|e| e.into_inner()) = Some(note);
 }
@@ -831,7 +874,8 @@ fn note_admitted_media(source: &str, landed: &str, text: &str) {
 fn admitted_media_for(source: &str) -> Option<(String, String)> {
     let mut held = ADMITTED_MEDIA.lock().unwrap_or_else(|e| e.into_inner());
     let note = held.as_ref()?;
-    if note.source != source || note.at.elapsed() > Duration::from_secs(ADMITTED_MEDIA_MAX_AGE_S) {
+    if note.source != logical_media_source(source)
+        || note.at.elapsed() > Duration::from_secs(ADMITTED_MEDIA_MAX_AGE_S) {
         *held = None;
         return None;
     }
@@ -855,6 +899,7 @@ fn take_admitted_media(source: &str) -> Option<(String, String)> {
 fn initial_playback_media(source: &str, allow_master: bool, deadline: Instant,
     io: &mut impl InitialPlaylistIo) -> Result<(String, Media), HlsExit>
 {
+    io.begin_startup();
     // Admission's own answer, when it is this source's and still fresh: the walk below is the
     // fallback, not the only path. A playlist that no longer parses as media — a master, a
     // refusal, an unrelated address — walks as before.
@@ -863,13 +908,13 @@ fn initial_playback_media(source: &str, allow_master: bool, deadline: Instant,
             return Ok((landed, media));
         }
     }
-    walk_playback_media(source, allow_master, deadline, io)
+    walk_playback_media(source, allow_master, deadline, io, true)
 }
 
 fn walk_playback_media(source: &str, allow_master: bool, deadline: Instant,
-    io: &mut impl InitialPlaylistIo) -> Result<(String, Media), HlsExit>
+    io: &mut impl InitialPlaylistIo, startup: bool) -> Result<(String, Media), HlsExit>
 {
-    let deadline = deadline.min(io.now() + Duration::from_secs(15));
+    let deadline = deadline.min(io.now() + if startup { Duration::from_secs(3) } else { Duration::from_secs(15) });
     let mut url = ott_data::ott::http_url(source).ok_or(HlsExit::Failed("Invalid HLS address"))?;
     for depth in 0..4 {
         if io.stopped() { return Err(HlsExit::Aborted); }
@@ -907,7 +952,7 @@ fn renew_playback_media(source: &str, media_url: &mut String, deadline: Instant,
     io: &mut impl InitialPlaylistIo) -> Result<(String, Media), HlsExit>
 {
     crate::player::log("hls: live media session ended; resolving the live source again");
-    let (renewed, media) = walk_playback_media(source, true, deadline, io)?;
+    let (renewed, media) = walk_playback_media(source, true, deadline, io, false)?;
     *media_url = renewed.clone();
     Ok((renewed, media))
 }
@@ -1000,7 +1045,7 @@ pub(super) fn demux_video_for_epoch(
     let allow_live_bootstrap = may_bootstrap_live_entry(entry_duration_ns, presentation.is_some());
     let (mut media_url, first_media) = initial_playback_media(url, allow_live_bootstrap,
         Instant::now() + Duration::from_secs(15),
-        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl })?;
+        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false })?;
     let mut first_media = Some((media_url.clone(), first_media));
     'refresh: loop {
         if unsafe { crate::aq::aq_is_aborted(aq) } {
@@ -1012,7 +1057,7 @@ pub(super) fn demux_video_for_epoch(
             let previous_url = media_url.clone();
             let (landed, media) = refresh_playback_media(url, &mut media_url, allow_live_bootstrap,
                 playlist_deadline,
-                &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl })?;
+                    &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false })?;
             if media_url != previous_url {
                 resyncs = 0;
             }
@@ -1176,7 +1221,7 @@ pub(super) fn demux_video_for_epoch(
                     renewed_segment = Some(segment.inner.sequence);
                     let deadline = Instant::now() + Duration::from_secs(15);
                     let (landed, renewed) = renew_playback_media(url, &mut media_url, deadline,
-                        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl })?;
+                        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false })?;
                     first_media = Some((landed, renewed));
                     resyncs = 0;
                     continue 'refresh;

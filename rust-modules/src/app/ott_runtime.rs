@@ -870,6 +870,10 @@ pub(super) struct Runtime {
     #[cfg(all(test, feature = "hostsim"))]
     resolver_launches_for_test: u64,
     resolver_next: Option<ResolveRequest>,
+    // The resolver can finish its old-session barrier after this frame. Keep
+    // the exact user target for one automatic retry instead of making the
+    // user press Play a second time.
+    deferred_release_retry: Option<PlaybackRequest>,
     play_cancel: Arc<AtomicBool>,
     play_ticket: Option<ott_media::route::PlayRequestTicket>,
     playing: Option<Playing>,
@@ -902,6 +906,9 @@ pub(super) struct Runtime {
     live_stall: Option<live_health::PresentationWatch>,
     continuity_retry_log: Option<continuity_diagnostics::Pending>,
     play_target: Option<PlaybackRequest>,
+    // The row/media identity captured at admission. Selection IDs alone are
+    // insufficient when an M3U row is replaced in place.
+    play_entry: Option<(String, MediaLocator)>,
     classic_play_handoff: classic_play_handoff::State,
     // Exact source captured at resolver admission. Catalogue generation and
     // selection IDs alone do not identify a pending mixed-Favorites request.
@@ -1379,6 +1386,7 @@ impl Runtime {
             #[cfg(all(test, feature = "hostsim"))]
             resolver_launches_for_test: 0,
             resolver_next: None,
+            deferred_release_retry: None,
             play_cancel: Arc::new(AtomicBool::new(false)),
             play_ticket: None,
             playing: None,
@@ -1407,6 +1415,7 @@ impl Runtime {
             live_stall: None,
             continuity_retry_log: None,
             play_target: None,
+            play_entry: None,
             classic_play_handoff: Default::default(),
             play_profile: None,
             restore_play_generation: None,
@@ -4524,10 +4533,12 @@ impl Runtime {
         self.play_cancel.store(true, Ordering::Relaxed);
         self.play_generation = self.play_generation.wrapping_add(1);
         self.play_target = None;
+        self.play_entry = None;
         self.play_profile = None;
         self.restore_play_generation = None;
         self.play_ticket = None;
         self.resolver_next = None;
+        self.deferred_release_retry = None;
         if let Some(invocation) = self.pending_play.take() {
             let response = favorites_items::finish(
                 &invocation,
@@ -4598,7 +4609,12 @@ impl Runtime {
         invocation: &Invocation,
     ) -> Result<(), &'static str> {
         self.play_with_policy(app, id, invocation.action != "play_catalog")?;
-        self.pending_play = Some(invocation.clone());
+        // A duplicate addressed Play is an acknowledgement of the same
+        // single-flight request. Do not replace its owner while the resolver
+        // or native admission is still pending.
+        if self.pending_play.is_none() {
+            self.pending_play = Some(invocation.clone());
+        }
         kiosk_capture::explicit_admitted(self);
         Ok(())
     }
@@ -4934,6 +4950,22 @@ impl Runtime {
             .flatten();
         let plex_choice = transient::plex_remote::choice(self, &request.id);
         let local_read = transient::capture_video_root(self, &request, &profile)?;
+
+        // Play is deliberately idempotent while this exact source is in
+        // flight. Internal ticks, repeated OK presses and remote retries must
+        // not cancel the owned worker or advance its epoch. A changed source
+        // still falls through to the normal retirement path below.
+        let same_request = self.play_target.as_ref() == Some(&request)
+            && self.play_profile.as_ref().is_some_and(|(generation, old)|
+                *generation == self.play_generation && old == &profile)
+            && self.play_entry.as_ref()
+                == entry.as_ref().map(|entry| (entry.id.clone(), entry.media.clone())).as_ref()
+            && (self.resolver_next.is_some() || self.resolver_busy
+                || self.pending_play.is_some()
+                || vportal_quality::interactive(self, self.play_generation));
+        if same_request {
+            return Ok(());
+        }
         preplay::cancel(self, preplay::CancelReason::Superseded);
         self.cancel_play_request();
         self.play_cancel = Arc::new(AtomicBool::new(false));
@@ -4944,6 +4976,7 @@ impl Runtime {
         let selected_id = request.id.clone();
         let archive = request.archive.clone();
         self.play_target = Some(request);
+        self.play_entry = entry.as_ref().map(|entry| (entry.id.clone(), entry.media.clone()));
         self.play_profile = Some((self.play_generation, profile.clone()));
         self.play_attachment = attachment;
         self.playback_failure.clear();
@@ -5210,13 +5243,45 @@ impl Runtime {
                             resolved.lease,
                         )
                     };
-                    if profile.kind == ProviderKind::M3u
-                        && archive.is_none()
-                        && preplay::is_hls_source(&source)
-                    {
+                    let ordinary_m3u_hls = profile.kind == ProviderKind::M3u
+                        && archive.is_none() && preplay::is_hls_source(&source);
+                    if ordinary_m3u_hls {
                         reporter.live_hls();
                     }
-                    reporter.inspect(|| vportal_quality::inspect(source, lease, &cancel))?
+                    // Ordinary M3U HLS is already an admitted catalogue row.
+                    // The second serial playlist inspection was the source of
+                    // the slow first open and the alternating retry symptom.
+                    // VPortal and archive routes retain inspection because
+                    // they need duration/codec/quality facts for admission.
+                    if ordinary_m3u_hls {
+                        let resolved_source = match &source {
+                            ott_media::ff::ExternalSource::Http(url) =>
+                                Some(ott_media::ff::ExternalSource::Hls(url.clone())),
+                            ott_media::ff::ExternalSource::Hls(_) => Some(source.clone()),
+                            _ => None,
+                        };
+                        ReadySource::External(
+                            source,
+                            ott_media::ff::inspect::MediaInfo {
+                                tracks: Default::default(),
+                                resolved_source,
+                                hls_playback: None,
+                                video_codec: String::new(),
+                                audio_codec: String::new(),
+                                width: 0,
+                                height: 0,
+                                fps: 0.0,
+                                duration_ns: entry.duration_ms.unwrap_or_default().min(i64::MAX as u64) as i64 * 1_000_000,
+                                audio_channels: 0,
+                                audio_sample_rate: 0,
+                                audio_bit_depth: 0,
+                                dovi: Default::default(),
+                            },
+                            lease,
+                        )
+                    } else {
+                        reporter.inspect(|| vportal_quality::inspect(source, lease, &cancel))?
+                    }
                 };
                 if cancel.load(Ordering::Relaxed) {
                     if let ReadySource::External(_, _, Some(lease)) = ready {
@@ -6417,6 +6482,15 @@ fn tick_with_start(
                 runtime.changed();
             }
             Job::Play(generation, profile, result) if generation == runtime.play_generation => {
+                let release_barrier = result.as_ref().err().copied()
+                    == Some("Previous playback session did not finish closing");
+                if release_barrier {
+                    // Do not discard the source selection when only the old
+                    // VPortal session failed to settle. The next frame will
+                    // retry this same admitted catalogue row automatically.
+                    runtime.deferred_release_retry = runtime.play_target.clone();
+                    runtime.status = "Waiting for the previous playback session to close…".into();
+                }
                 let failure_continuation = playback_step::capture_pending_failure(&runtime, app, generation);
                 let live_startup_failure = result.as_ref().err().and_then(|_|
                     playback_step::capture_pending_live_retry(&runtime, app, generation));
@@ -6623,7 +6697,13 @@ fn tick_with_start(
                     let reply = favorites_items::finish(&invocation, reply, items_error);
                     runtime.remote.complete(invocation, reply);
                 }
-                let target = runtime.take_completed_play_target();
+                let target = if release_barrier {
+                    None
+                } else {
+                    let target = runtime.take_completed_play_target();
+                    runtime.play_entry = None;
+                    target
+                };
                 parental_runtime::present_pending(&mut runtime, app);
                 if expired {
                     if let Some(playing) =
@@ -6649,23 +6729,12 @@ fn tick_with_start(
                     // Refused/malformed/unknown live sources cannot select a neighbor.
                     runtime.continuity.stop(runtime.generation);
                 }
-                if response_failed
-                    && !pinned_retry && !startup_retry && !failed_live_selection
-                    && !catalog_failure
-                    && !expired
-                    && !superseded
-                    && playback_allowed(app)
-                {
-                    if let Some(request) = target.filter(|request| request.advance_on_failure) {
-                        let id = request.id;
-                        playback_step::with_failure_continuation(&mut runtime, failure_continuation, |runtime| {
-                            let ids = runtime.ordered_ids();
-                            let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
-                            let decision = runtime.continuity_failed(&id, &refs, runtime.selection_complete(), Some(generation));
-                            runtime.apply_continuity(decision);
-                        });
-                    }
-                }
+                // An explicit channel open is never a request to try a
+                // neighbour. Preserve the selected row and its error so the
+                // viewer can retry the same source after fixing the cause.
+                // Continuity remains responsible for EOF/live retry policy,
+                // but it must not consume a failed user Play here.
+                let _ = (target, failure_continuation, catalog_failure);
                 runtime.changed();
             }
             Job::PlexPrepared(owner, id, result) => {
@@ -6681,6 +6750,18 @@ fn tick_with_start(
         }
     }
     runtime.reconcile_m3u_attachment(app);
+    if !runtime.resolver_busy && runtime.deferred_release_retry.is_some() {
+        if let Some(request) = runtime.deferred_release_retry.take() {
+            if runtime.play_target.as_ref() == Some(&request) {
+                // This is an internal continuation of the same request. It is allowed
+                // to create a new resolver generation only after the release barrier
+                // has completed; duplicate presses while it is pending still coalesce.
+                if let Err(error) = runtime.play_request_with_quality_policy(app, request, false) {
+                    runtime.status = error.into();
+                }
+            }
+        }
+    }
     let resolver_generation = runtime.play_generation;
     if let Err(error) = runtime.launch_resolver_from_app(app) {
         let failure_continuation = playback_step::capture_pending_failure(&runtime, app, resolver_generation);
@@ -6701,19 +6782,10 @@ fn tick_with_start(
             let response = favorites_items::finish(&invocation, response, items_error);
             runtime.remote.complete(invocation, response);
         }
-        if let Some(request) = runtime
-            .play_target
-            .take()
-            .filter(|request| !pinned_retry && !catalog_failure && request.advance_on_failure)
-        {
-            let id = request.id;
-            playback_step::with_failure_continuation(&mut runtime, failure_continuation, |runtime| {
-                let ids = runtime.ordered_ids();
-                let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
-                let decision = runtime.continuity_failed(&id, &refs, runtime.selection_complete(), Some(resolver_generation));
-                if playback_allowed(app) { runtime.apply_continuity(decision); }
-            });
-        }
+        // Keep the requested selection on resolver failure. Automatic
+        // successor selection belongs to EOF policy, never to an explicit
+        // Play that was refused by the source/provider.
+        let _ = (failure_continuation, pinned_retry, catalog_failure);
         runtime.changed();
     }
     // Coalesce a worker's ready batches before building catalogue indexes and the
@@ -8718,7 +8790,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
                     playback::start_caps(),
                 )
             };
-            admission.map_err(|_| "The native decoder cannot open this source")?;
+            admission.map_err(|_| "Decoder refused the selected source")?;
             subtitle_settings::Stored::read(&runtime.saved)?.apply(app, true);
             owned_source = ott_media::route::external_source(&app.player.session);
             let resume_ns = if info.duration_ns > 0 {
@@ -8741,7 +8813,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
                 &mut app.bridge,
                 resources,
             ) {
-                return Err("Native playback could not start");
+                return Err("Native playback start was refused by the player");
             }
         }
         ReadySource::Plex {
