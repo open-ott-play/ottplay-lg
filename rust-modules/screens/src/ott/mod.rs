@@ -1110,6 +1110,8 @@ impl OttScreen {
         let Some(editor) = &self.editor else { return; };
         let pending = editor.pending;
         let search = editor.spec.kind == OttEditorKind::Search;
+        let parental_unlock = editor.spec.kind == OttEditorKind::Setting
+            && editor.spec.key == "parental.unlock";
         let value = if editor.spec.secret { "•".repeat(editor.draft.text().chars().count().min(24)) }
             else { editor.draft.text().to_owned() };
         // The draft keeps its opening list even if a newer snapshot arrives behind it.
@@ -1121,11 +1123,16 @@ impl OttScreen {
             else { msg::ott_input_keyboard_hint() };
         let value_row = (if value.is_empty() { Row::new(empty_hint) }
             else { Row::new(value).server_label() }).detail(hint).text_entry();
-        let section = FormSection::new(if search { msg::ott_search() } else { msg::ott_value() })
+        let mut section = FormSection::new(if search { msg::ott_search() } else { msg::ott_value() })
             .item_keyed("edit:value".to_owned(), self.row_key("edit:value"), RowKind::Button,
-                FormAction::Edit, value_row).disabled(pending)
-            .item_keyed("edit:save".to_owned(), self.row_key("edit:save"), RowKind::Button, FormAction::Save, Row::new(if search { msg::ott_search() } else { msg::ott_save() })).disabled(pending)
-            .item_keyed("edit:cancel".to_owned(), self.row_key("edit:cancel"), RowKind::Button, FormAction::Cancel, Row::new(msg::settings_cancel()));
+                FormAction::Edit, value_row).disabled(pending);
+        if !parental_unlock {
+            section = section
+                .item_keyed("edit:save".to_owned(), self.row_key("edit:save"), RowKind::Button,
+                    FormAction::Save, Row::new(if search { msg::ott_search() } else { msg::ott_save() })).disabled(pending)
+                .item_keyed("edit:cancel".to_owned(), self.row_key("edit:cancel"), RowKind::Button,
+                    FormAction::Cancel, Row::new(msg::settings_cancel()));
+        }
         if opening { self.form.open(Form::new().section(section), Some(&"edit:value".to_owned())); }
         else { self.form.refresh(Form::new().section(section)); }
     }
@@ -1175,7 +1182,24 @@ impl OttScreen {
         if matches!(edit, TextEdit::Backspace | TextEdit::Clear | TextEdit::Left | TextEdit::Right)
             || next.text().chars().count() <= editor.spec.limit.min(cap) {
             editor.draft = next;
-            self.editor_form(false);
+            let submit_unlock = editor.spec.kind == OttEditorKind::Setting
+                && editor.spec.key == "parental.unlock"
+                && editor.draft.text().chars().count() == 4
+                && editor.draft.text().chars().all(|digit| digit.is_ascii_digit());
+            if submit_unlock {
+                let action = OttAction::SubmitSetting {
+                    session: editor.spec.session,
+                    key: editor.spec.key.clone(),
+                    value: editor.draft.text().to_owned(),
+                };
+                editor.pending = true;
+                editor.error.clear();
+                self.keyboard(false, fx);
+                self.editor_form(false);
+                self.send(action, fx);
+            } else {
+                self.editor_form(false);
+            }
             fx.invalidate(ott_machine::present::Provenance::Input);
         }
     }
@@ -1639,8 +1663,19 @@ impl OttScreen {
                         if let Some(editor) = &mut self.editor {
                             editor.pending = false;
                             editor.error = error.clone();
+                            if editor.spec.kind == OttEditorKind::Setting
+                                && editor.spec.key == "parental.unlock"
+                            {
+                                editor.draft = TextBuffer::new(String::new(), 0);
+                            }
                         }
                         self.editor_form(false);
+                        if self.editor.as_ref().is_some_and(|editor|
+                            editor.spec.kind == OttEditorKind::Setting
+                                && editor.spec.key == "parental.unlock")
+                        {
+                            self.keyboard(true, fx);
+                        }
                     } else {
                         if self.editor.as_ref().is_some_and(|editor| editor.spec.kind == OttEditorKind::Search) {
                             self.commit_search_return();

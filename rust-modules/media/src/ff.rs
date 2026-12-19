@@ -5430,14 +5430,20 @@ unsafe fn hls_demux_segment_path(
     let audio_expected =
         || lane == Some(hls_rendition::Lane::Audio)
             || (SHARED.hls_audio_expected.load(Ordering::Acquire) && FEED_AUDIO.load(Ordering::Relaxed));
-    let retry_budget = segment
-        .duration
-        .saturating_mul(3)
-        .saturating_add(std::time::Duration::from_secs(2))
-        .clamp(
-            std::time::Duration::from_secs(3),
-            std::time::Duration::from_secs(15),
-        );
+    let startup = !SHARED.seen_frame.load(Ordering::Acquire);
+    let retry_budget = if startup {
+        std::time::Duration::from_secs(2)
+    } else {
+        segment
+            .duration
+            .saturating_mul(3)
+            .saturating_add(std::time::Duration::from_secs(2))
+            .clamp(
+                std::time::Duration::from_secs(3),
+                std::time::Duration::from_secs(15),
+            )
+    };
+    let max_not_ready_retries = if startup { 1 } else { u32::MAX };
     let mut not_ready_retries = 0u32;
     let mut transport_watchdog = TransportWatchdog::for_origin(&segment.resource.origin);
     // The SUCCESSFUL attempt only. A `NotReady` retry is the server saying the segment does not
@@ -5498,7 +5504,9 @@ unsafe fn hls_demux_segment_path(
             // deadline had any effect at all, which is R19's "the `NotReady` retry has no leg of
             // its own" seen from the enforcement side rather than the accounting side. A retry
             // budget that can outlive the reserve it is spending is not a budget.
-            Err(HlsExit::NotReady) if request_started.elapsed() < retry_budget => {
+            Err(HlsExit::NotReady)
+                if not_ready_retries < max_not_ready_retries
+                    && request_started.elapsed() < retry_budget => {
                 not_ready_retries = not_ready_retries.saturating_add(1);
                 transport_watchdog.reset();
                 if crate::aq::aq_is_aborted(aq) {

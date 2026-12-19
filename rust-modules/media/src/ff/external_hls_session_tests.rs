@@ -20,7 +20,7 @@ fn playback_master_child_segment_and_refresh_share_cookies_and_connection() {
     let mut net = HlsNet { hs: std::ptr::null_mut(), curl: None };
     let deadline = Instant::now() + Duration::from_secs(5);
     let (selected, media) = initial_playback_media(&format!("{}/root.m3u8", server.base), true, deadline,
-        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl }).unwrap();
+        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false }).unwrap();
     let resource = &media.segments[0].inner.resource;
     let (src, _, _) = hls_open_segment_source(resource, &resource.path, aq, &mut net, Some(deadline),
         &mut Owner::Playback(aq), HlsSegmentTransport::External).unwrap();
@@ -58,7 +58,7 @@ fn segment_after_status(statuses: &[u16], open_budget: Duration, live: bool)
     let mut net = HlsNet { hs: std::ptr::null_mut(), curl: None };
     let (_, media) = initial_playback_media(&format!("{}/live.m3u8", server.base), true,
         Instant::now() + Duration::from_secs(3),
-        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl }).unwrap();
+        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false }).unwrap();
     let part = &media.segments[0].inner.resource;
     let transport = if live { HlsSegmentTransport::ExternalLive } else { HlsSegmentTransport::External };
     let result = hls_open_segment_source(part, &part.path, aq, &mut net,
@@ -219,7 +219,7 @@ fn live_provider_session_expiry_renews_through_the_same_playback_context() {
     let aq = &mut *queue as *mut AuQueue;
     let mut net = HlsNet { hs: std::ptr::null_mut(), curl: None };
     let deadline = Instant::now() + Duration::from_secs(5);
-    let mut io = PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl };
+    let mut io = PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false };
     let root = format!("{}/root.m3u8", server.base);
     let (mut media_url, first) = initial_playback_media(&root, true, deadline, &mut io).unwrap();
     assert_eq!(media_url, format!("{}/old.m3u8", server.base));

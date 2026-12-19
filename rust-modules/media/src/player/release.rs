@@ -22,7 +22,7 @@
 use std::time::{Duration, Instant};
 
 /// How long an off-frame `Unload` may run before a start over it is refused with a typed failure.
-/// The device `Unload` is 110-150 ms and `NATIVE_LOAD_BUDGET` for a Load is 20 s; this is the same
+/// The device `Unload` is 110-150 ms and `NATIVE_LOAD_BUDGET` for a Load is 5 s; this is the same
 /// kind of bound for the other half. Unmeasured on a slow chassis: the 1Q set (o18, webOS 4.9.6)
 /// is the reference.
 pub const RELEASE_DEADLINE: Duration = Duration::from_secs(10);

@@ -63,17 +63,28 @@ fn playlist_response() -> (String, String) {
 fn pure_manifest_retry_keeps_initial_selected_and_playback_requests_within_one_budget() {
     for stage in [PlaylistStage::Initial, PlaylistStage::Selected, PlaylistStage::Playback] {
         for outcome in [TraceOutcome::Deadline, TraceOutcome::Transport, TraceOutcome::ServerState] {
+            let startup = matches!(stage, PlaylistStage::Initial | PlaylistStage::Selected);
             let mut io = FakePlaylistFetch::new(vec![
-                (Duration::from_secs(5), Err(transient_playlist_failure(outcome))),
+                (Duration::from_millis(1), Err(transient_playlist_failure(outcome))),
                 (Duration::from_millis(1), Ok(playlist_response())),
             ]);
             let began = io.now;
-            let response = fetch_with_retry(&mut io, began + Duration::from_secs(15), stage).unwrap();
-            assert_eq!(response, playlist_response());
-            assert_eq!(io.deadlines, vec![began + Duration::from_secs(15); 2]);
-            assert_eq!(io.retries, vec![1]);
-            assert_eq!(io.waits, vec![began + Duration::from_millis(5_200)]);
-            assert_eq!(io.now.duration_since(began), Duration::from_millis(5_201));
+            let response = fetch_with_retry(&mut io, began + Duration::from_secs(15), stage);
+            if startup && outcome == TraceOutcome::Deadline {
+                assert_eq!(response.unwrap_err().outcome, TraceOutcome::Deadline);
+                assert_eq!(io.deadlines.len(), 1);
+                assert!(io.retries.is_empty());
+            } else {
+                assert_eq!(response.unwrap(), playlist_response());
+                let outer = if startup { 3 } else { 15 };
+                assert_eq!(io.deadlines, vec![began + Duration::from_secs(outer); 2]);
+                assert_eq!(io.retries, vec![1]);
+                if startup {
+                    assert!(io.waits.is_empty());
+                } else {
+                    assert_eq!(io.waits, vec![began + Duration::from_millis(201)]);
+                }
+            }
         }
     }
 }
@@ -87,7 +98,7 @@ fn pure_manifest_retry_never_renews_the_original_absolute_deadline() {
         (Duration::from_millis(4_400), Err(failure)),
     ]);
     let began = io.now;
-    let terminal = fetch_with_retry(&mut io, began + Duration::from_secs(90), PlaylistStage::Selected).unwrap_err();
+    let terminal = fetch_with_retry(&mut io, began + Duration::from_secs(90), PlaylistStage::Playback).unwrap_err();
     assert_eq!(terminal.outcome, TraceOutcome::Deadline);
     assert_eq!(io.deadlines, vec![began + Duration::from_secs(15); 3]);
     assert_eq!(io.now.duration_since(began), Duration::from_secs(15));
@@ -98,11 +109,17 @@ fn pure_manifest_retry_never_renews_the_original_absolute_deadline() {
 #[test]
 fn pure_manifest_retry_does_not_shorten_a_valid_cold_proxy_response() {
     for stage in [PlaylistStage::Initial, PlaylistStage::Selected, PlaylistStage::Playback] {
-        let mut io = FakePlaylistFetch::new(vec![(Duration::from_secs(12), Ok(playlist_response()))]);
+        let response_time = if matches!(stage, PlaylistStage::Initial | PlaylistStage::Selected) {
+            Duration::from_secs(2)
+        } else {
+            Duration::from_secs(12)
+        };
+        let mut io = FakePlaylistFetch::new(vec![(response_time, Ok(playlist_response()))]);
         let began = io.now;
         assert_eq!(fetch_with_retry(&mut io, began + Duration::from_secs(15), stage).unwrap(), playlist_response());
-        assert_eq!(io.deadlines, vec![began + Duration::from_secs(15)]);
-        assert_eq!(io.now.duration_since(began), Duration::from_secs(12));
+        let outer = if matches!(stage, PlaylistStage::Initial | PlaylistStage::Selected) { 3 } else { 15 };
+        assert_eq!(io.deadlines, vec![began + Duration::from_secs(outer)]);
+        assert_eq!(io.now.duration_since(began), response_time);
         assert!(io.waits.is_empty());
         assert!(io.retries.is_empty());
     }
@@ -264,10 +281,10 @@ fn pure_plain_live_bootstrap_uses_fresh_master_child_and_freezes_its_landed_medi
     ]);
     let began = io.now;
     let source = inspected_hls_source(master, stale, false, false);
-    let (media_url, media) = initial_playback_media(source, true, began + Duration::from_secs(15), &mut io).unwrap();
+    let (media_url, media) = initial_playback_media(source, true, began + Duration::from_secs(3), &mut io).unwrap();
     assert_eq!(media_url, landed);
-    assert_eq!(io.requests, vec![("https://fixture.invalid:443/channel/master.m3u8".into(), began + Duration::from_secs(15), 0),
-        (selected.into(), began + Duration::from_secs(15), 1)]);
+    assert_eq!(io.requests, vec![("https://fixture.invalid:443/channel/master.m3u8".into(), began + Duration::from_secs(3), 0),
+        (selected.into(), began + Duration::from_secs(3), 1)]);
     assert_eq!(media.segments.len(), 1);
     assert_eq!(media.segments[0].inner.resource.path, "/new-session/part.ts");
     assert!(!media.ended);
@@ -365,6 +382,41 @@ fn a_second_start_of_the_same_source_reuses_the_note_it_still_holds() {
 }
 
 #[test]
+fn admission_reuse_ignores_rotating_token_but_not_profile_changes() {
+    let _serial = ott_base::testlock::serial();
+    let (landed, text) = live_manifest("https://fixture.invalid/channel/edge.m3u8");
+    note_admitted_media(
+        "https://fixture.invalid/channel.m3u8?token=old&profile=hd",
+        &landed,
+        &text,
+    );
+    let mut rotated = FakePlaylistFetch::new(Vec::new());
+    assert!(initial_playback_media(
+        "https://fixture.invalid/channel.m3u8?token=new&profile=hd",
+        true,
+        rotated.now + Duration::from_secs(3),
+        &mut rotated,
+    ).is_ok());
+    assert!(rotated.requests.is_empty(), "a rotated provider token must not defeat reuse");
+
+    note_admitted_media(
+        "https://fixture.invalid/channel.m3u8?token=old&profile=hd",
+        &landed,
+        &text,
+    );
+    let mut changed = FakePlaylistFetch::new(vec![
+        (Duration::ZERO, Ok((landed.clone(), text.clone()))),
+    ]);
+    assert!(initial_playback_media(
+        "https://fixture.invalid/channel.m3u8?token=new&profile=sd",
+        true,
+        changed.now + Duration::from_secs(3),
+        &mut changed,
+    ).is_ok());
+    assert_eq!(changed.requests.len(), 1, "a profile change must invalidate reuse");
+}
+
+#[test]
 fn an_admission_note_for_another_source_or_a_master_playlist_falls_back_to_the_walk() {
     let _serial = ott_base::testlock::serial();
     let source = "https://fixture.invalid/channel.m3u8";
@@ -398,7 +450,7 @@ fn pure_live_bootstrap_keeps_the_existing_four_document_nesting_limit() {
         steps.push((Duration::from_millis(1), Ok(live_manifest(
             &format!("https://fixture.invalid/level{master_count}.m3u8")))));
         let mut io = FakePlaylistFetch::new(steps);
-        let deadline = io.now + Duration::from_secs(15);
+        let deadline = io.now + Duration::from_secs(3);
         let result = initial_playback_media(source, true, deadline, &mut io);
         if master_count == 3 {
             assert!(result.is_ok());
@@ -416,15 +468,15 @@ fn pure_live_bootstrap_keeps_the_existing_four_document_nesting_limit() {
 fn pure_live_bootstrap_cannot_renew_the_budget_at_a_selected_child() {
     let master = "https://fixture.invalid/master.m3u8";
     let mut io = FakePlaylistFetch::new(vec![
-        (Duration::from_secs(12), Ok(master_manifest(master, "/selected.m3u8"))),
-        (Duration::from_secs(3), Err(transient_playlist_failure(TraceOutcome::Deadline))),
+        (Duration::from_secs(2), Ok(master_manifest(master, "/selected.m3u8"))),
+        (Duration::from_secs(1), Err(transient_playlist_failure(TraceOutcome::Deadline))),
     ]);
     let began = io.now;
     assert!(matches!(initial_playback_media(master, true, began + Duration::from_secs(90), &mut io),
         Err(HlsExit::OpenFailed { outcome: TraceOutcome::Deadline, .. })));
-    assert_eq!(io.now.duration_since(began), Duration::from_secs(15));
+    assert_eq!(io.now.duration_since(began), Duration::from_secs(3));
     assert_eq!(io.requests.len(), 2);
-    assert!(io.requests.iter().all(|(_, at, _)| *at == began + Duration::from_secs(15)));
+    assert!(io.requests.iter().all(|(_, at, _)| *at == began + Duration::from_secs(3)));
 }
 
 #[test]
@@ -443,9 +495,9 @@ fn pure_live_bootstrap_cancellation_and_deadline_prevent_another_child_request()
     assert!(matches!(initial_playback_media(master, true, deadline, &mut after_master), Err(HlsExit::Aborted)));
     assert_eq!(after_master.requests.len(), 1);
     let mut exhausted = FakePlaylistFetch::new(vec![
-        (Duration::from_secs(15), Ok(master_manifest(master, "/selected.m3u8"))),
+        (Duration::from_secs(3), Ok(master_manifest(master, "/selected.m3u8"))),
     ]);
-    let deadline = exhausted.now + Duration::from_secs(15);
+    let deadline = exhausted.now + Duration::from_secs(3);
     assert!(matches!(initial_playback_media(master, true, deadline, &mut exhausted),
         Err(HlsExit::OpenFailed { outcome: TraceOutcome::Deadline, .. })));
     assert_eq!(exhausted.requests.len(), 1);
@@ -663,7 +715,7 @@ fn playlist_http_rejections_keep_static_causes_and_only_transient_statuses_retry
             )
         });
         assert_eq!(result.unwrap_err(), message);
-        assert_eq!(server.count.load(Ordering::Acquire), if matches!(status, 429 | 503) { 3 } else { 1 });
+        assert_eq!(server.count.load(Ordering::Acquire), if matches!(status, 429 | 503) { 2 } else { 1 });
         assert!(lines
             .iter()
             .any(|line| line.contains("stage=selected depth=1 phase=open")
@@ -946,7 +998,7 @@ fn live_refresh_http_failure_keeps_checked_cause_through_producer_settlement() {
         assert!(SHARED.demux_io_failed.load(Ordering::Acquire));
         assert!(!SHARED.demux_failed.load(Ordering::Acquire));
         assert_eq!(server.count.load(Ordering::Acquire),
-            if matches!(expected, TraceOutcome::ServerState | TraceOutcome::Transport) { 3 } else { 1 },
+            if matches!(expected, TraceOutcome::ServerState | TraceOutcome::Transport) { 2 } else { 1 },
             "bounded retries stay on this manifest; no segment request or alternate source");
     }
 }
@@ -1072,8 +1124,8 @@ fn segment_missing_after_bounded_retries_preserves_server_state_but_auth_stays_r
             assert!(matches!(result, Err(HlsExit::OpenFailed {
                 reason: "HLS segment was not produced in time", outcome: TraceOutcome::ServerState })),
                 "spent actual 404 retry state must not be erased: {:?}", result.as_ref().err());
-            assert!(start.elapsed() >= Duration::from_secs(3), "preserve existing retry budget");
-            assert!((2..=20).contains(&server.count.load(Ordering::Acquire)));
+            assert!(start.elapsed() < Duration::from_secs(2), "startup retry stayed within its short budget");
+            assert_eq!(server.count.load(Ordering::Acquire), 2);
         } else {
             assert!(matches!(result, Err(HlsExit::OpenFailed { outcome: TraceOutcome::Refused, .. })),
                 "authentication refusal must stay terminal: {:?}", result.as_ref().err());

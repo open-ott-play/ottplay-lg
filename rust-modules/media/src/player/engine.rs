@@ -7519,7 +7519,8 @@ mod load_in_flight_tests {
     /// `load-budget-expiry-path-itself-has-no-test` (a fix-wave finding): of this arm's three
     /// match arms, `losing_the_active_phase_while_still_deferred_fires_the_budget_instead_of_hanging`
     /// above pins the `None` arm, but `Some(elapsed) if elapsed >= NATIVE_LOAD_BUDGET` — the arm
-    /// the D.1.4 acceptance criterion is actually about — was reachable only by waiting a real 20s,
+    /// the D.1.4 acceptance criterion is actually about — was reachable only by waiting the full
+    /// native-load budget,
     /// so nothing drove it: inverting the comparison to `elapsed < NATIVE_LOAD_BUDGET` left the
     /// host suite green. `Shared::test_backdate_native_load_issued` (test-only) rewinds the
     /// recorded `load_issued_at` past the budget instead, so the same real held-Load rig as
