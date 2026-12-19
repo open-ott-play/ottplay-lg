@@ -1227,7 +1227,7 @@ impl RecommendedScreen {
     fn draw_page<H: LibraryLike>(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         ott_ui::profile::phase("rc.clear", || {
             {
-                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::app_ground());
                 ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         });

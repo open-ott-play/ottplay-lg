@@ -456,6 +456,19 @@ pub const CONTROL_CAST_FOCUS: [(f32, f32, f32); 2] = [(5.0, 32.0, 0.34), (1.0, 6
 /// MEDIUM gray, deliberately not near-black: the focused-card drop-shadow only reads against a base
 /// this light (on the old near-black 25,25,29 a black shadow had almost nothing to darken).
 pub const SURFACE_APP: [f32; 4] = NEUTRAL_500;
+/// The Plex presentation's near-black page ground (`#0D0D0D`), shown only on the television
+/// presentation. Host tests keep the established Modern gray they pin.
+pub const PLEX_GROUND: [f32; 4] = [0.050_980_392, 0.050_980_392, 0.050_980_392, 1.0];
+
+/// True on the television when Modern presents the current LG Plex shell. Host tests keep the
+/// established chrome and screen layout they pin.
+pub const fn plex_ui() -> bool { cfg!(all(target_os = "linux", target_arch = "arm")) }
+
+/// The page ground for the active presentation: the Plex near-black on the television, the
+/// established app surface elsewhere.
+pub const fn app_ground() -> [f32; 4] {
+    if plex_ui() { PLEX_GROUND } else { SURFACE_APP }
+}
 /// Opaque sheet drawn over the hardware video plane when a detail page scrolls the hero away.
 /// Same stop as [`SURFACE_APP`] so the rising page and the cover are one surface. Different role:
 /// this hides the plane. It is not atmosphere, so [`scrim`] is the wrong token.

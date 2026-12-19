@@ -853,7 +853,7 @@ impl WatchlistScreen {
             stack: Stack::new(entry).hold_hint().home_when_unfocused(true),
             ground: PageGround::new(),
             ground_seeded: false,
-            ground_applied: [theme::SURFACE_APP; 4],
+            ground_applied: [theme::app_ground(); 4],
             ground_catching_up: false,
             removal_owed: false,
             focus: 0,
@@ -1598,7 +1598,7 @@ impl<H: ContentLike> Screen<H> for WatchlistScreen {
         // The app's ground first, as every owned page lays it: `PageGround::draw` skips a ground
         // resolved to the flat app surface (the read-outs) because this clear already painted it.
         {
-                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::app_ground());
                 ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         let p = f.painter.alpha(f.page_alpha);

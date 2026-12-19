@@ -274,8 +274,8 @@ const WASH_REPEAT_GRACE_MS: u32 = 300;
 impl Backdrop {
     fn new() -> Self {
         Self {
-            wash: AmbientWash::flat(theme::SURFACE_APP),
-            grid_target: [theme::SURFACE_APP; 4],
+            wash: AmbientWash::flat(theme::app_ground()),
+            grid_target: [theme::app_ground(); 4],
             art: Spring::at(0.0),
             outgoing_art: Spring::at(0.0),
             tex: (0, 0.0, 0.0),
@@ -2084,7 +2084,7 @@ impl HomeScreen {
 
     fn draw_page<H: HomeLike>(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         {
-                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::app_ground());
                 ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         let view = H::hubs(f.cx);
@@ -3673,7 +3673,7 @@ fn wash_corners(hero: Option<&PmsMovie>, grid: [[f32; 4]; 4], snap: f32) -> [[f3
     let hero = hero
         .filter(|m| m.has_blur)
         .map(|m| AmbientWash::keyed(m.blur, HERO_WASH_W))
-        .unwrap_or([theme::SURFACE_APP; 4]);
+        .unwrap_or([theme::app_ground(); 4]);
     let t = snap.clamp(0.0, 1.0);
     std::array::from_fn(|i| theme::mix(hero[i], grid[i], t))
 }

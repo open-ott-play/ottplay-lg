@@ -372,7 +372,7 @@ impl CatalogScreen {
 
     fn draw_ground(&self, p: Painter) {
         {
-                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::app_ground());
                 ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         if let (Load::Loaded { art_url, .. }, Some(server)) = (&self.vm.load, self.art_server) {

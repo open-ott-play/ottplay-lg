@@ -167,7 +167,9 @@ impl ChromeSnapshot {
     /// own; the `Bridge` methods that call this are the one place both live.
     pub(crate) fn members(&self, selected: i32, focus: Option<FocusKey<u32>>, scroll: f32, out: &mut Vec<StripMember<u32>>) {
         out.clear();
-        out.push(StripMember::new(widgets::TAB_KEY_CHIP, widgets::CHIP_FRAME));
+        let chip = if ott_ui::theme::plex_ui() { widgets::plex_rail_slot(self.faces.len(), 0) }
+            else { widgets::CHIP_FRAME };
+        out.push(StripMember::new(widgets::TAB_KEY_CHIP, chip));
         widgets::tab_members(&self.widths, &self.keys, selected, self.focus(focus), scroll, out);
     }
 

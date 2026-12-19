@@ -20,7 +20,7 @@ use std::ffi::CString;
 
 /// The LG Plex presentation on the television; host tests keep the established
 /// layout they pin while the device shows the Plex-like chrome.
-pub(super) fn plex_ui() -> bool { cfg!(all(target_os = "linux", target_arch = "arm")) }
+pub(super) fn plex_ui() -> bool { theme::plex_ui() }
 
 pub(super) struct Layout {
     pub geometry: HudGeometry,

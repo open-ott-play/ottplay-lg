@@ -1779,7 +1779,8 @@ pub(crate) fn chip_activate(
     pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
 ) {
     use ott_ui::screen::ScreenArg;
-    if pages.top_arg().map(|a| a.chrome()) != Some(ott_machine::machine::Chrome::TabBar) {
+    if !matches!(pages.top_arg().map(|a| a.chrome()), Some(ott_machine::machine::Chrome::TabBar
+        | ott_machine::machine::Chrome::PlexRail)) {
         return;
     }
     // Search USED to need an explicit keyboard-dismissal nudge here (`BarHost::Search =>` the
