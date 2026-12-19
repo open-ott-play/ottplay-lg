@@ -684,8 +684,18 @@ fn draft_submit(app: &mut App, session: &EditorSession, value: &str) -> OttActio
     action
 }
 fn draft_retry(app: &mut App, session: &EditorSession, value: &str) {
-    use ott_machine::machine::Key;
-    for key in [Key::Up, Key::Up, Key::Down, Key::Ok] { draft_key(app, key); }
+    if session.key == "parental.unlock" {
+        use ott_machine::machine::{InputEvent, InputKind, Source, TextEdit};
+        let tick = draft_tick(app);
+        let edits = [TextEdit::Clear, TextEdit::Commit(value.into())].into_iter()
+            .map(|edit| InputEvent { at: tick, source: Source::Script, kind: InputKind::Text(edit) })
+            .collect();
+        bridge::frame(&mut app.pages, &mut app.bridge, tick, edits);
+        draft_settle(app);
+    } else {
+        use ott_machine::machine::Key;
+        for key in [Key::Up, Key::Up, Key::Down, Key::Ok] { draft_key(app, key); }
+    }
     assert_eq!(draft_actions(app), vec![OttAction::SubmitSetting {
         session: session.id, key: session.key.clone(), value: value.into(),
     }], "refused draft remains editable and retryable without text replacement");
