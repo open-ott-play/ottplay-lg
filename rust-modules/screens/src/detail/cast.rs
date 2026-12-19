@@ -37,6 +37,17 @@ const UNDER_H: f32 = NAME_GAP + theme::size::LABEL as f32 + theme::space::XS
 /// descent with its always-visible caption band, so labels cannot cross the next heading.
 pub const FOCUS_POP: f32 = RowStyle::CAST.h * (RowStyle::CAST.focus_scale - 1.0) * 0.5;
 
+/// Plex keeps the 190 px headshots and 230 px pitch, but starts the shelf at the hero's 127 px
+/// content edge. The host path continues to use the shared CAST style and 96 px margin.
+const PLEX_CAST_STYLE: RowStyle = RowStyle {
+    margin_x: super::hero::PLEX_LEFT,
+    ..RowStyle::CAST
+};
+
+pub(super) fn style() -> &'static RowStyle {
+    if ott_ui::theme::plex_ui() { &PLEX_CAST_STYLE } else { &RowStyle::CAST }
+}
+
 pub fn elem(index: usize) -> Option<u32> {
     (index < (CAST_ELEM_RANGE_END - CAST_ELEM_RANGE_START) as usize)
         .then_some(CAST_ELEM_RANGE_START + index as u32)
@@ -92,7 +103,7 @@ pub fn block_h() -> f32 {
 pub fn draw_heading(p: Painter, top: f32, lift: f32, focused: bool) {
     p.text(
         ott_platform::i18n::msg::browse_detail_cast_c().as_ptr(),
-        ott_ui::consts::MARGIN_X,
+        if ott_ui::theme::plex_ui() { super::hero::PLEX_LEFT } else { ott_ui::consts::MARGIN_X },
         top - lift,
         theme::size::HEADLINE,
         ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING),

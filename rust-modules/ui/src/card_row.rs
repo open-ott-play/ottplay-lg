@@ -94,6 +94,11 @@ impl RowStyle {
         circular: false,
         right_reserve: 0.0,
     };
+    /// Plex television shelves: the focused card barely lifts and is identified by a clean keyline.
+    pub const PLEX_HOME: RowStyle = RowStyle {
+        focus_scale: 1.01,
+        ..Self::HOME
+    };
     /// **A shelf of EPISODES: landscape stills.** Same motion as HOME — the spring magnification,
     /// the scroll, the glow ring and the heading lift are all one vocabulary — and a different
     /// aspect, because an episode is not a poster.
@@ -1177,6 +1182,11 @@ pub fn draw_focused_tile_led(
     // `card` takes the RESTING rect and the scale, not the popped rect: whatever it sets from the
     // tile's size (a fan's live name) must not re-layout on every frame of a pop.
     crate::widgets::card_named_led(p, rect.scaled(1.0 / s), art, None, rad, true, s, f, led);
+    if theme::plex_ui() {
+        // Plex TV uses a crisp keyline instead of the large modern pop/glow. The row style keeps
+        // the scale at 1.01; this outline is deliberately independent of the shadow ramp.
+        p.rring(rect, rad, 3.0, theme::TEXT_PRIMARY);
+    }
     if let Some(frac) = resume {
         resume_bar(p, rect, frac, rad);
     }

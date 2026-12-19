@@ -26,13 +26,16 @@ pub(super) struct RailHint {
     pub scroll_vel: f32,
     /// Focus is on the grid's last column (one Right press from the rail).
     pub right_edge: bool,
+    /// Plex shows the rail at rest only on the full Browse listing.
+    pub plex_browse: bool,
 }
 
 impl RailHint {
     /// Whether the rail should be shown for this hint; `in_rail` is focus already on a letter,
     /// which always keeps it up.
     pub(super) fn wants_rail(self, in_rail: bool) -> bool {
-        in_rail || self.right_edge || self.scroll_vel.abs() > FAST_SCROLL_VEL
+        if theme::plex_ui() { self.plex_browse || in_rail }
+        else { in_rail || self.right_edge || self.scroll_vel.abs() > FAST_SCROLL_VEL }
     }
 }
 
@@ -143,7 +146,9 @@ impl RailPart {
             .or_else(|| grid_index.map(|index| self.letter_for_item(index)));
         let in_rail = cx.focus.current.filter(|key| key.entry == self.entry)
             .is_some_and(|key| region_of_elem(key.elem) == Some(KeyRegion::Rail));
-        let active = live && !self.elems.is_empty() && self.in_region(cx) && hint.wants_rail(in_rail);
+        let active = live && !self.elems.is_empty()
+            && (self.in_region(cx) || (theme::plex_ui() && hint.plex_browse))
+            && hint.wants_rail(in_rail);
         self.step_motion(drive, active, dt);
     }
 

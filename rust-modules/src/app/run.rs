@@ -1378,6 +1378,19 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             player.publish();
         }
 
+        // Plex's sidebar is shared chrome, not a page-local LEFT arm. Present the existing
+        // AccountMenu surface before the engine sees LEFT, so the page's directional neighbour
+        // cannot consume the invocation. This follows normal fresh-press bookkeeping above
+        // (cursor and physical-key state included). BACK remains delivered to that surface and
+        // dismisses only it, allowing ModalStack's saved page focus to be restored unchanged.
+        if tree_owns_key
+            && state & 0x100 == 0
+            && matches!(key, Key::Left { alt: false })
+            && super::bridge::open_plex_sidebar_on_left(&mut app.pages)
+        {
+            return;
+        }
+
         // LAB BUILDS ONLY, and above every arm below including the modals: the
         // diagnostics trigger. It has to outrank the chain because the screen a tester
         // most needs a snapshot of is the playback failure read-out, whose own arm
@@ -2699,6 +2712,19 @@ pub(super) fn loop_requests(app: &mut App) {
             // has taken a `&PlaybackSession` since phase 9, and `lab::request_upload` with it).
             ott_screens::registry::LoopReq::AccountSendDiagnostics => {
                 crate::lab::request_upload("menu", &app.player.session);
+            }
+            ott_screens::registry::LoopReq::AccountLibrary(target) => {
+                app.bridge.aim_library_section(target);
+                super::bridge::nav_select_tab(&mut app.pages, AppArg::Library);
+            }
+            ott_screens::registry::LoopReq::AccountWatchlist => {
+                super::bridge::nav_select_tab(&mut app.pages, AppArg::Watchlist);
+            }
+            ott_screens::registry::LoopReq::AccountSearch => {
+                super::bridge::nav_select_tab(&mut app.pages, AppArg::Search);
+            }
+            ott_screens::registry::LoopReq::AccountHome => {
+                super::bridge::nav_select_tab(&mut app.pages, AppArg::Home);
             }
         }
     }

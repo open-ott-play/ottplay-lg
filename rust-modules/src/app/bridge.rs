@@ -247,6 +247,7 @@ impl ott_screens::registry::CollectionLike for AppHost {
 
 impl ott_screens::registry::AuthLike for AppHost {
     fn auth<'a>(cx: &Cx<'a, Self>) -> ott_session::auth::SessionRead<'a> { cx.views.auth }
+    fn sidebar_directory<'a>(cx: &Cx<'a, Self>) -> Option<ott_data::stores::browse::DirectoryView<'a>> { Some(cx.views.directory) }
     fn incident_reporting_available(_cx: &Cx<'_, Self>) -> bool {
         ott_telemetry::telemetry::sender::has_sentry()
     }
@@ -1073,6 +1074,11 @@ impl Bridge {
             self.browse_run(ott_data::stores::browse::BrowseCmd::Addressed { target,
                 work: ott_data::stores::browse::LibraryWork::Commit { select: true, choice: false, query: None } });
         }
+    }
+
+    pub(crate) fn aim_library_section(&mut self, target: ott_data::stores::browse::SectionAddress) {
+        self.browse_run(ott_data::stores::browse::BrowseCmd::Addressed { target,
+            work: ott_data::stores::browse::LibraryWork::Commit { select: true, choice: false, query: None } });
     }
 
     fn deliver_library_commands(&mut self, d: &mut Dispatcher<AppHost>) {
@@ -3654,6 +3660,22 @@ pub(crate) fn open_account_menu(d: &mut Dispatcher<AppHost>) {
     }
     d.nav.next_style = Style::Sheet;
     d.request(MachineId::Nav, NavOp::Present(AppArg::AccountMenu));
+}
+
+/// Open the Plex rail sidebar from page content.  It intentionally presents the existing account
+/// surface: the shared ModalStack owns the overlay z-order, the engine owns its one cursor, and its
+/// return bookmark restores the exact page focus when BACK dismisses it.  The page predicate is the
+/// registry's chrome answer, so this cannot arm on Classic or on a non-Plex page.
+pub(crate) fn open_plex_sidebar_on_left(d: &mut Dispatcher<AppHost>) -> bool {
+    if !ott_ui::theme::plex_ui() || d.surface_up() {
+        return false;
+    }
+    let Some(arg) = d.top_arg() else { return false; };
+    if !arg.plex_sidebar_page() {
+        return false;
+    }
+    open_account_menu(d);
+    true
 }
 
 /// Is the profile menu up (any phase)?

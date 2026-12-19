@@ -109,6 +109,10 @@ const MAX_ITEMS: usize = ott_data::pms::MAX_SHELF_ITEMS;
 /// focus shelf by shelf either way (`bridge::wheel_input`, an Up or Down key).
 const POINTER_REACH: f32 = 0.5;
 
+fn home_row_style() -> &'static RowStyle {
+    if theme::plex_ui() { &RowStyle::PLEX_HOME } else { &RowStyle::HOME }
+}
+
 const HERO_FLIP_CD: f32 = 0.35;
 const HERO_AUTO_S: f32 = 8.0;
 /// How near its target (px) a shelf's horizontal glide and the page's vertical reveal have to be
@@ -1010,7 +1014,7 @@ impl HomeScreen {
             for (row, projection) in rows.iter().enumerate() {
                 // a shelf stays with its identity, wherever the row went
                 let kept = matched[row].and_then(|old| old_shelves.get_mut(old)?.take());
-                let shelf = kept.unwrap_or_else(|| Shelf::new(self.entry, &RowStyle::HOME).cull_margin(GLOW_PAD)
+                let shelf = kept.unwrap_or_else(|| Shelf::new(self.entry, home_row_style()).cull_margin(GLOW_PAD)
                     .animate_landings(projection.identity == HomeHubIdentity::ContinueWatching));
                 self.grid.shelves.push(shelf);
             }
@@ -2380,7 +2384,7 @@ impl HomeScreen {
                 // their upper part clears the bottom one ([`POINTER_REACH`]), which is what the shelf
                 // below the focused one is at rest.
                 let rest = Rect::new(0.0, self.grid.base_y(row_index) + CARD_DY, CARD_W, CARD_H)
-                    .scaled(RowStyle::HOME.focus_scale);
+                    .scaled(home_row_style().focus_scale);
                 let pointable = !hero_up && rest.y >= 40.0 && rest.y + rest.h * POINTER_REACH <= SCR_H - 20.0;
                 let src = HomeCards {
                     hover: if pointable || row_focused { Hover::Focus } else { Hover::OnlyIfFocused },
@@ -2583,7 +2587,7 @@ impl LogicalState for HomeScreen {
             // a row with no shelf yet (the grid trails the rows by a sync) hashes as a resting one
             match self.grid.shelves.get(index) {
                 Some(shelf) => shelf.write(c),
-                None => Shelf::new(self.entry, &RowStyle::HOME).write(c),
+                None => Shelf::new(self.entry, home_row_style()).write(c),
             }
         }
         c.seq(self.restored_scroll.len());
@@ -2791,13 +2795,13 @@ impl<H: HomeLike> Focusable<H> for HomeScreen {
                     CARD_H,
                 );
                 let scale = if self.focused_grid(cx.focus.current) == Some((row, col)) {
-                    RowStyle::HOME.focus_scale
+                    home_row_style().focus_scale
                 } else {
                     1.0
                 };
                 Some(Placed {
                     rect: base.scaled(scale),
-                    rest_rect: base.scaled(RowStyle::HOME.focus_scale),
+                    rest_rect: base.scaled(home_row_style().focus_scale),
                     clip: self.section(row).clip,
                     index: Some(col as u32),
                 })

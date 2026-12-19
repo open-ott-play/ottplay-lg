@@ -69,6 +69,18 @@ const FIRST_ITEM_ELEM: u32 = 1 << 31;
 
 const SECTION_GAP: f32 = theme::space::XL;
 const TAB_EP_GAP: f32 = theme::space::MD;
+
+// Official Plex TV hero anchors.  They are selected only by `theme::plex_ui()`; the established
+// Modern geometry remains the host/test path.
+const PLEX_TITLE_TOP: f32 = 128.0;
+const PLEX_TITLE_H: f32 = 140.0;
+const PLEX_TEXT_W: f32 = 790.0;
+const PLEX_META_Y: f32 = 306.0;
+const PLEX_RATINGS_Y: f32 = 345.0;
+const PLEX_SYNOPSIS_Y: f32 = 398.0;
+const PLEX_FACTS_Y: f32 = 505.0;
+const PLEX_BUTTON_Y: f32 = 552.0;
+const PLEX_CONTENT_TOP: f32 = 668.0;
 /// How present the pinned compact title is: the hero's own fade brings it IN, and the first block
 /// below the hero taking its first stretch of travel takes it out again.
 ///
@@ -995,6 +1007,15 @@ impl DetailScreen {
         measure: &dyn ott_machine::machine::Measure,
     ) -> ott_ui::detail_layout::HeroChain {
         let (lead, synopsis) = hero_blurb(d, self.selected());
+        if ott_ui::theme::plex_ui() {
+            return ott_ui::detail_layout::HeroChain {
+                meta_y: PLEX_META_Y,
+                ratings_y: PLEX_RATINGS_Y,
+                syn_y: PLEX_SYNOPSIS_Y,
+                facts_y: PLEX_FACTS_Y,
+                btn_y: PLEX_BUTTON_Y,
+            };
+        }
         let synopsis_h = ott_ui::hero_synopsis(&synopsis, &lead)
             .with_measure(measure)
             .measure_h(ott_ui::detail_layout::HERO_TEXT_W);
@@ -1105,7 +1126,11 @@ impl DetailScreen {
         stamp: LayoutStamp,
     ) -> LayoutCache {
         let chain = self.compute_hero_chain(Some(d), measure);
-        let content_top = chain.btn_y + hero::CD + theme::space::XL;
+        let content_top = if ott_ui::theme::plex_ui() {
+            PLEX_CONTENT_TOP
+        } else {
+            chain.btn_y + hero::CD + theme::space::XL
+        };
         let (sections, n) = self.sections(Some(d));
         let live = &sections[..n];
         let mut top = [0.0f32; section::SLOTS];
@@ -2808,7 +2833,7 @@ impl DetailScreen {
         }
         let ground_flat = self
             .ground
-            .is_flat(ott_ui::palette::color(ott_ui::palette::Role::Background, theme::SURFACE_APP), AmbientWash::FLAT_EPS);
+            .is_flat(ott_ui::palette::color(ott_ui::palette::Role::Background, theme::app_ground()), AmbientWash::FLAT_EPS);
         let art = ott_ui::widgets::WashArt {
             tex: texture,
             rect: Rect::FULL.cover(width, height),
@@ -2853,7 +2878,13 @@ impl DetailScreen {
         }
         if self.scroll.pos > 0.0 && preview.picture {
             let a = (self.scroll.pos / ott_media::player::preview::COVER_SCROLL).clamp(0.0, 1.0);
-            let cover = theme::with_a(ott_ui::palette::color(ott_ui::palette::Role::Background, theme::PLANE_COVER), a);
+            let cover = theme::with_a(
+                ott_ui::palette::color(
+                    ott_ui::palette::Role::Background,
+                    if ott_ui::theme::plex_ui() { theme::app_ground() } else { theme::PLANE_COVER },
+                ),
+                a,
+            );
             p.rect(Rect::FULL, 0.0, cover, cover, 0.0);
         }
     }
@@ -2862,6 +2893,7 @@ impl DetailScreen {
         let meta = H::metadata(cx);
         let measure = cx.measure;
         use ott_ui::detail_layout::{HERO_TEXT_W, TITLE_BOTTOM};
+        let text_w = if ott_ui::theme::plex_ui() { PLEX_TEXT_W } else { HERO_TEXT_W };
 
         let (_, rk, _) = self.art_identity(d);
         let title = d
@@ -2888,12 +2920,16 @@ impl DetailScreen {
         let compact_band = ott_ui::hero_logo::band_h(LogoRung::Compact);
         let t = self.preview_logo.pos;
         let lerp = |a: f32, b: f32| a + (b - a) * t;
-        let band = Rect::new(
-            lerp(ott_ui::consts::MARGIN_X, ott_ui::detail_layout::PREVIEW_LOGO_X),
-            lerp(TITLE_BOTTOM - hero_band, ott_ui::detail_layout::PREVIEW_LOGO_Y),
-            lerp(HERO_TEXT_W, ott_ui::detail_layout::PREVIEW_LOGO_MAX_W),
-            lerp(hero_band, compact_band),
-        );
+        let band = if ott_ui::theme::plex_ui() && t <= 0.001 {
+            Rect::new(hero::PLEX_LEFT, PLEX_TITLE_TOP, PLEX_TEXT_W, PLEX_TITLE_H)
+        } else {
+            Rect::new(
+                lerp(ott_ui::consts::MARGIN_X, ott_ui::detail_layout::PREVIEW_LOGO_X),
+                lerp(TITLE_BOTTOM - hero_band, ott_ui::detail_layout::PREVIEW_LOGO_Y),
+                lerp(HERO_TEXT_W, ott_ui::detail_layout::PREVIEW_LOGO_MAX_W),
+                lerp(hero_band, compact_band),
+            )
+        };
         // The pinned corner spot (`t` near 1) sits well inside the below-hero flow's own reach:
         // `content_top(measure)` — the first section's top — is under a screen height away, so the
         // caller's `hero_alpha`/`HERO_FADE` window (400px) was still fading the mark, semi-visible,
@@ -2926,7 +2962,12 @@ impl DetailScreen {
         if !synopsis.is_empty() {
             synopsis_view.draw(
                 synopsis_alpha,
-                Rect::new(ott_ui::consts::MARGIN_X, chain.syn_y, HERO_TEXT_W, 0.0),
+                Rect::new(
+                    if ott_ui::theme::plex_ui() { hero::PLEX_LEFT } else { ott_ui::consts::MARGIN_X },
+                    chain.syn_y,
+                    text_w,
+                    0.0,
+                ),
             );
         }
         if let Some(d) = d {
@@ -2954,6 +2995,7 @@ impl DetailScreen {
     }
 
     fn draw_identity_line(&self, p: Painter, d: &Detail, y: f32, measure: &dyn ott_machine::machine::Measure) {
+        let left = if ott_ui::theme::plex_ui() { hero::PLEX_LEFT } else { ott_ui::consts::MARGIN_X };
         let ordinal = (d.kind == "episode" && d.season > 0 && d.index > 0)
             .then(|| ott_ui::fmt::episode_ordinal(d.season, d.index))
             .unwrap_or_default();
@@ -2977,13 +3019,13 @@ impl DetailScreen {
         let run_w = ott_ui::widgets::dotted_run(
             p,
             &parts,
-            ott_ui::consts::MARGIN_X,
+            left,
             y,
             theme::size::BODY,
             ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
             theme::space::SM,
         );
-        let mut flow = Flow::new(ott_ui::consts::MARGIN_X, theme::space::XS);
+        let mut flow = Flow::new(left, theme::space::XS);
         flow.push(if run_w > 0.0 { Item::new(run_w).after(theme::space::SM) } else { Item::absent() });
         let (top, base) = ott_ui::typography::text_cap_band(theme::size::BODY, 0);
         let cy = y + (top + base) * 0.5;
@@ -3016,7 +3058,8 @@ impl DetailScreen {
         // not fit: a later, smaller group never jumps the queue, and no group past the break is
         // ever measured (a replay holds only the widths the recording asked for), so this does not
         // go through `HStack::fit`, which needs every width up front.
-        let mut flow = Flow::new(ott_ui::consts::MARGIN_X, ott_ui::widgets::RATING_GROUP_GAP);
+        let left = if ott_ui::theme::plex_ui() { hero::PLEX_LEFT } else { ott_ui::consts::MARGIN_X };
+        let mut flow = Flow::new(left, ott_ui::widgets::RATING_GROUP_GAP);
         let mut i = 0;
         while i < d.ratings.len() {
             let provider = d.ratings[i].art.provider();
@@ -3061,10 +3104,10 @@ impl DetailScreen {
         let (controls, n) = hero::hero_ctls(set);
         let last = hero::hero_btn_rect_at(set, n.saturating_sub(1), y, widths);
         let row = [
-            ott_ui::consts::MARGIN_X,
+            if ott_ui::theme::plex_ui() { hero::PLEX_LEFT } else { ott_ui::consts::MARGIN_X },
             y - self.scroll.pos,
             last.x + last.w - ott_ui::consts::MARGIN_X,
-            hero::CD,
+            if ott_ui::theme::plex_ui() { hero::PLEX_DISC } else { hero::CD },
         ];
         let picture = ott_media::player::preview::view().picture;
         // A text-recording pass (the transition's prewarm, or a headless sweep) drew no pixels
@@ -3089,17 +3132,28 @@ impl DetailScreen {
             let fill = self.ctl_pop.focus(i);
             let scale = self.ctl_pop.scale(i);
             match ctl {
-                hero::HeroCtl::Play => Button::new(
-                    hero::hero_pill_label(set.restart).as_ptr(),
-                    theme::size::BODY,
-                    rect,
-                )
-                .icon(ott_ui::icons::Icon::Play)
-                .focus_mix(fill)
-                .palette(palette)
-                .ground(ground)
-                .scale(scale)
-                .draw(&Env::inert(), p),
+                hero::HeroCtl::Play => {
+                    let mut button = Button::new(
+                        hero::hero_pill_label(set.restart).as_ptr(),
+                        theme::size::BODY,
+                        rect,
+                    );
+                    if !ott_ui::theme::plex_ui() {
+                        button = button.icon(ott_ui::icons::Icon::Play);
+                    }
+                    button
+                        .focus_mix(fill)
+                        .palette(palette)
+                        .ground(ground)
+                        .scale(scale)
+                        .draw(&Env::inert(), p);
+                    if ott_ui::theme::plex_ui() {
+                        ott_ui::widgets::Spinner::new(rect.x + 32.0, rect.y + 32.0, 14.0)
+                            .phase(self.spin_ms as u32)
+                            .tint(theme::app_ground())
+                            .draw(&Env::inert(), p);
+                    }
+                }
                 hero::HeroCtl::Alt => {
                     Button::new(hero::alt_label().as_ptr(), theme::size::BODY, rect)
                         .trailing_icon(hero::ALT_ICON)
@@ -3136,6 +3190,33 @@ impl DetailScreen {
                         }
                     }
                     button.draw(&Env::inert(), p);
+                }
+            }
+        }
+        // Plex puts source-quality facts at the far end of the action band. Keep this read-only
+        // and data-driven: an absent resolution produces no capsule, and the existing identity
+        // badges remain untouched for the host presentation.
+        if ott_ui::theme::plex_ui() {
+            if let Some(d) = self.detail(meta) {
+                if let Some(resolution) = ott_ui::fmt::resolution(&d.video_resolution, d.width, d.height) {
+                    let w = ott_ui::widgets::badge_w(&resolution, None, cx.measure);
+                    let x = ott_ui::consts::SCR_W - hero::PLEX_LEFT - w;
+                    let cy = y + hero::PLEX_DISC * 0.5;
+                    p.rrect(
+                        Rect::new(x, cy - 17.0, w, 34.0),
+                        17.0,
+                        17.0,
+                        theme::scrim(0.45),
+                    );
+                    p.text(
+                        std::ffi::CString::new(resolution).unwrap_or_default().as_ptr(),
+                        x + 12.0,
+                        ott_ui::typography::text_vcenter_y(theme::size::CAPTION, 1, cy),
+                        theme::size::CAPTION,
+                        theme::TEXT_PRIMARY,
+                        0,
+                        1,
+                    );
                 }
             }
         }
