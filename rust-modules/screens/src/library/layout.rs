@@ -36,6 +36,13 @@ pub(super) const RAIL_BAND: f32 = RAIL_TRACK_W + theme::space::XS;
 pub(super) const GRID_RIGHT: f32 = SCR_W - MARGIN_X - RAIL_BAND;
 pub(super) const GRID_GAP: f32 =
     (GRID_RIGHT - MARGIN_X - COLS as f32 * CARD_W) / (COLS as f32 - 1.0);
+/// Plex's television wall keeps the native poster size and uses the freed columns as breathing
+/// room rather than stretching posters until they read like covers. The gap is still derived from
+/// the live grid edge, so the four-column style and every consumer of it agree about the cells.
+const PLEX_POSTER_W: f32 = 240.0;
+const PLEX_POSTER_H: f32 = 360.0;
+const PLEX_GRID_GAP: f32 =
+    (GRID_RIGHT - MARGIN_X - 4.0 * PLEX_POSTER_W) / 3.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Block {
@@ -89,7 +96,7 @@ impl Layout {
 
     pub(super) fn with_sort_info(self, on: bool) -> Self { Self { sort_info: on, ..self } }
 
-    pub(super) fn persistent_captions(&self) -> bool { self.sort_info }
+    pub(super) fn persistent_captions(&self) -> bool { self.sort_info || theme::plex_ui() }
 
     pub(super) fn with_band_h(self, band_h: f32) -> Self { Self { band_h, ..self } }
 
@@ -119,7 +126,11 @@ impl Layout {
 
     pub(super) fn is_episodes(&self) -> bool { self.episodes }
 
-    pub(super) fn cols(&self) -> usize { if self.episodes { EPISODE_COLS } else { COLS } }
+    pub(super) fn cols(&self) -> usize {
+        if self.episodes { EPISODE_COLS }
+        else if theme::plex_ui() { 4 }
+        else { COLS }
+    }
 
     /// The grid keeps the shared episode treatment and gap, fitting four stills in the band
     /// before the alphabet rail. Its height follows the shared aspect, so the grid's hit boxes,
@@ -130,6 +141,8 @@ impl Layout {
             let w = (GRID_RIGHT - MARGIN_X - (EPISODE_COLS - 1) as f32 * base.gap)
                 / EPISODE_COLS as f32;
             RowStyle { w, h: w * base.h / base.w, ..base }
+        } else if theme::plex_ui() {
+            RowStyle { w: PLEX_POSTER_W, h: PLEX_POSTER_H, gap: PLEX_GRID_GAP, ..RowStyle::HOME }
         } else { RowStyle { gap: GRID_GAP, ..RowStyle::HOME } };
         style.with_right_reserve(SCR_W - GRID_RIGHT)
     }
@@ -139,7 +152,7 @@ impl Layout {
     pub(super) fn card_h(&self) -> f32 { self.style().h }
 
     pub(super) fn grid_pitch(&self) -> f32 {
-        self.card_h() + if self.sort_info { ott_ui::cards::TileLabel::SORT_BAND_H }
+        self.card_h() + if self.persistent_captions() { ott_ui::cards::TileLabel::SORT_BAND_H }
             else { ott_ui::cards::LABEL_BAND_COLLAPSED + ott_ui::consts::UNDER_LABEL_AIR }
     }
 
@@ -219,21 +232,25 @@ impl Layout {
 /// The rail's top when the whole alphabet is there to be fitted: the board starts the 27 letters
 /// at y 152, above the grid's top, so they stand at the full 32 pitch before any is squeezed.
 const RAIL_TOP_HIGH: f32 = 152.0;
+const PLEX_RAIL_TOP_HIGH: f32 = 54.0;
+const PLEX_RAIL_BOTTOM: f32 = 918.0;
 /// The rail's top for a short alphabet: the grid's top (the first tile row).
 const RAIL_TOP: f32 = HEADER_Y + HEADER_BLOCK_H;
 /// The bottom the letters may reach (the bottom margin).
 const RAIL_BOTTOM: f32 = SCR_H - MARGIN_Y - RAIL_CAP_PAD;
-/// The height the letters may take when the rail starts as high as it goes.
-const RAIL_AVAIL: f32 = RAIL_BOTTOM - RAIL_TOP_HIGH;
 /// The board's letter column centre: the track box is x 1822, 44 wide.
 pub(super) const RAIL_CX: f32 = 1844.0;
+
+fn rail_top_high() -> f32 { if theme::plex_ui() { PLEX_RAIL_TOP_HIGH } else { RAIL_TOP_HIGH } }
+fn rail_bottom() -> f32 { if theme::plex_ui() { PLEX_RAIL_BOTTOM } else { RAIL_BOTTOM } }
+fn rail_cx() -> f32 { if theme::plex_ui() { 1855.0 } else { RAIL_CX } }
 
 /// The pitch of `n` letters: [`RAIL_PITCH`], scaled down only as far as it takes (never below
 /// [`RAIL_MIN_PITCH`]) for the whole alphabet (a Latin one is 27 letters with `#`) to stand
 /// between [`RAIL_TOP_HIGH`] and the bottom margin without scrolling. The rail starts higher
 /// first; the pitch shrinks only once even that is full.
 pub(super) fn rail_pitch(n: usize) -> f32 {
-    (RAIL_AVAIL / n.max(1) as f32).clamp(RAIL_MIN_PITCH, RAIL_PITCH)
+    ((rail_bottom() - rail_top_high()) / n.max(1) as f32).clamp(RAIL_MIN_PITCH, RAIL_PITCH)
 }
 
 /// The original fixed rail band: it never follows the scrolling first grid row.
@@ -241,13 +258,16 @@ pub(super) fn rail_pitch(n: usize) -> f32 {
 pub(super) fn rail_geom(n: usize) -> (f32, f32, f32, f32) {
     let pitch = rail_pitch(n);
     let all = n as f32 * pitch;
-    if all <= RAIL_AVAIL + 0.01 {
+    let top_high = rail_top_high();
+    let bottom = rail_bottom();
+    let avail = bottom - top_high;
+    if all <= avail + 0.01 {
         // bottom-anchored between the two tops: a short alphabet sits under the header at the
         // grid's top, a full one climbs as far as RAIL_TOP_HIGH.
-        return ((RAIL_BOTTOM - all).clamp(RAIL_TOP_HIGH, RAIL_TOP), RAIL_CX, all, 0.0);
+        return ((bottom - all).clamp(top_high, RAIL_TOP), rail_cx(), all, 0.0);
     }
-    let height = (RAIL_AVAIL / pitch).floor().max(1.0) * pitch;
-    (RAIL_TOP_HIGH, RAIL_CX, height, all - height)
+    let height = (avail / pitch).floor().max(1.0) * pitch;
+    (top_high, rail_cx(), height, all - height)
 }
 
 pub(super) fn rail_scroll_target(scroll: f32, drive: usize, n: usize) -> f32 {

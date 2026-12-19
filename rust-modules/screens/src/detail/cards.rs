@@ -26,11 +26,11 @@ pub(super) enum Which {
 
 impl Which {
     /// The shelf's tile style, the one its group, its placement and its draw all read.
-    pub(super) const fn style(self) -> &'static RowStyle {
+    pub(super) fn style(self) -> &'static RowStyle {
         match self {
             Which::Related | Which::Collection => &RowStyle::HOME,
             Which::Extras => &RowStyle::EPISODE,
-            Which::Cast => &RowStyle::CAST,
+            Which::Cast => cast::style(),
         }
     }
 }

@@ -591,6 +591,12 @@ impl<'a> DirectoryView<'a> {
         let section = self.sections().get(self.preferred(kind)?)?;
         Some(crate::stores::browse::SectionAddress { epoch: self.epoch()?, sid: section.sid?, section: section.key })
     }
+    /// Address a retained section by its stable server/key identity.  Unlike `kind_address`, this
+    /// does not collapse two favourite libraries of the same media type into the preferred one.
+    pub fn section_address(self, sid: ServerId, section_key: i64) -> Option<crate::stores::browse::SectionAddress> {
+        let section = self.sections().iter().find(|s| s.sid == Some(sid) && s.key == section_key)?;
+        Some(crate::stores::browse::SectionAddress { epoch: self.epoch()?, sid, section: section.key })
+    }
     pub fn kind_fetch(self, kind: super::SecKind) -> SecFetch {
         self.0.kind_fetch[match kind {
             super::SecKind::Movie => 0,

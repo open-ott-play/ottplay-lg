@@ -69,6 +69,13 @@ const PEOPLE_SUMMARY: usize = 3;
 const PEOPLE_LABEL_INK: [f32; 4] = theme::TEXT_TERTIARY;
 const FACTS_SEP_PAD: f32 = theme::space::SM;
 
+/// Plex's television hero is a deliberately separate presentation of the same controls.  Keep
+/// these values here, beside the control geometry, so focus/hit rectangles and paint cannot drift.
+pub const PLEX_LEFT: f32 = 127.0;
+pub const PLEX_PLAY_W: f32 = 277.0;
+pub const PLEX_DISC: f32 = 64.0;
+pub const PLEX_CONTROL_GAP: f32 = 20.0;
+
 /// The Alt pill's trailing mark: drawn by `Button::trailing_icon` and counted by [`alt_pill_w`], so
 /// the pill is sized to the very glyph it carries.
 pub const ALT_ICON: ott_ui::icons::Icon = ott_ui::icons::Icon::ChevronDown;
@@ -385,6 +392,9 @@ pub fn hero_pill_label(has_restart: bool) -> &'static CStr {
 }
 
 pub fn hero_pill_w(measure: &dyn Measure, has_restart: bool) -> f32 {
+    if ott_ui::theme::plex_ui() {
+        return PLEX_PLAY_W;
+    }
     ott_appkit::hero_layout::pill_w(
         measure,
         hero_pill_label(has_restart),
@@ -415,6 +425,13 @@ pub fn hero_btn_rect_at(set: HeroSet, i: usize, y: f32, cw: HeroWidths) -> Rect 
             HeroCtl::MarkWatched | HeroCtl::MarkUnwatched => cw.disc[2],
             HeroCtl::Version => cw.disc[3],
         };
+    }
+    if ott_ui::theme::plex_ui() {
+        let mut x = PLEX_LEFT;
+        for width in widths[..i.min(n)].iter().copied() {
+            x += width + PLEX_CONTROL_GAP;
+        }
+        return Rect::new(x, y, widths.get(i).copied().unwrap_or(PLEX_DISC), PLEX_DISC);
     }
     ott_appkit::hero_layout::row_rect(&widths[..n], i, y)
 }
@@ -473,6 +490,13 @@ pub fn hero_widths(
     unfurl: [f32; DISCS],
     named_show: bool,
 ) -> HeroWidths {
+    if ott_ui::theme::plex_ui() {
+        return HeroWidths {
+            pill: PLEX_PLAY_W,
+            alt: PLEX_PLAY_W,
+            disc: [PLEX_DISC; DISCS],
+        };
+    }
     HeroWidths {
         pill: hero_pill_w(measure, has_restart),
         alt: alt_pill_w(measure),
@@ -830,7 +854,7 @@ pub fn draw_facts(p: Painter, d: &Detail, y: f32, measure: &dyn ott_machine::mac
                 .map(|text| {
                     p.text(
                         text.as_ptr(),
-                        ott_ui::consts::MARGIN_X + dx,
+                        (if ott_ui::theme::plex_ui() { PLEX_LEFT } else { ott_ui::consts::MARGIN_X }) + dx,
                         y,
                         size,
                         color,

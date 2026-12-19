@@ -95,6 +95,38 @@ impl Action {
 
 /// The pinned ~24px corner radius.
 const PANEL_RAD: f32 = 24.0;
+const PLEX_PANEL: Rect = Rect::new(32.0, 32.0, 388.0, 1016.0);
+
+#[derive(Clone)]
+enum PlexRow {
+    Profile,
+    MyLists,
+    Search,
+    Home,
+    Library { title: String, target: ott_data::stores::browse::SectionAddress, current: bool },
+}
+
+impl PlexRow {
+    fn key(&self, index: usize) -> u32 { 100 + index as u32 }
+    fn label(&self) -> &str {
+        match self {
+            PlexRow::Profile => "",
+            PlexRow::MyLists => ott_platform::i18n::msg::watchlist_page_title(),
+            PlexRow::Search => ott_platform::i18n::msg::browse_chrome_search(),
+            PlexRow::Home => ott_platform::i18n::msg::browse_chrome_home(),
+            PlexRow::Library { title, .. } => title,
+        }
+    }
+    fn icon(&self) -> ott_ui::icons::Icon {
+        match self {
+            PlexRow::Profile => ott_ui::icons::Icon::User,
+            PlexRow::MyLists => ott_ui::icons::Icon::Bookmark,
+            PlexRow::Search => ott_ui::icons::Icon::Search,
+            PlexRow::Home => ott_ui::icons::Icon::Home,
+            PlexRow::Library { .. } => ott_ui::icons::Icon::Library,
+        }
+    }
+}
 
 pub const SHAPE: &str =
     "AccountMenu{header:str,rows:[u32],sel:u32,table:TableViewMotion}";
@@ -265,6 +297,8 @@ pub struct AccountMenuScreen {
     /// design review S11). It owns the glass's arrival; the chip itself is the host's opener lift
     /// ([`Screen::scrim`]'s `lifting`), so this draws no chip of its own.
     popover: Popover,
+    plex_rows: Vec<PlexRow>,
+    plex_selected: usize,
 }
 
 impl AccountMenuScreen {
@@ -278,6 +312,8 @@ impl AccountMenuScreen {
             switch_refused: false,
             locale_inputs: None,
             popover: Popover::new().morphing(),
+            plex_rows: Vec::new(),
+            plex_selected: 0,
         }
     }
 
@@ -305,7 +341,36 @@ impl AccountMenuScreen {
     }
 
     fn frame(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
+        if ott_ui::theme::plex_ui() { return PLEX_PANEL; }
         panel_rect(&self.form.table, measure)
+    }
+
+    fn build_plex(&mut self, directory: Option<ott_data::stores::browse::DirectoryView<'_>>) {
+        if !ott_ui::theme::plex_ui() || !self.plex_rows.is_empty() { return; }
+        self.plex_rows = vec![PlexRow::Profile, PlexRow::MyLists, PlexRow::Search, PlexRow::Home];
+        if let Some(directory) = directory {
+            for section in directory.sections().iter().filter(|s| s.row.pinned) {
+                if let Some(sid) = section.sid {
+                    if let Some(target) = directory.section_address(sid, section.key) {
+                        self.plex_rows.push(PlexRow::Library {
+                            title: section.row.title.clone(), target, current: section.row.current,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    fn plex_row_frame(&self, index: usize) -> Option<Rect> {
+        let row = self.plex_rows.get(index)?;
+        let (y, h) = match row {
+            PlexRow::Profile => (61.0, 64.0),
+            PlexRow::MyLists => (180.0, 64.0),
+            PlexRow::Search => (244.0, 64.0),
+            PlexRow::Home => (308.0, 64.0),
+            PlexRow::Library { .. } => (388.0 + (index.saturating_sub(4) as f32) * 64.0, 64.0),
+        };
+        Some(Rect::new(48.0, y, 356.0, h))
     }
 
     /// Commit the focused row. **Every action dismisses**, exactly as the legacy `on_ok` did by
@@ -337,6 +402,20 @@ impl AccountMenuScreen {
         fx.push(Fx::Nav(NavOp::Dismiss(self.entry)));
     }
 
+    fn activate_plex<H: AppLike>(&mut self, elem: u32, fx: &mut Effects<'_, H>) {
+        let Some((_, row)) = self.plex_rows.iter().enumerate().find(|(i, row)| row.key(*i) == elem)
+            .map(|(i, row)| (i, row.clone())) else { return };
+        let req = match row {
+            PlexRow::Profile => LoopReq::AccountChangeProfile,
+            PlexRow::MyLists => LoopReq::AccountWatchlist,
+            PlexRow::Search => LoopReq::AccountSearch,
+            PlexRow::Home => LoopReq::AccountHome,
+            PlexRow::Library { target, .. } => LoopReq::AccountLibrary(target),
+        };
+        fx.push(Fx::App(AppFx::Loop(req)));
+        fx.push(Fx::Nav(NavOp::Dismiss(self.entry)));
+    }
+
     /// The menu's popover: its morph, read by the tests that hold it to the scrim's clock.
     pub fn popover(&self) -> &Popover {
         &self.popover
@@ -344,6 +423,7 @@ impl AccountMenuScreen {
 
     /// The highlighted row, for the focus probe — a READ of the cursor the engine moves.
     pub fn sel(&self) -> i32 {
+        if ott_ui::theme::plex_ui() { return self.plex_selected as i32; }
         self.form.table.sel
     }
 }
@@ -356,7 +436,8 @@ impl<H: AuthLike> Machine<H> for AccountMenuScreen {
             ScreenEvent::Mount => {
                 // the origin is the chip's LIVE drawn rect, handed in before every draw (`opener_rect`)
                 self.popover.open_from(None);
-                self.build(switch_refused)
+                self.build(switch_refused);
+                self.build_plex(H::sidebar_directory(cx));
             }
             // However the surface was dismissed (BACK, a pick, the host's own press), the panel
             // runs the morph back into the chip.
@@ -370,21 +451,30 @@ impl<H: AuthLike> Machine<H> for AccountMenuScreen {
                     self.build(switch_refused);
                     if self.built { fx.invalidate(ott_machine::present::Provenance::Landing(ott_machine::machine::MachineId::Session)); }
                 }
+                self.build_plex(H::sidebar_directory(cx));
                 self.form.table.sel = cx
                     .focus
                     .current
                     .filter(|key| key.entry == self.entry)
                     .and_then(|key| self.form.index_of_key(RowKey(key.elem)).map(|row| row as i32))
                     .unwrap_or(self.form.table.sel);
+                if ott_ui::theme::plex_ui() {
+                    self.plex_selected = cx.focus.current.and_then(|key| self.plex_rows.iter().enumerate()
+                        .find(|(i, row)| key.entry == self.entry && row.key(*i) == key.elem).map(|(i, _)| i))
+                        .unwrap_or(self.plex_selected.min(self.plex_rows.len().saturating_sub(1)));
+                }
                 self.form.table.update(tick.dt(), self.frame(cx.measure).h);
             }
             ScreenEvent::FocusMoved { to, .. } => {
-                if let Some(row) = self.form.index_of_key(RowKey(to.elem)) { self.form.table.sel = row as i32; }
+                if ott_ui::theme::plex_ui() {
+                    if let Some(row) = self.plex_rows.iter().enumerate().position(|(i, r)| r.key(i) == to.elem) { self.plex_selected = row; }
+                } else if let Some(row) = self.form.index_of_key(RowKey(to.elem)) { self.form.table.sel = row as i32; }
             }
-            ScreenEvent::Activate(elem) => self.activate(*elem, fx),
+            ScreenEvent::Activate(elem) => if ott_ui::theme::plex_ui() { self.activate_plex(*elem, fx) } else { self.activate(*elem, fx) },
             ScreenEvent::PressCommit(_) => {
                 if let Some(key) = cx.focus.current {
-                    self.activate(key.elem, fx);
+                    if ott_ui::theme::plex_ui() { self.activate_plex(key.elem, fx); }
+                    else { self.activate(key.elem, fx); }
                 }
             }
             ScreenEvent::Input(input) => {
@@ -406,6 +496,12 @@ impl<H: AuthLike> Machine<H> for AccountMenuScreen {
 
 impl<H: AppLike> Focusable<H> for AccountMenuScreen {
     fn groups(&self, cx: &Cx<'_, H>, out: &mut Vec<GroupSpec>) {
+        if ott_ui::theme::plex_ui() {
+            out.push(GroupSpec { id: GroupId(0), kind: GroupKind::Column, seat: Seat::Remembered,
+                reachable: AxisMask::BOTH, edge: [EdgeRule::Stop; 4], extent: self.frame(cx.measure),
+                len: self.plex_rows.len(), elem: ElemKind::Bare });
+            return;
+        }
         out.push(GroupSpec {
             id: GroupId(0),
             kind: GroupKind::Column,
@@ -418,9 +514,15 @@ impl<H: AppLike> Focusable<H> for AccountMenuScreen {
         });
     }
     fn group_of(&self, elem: &u32, _: &Cx<'_, H>) -> Option<GroupId> {
+        if ott_ui::theme::plex_ui() { return self.plex_rows.iter().enumerate().find(|(i, r)| r.key(*i) == *elem).map(|_| GroupId(0)); }
         self.form.index_of_key(RowKey(*elem)).map(|_| GroupId(0))
     }
     fn neighbour(&self, key: FocusKey<u32>, dir: Dir, _: &Cx<'_, H>) -> Step<u32> {
+        if ott_ui::theme::plex_ui() {
+            let Some(index) = self.plex_rows.iter().enumerate().position(|(i, r)| r.key(i) == key.elem) else { return Step::Edge };
+            return match dir { Dir::Up if index > 0 => Step::Move(FocusKey { entry: self.entry, elem: self.plex_rows[index - 1].key(index - 1) }),
+                Dir::Down if index + 1 < self.plex_rows.len() => Step::Move(FocusKey { entry: self.entry, elem: self.plex_rows[index + 1].key(index + 1) }), _ => Step::Edge };
+        }
         let delta = match dir {
             Dir::Up => -1,
             Dir::Down => 1,
@@ -432,6 +534,11 @@ impl<H: AppLike> Focusable<H> for AccountMenuScreen {
         }
     }
     fn place(&self, elem: &u32, cx: &Cx<'_, H>, _: At) -> Option<Placed> {
+        if ott_ui::theme::plex_ui() {
+            let index = self.plex_rows.iter().enumerate().position(|(i, r)| r.key(i) == *elem)?;
+            let rect = self.plex_row_frame(index)?;
+            return Some(Placed { rect, rest_rect: rect, clip: self.frame(cx.measure), index: Some(index as u32) });
+        }
         let row = self.form.index_of_key(RowKey(*elem))?;
         let rect = self.form.table.row_frame(self.frame(cx.measure), row as i32)?;
         Some(Placed {
@@ -442,6 +549,9 @@ impl<H: AppLike> Focusable<H> for AccountMenuScreen {
         })
     }
     fn reconcile(&self, want: FocusKey<u32>, cx: &Cx<'_, H>) -> FocusKey<u32> {
+        if ott_ui::theme::plex_ui() && self.group_of(&want.elem, cx).is_none() {
+            return FocusKey { entry: self.entry, elem: self.plex_rows.first().map(|r| r.key(0)).unwrap_or(100) };
+        }
         if self.group_of(&want.elem, cx).is_some() {
             want
         } else {
@@ -452,6 +562,7 @@ impl<H: AppLike> Focusable<H> for AccountMenuScreen {
         }
     }
     fn seat(&self, _: GroupId, _: Placed, _: &Cx<'_, H>) -> FocusKey<u32> {
+        if ott_ui::theme::plex_ui() { return FocusKey { entry: self.entry, elem: self.plex_rows.get(self.plex_selected).map(|r| r.key(self.plex_selected)).unwrap_or(100) }; }
         FocusKey {
             entry: self.entry,
             elem: self.form.selected_key().map_or(0, |k| k.0),
@@ -496,13 +607,52 @@ impl<H: AuthLike> Screen<H> for AccountMenuScreen {
     /// The modal dim: the COMPACT role, as every menu hung off a chip: how dark the page goes behind
     /// this menu, the peak the container ramps with the appear spring (`ModalStack::draw_scrims`).
     fn scrim(&self) -> Scrim {
-        Scrim::dim(ott_ui::theme::underlay::DIM_COMPACT)
+        Scrim::dim(if ott_ui::theme::plex_ui() { ott_ui::theme::underlay::DIM_SHEET } else { ott_ui::theme::underlay::DIM_COMPACT })
     }
     fn prepare(&mut self, _: &mut Budget, _: &Cx<'_, H>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let p = f.painter.alpha(f.page_alpha);
         let measure = f.measure;
         let r = self.frame(measure);
+        if ott_ui::theme::plex_ui() {
+            let p = f.painter.alpha(f.page_alpha);
+            p.rrect(r, 16.0, 16.0, [0.0, 0.0, 0.0, 1.0]);
+            p.text(self.header.as_ptr() as *const std::ffi::c_char, 141.0, 101.0,
+                ott_ui::theme::size::BODY, ott_ui::theme::TEXT_PRIMARY, 0, 0);
+            for (index, row) in self.plex_rows.iter().enumerate() {
+                let Some(rr) = self.plex_row_frame(index) else { continue };
+                let selected = index == self.plex_selected || matches!(row, PlexRow::Library { current: true, .. });
+                if selected { p.rrect(Rect::new(64.0, rr.y, 324.0, rr.h), 32.0, 32.0, ott_ui::theme::TEXT_PRIMARY); }
+                let ink = if selected { [0.03, 0.03, 0.03, 1.0] } else { ott_ui::theme::TEXT_PRIMARY };
+                let icon_rect = if matches!(row, PlexRow::Profile) {
+                    p.rrect(Rect::new(77.0, 77.0, 48.0, 48.0), 24.0, 24.0, ott_ui::theme::TEXT_SECONDARY);
+                    Rect::new(87.0, 87.0, 28.0, 28.0)
+                } else {
+                    Rect::new(77.0, rr.y + 18.0, 28.0, 28.0)
+                };
+                ott_ui::icons::draw(p, row.icon(), icon_rect, ink);
+                if !matches!(row, PlexRow::Profile) {
+                    p.text(row.label().as_ptr() as *const std::ffi::c_char, 121.0, rr.y + 40.0,
+                        ott_ui::theme::size::BODY, ink, 0, 0);
+                } else {
+                    ott_ui::icons::draw(p, ott_ui::icons::Icon::Chevron,
+                        Rect::new(356.0, rr.y + 20.0, 20.0, 20.0), ott_ui::theme::TEXT_PRIMARY);
+                }
+                if index == 3 {
+                    p.text(ott_platform::i18n::msg::browse_library_title().as_ptr() as *const std::ffi::c_char,
+                        80.0, 365.0, ott_ui::theme::size::CAPTION, ott_ui::theme::TEXT_TERTIARY, 0, 0);
+                    p.rect(Rect::new(80.0, 372.0, 292.0, 1.0), 0.0,
+                        [0.14, 0.14, 0.14, 1.0], [0.14, 0.14, 0.14, 1.0], 0.0);
+                }
+                let elem = row.key(index);
+                if let Some(placed) = <Self as Focusable<H>>::place(self, &elem, f.cx, At::Drawn) {
+                    f.stop(p, Stop { key: FocusKey { entry: self.entry, elem }, rect: placed.rect,
+                        rest_rect: placed.rest_rect, clip: placed.clip, hover: Hover::Focus,
+                        activate: Activate::Immediate });
+                }
+            }
+            return;
+        }
         // The glass and the rows ride the MORPH (`Popover::panel` / `morph_rows`), not the
         // container's appear: the panel begins and ends as the chip it grows from.
         let m = self.popover.content_painter_on(f.painter, 0.0);
@@ -536,7 +686,12 @@ impl<H: AuthLike> Screen<H> for AccountMenuScreen {
 
 impl LogicalState for AccountMenuScreen {
     fn write(&self, c: &mut Canon) {
-        c.str(&self.header).seq(self.form.focusable_len());
+        c.str(&self.header).seq(if ott_ui::theme::plex_ui() { self.plex_rows.len() } else { self.form.focusable_len() });
+        if ott_ui::theme::plex_ui() {
+            for (i, row) in self.plex_rows.iter().enumerate() { c.u32(row.key(i)); }
+            c.u32(self.plex_selected as u32);
+            return;
+        }
         for i in 0..self.form.table.n_rows() as usize {
             if let Some(key) = self.form.key_at(i) {
                 c.u32(key.0);

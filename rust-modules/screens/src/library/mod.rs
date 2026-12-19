@@ -62,7 +62,7 @@ use ott_ui::{Rect, Spring};
 use ott_ui::xfade::Xfade;
 use identity::{KeyRegistry, KeyRegion, region_of_elem};
 use layout::{Layout, Block, CONTENT_TOP};
-use toolbar::{CollectionsControl, COLLECTIONS, CRUMB_ROOT, RECOMMENDED, SORTFILTER};
+use toolbar::{CollectionsControl, BROWSE, COLLECTIONS, CRUMB_ROOT, PLEX_OVERFLOW, PLEX_TYPE, RECOMMENDED, SORTFILTER};
 #[cfg(test)]
 use layout::COLS;
 use parts::{GridPart, RailPart, GRID_GROUP, RAIL_GROUP};
@@ -925,12 +925,15 @@ impl LibraryScreen {
             COLLECTIONS => { self.open_listing(Listing::Collections, cx, fx); return Handled::Yes; }
             // The Recommended page lists the server's hubs for the library.
             RECOMMENDED => { self.open_listing(Listing::Recommended, cx, fx); return Handled::Yes; }
+            BROWSE => { self.open_listing(Listing::All, cx, fx); return Handled::Yes; }
             // The crumb's root link: back to the library page below.
             CRUMB_ROOT if self.listing == Listing::Collections => {
                 fx.push(Fx::App(AppFx::Content(crate::registry::ContentReq::Back)));
                 return Handled::Yes;
             }
             SORTFILTER => { self.open_menu(crate::registry::LibraryMenuKind::SortFilter, elem, cx, fx); return Handled::Yes; }
+            PLEX_OVERFLOW => { self.open_menu(crate::registry::LibraryMenuKind::SortFilter, elem, cx, fx); return Handled::Yes; }
+            PLEX_TYPE => { self.open_menu(crate::registry::LibraryMenuKind::SortFilter, elem, cx, fx); return Handled::Yes; }
             MORE => { self.open_menu(crate::registry::LibraryMenuKind::Sources, elem, cx, fx); return Handled::Yes; }
             _ => {}
         }
@@ -1332,7 +1335,11 @@ impl LibraryScreen {
                 }
                 let current_grid = cx.focus.current.filter(|key| key.entry == self.entry)
                     .and_then(|key| self.pair.detail.index_of(key.elem));
-                self.pair.master.advance(cx, current_grid, rail::RailHint { scroll_vel: self.scroll.vel, right_edge: rail::on_last_column(current_grid, self.layout.cols()) }, self.live && self.readout == Readout::Grid, tick.dt());
+                self.pair.master.advance(cx, current_grid, rail::RailHint {
+                    scroll_vel: self.scroll.vel,
+                    right_edge: rail::on_last_column(current_grid, self.layout.cols()),
+                    plex_browse: ott_ui::theme::plex_ui() && self.listing == Listing::All,
+                }, self.live && self.readout == Readout::Grid, tick.dt());
                 if let Some(kind) = self.wanted_kind {
                     let directory = H::directory(cx);
                     if let Some(target) = directory.kind_address(kind) {

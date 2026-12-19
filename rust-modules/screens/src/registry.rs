@@ -33,6 +33,7 @@ pub use crate::ott::{OttAction, OttOut};
 pub use crate::settings::caption_policy_of;
 use std::collections::HashMap;
 use std::sync::Arc;
+use ott_ui::screen::ScreenArg;
 use crate::settings::{Family, RouteSurface};
 use ott_data::stores::{StoreCmd, StoreId, StoreWork};
 use ott_machine::machine::{
@@ -1512,6 +1513,9 @@ impl<H: LibraryLike> DirectoryLike for H {
 /// Session's immutable frame publication; playback retains its separate `session` view.
 pub trait AuthLike: AppLike + Sized {
     fn auth<'a>(cx: &Cx<'a, Self>) -> ott_session::auth::SessionRead<'a>;
+    /// The retained Plex directory, when the host publishes one.  `None` keeps lightweight host
+    /// fixtures source-compatible and is also the right answer for non-Plex providers.
+    fn sidebar_directory<'a>(_cx: &Cx<'a, Self>) -> Option<ott_data::stores::browse::DirectoryView<'a>> { None }
     /// Whether this host can deliver sign-in reports. Consent alone cannot supply a destination.
     fn incident_reporting_available(_cx: &Cx<'_, Self>) -> bool { false }
 }
@@ -1641,6 +1645,11 @@ pub enum LoopReq {
     /// Lab builds only, and it changes no route: the tester stays where they were and the toast
     /// says what happened.
     AccountSendDiagnostics,
+    AccountWatchlist,
+    AccountSearch,
+    AccountHome,
+    /// Open the exact favourite Plex section selected in the retained directory.
+    AccountLibrary(ott_data::stores::browse::SectionAddress),
 }
 
 /// Any host that carries this bundle. The screens under `screens/` are written against it, so the
@@ -2089,6 +2098,14 @@ pub enum AppArg {
 }
 
 impl AppArg {
+    /// Pages on which the Plex rail's sidebar is a shared chrome surface.  This is deliberately
+    /// derived from the same chrome answer used by the dispatcher, so Home, every Library family
+    /// page, Search, Watchlist and all Content pages share one LEFT entry point while Classic (and
+    /// pages without Plex chrome) keep their existing key path.
+    pub fn plex_sidebar_page(&self) -> bool {
+        matches!(self.chrome(), Chrome::PlexRail)
+    }
+
     /// Is this one of the library screen's three routes: the full grid and the two pages its header
     /// pushes over it (Collections, Recommended)? They are all the one `LibraryScreen` family, so a
     /// request or a command addressed to "the library" is answered on any of them.
@@ -2935,7 +2952,6 @@ const SCREEN_SHAPES_PIN: u64 = 7325516116693834611;
 #[cfg(test)]
 mod arg_tests {
     use super::*;
-    use ott_ui::screen::ScreenArg as _;
 
     /// **The screen half of the recorder's shape pin** (§5.4), asserted here rather than in
     /// `app/recorder.rs` because this is the array a new screen joins — so the bump lands in the

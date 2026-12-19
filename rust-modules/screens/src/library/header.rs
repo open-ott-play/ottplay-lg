@@ -234,6 +234,9 @@ impl LibraryScreen {
 
     /// The row of the Library page itself: the library names that fit, then the controls.
     fn names_header<H: LibraryLike>(&mut self, cx: &Cx<'_, H>) -> HeaderRow {
+        if ott_ui::theme::plex_ui() && self.listing == Listing::All {
+            return self.plex_browse_header(cx);
+        }
         let (right, widest) = self.header_right(cx);
         let measure = cx.measure;
         let budget = PageHeader::new(PageHeaderSpec { right: right.clone(), ..Default::default() }, &widest, measure)
@@ -277,7 +280,7 @@ impl LibraryScreen {
 
         let page = PageHeader::new(PageHeaderSpec { left, overflow, right, ..Default::default() }, &widest, measure);
         let mut layout = page.layout(SCR_W, measure);
-        if self.libraries.is_empty() {
+        if self.libraries.is_empty() && !ott_ui::theme::plex_ui() {
             // One library: no names, and the three controls sit centred between the nav and the
             // grid (the board's row top is y 158, ten under the multi-library row's 148).
             for it in &mut layout.items {
@@ -285,6 +288,37 @@ impl LibraryScreen {
                 it.plate.y += layout::SINGLE_LIBRARY_DY;
             }
         }
+        self.header_row(page, layout)
+    }
+
+    /// Plex's full-library page has two compact bands instead of the shared single header row.
+    /// It still uses `HeaderRow` for geometry, motion and focus; the `elem` fields are the stable
+    /// stops for the controls which are not library-name slots.
+    fn plex_browse_header<H: LibraryLike>(&mut self, cx: &Cx<'_, H>) -> HeaderRow {
+        use ott_platform::i18n::msg;
+        let listing = H::listing(cx);
+        let sort = self.sort_value(cx);
+        let total = if listing.total() < 0 { String::new() }
+            else { ott_platform::i18n::current().number(listing.total()) };
+        let type_label = listing.library_type().title(self.kind).to_owned();
+        let mut left = vec![
+            HeaderItem { label: msg::library_header_recommended().into(), elem: Some(RECOMMENDED), ..item(msg::library_header_recommended()) },
+            HeaderItem { label: msg::browse_library_title().into(), selected_plate: true, elem: Some(BROWSE), ..item(msg::browse_library_title()) },
+            HeaderItem { label: "All".into(), row: 1, compact: true, surface: true, selected_plate: true, focusable: false, ..Default::default() },
+            HeaderItem { label: type_label, row: 1, compact: true, surface: true, focusable: false, ..Default::default() },
+            HeaderItem { label: "by".into(), row: 1, dimmed: true, focusable: false, ..Default::default() },
+            HeaderItem { label: sort, row: 1, compact: true, surface: true, fold_glyph: true, elem: Some(SORTFILTER), ..Default::default() },
+            HeaderItem { label: total, row: 1, compact: true, surface: true, focusable: false, ..Default::default() },
+            HeaderItem { label: "…".into(), row: 1, compact: true, surface: true, disc: true, elem: Some(PLEX_OVERFLOW), ..item("…") },
+        ];
+        // The type chips are deliberately visual-only: LibraryType has no `All` variant, and
+        // inventing a second query state here would make the header lie about the store.
+        left[2].elem = None;
+        left[3].elem = Some(PLEX_TYPE);
+        let page = PageHeader::new(PageHeaderSpec { left, ..Default::default() }, &[], cx.measure);
+        let layout = page.layout(SCR_W, cx.measure);
+        self.libraries.clear();
+        self.folded.clear();
         self.header_row(page, layout)
     }
 
@@ -297,7 +331,8 @@ impl LibraryScreen {
         let first_control = page.spec().right.iter().position(|it| it.focusable).unwrap_or(0);
         let stops = layout.items.iter().enumerate().filter(|(_, rect)| rect.focusable).filter_map(|(index, rect)| {
             let elem = match rect.slot {
-                Slot::Left(i) => self.libraries.get(i).map(|(elem, _)| *elem),
+                Slot::Left(i) => page.spec().left.get(i).and_then(|item| item.elem)
+                    .or_else(|| self.libraries.get(i).map(|(elem, _)| *elem)),
                 Slot::Overflow => Some(MORE),
                 Slot::Right(i) => i.checked_sub(first_control).and_then(|i| controls.get(i).copied()),
                 Slot::CrumbRoot => Some(CRUMB_ROOT),
@@ -346,7 +381,7 @@ impl LibraryScreen {
     /// the selected plate are chrome of its own.
     pub(super) fn draw_header<H: LibraryLike>(&self, f: &DrawFrame<'_, '_, H>) {
         let Some(row) = self.header.row() else { return };
-        let top = layout::HEADER_Y - self.scroll.pos;
+        let top = (if ott_ui::theme::plex_ui() { ott_ui::page_header::PLEX_TOP } else { layout::HEADER_Y }) - self.scroll.pos;
         // The row rides the scroll under the top fade, and keeps out of the band the returning
         // chrome is drawn in while the scroll is still bringing it home (`Handoff::clearance`).
         let p = f.painter.alpha(f.page_alpha * self.page_fade.alpha() * self.handoff.clearance(top));
@@ -367,7 +402,8 @@ impl LibraryScreen {
     /// left it out. Nothing is drawn for an element that is no stop of this row (a card).
     pub(super) fn draw_header_opener<H: LibraryLike>(&self, f: &DrawFrame<'_, '_, H>, elem: u32) {
         let Some(row) = self.header.row() else { return };
-        let p = f.painter.alpha(f.page_alpha * self.page_fade.alpha() * self.handoff.clearance(layout::HEADER_Y - self.scroll.pos));
+        let header_y = if ott_ui::theme::plex_ui() { ott_ui::page_header::PLEX_TOP } else { layout::HEADER_Y };
+        let p = f.painter.alpha(f.page_alpha * self.page_fade.alpha() * self.handoff.clearance(header_y - self.scroll.pos));
         row.draw_opener(p, self.scroll.pos, self.header_pop.scale_with(0, f.press.scale), elem);
     }
 }
