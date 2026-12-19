@@ -96,6 +96,7 @@ impl ClockLabels {
         self.technical = [&self.wall, &self.raster, &self.media_rate].into_iter().filter(|s| !s.is_empty()).map(String::as_str).collect::<Vec<_>>().join(" · ");
     }
     pub(super) fn technical(&self) -> &str { &self.technical }
+    pub(super) fn wall(&self) -> &str { &self.wall }
     /// Match Classic's minute columns, using only the admitted guide or the
     /// supplied decoder sample. A finite successor has no duration in this
     /// descriptor, so its column stays empty instead of reusing today's file.
