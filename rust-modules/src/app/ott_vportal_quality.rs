@@ -55,15 +55,6 @@ pub(super) fn may_offer(runtime: &Runtime, app: &App) -> bool {
 pub(super) fn request(runtime: &mut Runtime, profile: &ProviderProfile) -> Result<(), &'static str> {
     let owner = runtime.reply.ok_or("VPortal quality owner is unavailable")?;
     let request = runtime.play_target.clone().ok_or("VPortal playback request is unavailable")?;
-    // Quality preparation is part of the same Play single-flight. Repeated
-    // presses must not mint another serial/token or discard the first picker.
-    if runtime.quality.intent.as_ref().is_some_and(|context|
-        context.play == runtime.play_generation
-            && context.profile == *profile
-            && context.request == request)
-    {
-        return Ok(());
-    }
     let (bound, bound_profile, entry, favorite) = runtime.prepare_play_request(request.clone())?;
     if bound != request || &bound_profile != profile {
         return Err("VPortal playback source changed before quality preparation");
