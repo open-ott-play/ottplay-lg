@@ -40,6 +40,10 @@ use ott_media::player::text_style::{
     CAPTION_INK_CLEARANCE, CAPTION_LINE_PITCH, CAPTION_TEXT_INSET, SUB_BASE_Y,
 };
 pub use state::*;
+
+/// True on the television when the Modern player presents the Plex-style HUD,
+/// which has no bottom Info/Chapters tabs. Host tests keep the established layout.
+pub fn modern_plex_ui() -> bool { modern::plex_ui() }
 use model::HudModel;
 use ott_ui::consts::{SAFE, SCR_H, SCR_W};
 use ott_ui::theme;

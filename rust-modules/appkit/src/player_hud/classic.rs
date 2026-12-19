@@ -587,7 +587,7 @@ pub struct Playbar {
 impl Playbar {
     /// The player route's bar: the live scrub preview and seek target over the published
     /// playhead, the knob from the HUD's own focus ring, and the four-state read-out.
-    fn live(
+    pub(super) fn live(
         model: &HudModel,
         busy: Busy,
         focus: GroupId,
@@ -1117,6 +1117,11 @@ fn draw_modern(
     meta: ott_data::metadata::MetadataView<'_>,
     playing: Option<&ott_data::metadata::NowPlaying>,
 ) {
+    if super::modern::plex_ui() {
+        super::modern::draw_plex_hud(ps, model, row, up, slot, busy, focus, btn, tab, now,
+            transport, measure, meta, playing);
+        return;
+    }
     let p = Painter::root();
     row.ott_clock_labels.refresh_raster(model.video_raster);
     row.ott_clock_labels.refresh_media_rate(model.measured_media_bps);
@@ -1206,7 +1211,7 @@ fn draw_scrub_preview(p: Painter, ps: &ott_media::route::PlaybackSession, model:
     draw_scrub_preview_at(p, ps, model, row, bar, Rect::new(SB_X, SB_Y, sb_w(), SB_H));
 }
 
-fn draw_scrub_preview_at(p: Painter, ps: &ott_media::route::PlaybackSession, model: &HudModel,
+pub(super) fn draw_scrub_preview_at(p: Painter, ps: &ott_media::route::PlaybackSession, model: &HudModel,
     row: &mut HudMotion, bar: Playbar, rail: Rect) {
     use crate::scrub_preview::{card_rect, card_size, draw, scaled_about, still_ms, still_path, Look, REQ_H, REQ_W};
     let part = ott_media::route::cur_part_id(ps);

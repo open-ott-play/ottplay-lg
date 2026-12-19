@@ -2233,7 +2233,8 @@ impl PlayerScreen {
             elem: ott_ui::screen::ElemKind::Control,
         }); }
         let has_ch = ott_appkit::chapters_panel::has_chapters(H::metadata(cx));
-        if !classic || geo.tabs.iter().any(Option::is_some) { out.push(GroupSpec {
+        let plex_modern = !classic && ott_appkit::player_hud::modern_plex_ui();
+        if (!classic && !plex_modern) || geo.tabs.iter().any(Option::is_some) { out.push(GroupSpec {
             id: GROUP_TABS,
             kind: GroupKind::Row { wrap: false },
             seat: Seat::First,
