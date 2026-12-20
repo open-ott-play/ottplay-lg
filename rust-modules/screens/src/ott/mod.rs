@@ -2116,8 +2116,14 @@ impl<H: AppLike<Memory = PageMemory>> Screen<H> for OttScreen {
                     selection_copy.as_str()
                 } else { self.editor_copy() };
                 let working = (self.editor.is_none() && self.status_working()).then_some((self.status.as_str(), "ott-status"));
-                ott_ui::text_view::TextView::new(copy, theme::size::BODY, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
-                    .with_measure(frame.measure).draw_working_suffix(frame.painter, self.route().narrative, working);
+                // Clipped to the narrative column: the synopsis AND an error status are drawn in
+                // the same text, and unclipped a long one ran over the footer's hint row below.
+                let narrative = self.route().narrative;
+                {
+                    let _clip = ott_ui::screen::ClipScope::open_in(frame.painter, narrative);
+                    ott_ui::text_view::TextView::new(copy, theme::size::BODY, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+                        .with_measure(frame.measure).draw_working_suffix(frame.painter, narrative, working);
+                }
             }
             if self.editor.is_none() && !self.browse { if let Some(row) = self.media.and_then(|i| self.snapshot.rows.get(i)) {
                 if self.classic_mode {
