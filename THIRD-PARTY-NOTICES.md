@@ -431,7 +431,7 @@ verbatim in `licenses/ICU4X.txt`, including both notices:
 | icu_datetime_data | 2.4.0 |
 | icu_decimal | 2.4.0 |
 | icu_decimal_data | 2.4.0 |
-| icu_locale | 2.4.0 |
+| icu_locale | 2.4.1 |
 | icu_locale_core | 2.4.0 |
 | icu_locale_data | 2.4.0 |
 | icu_locale_fallback | 2.4.0 |
