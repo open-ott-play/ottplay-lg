@@ -445,34 +445,45 @@ fn install_external_source(
         next.hls_subtitle_intent = ps.hls_subtitle_intent;
     }
     next.begin_attempt(caps.clone());
-    if info.width == 0
-        || info.height == 0
-        || !info.fps.is_finite()
-        || info.fps < 0.0
-        || !set_stream_declaration(
-            &mut next,
-            &info.video_codec,
-            &info.audio_codec,
-            info.fps,
-            info.dovi,
-            false,
-        )
-        || !super::super::plan::video_direct_plays(
-            &info.video_codec,
-            i64::from(info.width),
-            i64::from(info.height),
-            stream_dv_presentation(&next),
-            &caps,
-        )
-    {
-        return Err(ExternalError::UnsupportedVideo);
+    // An ordinary M3U HLS row is admitted straight from the catalogue, with NO
+    // pre-inspection (`ott_runtime`'s `ordinary_m3u_hls`): its codec and raster are not
+    // known until the HLS playlist is parsed on the playback path, so an empty declaration
+    // is not an unsupported video. Anything declared still takes the full gate below, and an
+    // empty declaration on anything but HLS is still refused.
+    let uninspected_hls = matches!(source, ExternalSource::Hls(_))
+        && info.video_codec.is_empty() && info.audio_codec.is_empty()
+        && info.width == 0 && info.height == 0 && info.tracks.audio.is_empty()
+        && info.tracks.subtitles.is_empty() && info.hls_playback.is_none();
+    if !uninspected_hls {
+        if info.width == 0
+            || info.height == 0
+            || !info.fps.is_finite()
+            || info.fps < 0.0
+            || !set_stream_declaration(
+                &mut next,
+                &info.video_codec,
+                &info.audio_codec,
+                info.fps,
+                info.dovi,
+                false,
+            )
+            || !super::super::plan::video_direct_plays(
+                &info.video_codec,
+                i64::from(info.width),
+                i64::from(info.height),
+                stream_dv_presentation(&next),
+                &caps,
+            )
+        {
+            return Err(ExternalError::UnsupportedVideo);
+        }
+        set_stream_source_raster(&mut next, info.width, info.height);
+        next.src_vcodec = info.video_codec.clone();
+        next.src_acodec = info.audio_codec.clone();
+        next.src_fps = info.fps;
+        next.src_dovi = info.dovi;
+        next.src_dv_decision = next.stream_dv_decision;
     }
-    set_stream_source_raster(&mut next, info.width, info.height);
-    next.src_vcodec = info.video_codec.clone();
-    next.src_acodec = info.audio_codec.clone();
-    next.src_fps = info.fps;
-    next.src_dovi = info.dovi;
-    next.src_dv_decision = next.stream_dv_decision;
     let embedded_mp2 = matches!(&source, ExternalSource::Hls(_)) && info.hls_playback.as_ref().is_none_or(|hls| hls.is_live_subtitles())
         && info.audio_codec == "mp2" && info.tracks.audio.first()
             .is_some_and(|track| crate::ff::hls_mp2::supported(track, &caps));
@@ -685,6 +696,28 @@ mod tests {
         assert_eq!(request_external_source(&mut ps, &info, other, "Other", "M3U",
             std::sync::Arc::new(caps)), Err(ExternalError::UnsupportedAudio));
         assert_eq!(external_source(&ps), previous);
+        reset_player_control_for_test(&ps);
+    }
+    /// An ordinary M3U HLS channel is opened from the catalogue without a pre-inspection
+    /// (`ott_runtime`'s `ordinary_m3u_hls`): its empty MediaInfo is admitted and its codec
+    /// stays open for the HLS playlist parse, instead of being an unsupported video.
+    #[test]
+    fn an_uninspected_hls_row_is_admitted_and_leaves_its_declaration_open() {
+        let _serial = ott_base::testlock::serial();
+        let mut ps = PlaybackSession::IDLE;
+        reset_player_control_for_test(&ps);
+        let info = MediaInfo {
+            tracks: Default::default(), resolved_source: None, hls_playback: None,
+            video_codec: String::new(), audio_codec: String::new(),
+            width: 0, height: 0, fps: 0.0, duration_ns: 0,
+            audio_channels: 0, audio_sample_rate: 0, audio_bit_depth: 0,
+            dovi: ott_data::metadata::Dovi::NONE,
+        };
+        request_external_source(&mut ps, &info,
+            crate::ff::ExternalSource::Hls("https://example.invalid/live.m3u8".into()),
+            "Channel", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
+        assert!(is_segmented_hls(&ps));
+        assert_eq!(stream_vcodec(&ps), "");
         reset_player_control_for_test(&ps);
     }
     #[test]
