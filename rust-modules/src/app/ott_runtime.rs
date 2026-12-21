@@ -5215,40 +5215,16 @@ impl Runtime {
                     if ordinary_m3u_hls {
                         reporter.live_hls();
                     }
-                    // Ordinary M3U HLS is already an admitted catalogue row. The native HLS
-                    // open below is its first playback acquisition; pre-inspecting the same
-                    // playlist here doubled the slow channel-change wait. VPortal and archive
-                    // routes retain inspection because they need quality/duration facts.
-                    if ordinary_m3u_hls {
-                        let resolved_source = match &source {
-                            ott_media::ff::ExternalSource::Http(url) =>
-                                Some(ott_media::ff::ExternalSource::Hls(url.clone())),
-                            ott_media::ff::ExternalSource::Hls(_) => Some(source.clone()),
-                            _ => None,
-                        };
-                        ReadySource::External(
-                            source,
-                            ott_media::ff::inspect::MediaInfo {
-                                tracks: Default::default(),
-                                resolved_source,
-                                hls_playback: None,
-                                video_codec: String::new(),
-                                audio_codec: String::new(),
-                                width: 0,
-                                height: 0,
-                                fps: 0.0,
-                                duration_ns: entry.duration_ms.unwrap_or_default()
-                                    .min(i64::MAX as u64) as i64 * 1_000_000,
-                                audio_channels: 0,
-                                audio_sample_rate: 0,
-                                audio_bit_depth: 0,
-                                dovi: Default::default(),
-                            },
-                            lease,
-                        )
-                    } else {
-                        reporter.inspect(|| vportal_quality::inspect(source, lease, &cancel))?
-                    }
+                    // Inspection is the only place that names the stream's codecs. Both the
+                    // native Load and the segmented HLS demuxer need them before the first
+                    // frame (the Load's codec, the H.264/HEVC segment parser, and the
+                    // AAC/AC-3/MP2 audio path), and a catalogue row carries none of that.
+                    // Admitting an ordinary M3U HLS channel without this probe left the
+                    // declaration empty, and the demuxer then refused the stream
+                    // ("Unsupported external HLS video codec") — no channel of such a
+                    // provider could play. The probed answer is kept in `ADMITTED_MEDIA`,
+                    // so the playback start that follows does not walk the playlist again.
+                    reporter.inspect(|| vportal_quality::inspect(source, lease, &cancel))?
                 };
                 if cancel.load(Ordering::Relaxed) {
                     if let ReadySource::External(_, _, Some(lease)) = ready {

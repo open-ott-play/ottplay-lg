@@ -445,11 +445,11 @@ fn install_external_source(
         next.hls_subtitle_intent = ps.hls_subtitle_intent;
     }
     next.begin_attempt(caps.clone());
-    // An ordinary M3U HLS row is admitted straight from the catalogue, with NO
-    // pre-inspection (`ott_runtime`'s `ordinary_m3u_hls`): its codec and raster are not
-    // known until the HLS playlist is parsed on the playback path, so an empty declaration
-    // is not an unsupported video. Anything declared still takes the full gate below, and an
-    // empty declaration on anything but HLS is still refused.
+    // An HLS row whose declaration is still entirely empty is not an unsupported video:
+    // `ott_runtime`'s M3U HLS open probes the playlist and segment before admission, so
+    // this admits a segmented source that arrives undeclared instead of refusing it.
+    // Anything declared still takes the full gate below, and an empty declaration on
+    // anything but HLS is still refused.
     let uninspected_hls = matches!(source, ExternalSource::Hls(_))
         && info.video_codec.is_empty() && info.audio_codec.is_empty()
         && info.width == 0 && info.height == 0 && info.tracks.audio.is_empty()
@@ -698,9 +698,8 @@ mod tests {
         assert_eq!(external_source(&ps), previous);
         reset_player_control_for_test(&ps);
     }
-    /// An ordinary M3U HLS channel is opened from the catalogue without a pre-inspection
-    /// (`ott_runtime`'s `ordinary_m3u_hls`): its empty MediaInfo is admitted and its codec
-    /// stays open for the HLS playlist parse, instead of being an unsupported video.
+    /// An HLS source that arrives with an entirely empty MediaInfo is admitted and its
+    /// codec stays open for the HLS playlist parse, instead of being an unsupported video.
     #[test]
     fn an_uninspected_hls_row_is_admitted_and_leaves_its_declaration_open() {
         let _serial = ott_base::testlock::serial();
