@@ -1,5 +1,7 @@
 # Async model review (2026-07-27)
 
+Lifecycle: **historical** — a dated audit of earlier code; it does not describe new code.
+
 Audit of the app's concurrency model, prompted by the observed bug: **while the player loads the
 stream, the HUD is frozen until it completes.**
 

@@ -6,8 +6,9 @@ playback state. This application runs directly on the television.
 
 **Development repository.** The imported source includes both presentations and
 major provider families, but full shared-player parity and physical-TV acceptance
-have not been established. This repository has not published an installable
-release. See [the migration plan](docs/port-plan.md).
+have not been established. There is no stable release yet; beta prereleases are
+published on GitHub Releases with their ARM IPK, checksum, exact source commit
+and build provenance. See [the migration plan](docs/port-plan.md).
 
 ## Source and architecture
 

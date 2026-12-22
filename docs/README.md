@@ -12,6 +12,11 @@ For category rows, synopsis previews and native artwork handling, see
 For scanned LG channels, LG Channels and system-player handoff, see
 [System television](system-television.md).
 
+Lifecycle labels: **current** describes the code in this checkout and is kept in
+step with it; **frozen** is a measurement or an accepted result recorded at a
+date; **historical** is an earlier investigation or an upstream document,
+retained for provenance.
+
 The native source import also retains implementation references and historical
 upstream investigations. They document code behavior and original experiments;
 they do not certify a new OTTPlay LG package or our hardware. Source provenance,

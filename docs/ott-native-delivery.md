@@ -114,6 +114,15 @@ sustained audio/video, seek, track changes, EOF progression, standby/resume,
 remote commands, protected Save and cold restart. Verify both presentations with
 the same profiles and Favorites. Mode changes must not reopen media.
 
+One row per provider family; a cell is `pass` or `fail` with the release and
+television that recorded it. An empty cell is pending, never a pass.
+
+| Provider family | Startup, audio/video | Seek, tracks, EOF | Standby, cold restart | Remote commands | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| M3U HLS | pending | pending | pending | pending | 0.5.23/0.5.24 installed and launched on the living-room LG; playback reported to the controller |
+| Plex | pending | pending | pending | pending | — |
+| Torrent / companion | pending | pending | pending | pending | — |
+
 Host tests and screenshots qualify their specific contracts only. Keep missing
 device observations pending instead of treating them as passes.
 
