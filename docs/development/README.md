@@ -12,6 +12,7 @@ The module layout, build, code rules and the audits that shaped them.
 - [Why Plex sign-in can work while OTT Save fails](../native-credential-storage.md) — the native ARM storage paths in this tree.
 - [Building PlxNative](../building.md) — the build, the two installs, the device loop and the test tiers.
 - [The disk budget](../disk-budget.md) — the no-op build preflight, `make disk` and the retained planner design.
+- [Source-size budget](../source-budgets.md) — the per-file 2000/4000-line line budget and how it is raised.
 - [Troubleshooting native CI](../ci-troubleshooting.md) — checking the current PR head rather than a historical run.
 - [TODOS](../TODOS.md) — the open work list.
 

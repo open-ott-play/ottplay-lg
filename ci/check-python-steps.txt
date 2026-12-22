@@ -380,3 +380,10 @@ python3 ci/check-ledger-ratchet.py
 python3 ci/test_sanitize_ffmpeg_config.py
 # Native audio/subtitle fixture validation uses only synthetic probe data.
 python3 tests/test_external_tracks_fixture.py
+# The per-file source-size budget (ci/check-source-budgets.py, ci/source-budgets.json): every non-test .rs file
+# under rust-modules/src and rust-modules/*/src is counted; one over the 4000-line fail line must carry an
+# over_budget entry with its current count (fails if missing, if it grew past the limit, or if the entry is
+# stale), and the files over the 2000-line warning line are named in one summary line. Answers the review's
+# "52 files over 3000 lines" finding: splitting decision.rs and ff.rs is tracked, never silently deferred.
+python3 ci/test_check_source_budgets.py
+python3 ci/check-source-budgets.py
