@@ -2,7 +2,8 @@
 """Replay every committed product recording through a built simulator, in both modes.
 
 The simulator owns parsing, controlled bootstrap, recorded ingress, and every frame grade.
-macOS additionally denies outbound networking with sandbox-exec. Evidence roots are retained.
+macOS additionally denies outbound networking with sandbox-exec; the Linux CI job wraps the
+whole driver in a network namespace. Evidence roots are retained.
 
 The replays are independent processes and run side by side (`--jobs`, `PLX_REPLAY_JOBS`; 1 is
 serial). What makes that sound: each replay gets its own `PLXNATIVE_RUNTIME_DIR` (triggers, FIFO,
@@ -14,7 +15,7 @@ others.
 
 Each replay opens a 1920x1080 simulator window unless `--window WxH` / `PLX_REPLAY_WINDOW` says
 otherwise. The canvas, and everything graded, is 1920x1080 logical either way; a smaller window
-only means fewer pixels for a software-GL runner to fill (the macOS CI job uses 960x540).
+only means fewer pixels for a software-GL runner to fill (the CI job uses 960x540).
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed

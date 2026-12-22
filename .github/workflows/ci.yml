@@ -85,12 +85,11 @@ jobs:
 
   renderer-replay:
     name: Controlled renderer replay
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       CARGO_BUILD_JOBS: '2'
       CARGO_INCREMENTAL: '0'
-      HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -104,8 +103,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/renderer-replay"
           git rev-parse HEAD > "$RUNNER_TEMP/renderer-replay/source-sha.txt"
           uname -sm > "$RUNNER_TEMP/renderer-replay/platform.txt"
-      - name: Install renderer development libraries
-        run: brew install sdl2 sdl2_ttf pkg-config
+      - uses: ./.github/actions/apt-install
+        with:
+          packages: build-essential pkg-config libsdl2-dev libsdl2-ttf-dev libgl1-mesa-dev libgl1-mesa-dri libwayland-dev libglib2.0-dev xvfb
       - uses: ./.github/actions/rust-toolchain
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
@@ -120,24 +120,34 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/renderer-replay"
-          /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound)' \
-            python3 - <<'PYPROBE'
+          # Ubuntu 24.04 restricts unprivileged user namespaces by default. A
+          # network namespace is the Linux form of macOS's sandbox-exec denial:
+          # no interface but a downed loopback exists, so a dial fails at once.
+          sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0 || true
+          unshare -rn -- python3 - <<'PYPROBE'
           import errno, json, os, socket
           from pathlib import Path
           with socket.socket() as connection:
               connection.settimeout(2)
               result = connection.connect_ex(("1.1.1.1", 443))
-          if result not in (errno.EPERM, errno.EACCES):
-              raise SystemExit("Outbound sandbox denial not proven: " + str(result))
+          if result != errno.ENETUNREACH:
+              raise SystemExit("Outbound network denial not proven: " + str(result))
           Path(os.environ["RUNNER_TEMP"], "renderer-replay", "network-denial.json").write_text(
               json.dumps({"outbound_denied": True, "errno": result}) + "\n")
           PYPROBE
-          python3 tests/replay_fixtures.py \
-            --sim rust-modules/target/debug/plxnative-sim \
-            --fixtures tests/fixtures/replay --assets pkg \
-            --output "$RUNNER_TEMP/renderer-replay" \
-            --window 960x540 --jobs 1 --timeout 300 \
-            | tee "$RUNNER_TEMP/renderer-replay/driver.log"
+          # A software-GL X server for the simulator window: the runner has no
+          # GPU, and the canvas and every grade are 1920x1080 logical either way.
+          Xvfb :99 -screen 0 1920x1080x24 +extension GLX -nolisten tcp -noreset &
+          XVFB=$!
+          trap 'kill "$XVFB" 2>/dev/null || true' EXIT
+          until test -S /tmp/.X11-unix/X99; do sleep 0.2; done
+          DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy \
+            unshare -rn -- python3 tests/replay_fixtures.py \
+              --sim rust-modules/target/debug/plxnative-sim \
+              --fixtures tests/fixtures/replay --assets pkg \
+              --output "$RUNNER_TEMP/renderer-replay" \
+              --window 960x540 --jobs 1 --timeout 300 \
+              | tee "$RUNNER_TEMP/renderer-replay/driver.log"
       - name: Retain complete replay ledgers and process results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
