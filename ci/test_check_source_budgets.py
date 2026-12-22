@@ -12,6 +12,7 @@ import copy
 import importlib.util
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,8 +56,13 @@ class Trees(unittest.TestCase):
 
     def run_main(self, *args):
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = b.main(["--budget", str(self.budget), "--root", str(self.root), *args])
+        cwd = os.getcwd()
+        os.chdir(self._temp.name)
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = b.main(["--budget", "source-budgets.json", "--root", "rust-modules", *args])
+        finally:
+            os.chdir(cwd)
         return code, out.getvalue(), err.getvalue()
 
 
@@ -192,6 +198,15 @@ class MainTests(Trees):
         code, out, err = self.run_main()
         self.assertEqual(code, 2)
         self.assertIn("error: cannot read budget file", err)
+
+    def test_a_path_argument_that_leaves_the_working_directory_exits_two(self):
+        self.source("media/src/big.rs", 21)
+        self.write(document(over_budget={"media/src/big.rs": {"limit": 21, "measured": 21, "measured_on": "2026-12-22"}}))
+        for value in ["../outside", "/etc", "rust-modules/../../x"]:
+            code, out, err = self.run_main("--root", value)
+            self.assertEqual(code, 2, value)
+            self.assertIn("error: path argument", err)
+        self.assertEqual(self.run_main()[0], 0)
 
     def test_the_list_prints_only_files_over_the_warning_line(self):
         self.source("media/src/big.rs", 21)

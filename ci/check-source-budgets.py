@@ -44,6 +44,19 @@ class BudgetError(Exception):
     """The budget file or an argument is unusable (exit 2)."""
 
 
+def input_path(value: str, base: Path) -> Path:
+    """A relative path argument inside `base`: no absolute path, no `..`, no escape by a symlink."""
+    if not value or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise BudgetError(f"invalid path argument: {value!r}")
+    path = Path(value)
+    if path.is_absolute() or ".." in path.parts:
+        raise BudgetError(f"path argument must be a relative path inside {base.name}/: {value!r}")
+    resolved = (base / path).resolve()
+    if not resolved.is_relative_to(base.resolve()):
+        raise BudgetError(f"path argument leaves {base.name}/: {value!r}")
+    return resolved
+
+
 def is_test_file(path: Path) -> bool:
     return path.name in TEST_FILE_NAMES or path.name.endswith("_tests.rs")
 
@@ -161,16 +174,20 @@ def table(root: Path, budgets: dict) -> str:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--budget", type=Path, default=BUDGETS)
-    parser.add_argument("--root", type=Path, default=MODULES)
+    parser.add_argument("--budget", default="ci/source-budgets.json",
+                        help="budget file, relative to the current directory")
+    parser.add_argument("--root", default="rust-modules", help="source root, relative to the current directory")
     parser.add_argument("--list", action="store_true", help="print every file over warn_lines with its limit")
     args = parser.parse_args(argv)
+    base = Path.cwd()
     try:
-        budgets = load_budgets(args.budget)
+        budget = input_path(args.budget, base)
+        root = input_path(args.root, base)
+        budgets = load_budgets(budget)
         if args.list:
-            print(table(args.root, budgets))
+            print(table(root, budgets))
             return 0
-        warnings, problems = check(args.root, budgets)
+        warnings, problems = check(root, budgets)
     except BudgetError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
