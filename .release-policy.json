@@ -1,19 +1,17 @@
 {
+  "provenance": {
+    "toolkit_revision": "231c9f825ac74e1969c5b651a0e6bf4cdb7fa4de"
+  },
   "repository": "open-ott-play/ottplay-lg",
-  "toolkit": {
-    "entry": "victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml",
-    "entry_revision": "5e21b40f0dbb999294eb3aff631eae9f30ea1bbe",
-    "channel": "prototype",
-    "allowed_channels": [
-      "prototype"
-    ],
-    "allowed_revisions": [
-      "5e21b40f0dbb999294eb3aff631eae9f30ea1bbe"
-    ],
-    "require_annotated_tag": true,
-    "require_main_ancestry": false,
-    "trusted_taggers": [
-      "alvit"
-    ]
-  }
+  "mode": "validation-only",
+  "default_branch": "main",
+  "visibility": "public",
+  "single_entry_ci": true,
+  "validation_workflows": [
+    "ci.yml",
+    "toolkit-drift.yml"
+  ],
+  "notes": [
+    "Native webOS player checks run through the shared quality gate."
+  ]
 }

@@ -1,44 +1,30 @@
-# Trusted default-branch metadata only; never execute pull-request source.
-# Policy waits and failure diagnosis: docs/ci-troubleshooting.md.
+# Read trusted base metadata only; do not check out or execute PR code.
 name: Auto Merge PRs
-
-on:
+"on":
   pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, edited, converted_to_draft]
-  workflow_run:
-    workflows: ["Auto Approve PRs", "Native checks"]
-    types: [completed]
-  status:
-  check_run:
-    types: [completed]
-  schedule:
-    - cron: '41 * * * *'
-  workflow_dispatch:
-
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - labeled
+      - unlabeled
+      - edited
+      - converted_to_draft
 permissions:
   contents: read
-  pull-requests: write
-
 concurrency:
-  group: automerge-reviewed-${{ github.repository }}
+  group: automerge-${{ github.event.pull_request.number }}${{ ((github.event.action == 'unlabeled' && github.event.label.name == 'automerge') || github.event.action == 'converted_to_draft' || (github.event.action == 'edited' && github.event.changes.base)) && format('-withdrawal-{0}', github.run_id) || '' }}
   cancel-in-progress: false
-
 jobs:
   auto-merge:
-    if: >-
-      (github.event_name == 'pull_request_target' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       contains(fromJSON('["4alvit","californiantiramisu","renovate[bot]"]'), github.event.pull_request.user.login)) ||
-      (contains(fromJSON('["workflow_run","status","check_run","schedule","workflow_dispatch"]'), github.event_name) &&
-       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/auto-merge.yml@5e21b40f0dbb999294eb3aff631eae9f30ea1bbe
+    permissions:
+      contents: read
+      pull-requests: write
+    if: contains(fromJSON('["4alvit","californiantiramisu","dependabot[bot]","renovate[bot]"]'), github.event.pull_request.user.login)
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/auto-merge.yml@231c9f825ac74e1969c5b651a0e6bf4cdb7fa4de # main
     with:
-      runner-labels: '["ubuntu-24.04"]'
-      merge-method: squash
-      pr-author: "4alvit,californiantiramisu,renovate[bot]"
-      reviewed-merge: true
-      reviewed-single-pass: true
-      allow-owned-bot-actions-review: true
-      required-status-checks: "Source contracts,Native host tests,CI gate"
+      native-auto-merge: true
+      required-status-checks: ''
     secrets:
       BOT_PAT: ${{ secrets.BOT_PAT }}

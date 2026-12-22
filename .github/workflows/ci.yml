@@ -1,11 +1,8 @@
 name: Native checks
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -325,7 +322,7 @@ jobs:
       - run: python3 tests/test_harness.py
 
   gate:
-    name: CI gate
+    name: Native checks gate
     if: always()
     needs: [source, native, arm, release-contracts, renderer-replay, local-decoder-build, local-decoder-sessions, local-virtual-output, harness]
     runs-on: ubuntu-24.04
