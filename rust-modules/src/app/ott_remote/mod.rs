@@ -550,7 +550,12 @@ impl Remote {
         self.activity = activity::Activity::default();
         self.epoch.clear();
         self.presence_pending = None;
-        self.presence_sequence = 0;
+        // `presence_sequence` belongs to the runtime, not to this configuration: the
+        // controller's player-state fence is keyed by the runtime and remembers the last
+        // sequence it accepted, so a saved or re-saved endpoint that keeps the same
+        // runtime must keep counting. Resetting it here re-sent an older sequence with
+        // a new payload ("player state sequence conflict"), and the 409 cleared the epoch
+        // and reset it again — a 409 on every report, forever.
         self.presence_at = 0;
         self.next_ms = 0;
         self.failures = 0;
@@ -807,7 +812,10 @@ impl Remote {
         }
         if epoch != self.epoch {
             self.epoch = epoch.into();
-            self.presence_sequence = 0;
+            // A new epoch (a restarted controller) starts with no fence for this
+            // runtime, so its own sequence numbers are accepted as they are; the
+            // runtime keeps counting instead of reusing a sequence the controller
+            // already holds. Only a new runtime starts again from one.
             self.presence_at = 0;
             self.presence_pending = None;
         }
@@ -844,7 +852,11 @@ impl Remote {
                 self.confirm_loaded_config = false;
                 match result {
                     Ok((config, saved, runtime)) => {
-                        self.runtime = runtime;
+                        if self.runtime != runtime {
+                            self.runtime = runtime;
+                            // A new runtime has no fence on the controller yet.
+                            self.presence_sequence = 0;
+                        }
                         self.apply(config, saved);
                         // A persisted public receiver ID supports first-time registration.
                         // Never log provisional identity, control addresses or credentials.
@@ -1374,6 +1386,55 @@ mod tests {
         assert_eq!(value["playback"]["title"], Value::Null);
         assert!(!value.to_string().contains("private"));
         assert_eq!(value["player"]["platform"], "webos-native");
+    }
+    #[test]
+    fn the_presence_sequence_keeps_counting_for_the_same_runtime_across_epochs_and_saves() {
+        let epoch = "0123456789abcdef0123456789abcdef";
+        let restarted = "fedcba9876543210fedcba9876543210";
+        let advertisement = |epoch: &str| json!({
+            "commands": [], "server_time": 1000, "requests": [],
+            "player_state": {"version": 1, "controller_epoch": epoch, "report_path": "/api/player-state",
+                "heartbeat_ms": 15000, "stale_after_ms": 45000, "max_body_bytes": 4096}
+        });
+        let config = Config::parse(json!({"enabled": true, "address": "https://paired.invalid/control",
+            "token": "A".repeat(32), "device_id": "dev_test"})).unwrap();
+        let playback = json!({"player": {}, "playback": {"state": "idle", "kind": "none"}});
+        let mut remote = Remote::from_install("dev_test", "");
+        remote.finish(Kind::Load, Outcome::Loaded(Ok((config.clone(), true, "native-first".into()))), 100);
+        remote.finish(Kind::Delivery(SendKind::Poll), response(200, advertisement(epoch)), 200);
+        assert_eq!(remote.presence(&playback)["sequence"], 1);
+        // Saving the same paired endpoint again reconnects the same runtime. The fence
+        // still holds sequence 1, so the next report must be sequence 2.
+        remote.apply(config.clone(), true);
+        remote.finish(Kind::Delivery(SendKind::Poll), response(200, advertisement(epoch)), 300);
+        assert_eq!(remote.presence(&playback)["sequence"], 2);
+        // A restarted controller has a new epoch and no fence for this runtime; the
+        // runtime keeps its own numbering instead of reusing a sequence.
+        remote.finish(Kind::Delivery(SendKind::Poll), response(200, advertisement(restarted)), 400);
+        assert_eq!(remote.presence(&playback)["sequence"], 3);
+        // A new app run is a new runtime and starts its sequence again.
+        remote.finish(Kind::Load, Outcome::Loaded(Ok((config, true, "native-second".into()))), 500);
+        remote.finish(Kind::Delivery(SendKind::Poll), response(200, advertisement(restarted)), 600);
+        assert_eq!(remote.presence(&playback)["sequence"], 1);
+    }
+    #[test]
+    fn a_rejected_presence_report_keeps_its_runtime_sequence_for_the_next_one() {
+        let epoch = "0123456789abcdef0123456789abcdef";
+        let poll = json!({"commands": [], "server_time": 1000, "requests": [],
+            "player_state": {"version": 1, "controller_epoch": epoch, "report_path": "/api/player-state",
+                "heartbeat_ms": 15000, "stale_after_ms": 45000, "max_body_bytes": 4096}});
+        let config = Config::parse(json!({"enabled": true, "address": "https://paired.invalid/control",
+            "token": "A".repeat(32), "device_id": "dev_test"})).unwrap();
+        let playback = json!({"player": {}, "playback": {"state": "idle", "kind": "none"}});
+        let mut remote = Remote::from_install("dev_test", "");
+        remote.finish(Kind::Load, Outcome::Loaded(Ok((config, true, "native-first".into()))), 100);
+        remote.finish(Kind::Delivery(SendKind::Poll), response(200, poll.clone()), 200);
+        assert_eq!(remote.presence(&playback)["sequence"], 1);
+        // A rejected report (a transient 409/429/5xx or an invalid body) drops that
+        // report, but never relabels the next one as an older sequence.
+        remote.finish(Kind::Delivery(SendKind::Presence), response(409, json!({"error": "player state sequence conflict"})), 300);
+        remote.finish(Kind::Delivery(SendKind::Poll), response(200, poll), 400);
+        assert_eq!(remote.presence(&playback)["sequence"], 2);
     }
     #[test]
     fn previous_control_generation_cannot_receive_async_results() {
