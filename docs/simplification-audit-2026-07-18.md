@@ -1,5 +1,7 @@
 # Codebase-Wide Simplification Audit — Final Report
 
+Lifecycle: **historical** — a dated audit of earlier code; it does not describe new code.
+
 *Native webOS Plex client (`plex-native-poc`). 96 candidate findings triaged: 84 confirmed against the tree, 12 refuted. Each confirmed finding passed an adversarial fact-check and a value-judgment (is acting on it a net win for *this* codebase).*
 
 ---

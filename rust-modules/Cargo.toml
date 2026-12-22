@@ -41,7 +41,7 @@ edition = "2021"
 # asserting nothing while the root said MIT was a contradiction with no upside.
 license = "GPL-3.0-or-later"
 description = "OTTPlay — TV channels, local videos and Plex for LG webOS, derived from PlxNative."
-repository = "https://github.com/open-ott-play/ottplay-foss"
+repository = "https://github.com/open-ott-play/ottplay-lg"
 
 # Static library linked into the C app (hybrid migration): each ported module
 # exposes the same C ABI its src/*.h declares, so the C code calls it unchanged.

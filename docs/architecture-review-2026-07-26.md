@@ -1,5 +1,7 @@
 # Architecture & code review — 2026-07-26
 
+Lifecycle: **historical** — a dated audit of earlier code; it does not describe new code.
+
 Method: 12 parallel subsystem readers produced an architecture map; 18 cross-cutting auditors
 worked from it; every finding was then attacked by two independent adversarial lenses (*is this
 factually true of the code right now?* and *is it worth doing for this project?*). 179 raw findings

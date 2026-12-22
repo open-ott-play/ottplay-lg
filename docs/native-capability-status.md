@@ -1,5 +1,7 @@
 # Native LG capability status
 
+Lifecycle: **frozen** — the 0.4.23 candidate inventory; it does not describe new code.
+
 This inventory describes the 0.4.23 source candidate. It is not physical-TV
 acceptance or a stable-release qualification. The historical `parity-gaps.md`
 compares an earlier client and must not be used as the current product inventory.
