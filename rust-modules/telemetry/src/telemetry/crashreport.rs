@@ -1632,7 +1632,7 @@ fn prefix_hash_from(seed: u64, bytes: &[u8]) -> u64 {
 
 fn log_path() -> std::path::PathBuf {
     #[cfg(any(test, feature = "test-support"))]
-    if let Some(root) = TEST_ROOT.lock().unwrap().as_ref() {
+    if let Some(root) = TEST_ROOT.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         return root.join("plxnative-crash.log");
     }
     ott_base::paths::in_runtime_dir(ott_base::paths::runtime_file::CRASH)
@@ -1640,7 +1640,7 @@ fn log_path() -> std::path::PathBuf {
 
 fn mark_paths() -> Vec<std::path::PathBuf> {
     #[cfg(any(test, feature = "test-support"))]
-    if let Some(root) = TEST_ROOT.lock().unwrap().as_ref() {
+    if let Some(root) = TEST_ROOT.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         return vec![root.join("telemetry-crashmark.json")];
     }
     ott_base::paths::telemetry_crashmark_candidates()

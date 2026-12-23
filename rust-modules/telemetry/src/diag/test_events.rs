@@ -29,7 +29,7 @@ pub fn capture<T>(run: impl FnOnce() -> T) -> (T, Vec<DiagEvent>) {
     });
     let _reset = Reset;
     let result = run();
-    let events = EVENTS.with(|slot| slot.borrow_mut().take().unwrap());
+    let events = EVENTS.with(|slot| slot.borrow_mut().take().unwrap_or_default());
     (result, events)
 }
 

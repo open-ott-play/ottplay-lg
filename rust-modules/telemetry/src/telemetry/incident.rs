@@ -877,8 +877,9 @@ pub fn event_body(
         }
     }
     if let Some(helper) = ctx.helper {
-        incident["helper"] = serde_json::to_value(helper).expect("closed helper evidence");
-        incident["candidate_errnos"] = serde_json::to_value(ctx.candidate_errnos).expect("errno array");
+        incident["helper"] = serde_json::to_value(helper).unwrap_or(Value::Null);
+        incident["candidate_errnos"] = serde_json::to_value(ctx.candidate_errnos)
+            .unwrap_or_else(|_| Value::Array(Vec::new()));
     }
     let mut body = serde_json::json!({
         "event_id": event_id,
