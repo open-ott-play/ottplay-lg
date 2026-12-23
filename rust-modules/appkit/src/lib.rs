@@ -15,6 +15,10 @@
 //! and never `screens` or `app`: a value the loop owns is passed in, and a behaviour a higher layer
 //! owns is a hook it registers at boot (`more_menu::install_stats_reader`, installed by
 //! `app::enter_application`). The files here moved out of `ui/` unchanged.
+
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 // **This blankets the whole `appkit` tree**, as `ott_ui`'s `lib.rs`'s own `allow(dead_code)` did for these
 // files while they lived there (that comment records why it is wider than it reads): the moved
 // files were never subject to the lint, and moving them must not make a different set of items

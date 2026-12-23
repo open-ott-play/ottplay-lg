@@ -183,7 +183,7 @@ impl Renderer {
         }
         let mut top = ott_ui::consts::MARGIN_Y;
         for b in banners.iter().filter(|b| active(b, now_ms)).take(3) {
-            let state = phase(b, now_ms, reduced_motion).expect("active banner");
+            let Some(state) = phase(b, now_ms, reduced_motion) else { continue; };
             let image = self.resident.iter().find(|r| r.id == b.id
                 && b.image.as_ref().is_some_and(|image| Arc::ptr_eq(image, &r.image)));
             let height = if let Some(image) = image {
