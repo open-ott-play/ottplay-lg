@@ -12,6 +12,10 @@
 //! damage counter) when a dependent's tests build it. The application crate enables it in
 //! `[dev-dependencies]` only, so no shipped build sees it.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod machine; // the layer-neutral contract: Host, Machine, Effects, Fx, Canon, Tick (spec §3.1)
 pub mod present; // the present gate as a machine with an owner (spec §4.4)
 pub mod idle; // whole-FRAME present gating: a screen with nothing moving on it stops repainting

@@ -1,3 +1,7 @@
+
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 #[cfg(all(target_os = "linux", target_arch = "arm"))]
 #[path = "../../platform/src/storage_service/auxv.rs"]
 mod auxv;
