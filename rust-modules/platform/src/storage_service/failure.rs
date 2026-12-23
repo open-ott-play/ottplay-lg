@@ -65,7 +65,7 @@ impl HelperFailure {
         let backend = matches!(self.observed.stage, Stage::BackendUncertain | Stage::BackendRejected)
             .then_some(self.observed);
         let detail = self.helper.or(backend).or(activation).unwrap_or(self.observed);
-        let fallback = serde_json::to_value(detail.stage).unwrap();
+        let fallback = serde_json::to_value(detail.stage).unwrap_or(serde_json::Value::Null);
         let name = match detail.stage {
             Stage::RuntimeAbsent => "no runtime dir",
             Stage::RuntimeInvalid => "runtime invalid",
@@ -82,7 +82,7 @@ impl HelperFailure {
             Stage::ActivationRegister => "activate register",
             Stage::ActivationAttach => "activate attach",
             Stage::ActivationCall => "activate call",
-            _ => fallback.as_str().unwrap(),
+            _ => fallback.as_str().unwrap_or("unknown"),
         };
         let phase = if self.start_timeout { "start-timeout" } else { "helper" };
         let code = detail.code.map_or(String::new(), |n| format!(" ({n})"));

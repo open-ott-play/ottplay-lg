@@ -875,7 +875,7 @@ fn sha256(input: &[u8]) -> [u8; 32] {
     for block in padded.chunks_exact(64) {
         let mut w = [0u32; 64];
         for (slot, word) in w.iter_mut().zip(block.chunks_exact(4)) {
-            *slot = u32::from_be_bytes(word.try_into().expect("four-byte SHA word"));
+            *slot = u32::from_be_bytes([word[0], word[1], word[2], word[3]]);
         }
         for i in 16..64 {
             let x = w[i - 15];

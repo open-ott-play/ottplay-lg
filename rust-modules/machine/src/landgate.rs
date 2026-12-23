@@ -701,17 +701,21 @@ pub fn landed(&self, ord: StoreOrd) {
             Mode::Replaying => {}
         }
         let frame = s.frame;
+        let mut pop = false;
         let why = match s.sched.get_mut(&i).and_then(|q| q.front_mut()) {
             Some((at, left)) => {
                 let late = *at < frame; // `*at > frame` cannot happen: `phase` held the site
                 *left -= 1;
-                if *left == 0 {
-                    s.sched.get_mut(&i).expect("current schedule").pop_front();
-                }
+                pop = *left == 0;
                 if late { Some(Diff::Late) } else { None }
             }
             None => Some(Diff::Extra),
         };
+        if pop {
+            // The schedule this front came from is still there: `with` holds the lock and
+            // nothing between the two reads removes another store's schedule.
+            if let Some(q) = s.sched.get_mut(&i) { q.pop_front(); }
+        }
         if let Some(why) = why {
             if s.diffs.len() < MAX_DIFFS {
                 s.diffs.push((frame, ord.0, why));

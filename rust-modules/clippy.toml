@@ -1,0 +1,5 @@
+# Test code uses unwrap and expect as the way to fail a test, not as a production
+# decision: `clippy::unwrap_used` and `clippy::expect_used` are about production
+# code, so the test modules' own unwraps are not what the lint is for.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

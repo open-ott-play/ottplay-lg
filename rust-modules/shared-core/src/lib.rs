@@ -2,6 +2,10 @@
 //! No native library, network, filesystem, module loader or host callback is
 //! installed in the VM. Callers retain admission and execution of returned plans.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod operators;
 
 use rquickjs::{Context, Function, Object, Runtime};
