@@ -27,7 +27,7 @@ impl AudioPresentation {
     /// Called only where the ordinary form builder already reads these admitted inputs.
     pub(super) fn capture(ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> Self {
         let rows = tracks(meta).map(|item| {
-            let names = ott_media::player::SHARED.track_names.lock().unwrap();
+            let names = ott_media::player::SHARED.track_names.lock().unwrap_or_else(|e| e.into_inner());
             item.audio.iter().enumerate().map(|(i, s)| {
                 let language = if s.lang.is_empty() { ott_platform::i18n::msg::widgets_tracks_unknown() } else { &s.lang };
                 let name = track_label::track_name(&s.title,

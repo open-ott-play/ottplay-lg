@@ -2230,7 +2230,7 @@ impl TrackMenuState {
     fn sub_model(&self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, show_timing: bool) -> (SubModel, locale::RegionLabels) {
         let subs: &[metadata::Stream] = tracks(meta).map(|t| t.subs.as_slice()).unwrap_or(&[]);
         let offered = visible_subs(ps, meta);
-        let names = ott_media::player::SHARED.track_names.lock().unwrap();
+        let names = ott_media::player::SHARED.track_names.lock().unwrap_or_else(|e| e.into_inner());
         let regions = SubtitlePresentation::regions(subs, &offered, &names);
         (sub_layout::sub_sections(subs, &offered, &names, &self.yours, show_timing), regions)
     }
