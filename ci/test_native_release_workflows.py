@@ -184,11 +184,14 @@ class NativeReleaseWorkflowContracts(unittest.TestCase):
     def test_renderer_replay_is_network_denied_complete_and_required(self):
         body = workflow("ci.yml")
         replay = body.split("  renderer-replay:\n", 1)[1].split("\n  local-decoder-build:", 1)[0]
-        self.assertIn("runs-on: macos-15", replay)
+        self.assertIn("runs-on: ubuntu-24.04", replay)
+        self.assertIn("libsdl2-dev", replay)
         self.assertIn('cargo +"$RUST_TOOLCHAIN" build --locked', replay)
         self.assertIn("--features hostsim --bin plxnative-sim", replay)
-        self.assertIn("(deny network-outbound)", replay)
-        self.assertIn("errno.EPERM, errno.EACCES", replay)
+        self.assertIn("unshare -rn --", replay)
+        self.assertIn("errno.ENETUNREACH", replay)
+        self.assertIn("Xvfb :99 -screen 0 1920x1080x24", replay)
+        self.assertIn("LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11", replay)
         self.assertIn("tests/replay_fixtures.py", replay)
         self.assertIn("--fixtures tests/fixtures/replay --assets pkg", replay)
         self.assertIn("--window 960x540 --jobs 1 --timeout 300", replay)

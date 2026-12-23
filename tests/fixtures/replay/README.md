@@ -7,7 +7,8 @@ A directory here is one RECORDING (restructure spec §5.3): `manifest.json` (the
 `ALPHABET.json`, and `tests/test_harness.py` checks their schema and closed vocabulary on every
 `make check`. **`make check-replay` builds the macOS simulator and executes every committed
 recording in both Targets and Resolve modes.** The same driver (`tests/replay_fixtures.py`) gates
-the macOS Simulator CI job, with outbound networking denied, and retains each run's logs.
+the Linux Simulator CI job, with outbound networking denied by a network namespace on a
+software-GL Xvfb display, and retains each run's logs.
 It requires a successful process exit, exactly one clean summary, every difference counter zero,
 and frame/grade counts matching the complete committed ledger. Missing manifests or segments,
 refused fixtures, timeouts, and incomplete replay all fail; no fixture is quarantined or skipped.
@@ -16,7 +17,7 @@ by side: `--jobs N` / `PLX_REPLAY_JOBS=N`, default the CPU count capped at 4, `1
 replay's line is printed whole when it finishes, every replay runs even after one fails, and the
 exit status is nonzero if any did; the timeout counts from each replay's own start.
 Each opens a 1920x1080 simulator window by default; `--window WxH` / `PLX_REPLAY_WINDOW=WxH` (16:9
-only) picks another, and the macOS CI job uses 960x540 because its runner has no GPU and a replay
+only) picks another, and the CI job uses 960x540 because its runner has no GPU and a replay
 costs what the window has pixels (a 584-frame replay: 72 s at 1920x1080, 24.6 s at 960x540). The
 canvas and everything graded are 1920x1080 logical either way, so the window changes no grade.
 The renderer-backed replay gate is separate from the pure host suite: `make check` tests its
@@ -132,9 +133,9 @@ every recorded payload and still requires full replay validation. The D1 results
 that earlier build, not current all-domain acceptance.
 
 The standalone `Native checks` workflow runs the `Controlled renderer replay`
-job on macOS. It builds the pinned host renderer directly for this controlled
-no-Play scope, proves OS-level outbound denial, and invokes this same driver with
-one process at a time. `CI gate` requires its success in pull requests and in the
+job on Ubuntu Linux. It builds the pinned host renderer directly for this controlled
+no-Play scope, proves OS-level outbound denial with a network namespace, and invokes
+this same driver with one process at a time on a software-GL Xvfb display. `CI gate` requires its success in pull requests and in the
 main-only release workflow. Complete per-process evidence is retained even on
 failure; source tests alone do not qualify renderer replay.
 
