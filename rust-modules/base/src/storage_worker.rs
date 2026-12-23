@@ -77,7 +77,10 @@ fn submit_shared<R: Send + 'static>(
     if slot.is_none() {
         *slot = Some(start().map_err(|_| SubmitError::StartFailed)?);
     }
-    let result = slot.as_ref().expect("worker initialized").submit(operation);
+    let result = match slot.as_ref() {
+        Some(worker) => worker.submit(operation),
+        None => Err(SubmitError::StartFailed),
+    };
     if matches!(result, Err(SubmitError::Stopped)) { *slot = None; }
     result
 }

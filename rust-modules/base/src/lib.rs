@@ -11,6 +11,10 @@
 //! (a disarmed watchdog, stubbed counters in `diag::heartbeat`) when a dependent's tests build it.
 //! The application crate enables it in `[dev-dependencies]` only, so no shipped build sees it.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod eventlog; // THE event log: `eventlog::log` is the one sink every module writes through
 pub mod paths; // where the app's own files live — /proc/self/exe, not a hardcoded install prefix
 pub mod process; // `exit_now`: the one way the app process ends (`_exit`, never libc `exit`, #1115)

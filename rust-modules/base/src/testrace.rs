@@ -42,12 +42,14 @@ where
     let (done, finished) = mpsc::channel();
     for t in 0..threads {
         let (body, start, done) = (Arc::clone(&body), Arc::clone(&start), done.clone());
-        crate::task::spawn("race worker", move || {
+        let refused = done.clone();
+        if crate::task::spawn("race worker", move || {
             start.wait();
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(t)));
             let _ = done.send((t, outcome.map_err(|payload| panic_message(payload.as_ref()))));
-        })
-        .expect("the OS refused a race worker thread");
+        }).is_none() {
+            let _ = refused.send((t, Err("the OS refused a race worker thread".into())));
+        }
     }
     drop(done);
     for _ in 0..threads {

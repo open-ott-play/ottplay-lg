@@ -191,12 +191,17 @@ pub fn fresh_process_with_env(module_path: &str, test: &str, envs: &[(&str, &str
     // libtest names a test without its crate: `net::user_agent_tests::name`.
     let path = module_path.split_once("::").map_or(module_path, |(_, rest)| rest);
     let name = format!("{path}::{test}");
-    let out = std::process::Command::new(std::env::current_exe().expect("the test binary"))
+    let exe = std::env::current_exe().unwrap_or_else(|_| std::env::args().next()
+        .map_or_else(|| "plxnative-test".into(), std::path::PathBuf::from));
+    let out = match std::process::Command::new(exe)
         .args(["--exact", &name, "--test-threads=1"])
         .envs(envs.iter().copied())
         .env(FRESH_PROCESS_ENV, test)
         .output()
-        .expect("start the child test process");
+    {
+        Ok(out) => out,
+        Err(error) => panic!("start the child test process: {error}"),
+    };
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(
         out.status.success() && stdout.contains("1 passed"),
@@ -221,7 +226,7 @@ mod tests {
         assert!(super::held());
         // …and while THIS thread holds it, another one still does not.
         assert!(
-            !std::thread::spawn(super::held).join().expect("probe thread"),
+            !std::thread::spawn(super::held).join().unwrap_or(true),
             "a foreign thread must not inherit this one's claim"
         );
         drop(guard);
