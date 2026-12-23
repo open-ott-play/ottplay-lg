@@ -342,7 +342,7 @@ static RECOVERED_FOR_TEST: std::sync::Mutex<Vec<Vec<u8>>> = std::sync::Mutex::ne
 pub fn take_recovered_for_test() -> Vec<serde_json::Value> {
     std::mem::take(&mut *RECOVERED_FOR_TEST.lock().unwrap_or_else(|e| e.into_inner()))
         .iter()
-        .map(|body| serde_json::from_slice(body).expect("refusal_recovered JSON"))
+        .map(|body| serde_json::from_slice(body).unwrap_or(serde_json::Value::Null))
         .collect()
 }
 

@@ -16,5 +16,9 @@
 //! layers above need in their test form. The application crate enables it in `[dev-dependencies]`
 //! only, so no shipped build sees it.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod diag; // typed usage schema plus log/lab scrub, ring and zlib; native crashes have a separate allowlist
 pub mod telemetry; // the opt-in crash + usage channels: consent, the spool, the worker, the two wire formats

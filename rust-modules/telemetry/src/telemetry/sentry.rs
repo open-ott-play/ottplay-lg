@@ -538,11 +538,8 @@ pub fn attach_user(body: &mut serde_json::Value, errors_id: Option<&str>) {
 pub fn attach_hardware_context(body: &mut serde_json::Value) {
     let webos = ott_platform::tv::device::info();
     let hw = ott_platform::tv::device::device();
-    let contexts = body
-        .as_object_mut()
-        .expect("event body is always a JSON object")
-        .entry("contexts")
-        .or_insert_with(|| serde_json::json!({}));
+    let Some(body) = body.as_object_mut() else { return; };
+    let contexts = body.entry("contexts").or_insert_with(|| serde_json::json!({}));
     contexts["webos"] = serde_json::json!({
         "type": "webos",
         "name": webos.name,
@@ -612,11 +609,8 @@ pub fn attach_os_context(body: &mut serde_json::Value) {
         String::from_utf8_lossy(&bytes).into_owned()
     };
     let os = os_context_of(&field(&uts.sysname), &field(&uts.release));
-    let contexts = body
-        .as_object_mut()
-        .expect("event body is always a JSON object")
-        .entry("contexts")
-        .or_insert_with(|| serde_json::json!({}));
+    let Some(body) = body.as_object_mut() else { return; };
+    let contexts = body.entry("contexts").or_insert_with(|| serde_json::json!({}));
     contexts["os"] = os;
 }
 
