@@ -161,7 +161,14 @@ impl Sink {
                 }
             }
             closing.waiting = true;
-            closing.ticket.take().expect("admitted close ticket")
+            match closing.ticket.take() {
+                Some(ticket) => ticket,
+                None => {
+                    let done = unavailable("admitted close ticket missing");
+                    closing.done = Some(done);
+                    return done;
+                }
+            }
         };
         let mut answer = None;
         let result = ticket.drain_for(allowance.saturating_sub(started.elapsed()), |reply| {

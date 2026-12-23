@@ -154,7 +154,7 @@ fn compose(points: &[u32]) -> String {
     }
     composed
         .into_iter()
-        .map(|point| char::from_u32(point).expect("validated Unicode scalar table"))
+        .filter_map(char::from_u32)
         .collect()
 }
 

@@ -69,9 +69,8 @@ impl Sha256 {
                 self.filled = 0;
             }
         }
-        while data.len() >= 64 {
-            let (block, rest) = data.split_at(64);
-            self.compress(block.try_into().expect("64-byte block"));
+        while let Some((block, rest)) = data.split_first_chunk::<64>() {
+            self.compress(block);
             data = rest;
         }
         if !data.is_empty() {

@@ -227,7 +227,7 @@ impl ClockSample {
     #[cfg(any(test, feature = "test-support"))]
     pub fn advance_for_test(self, elapsed: Duration) -> Self {
         Self {
-            origin: self.origin.checked_add(elapsed).expect("bounded test clock"),
+            origin: self.origin.checked_add(elapsed).unwrap_or(self.origin),
             unix_ms: self.unix_ms.saturating_add(u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)),
         }
     }

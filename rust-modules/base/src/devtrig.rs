@@ -285,7 +285,7 @@ mod private {
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
-        std::fs::create_dir_all(&dir).expect("a private trigger directory");
+        let _ = std::fs::create_dir_all(&dir);
         struct Restore(Option<PathBuf>, PathBuf);
         impl Drop for Restore {
             fn drop(&mut self) {
