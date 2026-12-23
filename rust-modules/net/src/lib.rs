@@ -10,6 +10,10 @@
 //! build their tests on, plus the one test-only CA-bundle override `net::request_result` honours.
 //! The application crate enables it in `[dev-dependencies]` only, so no shipped build sees it.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod net; // HTTPS client over the TV's libcurl (plex.tv account/login calls — stream.rs can't do TLS/DNS)
 pub mod stream;
 
