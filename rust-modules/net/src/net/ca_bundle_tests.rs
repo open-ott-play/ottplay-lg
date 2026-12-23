@@ -1,4 +1,6 @@
 //! Real libcurl/TLS regression for the request-scoped strict bundle entrypoint.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)] // a test fixture fails loudly
 use super::*;
 use std::{io::Write, os::unix::fs::OpenOptionsExt, path::PathBuf, sync::Arc};
 

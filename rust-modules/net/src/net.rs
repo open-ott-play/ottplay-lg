@@ -826,7 +826,7 @@ fn finish_response(
             verify,
         });
     }
-    Ok(Resp { status: status.unwrap(), body: sink.body, peer_pin: None, etag: sink.etag })
+    Ok(Resp { status: status.unwrap_or(0), body: sink.body, peer_pin: None, etag: sink.etag })
 }
 
 /// **How long one call may take.** The values are a PER-CALL argument rather than constants
@@ -1062,6 +1062,10 @@ pub mod test_ca_bundle {
 // private and every item the rest of the crate needs is re-exported below instead.
 #[cfg(any(test, feature = "test-support"))]
 mod loopback_pms {
+    // Test-support helpers: unwrap and expect are how a helper fails when the
+    // loopback fixture cannot be built. `allow-unwrap-in-tests` covers `#[cfg(test)]`
+    // code, not this test-support module.
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::sync::{Arc, OnceLock};
@@ -3997,7 +4001,8 @@ pub mod keypin {
         pub struct Guard(std::path::PathBuf);
 
         impl Guard {
-            pub fn install(pem: &str, tag: &str) -> Guard {
+            #[allow(clippy::unwrap_used, clippy::expect_used)] // a scratch fixture fails loudly
+        pub fn install(pem: &str, tag: &str) -> Guard {
                 let path = std::env::temp_dir().join(format!(
                     "plxnative-test-roots-{tag}-{}-{:?}.pem",
                     std::process::id(),
@@ -4088,6 +4093,9 @@ pub fn test_response_failure(rc: c_int, info_rc: c_int, code: c_long, redirects:
 /// module itself does not exist.
 #[cfg(any(test, feature = "test-support"))]
 mod wire_fixtures {
+    // Test-support fixtures: unwrap and expect are how a fixture fails when its
+    // loopback server cannot be built.
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
 
     pub fn with_response(reply: Vec<u8>, stall: bool, check: impl FnOnce(&str)) {
