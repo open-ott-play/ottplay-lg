@@ -22,7 +22,7 @@ jobs:
       contents: read
       pull-requests: write
     if: contains(fromJSON('["4alvit","californiantiramisu","dependabot[bot]","renovate[bot]"]'), github.event.pull_request.user.login)
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/auto-merge.yml@6c521c07826fb8e6ab5a9cb8045f793e79d17e1c # v0.1.20-beta.199
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/auto-merge.yml@d0c37d907329cc53302471c778a37fd451941919 # v0.1.20-beta.202
     with:
       native-auto-merge: true
       required-status-checks: ''
