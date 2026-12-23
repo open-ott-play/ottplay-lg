@@ -532,7 +532,9 @@ fn slot_for_write(i: usize) -> &'static Slot {
         }));
         cell.store(seg, Ordering::Release);
     }
-    slot(i).expect("the segment was published just above")
+    #[allow(clippy::expect_used)] // the segment was published just above
+    let published = slot(i).expect("the segment was published just above");
+    published
 }
 
 /// Walk every slot numbered below [`COUNT`] — retired slots included, since a sign-out keeps their
@@ -586,7 +588,9 @@ pub fn set_current(id: ServerId) -> bool {
 /// installed and selected; recovery-only origins deliberately do not satisfy that precondition.
 /// The panic message is retained for compatibility with the singleton this replaced.
 pub fn client() -> &'static Client {
-    client_opt().expect("plex::install not called")
+    #[allow(clippy::expect_used)] // retained panic: the documented singleton contract
+    let client = client_opt().expect("plex::install not called");
+    client
 }
 
 /// Non-panicking accessor for paths that can legitimately run before login (playback teardown,
@@ -1174,7 +1178,9 @@ fn register_lazy(
     let admitted_token = if credential_eligible { token } else { "" };
 
     if let Some(id) = found {
+        #[allow(clippy::expect_used)] // the matched slot is populated
         let c = populated(id).expect("the matched slot is populated");
+        #[allow(clippy::expect_used)] // a populated slot is allocated
         let s = slot_of(id).expect("a populated slot is allocated");
         let was_eligible = s.credential_eligible.load(Ordering::Acquire);
         // Keep an id we already know: a legacy address-keyed call must not blank it.

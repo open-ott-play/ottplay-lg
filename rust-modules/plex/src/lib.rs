@@ -10,5 +10,9 @@
 //! seams) and switches the few `cfg(not(test))` arms the layers above need in their test form. The
 //! application crate enables it in `[dev-dependencies]` only, so no shipped build sees it.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod http; // the ONE door out of the control plane: dispatch a Plex REST request on its origin's scheme
 pub mod plex; // typed Plex API layer — one method per PMS operation (the live READ layer)

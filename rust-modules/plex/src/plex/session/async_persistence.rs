@@ -216,12 +216,10 @@ impl Receipt {
         if let Some(completion) = self.resolved {
             return completion;
         }
-        match self
-            .result
-            .take()
-            .expect("an unresolved receipt owns a result channel")
-            .recv()
-        {
+        let Some(receiver) = self.result.take() else {
+            return self.disconnected();
+        };
+        match receiver.recv() {
             Ok(completion) => completion,
             Err(_) => self.disconnected(),
         }
