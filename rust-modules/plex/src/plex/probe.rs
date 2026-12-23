@@ -810,7 +810,7 @@ impl AddressScope {
             // `::ffff:a.b.c.d` is the v4 host `a.b.c.d` spelled for a v6 socket — the packets go to
             // the v4 address, so it is classified by that address, never as a public v6 literal.
             Ok(std::net::IpAddr::V6(a)) if a.to_ipv4_mapped().is_some() => {
-                (Self::of_v4(a.to_ipv4_mapped().expect("checked")), AddressFamily::V4)
+                (Self::of_v4(a.to_ipv4_mapped().unwrap_or(std::net::Ipv4Addr::UNSPECIFIED)), AddressFamily::V4)
             }
             Ok(std::net::IpAddr::V6(a)) => {
                 let first = a.segments()[0];

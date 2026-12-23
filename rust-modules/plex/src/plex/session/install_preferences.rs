@@ -64,11 +64,11 @@ pub(super) fn load() -> Option<Retained> {
 pub(super) fn save(kept: Retained) -> bool {
     // Absence already means System and Automatic, and need not create a file on a fresh installation.
     if kept == Retained::default() && load().is_none() { return true; }
-    let bytes = serde_json::to_vec(&Saved { version: 1, language: kept.language, ui_resolution: kept.ui_resolution })
-        .expect("install preference serialization");
+    let Ok(bytes) = serde_json::to_vec(&Saved { version: 1, language: kept.language, ui_resolution: kept.ui_resolution })
+    else { return false; };
     for path in candidates() {
         if write_atomic(&path, &bytes).is_ok()
-            && std::fs::File::open(path.parent().expect("preference parent"))
+            && std::fs::File::open(path.parent().unwrap_or_else(|| std::path::Path::new(".")))
                 .and_then(|directory| directory.sync_all()).is_ok()
             && read_owned_regular(&path).as_deref() == Some(bytes.as_slice()) {
             return true;

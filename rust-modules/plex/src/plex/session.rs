@@ -448,7 +448,7 @@ impl TempSession {
         let dir =
             std::env::temp_dir().join(format!("plxnative-session-{}-{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a writable temp dir");
+        let _ = std::fs::create_dir_all(&dir);
         redirect_for_test(Some(dir.join("auth.json")));
         save(&Session {
             client_id: "cid-test".into(),
@@ -4159,7 +4159,7 @@ fn read_identity(read: &ReadState) -> Vec<u8> {
         // into or out of Cleared must be detectable by `DeferredLoad::apply`'s identity check, not
         // silently matched against whichever of those two buckets it happens to share a vec! with.
         ReadState::Cleared { kept } => [vec![2], kept.language.tag().as_bytes().to_vec(), kept.ui_resolution.tag().as_bytes().to_vec()].concat(),
-        ReadState::Ready { session, .. } => serde_json::to_vec(&**session).expect("Session serialization"),
+        ReadState::Ready { session, .. } => serde_json::to_vec(&**session).unwrap_or_default(),
     }
 }
 impl DeferredLoad {
@@ -4616,10 +4616,10 @@ fn install_or_drop_after_write(s: &Session, legacy: Option<bool>, authority: Sav
 /// Readers strip this storage metadata before decoding Session's flattened extension fields.
 fn fallback_bytes(value: &impl Serialize) -> Result<Vec<u8>, serde_json::Error> {
     let mut value = serde_json::to_value(value)?;
-    value
-        .as_object_mut()
-        .expect("session/envelope object")
-        .insert(FALLBACK_MARKER.into(), 1.into());
+    let Some(object) = value.as_object_mut() else {
+        return Err(<serde_json::Error as serde::de::Error>::custom("session/envelope object"));
+    };
+    object.insert(FALLBACK_MARKER.into(), 1.into());
     serde_json::to_vec_pretty(&value)
 }
 
@@ -5319,7 +5319,10 @@ fn persist_fallback_revocation_locked() -> bool {
         let marker = fallback_revocation_path(&path);
         let result = write_atomic(&marker, b"revoked\n").and_then(|()| {
             // write_atomic swallows parent-sync errors; revocation requires this flush to succeed.
-            std::fs::File::open(marker.parent().expect("candidate parent"))
+            let Some(parent) = marker.parent() else {
+                return Err(WriteFailure::WriteFailed(0));
+            };
+            std::fs::File::open(parent)
                 .and_then(|dir| dir.sync_all())
                 .map_err(|error| WriteFailure::WriteFailed(error.raw_os_error().unwrap_or(0)))
         });

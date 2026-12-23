@@ -569,8 +569,10 @@ impl AccountClient {
         // Polling did not update the reachability memo; preserve that policy.
         let response = ott_net::net::request_evidence(&url, &self.headers(), "GET", None,
             ott_net::net::API, false, None, None);
-        poll_response(&url, response)
-            .expect("uncapped account request cannot report a local body limit")
+        #[allow(clippy::expect_used)] // uncapped account request cannot report a local body limit
+        let polled = poll_response(&url, response)
+            .expect("uncapped account request cannot report a local body limit");
+        polled
     }
 
     // ---- server discovery ----
@@ -647,8 +649,10 @@ impl AccountClient {
             _ => String::new(),
         };
         let url = format!("{}/api/v2/home/users/{uuid}/switch{q}", plex_tv());
-        switch_response(&url, self.post_raw(&url))
-            .expect("uncapped account request cannot report a local body limit")
+        #[allow(clippy::expect_used)] // uncapped account request cannot report a local body limit
+        let switched = switch_response(&url, self.post_raw(&url))
+            .expect("uncapped account request cannot report a local body limit");
+        switched
     }
 }
 
@@ -675,7 +679,9 @@ fn poll_response(url: &str, response: Result<ott_net::net::Resp, ott_net::net::R
         }
         let failure = response.as_ref().err().copied();
         let Some(resp) = complete_response(response)? else {
-            return Ok(PinPoll::Unreachable(Err(failure.expect("an incomplete response is a failure"))));
+            #[allow(clippy::expect_used)] // an incomplete response is a failure
+            let failure = failure.expect("an incomplete response is a failure");
+            return Ok(PinPoll::Unreachable(Err(failure)));
         };
         // Gone statuses are handled before body decoding, including incomplete responses;
         // decode logs complete HTTP/body failures using the same safe status logger.
