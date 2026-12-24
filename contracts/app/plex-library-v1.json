@@ -33,7 +33,7 @@
     "libraries": [
       {
         "id": "16",
-        "title": "Три кота",
+        "title": "\u0422\u0440\u0438 \u043a\u043e\u0442\u0430",
         "type": "show"
       }
     ]
@@ -43,7 +43,7 @@
     "params": {
       "runtime": "page-123",
       "op": "preview",
-      "query": "Три кота",
+      "query": "\u0422\u0440\u0438 \u043a\u043e\u0442\u0430",
       "shuffle": true
     }
   },
@@ -54,7 +54,7 @@
     "state": "ready",
     "library": {
       "id": "16",
-      "title": "Три кота",
+      "title": "\u0422\u0440\u0438 \u043a\u043e\u0442\u0430",
       "type": "show"
     },
     "shuffled": true,
@@ -91,7 +91,7 @@
     "state": "ready",
     "library": {
       "id": "16",
-      "title": "Три кота",
+      "title": "\u0422\u0440\u0438 \u043a\u043e\u0442\u0430",
       "type": "show"
     },
     "shuffled": true,

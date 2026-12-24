@@ -4,9 +4,9 @@
   "contracts": {
     "local-media-session-v1.json": "777128b7550c9431e43983f4362a2005faa1a6a19d6bcbd977b326714d207831",
     "local-media-v1.json": "8bec712dae7a0a7800cc2a7864f3319e3b0c191cba0130ec08bc4a46013af9d6",
-    "multiview-v1.json": "776ef55a8463a00a26e2abcbeb30c9c2cb214e2dc544eefcf15c8ac53067a24f",
+    "multiview-v1.json": "4c9ed0be415750e9a52445c0d13aa1ca110be9eb4688d084fc22e6ec0b45071f",
     "native-provider-settings-v1.json": "4f07fefd50f0484af1d5e122a8425654ec216b2e48f3b0b497d0aea743ddaa7e",
-    "plex-library-v1.json": "ed4f0ff87dadf2552feac40e565ba549d978429e1ed6c1d4f8b451eca1d56a23",
+    "plex-library-v1.json": "6eecc657c4af887daa2875ce9e42abd4bea964e0b91d31d40af8b5000d17f39e",
     "plex-queue-state-v2.json": "a43eee6124f97f2320f5785d8d7fc9da9dfc65d3213852f9e287bc0c47c7083c",
     "plex-queue-v1.json": "63dbcc734ad99d87aa0724607dff302971a6ec1b461307d10079e1e8d0d044d9"
   },
