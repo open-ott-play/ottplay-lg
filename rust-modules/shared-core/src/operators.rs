@@ -61,7 +61,7 @@ pub enum SourceAction {
     Configure,
 }
 
-fn with_planner<T>(call: impl FnOnce(&Planner) -> Result<T, Error>) -> Result<T, Error> {
+pub(crate) fn with_planner<T>(call: impl FnOnce(&Planner) -> Result<T, Error>) -> Result<T, Error> {
     PLANNER.with(|slot| {
         let mut planner = slot
             .try_borrow_mut()

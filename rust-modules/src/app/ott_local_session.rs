@@ -101,87 +101,66 @@ fn absolute(value: &str) -> bool {
             && bytes[1] == b':'
             && matches!(bytes[2], b'/' | b'\\'))
 }
-fn selector(value: &Value) -> Result<Selector, LocalError> {
-    let value = value.as_str().ok_or(LocalError::InvalidRequest)?;
-    if absolute(value) && text(value, 4096, true) {
-        Ok(Selector::Absolute(value.into()))
-    } else if text(value, 512, true)
-        && !value.contains(['/', '\\'])
-        && value != "."
-        && value != ".."
-    {
-        Ok(Selector::Name(value.into()))
-    } else {
-        Err(LocalError::InvalidRequest)
-    }
-}
-fn true_or_absent(value: Option<&Value>) -> Result<bool, LocalError> {
-    match value {
-        None => Ok(false),
-        Some(Value::Bool(true)) => Ok(true),
-        _ => Err(LocalError::InvalidRequest),
-    }
-}
 impl LocalRequest {
+    /// Request admission is the canonical core's `localMediaParse`; this
+    /// boundary only projects its descriptor back into the typed request.
     pub fn parse(params: &Value) -> Result<Self, LocalError> {
-        let p = params.as_object().ok_or(LocalError::InvalidRequest)?;
-        let op = match p.get("op").and_then(Value::as_str) {
-            Some("sources") => LocalOp::Sources,
-            Some("connect") => LocalOp::Connect,
-            Some("play") => LocalOp::Play,
-            Some("shuffle") => LocalOp::Shuffle,
-            _ => return Err(LocalError::InvalidRequest),
-        };
-        let runtime = p
-            .get("runtime")
-            .and_then(Value::as_str)
+        let descriptor = ott_shared_core::plex::local_media_parse(params)
+            .map_err(|_| LocalError::InvalidRequest)?
             .ok_or(LocalError::InvalidRequest)?;
-        if runtime.is_empty()
-            || runtime.len() > 64
-            || !runtime
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        {
-            return Err(LocalError::InvalidRequest);
-        }
-        let allowed: &[&str] = match op {
-            LocalOp::Sources => &["op", "runtime", "include_paths", "path"],
-            LocalOp::Connect => &["op", "runtime", "source", "source_handle"],
-            _ => &["op", "runtime", "source", "source_handle", "session", "progressive"],
-        };
-        if p.keys().any(|key| !allowed.contains(&key.as_str())) {
-            return Err(LocalError::InvalidRequest);
-        }
-        let include_paths = match p.get("include_paths") {
-            None => false,
-            Some(Value::Bool(value)) => *value,
+        let op = match descriptor.op.as_str() {
+            "sources" => LocalOp::Sources,
+            "connect" => LocalOp::Connect,
+            "play" => LocalOp::Play,
+            "shuffle" => LocalOp::Shuffle,
             _ => return Err(LocalError::InvalidRequest),
         };
-        let selected = if op == LocalOp::Sources {
-            match p.get("path") {
-                None => None,
-                Some(value) => match selector(value)? {
-                    path @ Selector::Absolute(_) => Some(path),
-                    _ => return Err(LocalError::InvalidRequest),
-                },
-            }
-        } else {
-            Some(match (p.get("source"), p.get("source_handle")) {
-                (Some(source), None) => selector(source)?,
-                (None, Some(handle)) => {
-                    let token = handle.as_str().filter(|s| !s.is_empty() && s.len() <= 256 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.:-".contains(&b))).ok_or(LocalError::InvalidRequest)?;
-                    Selector::Handle { token: token.into(), source_id: None }
+        let selected = match descriptor.selector.as_str() {
+            "none" => {
+                if op != LocalOp::Sources {
+                    return Err(LocalError::InvalidRequest);
                 }
-                _ => return Err(LocalError::InvalidRequest),
-            })
+                None
+            }
+            value => {
+                // Host fence around the canonical descriptor: local selector
+                // text keeps this module's stricter C1 control rejection that
+                // the core's shared profileText fence does not apply.
+                let (selector, limit) = if let Some(name) = value.strip_prefix("name:") {
+                    (Selector::Name(name.into()), 512)
+                } else if let Some(path) = value.strip_prefix("absolute:") {
+                    (Selector::Absolute(path.into()), 4096)
+                } else if let Some(token) = value.strip_prefix("handle:") {
+                    (
+                        Selector::Handle {
+                            token: token.into(),
+                            source_id: None,
+                        },
+                        256,
+                    )
+                } else {
+                    return Err(LocalError::InvalidRequest);
+                };
+                let raw = match &selector {
+                    Selector::Name(name) | Selector::Absolute(name) => name.as_str(),
+                    Selector::Handle { token, .. } => token.as_str(),
+                };
+                if !text(raw, limit, true) {
+                    return Err(LocalError::InvalidRequest);
+                }
+                Some(selector)
+            }
         };
+        if op != LocalOp::Sources && selected.is_none() {
+            return Err(LocalError::InvalidRequest);
+        }
         Ok(Self {
             op,
-            runtime: runtime.into(),
+            runtime: descriptor.runtime,
             selector: selected,
-            include_paths,
-            session: true_or_absent(p.get("session"))?,
-            progressive: true_or_absent(p.get("progressive"))?,
+            include_paths: descriptor.include_paths,
+            session: descriptor.session,
+            progressive: descriptor.progressive,
         })
     }
     pub fn error_data(&self, error: LocalError) -> Value {
@@ -905,6 +884,17 @@ impl LocalContext {
     }
 }
 fn shuffle(ids: &mut [String], state: u32) {
+    // Canonical order: UTF-16 sort plus the caller-seeded Fisher-Yates, owned
+    // by the shared core's `localShuffleOrder`. The Rust path below is the
+    // availability fallback for a VM failure, never a second rule set.
+    if let Ok(Some(order)) = ott_shared_core::plex::local_shuffle_order(ids, state) {
+        if order.len() == ids.len() {
+            for (slot, value) in ids.iter_mut().zip(order) {
+                *slot = value;
+            }
+            return;
+        }
+    }
     // JavaScript's default sort compares UTF-16 code units, including IDs with
     // supplementary characters; Rust's scalar/UTF-8 order differs there.
     ids.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
