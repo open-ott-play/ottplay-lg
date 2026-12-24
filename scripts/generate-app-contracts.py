@@ -168,6 +168,19 @@ def main():
         sys.exit(
             "App contract source receipt differs: redistribute from canonical source"
         )
+    if local_receipt is None:
+        missing = sorted(set(DISTRIBUTION) - set(contracts))
+        if missing:
+            sys.exit("Canonical app contracts missing: " + ", ".join(missing))
+    if (
+        local_receipt is not None
+        and args.target
+        and args.target != local_receipt["target"]
+    ):
+        sys.exit(
+            f"--target {args.target} does not match this checkout's "
+            f"app contract target {local_receipt['target']!r}"
+        )
     selected = args.target or (local_receipt["target"] if local_receipt else None)
     if selected:
         targets = [(selected, ROOT)]
