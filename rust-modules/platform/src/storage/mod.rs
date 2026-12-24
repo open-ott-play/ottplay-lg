@@ -773,6 +773,7 @@ fn visit_directory_names_with<E: From<io::Error>>(
         let read_error = entry.is_null().then(io::Error::last_os_error);
         check()?;
         if entry.is_null() {
+            #[allow(clippy::expect_used)] // null readdir captures errno
             let error = read_error.expect("null readdir captures errno");
             if error.raw_os_error().unwrap_or(0) != 0 {
                 return Err(error.into());
@@ -805,8 +806,10 @@ fn safe_temp_name(name: &str, prefix: &str) -> bool {
 }
 
 fn rename_at(directory: &File, from: &str, to: &str) -> io::Result<()> {
-    let from = std::ffi::CString::new(from).expect("internally generated name");
-    let to = std::ffi::CString::new(to).expect("fixed record name");
+    let from = std::ffi::CString::new(from)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "internally generated name"))?;
+    let to = std::ffi::CString::new(to)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "fixed record name"))?;
     let result = unsafe {
         libc::renameat(
             directory.as_raw_fd(),

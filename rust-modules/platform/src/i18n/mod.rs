@@ -68,7 +68,9 @@ impl LocaleContext {
         clock: Option<&str>,
         env: Option<&str>,
     ) -> Self {
-        Self::try_resolve(preference, ui, fmt, clock, env).expect("compiled locale data")
+        #[allow(clippy::expect_used)] // the compiled locale data resolves for every preference
+        let resolved = Self::try_resolve(preference, ui, fmt, clock, env).expect("compiled locale data");
+        resolved
     }
 
     fn try_resolve(
@@ -584,12 +586,18 @@ impl Drop for ThreadLocaleGuard {
 fn registry() -> &'static live::Registry {
     #[cfg(any(test, feature = "test-support"))]
     {
-        CURRENT.get_or_init(|| live::Registry::new(Preference::En, live::BootInputs::default())
-            .expect("compiled English locale data"))
+        CURRENT.get_or_init(|| {
+            #[allow(clippy::expect_used)] // the compiled English locale data resolves
+            let registry = live::Registry::new(Preference::En, live::BootInputs::default())
+                .expect("compiled English locale data");
+            registry
+        })
     }
     #[cfg(not(any(test, feature = "test-support")))]
     {
-        CURRENT.get().expect("locale initialized before any screen or Plex request")
+        #[allow(clippy::expect_used)] // initialized before any screen or Plex request
+        let registry = CURRENT.get().expect("locale initialized before any screen or Plex request");
+        registry
     }
 }
 
@@ -620,8 +628,10 @@ pub fn initialize(preference: Preference, controlled: bool) {
     // Record/replay must not depend on the TV or process environment. The preference is part
     // of the captured session; System resolves to English and formatting is fixed in both modes.
     if controlled {
-        let _ = CURRENT.set(live::Registry::new(preference, live::BootInputs::controlled())
-            .expect("compiled controlled locale data"));
+        #[allow(clippy::expect_used)] // the compiled controlled locale data resolves
+        let registry = live::Registry::new(preference, live::BootInputs::controlled())
+            .expect("compiled controlled locale data");
+        let _ = CURRENT.set(registry);
         return;
     }
     let info = platform_locale();
@@ -639,6 +649,7 @@ pub fn initialize(preference: Preference, controlled: bool) {
     let forced = None;
     let inputs = live::BootInputs { ui, format: fmt, clock, environment, forced,
         ..live::BootInputs::default() };
+    #[allow(clippy::expect_used)] // the compiled locale data resolves for every preference
     let resolved = live::Registry::new(preference, inputs).expect("compiled locale data");
     let cx = resolved.current();
     ott_base::eventlog::log(&format!(
