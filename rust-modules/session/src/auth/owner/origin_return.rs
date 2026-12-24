@@ -33,7 +33,9 @@ pub struct LoginOriginState {
 }
 
 fn authority(state: &SessionInit) -> String {
-    serde_json::to_string(&state.authority).expect("typed bootstrap authority serializes")
+    #[allow(clippy::expect_used)] // the typed bootstrap authority serializes
+    let authority = serde_json::to_string(&state.authority).expect("typed bootstrap authority serializes");
+    authority
 }
 fn blocked(state: &SessionInit) -> bool {
     state.pending_commit.is_some() || state.admitted_persistence.is_some()
@@ -155,6 +157,7 @@ impl SessionMachine {
             Some(mut current) => {
                 // No write/registry handoff can be pending here. Advance the
                 // epoch before retiring queued observations and late PIN work.
+                #[allow(clippy::expect_used)] // the preflight above accepted the epoch increment
                 let epoch = self.advance_epoch(emit).expect("origin cancellation epoch preflight");
                 if std::mem::take(&mut self.state.signin_active) {
                     emit(SessionFx::Coordinator(CoordinatorAction::SignInCancelled));
@@ -204,6 +207,7 @@ impl SessionMachine {
                 && current.identity.account_token.is_empty() && current.identity.profile_uuid.is_empty()
                 && current.disk_identity.account_token.is_empty() && current.disk_identity.profile_uuid.is_empty());
         if eligible {
+            #[allow(clippy::expect_used)] // the eligibility check above selected a current origin
             let current = self.state.login_origin.as_mut().expect("checked current origin");
             current.identity.client_id = client_id.into();
             current.disk_identity.client_id = client_id.into();

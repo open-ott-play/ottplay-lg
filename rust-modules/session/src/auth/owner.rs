@@ -1082,8 +1082,16 @@ impl LogicalState for SessionInit {
                 PersistenceWarningSite::Discovery => 0,
                 PersistenceWarningSite::Final => 1,
             });
-            w.option(warning.persistence, |w, evidence| { w.str(&serde_json::to_string(&evidence).unwrap()); });
-            w.option(warning.helper, |w, helper| { w.str(&serde_json::to_string(&helper).unwrap()); });
+            w.option(warning.persistence, |w, evidence| {
+                #[allow(clippy::unwrap_used)] // the typed persistence evidence serializes
+                let encoded = serde_json::to_string(&evidence).unwrap();
+                w.str(&encoded);
+            });
+            w.option(warning.helper, |w, helper| {
+                #[allow(clippy::unwrap_used)] // the typed helper serializes
+                let encoded = serde_json::to_string(&helper).unwrap();
+                w.str(&encoded);
+            });
             for errno in warning.candidate_errnos { w.option(errno, |w, n| { w.u32(n as u32); }); }
         });
         w.option(self.held_handoff.as_ref(), |w, held| { w.u64(held.epoch).u32(held.req); });
@@ -1480,12 +1488,15 @@ impl SessionMachine {
             || self.state.next_req.checked_add(2).is_none()
             || self.state.pending_commit.as_ref().is_some_and(|c|
                 matches!(c.delta.dev, Some(DevCommitDelta::StartAccount { .. }))) { return false; }
-        self.advance_epoch(emit).expect("dev login epoch preflight");
+        #[allow(clippy::expect_used)] // the preflight above accepted the epoch increment
+        let _ = self.advance_epoch(emit).expect("dev login epoch preflight");
         self.publish_profile(None, emit);
         self.state.phase = Phase::Creating;
         self.state.apply_pending = false;
         self.state.error.clear();
+        #[allow(clippy::expect_used)] // the two-slot preflight above reserved both requests
         let req = self.allocate(SessionOp::DevBoundary, None).expect("two-slot preflight");
+        #[allow(clippy::expect_used)] // the two-slot preflight above reserved both requests
         let login_req = self.allocate(SessionOp::Login, None).expect("two-slot preflight");
         self.begin_commit(req, 0, true, CommitPlan { registry_client_id: self.state.persisted.client_id.clone(),
             expected_disk: self.state.disk_identity.clone(),
@@ -1501,7 +1512,9 @@ impl SessionMachine {
     fn start_reserved_login(&mut self, req: u32, emit: &mut impl FnMut(SessionFx)) {
         let client_id = self.state.persisted.client_id.clone();
         if client_id.is_empty() {
-            self.state.pending.get_mut(&req).expect("reserved login").capture = Some(CaptureIntent::Login);
+            #[allow(clippy::expect_used)] // the reserved request was allocated before this capture
+            let pending = self.state.pending.get_mut(&req).expect("reserved login");
+            pending.capture = Some(CaptureIntent::Login);
             emit(SessionFx::Capture { req, epoch: self.state.epoch, request: SessionReadRequest::LoginClientId });
         } else { self.emit_work(req, SessionWork::Login { client_id }, emit); }
     }
@@ -1609,6 +1622,7 @@ impl SessionMachine {
         // The admission names what storage was actually asked for; the plan only records intent.
         let admit_purpose = reply.admission.admitted_purpose()
             .or_else(|| self.state.pending_commit.as_ref().and_then(|c| c.purpose));
+        #[allow(clippy::unwrap_used)] // the admission reply answers the pending commit
         let commit = self.state.pending_commit.take().unwrap();
         if commit.delta.managed.is_some() { return self.apply_managed_commit(reply, commit, emit); }
         self.state.admitted_persistence = admit_revision.map(|revision| AdmittedPersistence {
@@ -1628,6 +1642,7 @@ impl SessionMachine {
             if let Some(DevCommitDelta::StartAccount { login_req }) = commit.delta.dev {
                 self.retire(login_req, emit);
             }
+            #[allow(clippy::unwrap_used)] // the refused admission owns its request slot
             let op = self.state.pending.remove(&reply.req).unwrap().key.op;
             match op {
                 SessionOp::Login | SessionOp::Rediscover => self.fail_login(ott_platform::i18n::msg::browse_auth_finish_failed(),
@@ -1692,6 +1707,7 @@ impl SessionMachine {
             self.state.pin_denied = false;
         }
         if delta.profile_seated {
+            #[allow(clippy::unwrap_used)] // the accepted delta answers its own request
             let pending = self.state.pending.get_mut(&reply.req).unwrap();
             pending.expected = Identity::of(&self.state.persisted);
             pending.phase = StreamPhase::ProfileSeated;
@@ -1777,6 +1793,7 @@ impl SessionMachine {
     }
 
     fn emit_work(&mut self, req: u32, input: SessionWork, emit: &mut impl FnMut(SessionFx)) {
+        #[allow(clippy::expect_used)] // the owned work request is still pending
         let pending = self.state.pending.get_mut(&req).expect("owned work request");
         let admission = AdmissionId(req);
         pending.admission = AdmissionState::Awaiting(admission);
@@ -1863,7 +1880,9 @@ impl SessionMachine {
         }
         // The adapter admits only receipt-bearing records from an accepted resource. This can
         // also confirm acceptance if its small admission reply is still carried in the queue.
-        self.state.pending.get_mut(&envelope.addr.req.0).unwrap().admission = AdmissionState::Accepted(envelope.admission);
+        #[allow(clippy::unwrap_used)] // the admitted record names its pending request
+        let pending = self.state.pending.get_mut(&envelope.addr.req.0).unwrap();
+        pending.admission = AdmissionState::Accepted(envelope.admission);
         let active = usize::from(self.state.pending_commit.as_ref().is_some_and(|commit| commit.receipt.is_some()));
         assert!(self.state.inbox.len() + active < SESSION_TRANSFER_RECORDS, "Session transfer credit invariant");
         // Do not advance last_arrival here: that is the processing watermark, not receipt
@@ -2020,8 +2039,11 @@ impl SessionMachine {
         } else {
             self.state.phase = Phase::Switching;
             self.state.pin_denied = false;
+            #[allow(clippy::expect_used)] // the request preflight accepts one profile switch
             let req = self.allocate(SessionOp::ProfileSwitch, None).expect("request preflight");
-            self.state.pending.get_mut(&req).unwrap().capture = Some(CaptureIntent::Profile { tile, pin });
+            #[allow(clippy::unwrap_used)] // the request was just allocated
+            let pending = self.state.pending.get_mut(&req).unwrap();
+            pending.capture = Some(CaptureIntent::Profile { tile, pin });
             emit(SessionFx::Capture { req, epoch: self.state.epoch, request: SessionReadRequest::ProfilePolicy });
         }
         self.replace_publication();
@@ -2037,7 +2059,9 @@ impl SessionMachine {
         }
         let sid = sid.raw();
         let Some(req) = self.allocate(SessionOp::Endpoint(sid), None) else { return false };
-        self.state.pending.get_mut(&req).unwrap().capture = Some(CaptureIntent::Endpoint { sid });
+        #[allow(clippy::unwrap_used)] // the request was just allocated
+        let pending = self.state.pending.get_mut(&req).unwrap();
+        pending.capture = Some(CaptureIntent::Endpoint { sid });
         emit(SessionFx::Capture { req, epoch: self.state.epoch, request: SessionReadRequest::Endpoint { sid } });
         true
     }
@@ -2079,7 +2103,8 @@ impl SessionMachine {
             emit(SessionFx::BackReply { to: reply, resumed: false });
             return true;
         }
-        self.advance_epoch(emit).expect("epoch preflight");
+        #[allow(clippy::expect_used)] // the epoch preflight above accepted the increment
+        let _ = self.advance_epoch(emit).expect("epoch preflight");
         if std::mem::take(&mut self.state.signin_active) {
             emit(SessionFx::Coordinator(CoordinatorAction::SignInCancelled));
         }
@@ -2105,7 +2130,8 @@ impl SessionMachine {
     fn erase(&mut self, sign_in: bool, emit: &mut impl FnMut(SessionFx)) -> bool {
         if self.state.pending_erase.is_some() || self.state.epoch.checked_add(1).is_none() { return false; }
         emit(SessionFx::Coordinator(CoordinatorAction::CloseTelemetry));
-        self.advance_epoch(emit).expect("epoch preflight");
+        #[allow(clippy::expect_used)] // the epoch preflight above accepted the increment
+        let _ = self.advance_epoch(emit).expect("epoch preflight");
         self.state.persisted = PersistedSession::default();
         self.state.committed_credentials = CredentialPatch::of(&self.state.persisted);
         self.state.managed = None;
@@ -2162,7 +2188,9 @@ impl SessionMachine {
                 }
                 self.state.persisted.client_id = client_id.clone();
                 self.state.committed_credentials.client_id = client_id.clone();
-                self.state.pending.get_mut(&req).unwrap().expected = Identity::of(&self.state.persisted);
+                #[allow(clippy::unwrap_used)] // the capture request is still pending
+                let pending = self.state.pending.get_mut(&req).unwrap();
+                pending.expected = Identity::of(&self.state.persisted);
                 SessionWork::Login { client_id: client_id.clone() }
             }
             (CaptureIntent::Profile { tile, pin }, SessionReadValue::ProfilePolicy { recently_unreachable }) =>
@@ -2171,7 +2199,9 @@ impl SessionMachine {
             (CaptureIntent::Endpoint { sid }, SessionReadValue::Endpoint(Some(captured)))
                 if captured.lifecycle.sid == sid && self.state.persisted.sources.iter().any(|source|
                     source.machine_id == captured.machine_id && source.dialable()) => {
-                self.state.pending.get_mut(&req).unwrap().lifecycle = Some(captured.lifecycle);
+                #[allow(clippy::unwrap_used)] // the capture request is still pending
+                let pending = self.state.pending.get_mut(&req).unwrap();
+                pending.lifecycle = Some(captured.lifecycle);
                 SessionWork::Endpoint { session: self.state.persisted.clone(), expected: Identity::of(&self.state.persisted),
                     lifecycle: captured.lifecycle, machine_id: captured.machine_id.clone() }
             }
@@ -2188,6 +2218,7 @@ impl SessionMachine {
             }
             _ => return false,
         };
+        #[allow(clippy::unwrap_used)] // the captured request is still pending
         let pending = self.state.pending.get_mut(&req).unwrap();
         pending.capture = None;
         self.emit_work(req, input, emit);
@@ -2408,6 +2439,7 @@ impl SessionMachine {
                             let patch = CredentialPatch::of(&next);
                             delta.credentials = Some(patch.clone());
                             plan.credentials = Some(patch);
+                            #[allow(clippy::expect_used)] // the reconciled roster contains the admitted primary
                             let primary = Some(sources.iter()
                                 .position(|source| source.machine_id == *admitted_machine_id)
                                 .expect("the admitted primary is part of the reconciled roster"));
@@ -2578,13 +2610,16 @@ impl SessionMachine {
         self.state.signin_account = None;
         if fresh_attempt { emit(SessionFx::Coordinator(CoordinatorAction::SignInStarted)); }
         let op = if discovery { SessionOp::Rediscover } else { SessionOp::Login };
+        #[allow(clippy::expect_used)] // request exhaustion was checked before the transition
         let req = self.allocate(op, None).expect("request exhaustion checked before transition");
         let client_id = self.state.persisted.client_id.clone();
         let input = if discovery {
             SessionWork::Rediscover { client_id, account_token: self.state.persisted.account_token.clone() }
         } else { SessionWork::Login { client_id } };
         if !discovery && self.state.persisted.client_id.is_empty() {
-            self.state.pending.get_mut(&req).unwrap().capture = Some(CaptureIntent::Login);
+            #[allow(clippy::unwrap_used)] // the request was just allocated
+            let pending = self.state.pending.get_mut(&req).unwrap();
+            pending.capture = Some(CaptureIntent::Login);
             emit(SessionFx::Capture { req, epoch, request: SessionReadRequest::LoginClientId });
         } else {
             self.emit_work(req, input, emit);
@@ -2768,7 +2803,9 @@ impl SessionMachine {
                         self.state.discovery_retry = None;
                         self.state.error.clear();
                         self.state.phase = Phase::Discovering;
-                        self.state.pending.get_mut(&req).unwrap().expected = Identity::of(&self.state.persisted);
+                        #[allow(clippy::unwrap_used)] // the login progress answers its own request
+                        let pending = self.state.pending.get_mut(&req).unwrap();
+                        pending.expected = Identity::of(&self.state.persisted);
                     }
                     LoginProgress::DiscoveryTrouble { progress, .. } => {
                         if !matches!(envelope.key.op, SessionOp::Login | SessionOp::Rediscover) {
@@ -2803,7 +2840,9 @@ impl SessionMachine {
         if envelope.terminal {
             self.state.pending.remove(&req);
         } else {
-            self.state.pending.get_mut(&req).unwrap().last_arrival = Some(envelope.arrival);
+            #[allow(clippy::unwrap_used)] // the non-terminal envelope keeps its request pending
+            let pending = self.state.pending.get_mut(&req).unwrap();
+            pending.last_arrival = Some(envelope.arrival);
         }
         self.replace_publication();
         true

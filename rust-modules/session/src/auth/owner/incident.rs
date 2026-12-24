@@ -224,7 +224,11 @@ pub fn write_context(w: &mut Canon, c: &IncidentContext) {
     w.option(c.service_error_code, |w, e| {
         w.u32(e as u32);
     });
-    w.option(c.helper, |w, helper| { w.str(&serde_json::to_string(&helper).unwrap()); });
+    w.option(c.helper, |w, helper| {
+        #[allow(clippy::unwrap_used)] // the typed helper serializes
+        let encoded = serde_json::to_string(&helper).unwrap();
+        w.str(&encoded);
+    });
     for errno in c.candidate_errnos { w.option(errno, |w, n| { w.u32(n as u32); }); }
     w.u64(c.occurred_at_ms);
     // Appended only when present, so every context without it keeps its recorded digest.

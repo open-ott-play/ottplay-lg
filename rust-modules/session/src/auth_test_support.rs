@@ -1,5 +1,7 @@
 //! Shared fixtures and helpers for the `auth` test modules split out below.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)] // test fixtures fail loudly
+
 use super::*;
 pub use ott_plex::plex::probe::Scheme;
 pub use std::cell::RefCell;
