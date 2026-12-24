@@ -48,6 +48,7 @@ enum Artifact {
     UiSnapshotMetadata,
 }
 impl Artifact {
+    #[allow(clippy::expect_used)] // fixed diagnostic names contain no NUL
     fn name(self) -> CString {
         CString::new(match self {
             Self::Snapshot => NAME,
@@ -343,7 +344,9 @@ fn run(mailbox: Arc<Mailbox>) {
                     .wait(pending)
                     .unwrap_or_else(|e| e.into_inner());
             }
-            pending.0.pop_front().unwrap()
+            #[allow(clippy::unwrap_used)] // the wake is only sent after a push
+            let next = pending.0.pop_front().unwrap();
+            next
         };
         match update {
             Update::Helper(helper) => {
@@ -808,6 +811,7 @@ fn directory(path: &Path) -> io::Result<File> {
         .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
         .open(path)
 }
+#[allow(clippy::unwrap_used, clippy::expect_used)] // the diagnostic prefix contains no NUL
 fn unique() -> CString {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     CString::new(format!(

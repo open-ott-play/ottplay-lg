@@ -70,7 +70,9 @@ impl Registry {
     }
     pub(super) fn current(&self) -> &LocaleContext {
         let slot = (self.published.load(Ordering::Acquire) & SLOT_MASK) as usize;
-        self.contexts[slot].get().expect("published locale was prepared").as_ref()
+        #[allow(clippy::expect_used)] // the published slot was prepared before it was published
+        let context = self.contexts[slot].get().expect("published locale was prepared");
+        context.as_ref()
     }
     pub(super) fn epoch(&self) -> u64 { self.published.load(Ordering::Acquire) >> SLOT_BITS }
     pub(super) fn prepare(&self, preference: Preference) -> Result<PreparedLocale, PrepareError> {

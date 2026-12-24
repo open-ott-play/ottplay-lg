@@ -22,6 +22,10 @@
 //! and keeps this crate's test-mode behaviour when a dependent's tests build it. The application
 //! crate enables it in `[dev-dependencies]` only, so no shipped build sees it.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod dump; // dump mode's gfx half: prewarm drains to empty, GPU readiness forced (default off)
 pub mod egl; // boot-time EGL capability probe (extensions, swap behaviour, buffer age) — diagnostic only
 pub mod gfx;

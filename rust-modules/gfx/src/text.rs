@@ -112,7 +112,7 @@ fn app_font(bold: bool) -> &'static CStr {
                 .into_os_string()
                 .into_encoded_bytes(),
         )
-        .unwrap_or_else(|_| CString::new("/nonexistent").expect("literal has no NUL"))
+        .unwrap_or_else(|_| CString::new("/nonexistent").unwrap_or_default())
     })
 }
 
@@ -562,7 +562,7 @@ fn drain_budgeted<T>(
     let start = now();
     let mut done = 0;
     while !jobs.is_empty() && (done == 0 || now().saturating_sub(start) < budget_us) {
-        let job = jobs.pop_front().expect("checked non-empty");
+        let Some(job) = jobs.pop_front() else { break; };
         run(&job);
         done += 1;
     }

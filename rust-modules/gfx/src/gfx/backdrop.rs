@@ -632,6 +632,7 @@ pub fn diff_paints(prev: &[Rc<Paint>], now: &[Rc<Paint>]) -> Option<PaintDiff> {
     let first = (0..n).find(|&i| differs(i))?;
     let changed = (first..n).filter(|&i| differs(i)).count();
     let (a, b) = (prev.get(first), now.get(first));
+    #[allow(clippy::expect_used)] // one side exists
     let shown = b.or(a).expect("one side exists");
     let mut diff = PaintDiff {
         prev_n: prev.len(),
@@ -656,6 +657,7 @@ pub fn diff_paints(prev: &[Rc<Paint>], now: &[Rc<Paint>]) -> Option<PaintDiff> {
     Some(diff)
 }
 fn item(index: usize, a: Option<&Rc<Paint>>, b: Option<&Rc<Paint>>) -> DiffItem {
+    #[allow(clippy::expect_used)] // one side exists
     let shown = b.or(a).expect("one side exists");
     let mut it = DiffItem {
         index,
@@ -964,7 +966,9 @@ impl Sources {
                 if deferred.is_some_and(|d| Rc::ptr_eq(p, d)) {
                     Rc::new(Paint { values: vec![DIM_COMMAND], ..(**p).clone() })
                 } else if wash.is_some_and(|w| Rc::ptr_eq(p, w)) {
-                    Rc::new(Paint { values: p.ground.expect("marked").key(), ..(**p).clone() })
+                    #[allow(clippy::expect_used)] // a wash is always marked with its ground
+                    let values = p.ground.expect("marked").key();
+                    Rc::new(Paint { values, ..(**p).clone() })
                 } else {
                     p.clone()
                 }
@@ -1245,7 +1249,9 @@ pub fn enter(sources: Rc<RefCell<Sources>>, ceiling: Z) -> Scope {
 }
 pub fn discover(sources: Rc<RefCell<Sources>>) -> Scope {
     let scope = enter(sources, Z::ALL);
-    WALK.with(|w| w.borrow_mut().as_mut().unwrap().discovery = true);
+    WALK.with(|w| {
+        if let Some(walk) = w.borrow_mut().as_mut() { walk.discovery = true; }
+    });
     scope
 }
 pub fn active() -> bool {

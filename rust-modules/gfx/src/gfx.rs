@@ -3785,6 +3785,7 @@ pub fn draw_tex_carded_still(
         || crate::overdraw::masked(Class::Card) || crate::overdraw::masked(Class::Grad) {
         return false;
     }
+    #[allow(clippy::expect_used)] // the eligibility check above proved the specialization exists
     let (program, uniforms, loc_band, loc_col) = image.expect("eligible specialization");
     use_prog(program);
     let band = band.min(h);
@@ -6975,7 +6976,7 @@ pub fn cap_cycle(want_960: bool, buf: &mut Vec<u8>) -> Option<(c_int, c_int, boo
         }
         // through a raw pointer, not `&mut CAPST` (`static_mut_refs`, a future hard error). Sound
         // for the same reason the direct form was: `cap_cycle` runs only on the GL (main) thread.
-        let st = (*std::ptr::addr_of_mut!(CAPST)).as_mut().unwrap();
+        let Some(st) = (*std::ptr::addr_of_mut!(CAPST)).as_mut() else { return None; };
         let w = st.parity;
         let r = 1 - w;
 
