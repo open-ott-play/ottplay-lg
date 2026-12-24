@@ -80,8 +80,10 @@ impl ErasureStop {
             self.ticket = Some(receiver);
         }
         let mut result = None;
+        #[allow(clippy::expect_used)] // the cleanup ticket is held
+        let ticket = self.ticket.as_ref().expect("cleanup ticket");
         ott_base::task::time::drain_for(
-            self.ticket.as_ref().expect("cleanup ticket"),
+            ticket,
             allowance,
             |value| {
                 result = Some(value);
@@ -173,9 +175,9 @@ struct Ancestors {
 
 impl Ancestors {
     fn parent(&self) -> &File {
-        self.directories
-            .last()
-            .expect("filesystem root is retained")
+        #[allow(clippy::expect_used)] // the filesystem root is retained
+        let parent = self.directories.last().expect("filesystem root is retained");
+        parent
     }
 
     fn validate(&self, off: &OffFrame, budget: Budget) -> Result<(), Error> {
@@ -253,6 +255,7 @@ fn erase_root(off: &OffFrame, budget: Budget, root: &Path) -> Result<(), Error> 
         return Ok(());
     };
     check_budget(off, budget)?;
+    #[allow(clippy::expect_used)] // proven above
     let name = CString::new("ott-companion").expect("fixed directory name");
     let directory = match open_directory(ancestors.parent(), &name) {
         Ok(directory) => directory,

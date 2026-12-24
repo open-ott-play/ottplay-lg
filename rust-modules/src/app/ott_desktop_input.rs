@@ -389,7 +389,9 @@ pub(super) fn ingest(app: &mut App) -> bool {
                 return true;
             }
             let action = held.action;
-            runtime.desktop_input.held.get_mut(&sym).unwrap().last_ms = now;
+            #[allow(clippy::unwrap_used)] // the held entry was checked above
+            let held = runtime.desktop_input.held.get_mut(&sym).unwrap();
+            held.last_ms = now;
             app.rec
                 .refuse("Physical desktop playback keys are not bound in this recording format");
             if let Err(error) = perform(&mut runtime, app, action, now) {

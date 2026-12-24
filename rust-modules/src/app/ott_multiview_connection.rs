@@ -215,6 +215,7 @@ impl State {
             self.error = Some("generation_exhausted");
             return;
         }
+        #[allow(clippy::expect_used)] // proven above
         let observation = self.observation.as_ref().expect("observation captured");
         if !observation.ready || !observation.foreground {
             self.status = "idle";
@@ -379,6 +380,7 @@ impl State {
         if !pending.retirement.retired() {
             return;
         }
+        #[allow(clippy::expect_used)] // proven above
         let mut pending = self.pending.take().expect("retired pending");
         // A worker may publish immediately before exit, after the first poll.
         if pending.reply.is_none() {

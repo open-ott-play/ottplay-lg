@@ -97,6 +97,7 @@ impl Runtime {
         {
             return;
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let profile = self
             .local_inventory
             .usb
@@ -109,6 +110,7 @@ impl Runtime {
             self.local_inventory.usb.delayed_mount = None;
             return;
         };
+        #[allow(clippy::unwrap_used)] // proven above
         let mut retry = self.local_inventory.usb.delayed_mount.take().unwrap();
         let initial_restore = self.local_inventory.usb.initial_restore;
         retry.next_ms = None;

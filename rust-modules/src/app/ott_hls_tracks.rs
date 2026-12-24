@@ -200,6 +200,7 @@ fn pump(runtime: &mut Runtime, app: &mut App) {
         poll_remote(runtime, app, now);
     }
     let Some((id, cancelled)) = runtime.hls_tracks.slots.start() else { return; };
+    #[allow(clippy::unwrap_used)] // proven above
     let request = runtime.hls_tracks.slots.running.as_ref().unwrap().value.as_ref().unwrap().route.clone();
     let sender = runtime.tx.clone();
     let spawned = ott_base::task::spawn_off_frame("hls-tracks", move |worker| {

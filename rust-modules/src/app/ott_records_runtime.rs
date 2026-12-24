@@ -24,7 +24,9 @@ impl Progress {
     pub(super) fn incomplete(&self) -> bool { self.cursor > self.start }
     pub(super) fn merge(&mut self, previous: Option<&ResultSet>, result: &ResultSet) -> Result<ResultSet,&'static str> {
         let Some(Query::Day { start,end }) = self.pending else { return Err("Archive page is no longer pending"); };
-        if result.query != self.pending.unwrap() || result.coverage != ott_data::ott::guide::Coverage::RequestedWindow
+        #[allow(clippy::unwrap_used)] // the pending query was matched just above
+        let pending = self.pending.unwrap();
+        if result.query != pending || result.coverage != ott_data::ott::guide::Coverage::RequestedWindow
             || end != self.cursor { return Err("Archive page is incomplete or changed"); }
         let page_bytes:usize=result.programmes.iter().map(|row|row.channel.len()+row.title.len()+row.description.len()+64).sum();
         if result.programmes.len()>2048 || page_bytes>4*1024*1024 {

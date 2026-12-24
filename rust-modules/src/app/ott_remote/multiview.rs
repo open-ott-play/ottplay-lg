@@ -473,10 +473,14 @@ impl Request {
         let mut ids = HashSet::new();
         let mut tickets = HashSet::new();
         for item in &items {
-            if !valid_source(item, true)
-                || !ids.insert(item["source_id"].as_str().unwrap())
-                || !tickets.insert(item["ticket"].as_str().unwrap())
-            {
+            if !valid_source(item, true) {
+                return Err(invalid());
+            }
+            #[allow(clippy::unwrap_used)] // valid_source checked both are strings
+            let source_id = item["source_id"].as_str().unwrap();
+            #[allow(clippy::unwrap_used)] // valid_source checked both are strings
+            let ticket_id = item["ticket"].as_str().unwrap();
+            if !ids.insert(source_id) || !tickets.insert(ticket_id) {
                 return Err(invalid());
             }
         }

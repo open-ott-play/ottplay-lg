@@ -312,7 +312,11 @@ fn stored(saved: &Saved, setting: Setting) -> Value {
         let mut result = json!({"id":setting.id(),
             "storage":if raw.is_none() {"default"} else if decoded.is_some() {"stored"} else {"invalid"},
             "value":decoded.unwrap_or_default().encode()});
-        if decoded.is_some() { result["persisted_value"] = raw.cloned().unwrap(); }
+        if decoded.is_some() {
+            #[allow(clippy::unwrap_used)] // the decoded value came from this raw string
+            let persisted = raw.cloned().unwrap();
+            result["persisted_value"] = persisted;
+        }
         return result;
     }
     if let Setting::Menu(item) = setting { return menus::snapshot(saved, item); }
@@ -491,6 +495,7 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
     if !runtime.loaded || runtime.saving || runtime.entropy.is_none() {
         return fail("revision_conflict");
     }
+    #[allow(clippy::expect_used)] // proven above
     let mut context = setting_context(
         &runtime.saved,
         runtime.provider,
@@ -643,7 +648,9 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
         result["changed"] = json!(runtime.saved.settings.get(multiview::KEY) != Some(&params["value"]));
         candidate
     } else if matches!(setting,Setting::M3uMedia) {
+        #[allow(clippy::expect_used)] // proven above
         let parent=runtime.active().cloned().expect("captured M3U parent checked above");
+        #[allow(clippy::expect_used)] // proven above
         let value=params["value"].as_str().expect("media link validated above");
         let new_id=if !value.trim().is_empty() && media_attachment(&runtime.saved).is_none() {
             match super::super::favorites::nonce(runtime) {Ok(id)=>Some(id),Err(_)=>return fail("storage_failed")}
@@ -652,8 +659,10 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
             Ok(candidate)=>candidate,Err(_)=>return fail("invalid_value"),
         }
     } else if let Setting::Menu(item) = setting {
+        #[allow(clippy::expect_used)] // the menu integer was validated above
+        let visible = params["value"].as_u64().expect("validated menu integer") == 1;
         match menus::candidate(&runtime.saved, MenuChange::Set { item,
-            visible: params["value"].as_u64().expect("validated menu integer") == 1 }) {
+            visible }) {
             Ok(candidate) => candidate, Err(_) => return fail("storage_failed"),
         }
     } else if let Setting::SubtitleSelection(field) = setting {
@@ -698,8 +707,9 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
             Ok(registry)=>registry,Err(_)=>return fail("invalid_value"),
         };
         if projected.observe(&registry,&candidate.profiles).is_err() {return fail("storage_failed");}
-        context=setting_context(&candidate,runtime.provider,request_runtime,
-            runtime.entropy.as_ref().expect("settings entropy checked above"));
+        #[allow(clippy::expect_used)] // the settings entropy was checked above
+        let entropy = runtime.entropy.as_ref().expect("settings entropy checked above");
+        context=setting_context(&candidate,runtime.provider,request_runtime,entropy);
         media_scope(&mut context,projected.context_revision(),runtime.navigation_epoch);
         // The operation receipt keeps the captured request context. Only the
         // newly issued CAS revision belongs to the post-commit authority; a
@@ -800,9 +810,11 @@ impl Runtime {
     pub(in crate::app) fn classic_preferences(&self) -> ott_appkit::classic_settings::Preferences {
         let [number, name, program, description, progress] = self.classic_display
             .get(wire_provider(self.provider)).copied().unwrap_or([1; 5]);
-        self.classic_preferences.with_channel_display(number, name, program, description)
+        #[allow(clippy::expect_used)] // accepted provider display flags are boolean
+        let preferences = self.classic_preferences.with_channel_display(number, name, program, description)
             .and_then(|preferences| preferences.with_show_progress(progress))
-            .expect("accepted provider display flags are boolean")
+            .expect("accepted provider display flags are boolean");
+        preferences
     }
 
     pub(in crate::app::ott_runtime) fn osd_setting_value(&self, id: &str) -> Option<String> {

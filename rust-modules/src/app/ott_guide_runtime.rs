@@ -282,6 +282,7 @@ pub(super) fn accept(runtime: &mut Runtime, event: &super::super::ott_metadata::
     {
         return true;
     }
+    #[allow(clippy::expect_used)] // proven above
     let state = runtime.guide.as_mut().expect("validated guide");
     if state.entry.id != event.entry.id
         || state.entry.media != event.entry.media
@@ -347,6 +348,7 @@ pub(super) fn accept_failure(
     {
         return false;
     }
+    #[allow(clippy::expect_used)] // proven above
     let state = runtime.guide.as_mut().expect("validated guide");
     if let Some(progress)=state.records_progress.as_mut(){progress.pending=None;}
     else {state.result=None;state.programme_order.clear();}
@@ -413,6 +415,7 @@ pub(super) fn action(
             if start != *day_start_s || (start as i128 - now as i128).abs() > 32 * 86400 {
                 return Err("Guide day is outside the supported window");
             }
+            #[allow(clippy::expect_used)] // proven above
             let state = runtime.guide.as_ref().expect("validated guide").clone();
             enqueue(runtime, state, Query::Day { start, end })
         })(),
@@ -424,6 +427,7 @@ pub(super) fn action(
             if records::is_records(state.query) {
                 return Err("Records are ordered by title");
             }
+            #[allow(clippy::expect_used)] // proven above
             let state = runtime.guide.as_mut().expect("validated guide");
             if state.order != *order {
                 state.order = *order;
@@ -439,7 +443,9 @@ pub(super) fn action(
             programme_id,
         } => (|| {
             selected(checked(runtime, *generation)?, programme_id)?;
-            runtime.guide.as_mut().expect("validated guide").programme = Some(programme_id.clone());
+            #[allow(clippy::expect_used)] // the guide was validated above
+            let guide = runtime.guide.as_mut().expect("validated guide");
+            guide.programme = Some(programme_id.clone());
             runtime.page = "guide-programme";
             runtime.changed();
             Ok(())
@@ -528,6 +534,7 @@ pub(super) fn action(
             } else {
                 refreshed_query(state.query, now)
             };
+            #[allow(clippy::expect_used)] // proven above
             let mut state = runtime.guide.as_ref().expect("validated guide").clone();
             state.records_progress=None;
             enqueue(runtime, state, query)
@@ -728,9 +735,8 @@ pub(super) fn view(runtime: &Runtime) -> Option<OttView> {
         msg::ott_guide_source_changed().into()
     } else if let Some(error) = state.error {
         error.into()
-    } else if state.result.is_none() {
-        msg::ott_guide_loading().into()
-    } else if state.records_progress.as_ref().is_some_and(|p|p.pending.is_some()) {
+    } else if state.result.is_none()
+        || state.records_progress.as_ref().is_some_and(|p| p.pending.is_some()) {
         msg::ott_guide_loading().into()
     } else if state.records_progress.as_ref().is_some_and(|p|p.incomplete()) {
         msg::ott_records_partial().into()

@@ -766,6 +766,7 @@ pub(crate) fn frame_probe_fields() -> String {
 #[cfg(any(not(feature = "hostsim"), test))]
 unsafe fn update_wayland_info(ok: c_int, info: &[u8; 512]) {
     sys_release_wayland();
+    #[allow(clippy::unwrap_used)] // proven above
     let subsystem = i32::from_ne_bytes(info[4..8].try_into().unwrap());
     let (mut display_present, mut surface_present) = (false, false);
     if ok != 0 && subsystem == 6 { // SDL_SYSWM_WAYLAND

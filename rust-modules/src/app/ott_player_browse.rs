@@ -221,6 +221,7 @@ pub(super) fn play_current(runtime: &mut Runtime, app: &mut App, id: &str)
         { return Ok(false); }
         Some(playing.entry.clone())
     } else {
+        #[allow(clippy::expect_used)] // proven above
         let native = native.expect("checked native presentation");
         if profile.kind != ProviderKind::Plex
             || ott_plex::plex::id_of_machine(&profile.source) != Some(native.sid)
@@ -434,6 +435,7 @@ pub(super) fn back(runtime: &mut Runtime, app: &mut App, action: &OttAction)
             runtime.browse_settings = None;
             return Some(Err(CHANGED));
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let origin = runtime.browse_settings.as_mut().unwrap();
         runtime.page = origin.page;
         origin.returning = true;
@@ -488,9 +490,11 @@ pub(super) struct SettingsOrigin {
 
 fn settings_source(runtime: &Runtime) -> String {
     // Flat Classic memory has no shelf source. Keep the actual catalogue descriptor separate.
-    serde_json::to_string(&json!([runtime.provider, runtime.saved.profiles.active_profile,
+    #[allow(clippy::expect_used)] // the source descriptor serializes
+    let source = serde_json::to_string(&json!([runtime.provider, runtime.saved.profiles.active_profile,
         runtime.provider_profile(), runtime.effective_profile(), runtime.generation,
-        runtime.saved.settings.get("selectedProvider")])).expect("source descriptor serializes")
+        runtime.saved.settings.get("selectedProvider")])).expect("source descriptor serializes");
+    source
 }
 
 fn settings_origin_current(origin: &SettingsOrigin, runtime: &Runtime, app: &App, observe: bool) -> bool {
@@ -549,6 +553,7 @@ pub(super) fn reconcile_settings(runtime: &mut Runtime, app: &App) {
 pub(super) fn publish_settings_return(runtime: &mut Runtime, app: &mut App) -> bool {
     if !runtime.browse_settings.as_ref().is_some_and(|origin| origin.returning) { return false; }
     // Take even an undeliverable return: an old origin must never revive on a later visit.
+    #[allow(clippy::unwrap_used)] // proven above
     let origin = runtime.browse_settings.take().unwrap();
     if runtime.page != origin.page || !settings_origin_current(&origin, runtime, app, false) { return false; }
     if let Some(player) = origin.direct_categories_parent {

@@ -1455,9 +1455,11 @@ impl Runtime {
     }
 
     fn now_ms(&self) -> u64 {
-        self.clock_sample
-            .expect("OTT runtime receives a clock sample before dispatch")
-            .unix_ms()
+        #[allow(clippy::expect_used)] // the runtime is dispatched only with a clock sample
+        let sample = self
+            .clock_sample
+            .expect("OTT runtime receives a clock sample before dispatch");
+        sample.unix_ms()
     }
 
     fn frame_time(&self) -> std::time::Duration {
@@ -2165,9 +2167,9 @@ impl Runtime {
         let before = self.saved.clone();
         let write_permit = self.write_permit.clone();
         let deadline = invocation.as_ref().map(|request| {
-            self.clock_sample
-                .expect("clock sampled before save")
-                .deadline_at_unix_ms(request.deadline_ms)
+            #[allow(clippy::expect_used)] // the runtime samples its clock before a save
+            let sample = self.clock_sample.expect("clock sampled before save");
+            sample.deadline_at_unix_ms(request.deadline_ms)
         });
         let started = ott_base::task::spawn_off_frame("ott-save", move |off_frame| {
             if let Some(patch) = public_patch {
@@ -8102,6 +8104,7 @@ fn handle_action(
                         runtime.provider,
                         ProviderKind::Xtream | ProviderKind::Stalker | ProviderKind::Edem | ProviderKind::Operator(_)
                     ) {
+                        #[allow(clippy::expect_used)] // proven above
                         let profile = runtime.edit_profile.take().expect("new profile draft");
                         return runtime.open_setup(profile, true);
                     }
@@ -8136,6 +8139,7 @@ fn handle_action(
                     if runtime.edit_profile.as_ref().is_some_and(|profile| {
                         matches!(profile.kind, ProviderKind::Xtream | ProviderKind::Stalker | ProviderKind::Edem | ProviderKind::Operator(_))
                     }) {
+                        #[allow(clippy::expect_used)] // proven above
                         let profile = runtime.edit_profile.take().expect("selected profile draft");
                         return runtime.open_setup(profile, false);
                     }

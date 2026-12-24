@@ -136,6 +136,7 @@ impl Runtime {
             return None;
         }
         if phase == Phase::Armed {
+            #[allow(clippy::unwrap_used)] // proven above
             let profile = self
                 .local_inventory
                 .usb

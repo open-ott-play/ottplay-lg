@@ -684,6 +684,7 @@ impl SessionAdapter {
             Err(std::sync::mpsc::TryRecvError::Disconnected) => Err(()),
             Ok(disk) => disk,
         };
+        #[allow(clippy::expect_used)] // proven above
         let pending = self.commits.pop_front().expect("pending credential commit");
         Some(CompletedCommit { req: pending.req, epoch: pending.epoch, arrival: pending.arrival,
             plan: pending.plan, disk })
@@ -991,6 +992,7 @@ impl SessionAdapter {
                 outcome.failures
             }
         };
+        #[allow(clippy::expect_used)] // proven above
         let pending = self.erasures.pop_front().expect("pending clear");
         let leftovers = self.finish_erase(pending.all_local, meta, worker_failures);
         Some(ott_session::auth::owner::SessionEvent::Erased { epoch: pending.epoch, leftovers })

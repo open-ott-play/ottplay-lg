@@ -197,6 +197,7 @@ pub(super) fn save_bound(runtime: &mut Runtime, app: &mut App,
                     runtime.pending_editor_save = Some(editor);
                 },
                 Err(error) => {
+                    #[allow(clippy::unwrap_used)] // proven above
                     let candidate = runtime.transient.take_local_candidate().unwrap();
                     restore(runtime, &candidate);
                     runtime.editor_result(app, &editor, Some(error.into()));
@@ -245,6 +246,7 @@ pub(super) fn publish(runtime: &mut Runtime, staged: &mut Option<SavedConnection
     if !staged.ready || !candidate.inventory.iter().any(|held| same_descriptor(held.descriptor(), source) && held.is_live()) {
         return Err("Local connection is no longer current");
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let candidate = staged.candidate.take().unwrap();
     runtime.local_inventory.install(candidate.inventory, runtime.generation);
     Ok(())

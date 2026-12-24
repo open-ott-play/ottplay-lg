@@ -336,6 +336,7 @@ fn murmur3(text: &str, seed: u32) -> u32 {
     }
     let mut hash = seed;
     for chunk in bytes.chunks_exact(4) {
+        #[allow(clippy::unwrap_used)] // proven above
         let mut key = u32::from_le_bytes(chunk.try_into().unwrap());
         key = key
             .wrapping_mul(0xcc9e2d51)

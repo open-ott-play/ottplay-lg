@@ -128,8 +128,10 @@ impl Runtime {
             }
             // A media-only parent cannot survive clearing its only real source.
             // Both fields advance together in this candidate, never in live state.
-            candidate.profiles.profiles.iter_mut().find(|profile| profile.id == parent.id)
-                .expect("captured parent checked above").source = value.trim().into();
+            #[allow(clippy::expect_used)] // the captured parent was checked above
+            let profile = candidate.profiles.profiles.iter_mut().find(|profile| profile.id == parent.id)
+                .expect("captured parent checked above");
+            profile.source = value.trim().into();
             let next = registry.reconcile_sources(&self.saved.profiles, &candidate.profiles,
                 &mut || new_id.map(str::to_owned).ok_or(crate::app::ott_m3u_attachment::Error::MissingId))
                 .map_err(|error| error.message())?;

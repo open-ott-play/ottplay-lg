@@ -150,6 +150,7 @@ impl Runtime {
 
     pub(super) fn complete_m3u_slot(&mut self, editor: &EditorSession) {
         if self.m3u_slot_draft.as_ref().is_some_and(|draft| draft.editor == *editor) {
+            #[allow(clippy::expect_used)] // proven above
             let draft = self.m3u_slot_draft.take().expect("matched slot draft");
             self.profile_focus = Some(draft.profile_id);
         }

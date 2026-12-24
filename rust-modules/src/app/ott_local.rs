@@ -282,6 +282,7 @@ fn walk_with(
             scope.spawn(move || {
                 loop {
                     // Drop the receive lock before any filesystem operation.
+                    #[allow(clippy::unwrap_used)] // proven above
                     let received = receiver.lock().unwrap().recv();
                     let job = match received { Ok(job) => job, Err(_) => break };
                     let path = job.path.clone();
@@ -336,6 +337,7 @@ fn walk_with(
                         && (!matches!(job.task, WalkTask::Open) || cursors < CURSORS))
                 });
                 let Some(position) = position else { break; };
+                #[allow(clippy::expect_used)] // proven above
                 let job = queue.remove(position).expect("queued position");
                 queued_bytes -= job.bytes(root_bytes);
                 if job.directory() { directory_jobs += 1; }

@@ -221,6 +221,7 @@ impl Continuity {
         }
         if let Some(saved) = self.restore.as_ref() {
             if ids.contains(&saved.entry_id.as_str()) && !self.failed.contains(&saved.entry_id) {
+                #[allow(clippy::expect_used)] // proven above
                 let saved = self.restore.take().expect("resume point was present");
                 return self.start(&saved.entry_id, saved.position_ms, Reason::Restore);
             }
@@ -231,6 +232,7 @@ impl Continuity {
         if let Some(pending) = self.deferred.as_ref() {
             if ids.contains(&pending.point.entry_id.as_str())
                 && !self.failed.contains(&pending.point.entry_id) {
+                #[allow(clippy::expect_used)] // proven above
                 let pending = self.deferred.take().expect("deferred start was present");
                 return self.start(&pending.point.entry_id, pending.point.position_ms, pending.reason);
             }

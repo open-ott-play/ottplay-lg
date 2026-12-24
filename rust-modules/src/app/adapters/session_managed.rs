@@ -211,6 +211,7 @@ impl SessionAdapter {
             self.managed.record = Some(record);
             return permit.reply(CommitAdmission::StaleAuthority);
         }
+        #[allow(clippy::expect_used)] // proven above
         let origin = record.source.origin().expect("bound origin");
         let existing = plex::id_of_machine(&record.source.machine_id);
         if existing.is_some_and(|id| !plex::client_for(id).is_some_and(|client|
@@ -275,6 +276,7 @@ impl SessionAdapter {
                     && same_user(actual.profile.as_ref(), &credentials.user)),
         };
         if !published || self.managed_remaining(record.deadline).is_zero() { return; }
+        #[allow(clippy::unwrap_used)] // proven above
         let record = self.managed.record.as_mut().unwrap();
         record.stage = ManagedStage::Published;
         record.settled = true;

@@ -221,6 +221,7 @@ impl OfferStore {
         if now_ms >= deadline_ms {
             return Err(ContextError::Expired);
         }
+        #[allow(clippy::expect_used)] // proven above
         let offered = self.offered.as_ref().expect("check resolved an offered context");
         let inflight = Inflight {
             operation,

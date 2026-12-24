@@ -60,7 +60,9 @@ pub(super) fn completed(runtime: &mut Runtime, generation: u64, success: bool) {
             && playing.selection_id == pending.request.id)
         .and_then(|playing| playing.identity.clone());
     if let Some(identity) = identity {
-        runtime.classic_play_handoff.0.as_mut().expect("checked receipt").admitted = Some(identity);
+        #[allow(clippy::expect_used)] // the receipt was checked above
+        let receipt = runtime.classic_play_handoff.0.as_mut().expect("checked receipt");
+        receipt.admitted = Some(identity);
     } else {
         runtime.classic_play_handoff = Default::default();
     }

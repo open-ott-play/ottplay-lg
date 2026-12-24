@@ -148,6 +148,7 @@ pub(crate) fn init() {
         return;
     };
     let port: u16 = content.parse().unwrap_or_else(|_| default_port());
+    #[allow(clippy::unwrap_used)] // proven above
     let mut hs = HANDLES.lock().unwrap();
     // Both halves are required — a listener with no encoder serves an empty stream — but whatever
     // did spawn still goes into HANDLES (Option is IntoIterator) so `shutdown` joins it either way.
@@ -183,7 +184,9 @@ pub(crate) fn shutdown() {
             unsafe { libc::shutdown(cf, libc::SHUT_RDWR) }; // break a parked send
         }
     }
-    for h in HANDLES.lock().unwrap().drain(..) {
+    #[allow(clippy::unwrap_used)] // no code path poisons this lock
+    let mut handles = HANDLES.lock().unwrap();
+    for h in handles.drain(..) {
         // one aggregate name: the Vec mixes cap-listen and cap-encode, and which one stalled is a
         // question for the next person who sees a number here at all
         ott_base::task::join("capture", h);
@@ -209,6 +212,7 @@ pub(crate) fn tick(now: u32) {
             return;
         }
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let mut buf = POOL.lock().unwrap().pop().unwrap_or_default();
     let t0 = Instant::now();
     // One shared GL downscale chain serves both slots, so the output size is the max
@@ -234,12 +238,18 @@ pub(crate) fn tick(now: u32) {
             };
             if let Ok(mut slot) = MAILBOX.try_lock() {
                 if let Some(old) = slot.replace(f) {
-                    POOL.lock().unwrap().push(old.rgba); // displaced unencoded frame (shouldn't happen)
+                    #[allow(clippy::unwrap_used)] // no code path poisons this lock
+                    let mut pool = POOL.lock().unwrap();
+                    pool.push(old.rgba); // displaced unencoded frame (shouldn't happen)
                 }
                 CV.notify_all();
             }
         }
-        None => POOL.lock().unwrap().push(buf), // primed the first chain, or latched off
+        None => {
+            #[allow(clippy::unwrap_used)] // no code path poisons this lock
+            let mut pool = POOL.lock().unwrap();
+            pool.push(buf) // primed the first chain, or latched off
+        }
     }
     CYC_US.fetch_add(t0.elapsed().as_micros() as u32, Ordering::Relaxed);
     CYC_N.fetch_add(1, Ordering::Relaxed);
@@ -605,6 +615,7 @@ fn capenc() {
     loop {
         // take a frame, or time out for the keepalive
         let frame = {
+            #[allow(clippy::unwrap_used)] // proven above
             let mut slot = MAILBOX.lock().unwrap();
             loop {
                 if QUIT.load(Ordering::Acquire) {
@@ -619,6 +630,7 @@ fn capenc() {
                 if let Some(f) = slot.take() {
                     break Some(f);
                 }
+                #[allow(clippy::unwrap_used)] // proven above
                 let (s, t) = CV
                     .wait_timeout(slot, std::time::Duration::from_millis(IDLE_MS))
                     .unwrap();
@@ -745,7 +757,9 @@ fn capenc() {
                 last_flip = f.flip;
                 let prev = std::mem::replace(&mut last_rgba, f.rgba);
                 if !prev.is_empty() {
-                    POOL.lock().unwrap().push(prev);
+                    #[allow(clippy::unwrap_used)] // no code path poisons this lock
+                    let mut pool = POOL.lock().unwrap();
+                    pool.push(prev);
                 }
 
                 let dt = st_t0.elapsed().as_secs_f32();

@@ -85,9 +85,13 @@ pub(in crate::app::ott_runtime) fn read(saved: &Saved) -> Result<HlsSubtitlePoli
     let mode = saved.settings.get(MODE).cloned().unwrap_or_else(|| Field::Mode.default_value());
     let language = saved.settings.get(LANGUAGE).cloned().unwrap_or_else(|| Field::Language.default_value());
     if !Field::Mode.valid(&mode) || !Field::Language.valid(&language) { return Err("Invalid native subtitle selection preference"); }
-    Ok(HlsSubtitlePolicy { mode: match mode.as_str().unwrap() {
+    #[allow(clippy::unwrap_used)] // both settings were validated as strings above
+    let mode = mode.as_str().unwrap();
+    #[allow(clippy::unwrap_used)] // both settings were validated as strings above
+    let language = language.as_str().unwrap();
+    Ok(HlsSubtitlePolicy { mode: match mode {
         "auto" => HlsSubtitleMode::Auto, "forced" => HlsSubtitleMode::Forced, _ => HlsSubtitleMode::Off,
-    }, language: language.as_str().unwrap().to_owned() })
+    }, language: language.to_owned() })
 }
 
 #[cfg(test)]

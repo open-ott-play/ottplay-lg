@@ -259,9 +259,12 @@ pub(super) fn ingest(app: &mut App) -> bool {
         app.down_sym = sym;
         app.last_input = clock::now();
         app.rec.refuse("Numeric channel input is not bound in this recording format");
+        #[allow(clippy::unwrap_used)] // proven above
         let pending = runtime.numeric_input.pending.as_mut().unwrap();
         if pending.digits.len() == 4 { return true; }
-        pending.digits.push(char::from_u32(sym).unwrap());
+        #[allow(clippy::unwrap_used)] // a numeric key symbol is a Unicode scalar
+        let digit = char::from_u32(sym).unwrap();
+        pending.digits.push(digit);
         pending.until = now.saturating_add(DIGIT_WINDOW_MS);
         let title = pending.rows.resolve(&pending.digits).map(|(_, title)| title).unwrap_or_default();
         notice(app, pending.owner.instance, Some((pending.digits.clone(), title)));
@@ -277,6 +280,7 @@ pub(super) fn tick(runtime: &mut Runtime, app: &mut App, now: u64) {
     if owner(runtime, app, false).as_ref() != Some(&pending.owner) { cancel(runtime, app); return; }
     if now < pending.until { return; }
     if owner(runtime, app, true).as_ref() != Some(&pending.owner) { cancel(runtime, app); return; }
+    #[allow(clippy::unwrap_used)] // proven above
     let pending = runtime.numeric_input.pending.take().unwrap();
     notice(app, pending.owner.instance, None);
     if context(runtime).as_deref() != Some(pending.context.as_str()) { return; }

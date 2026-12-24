@@ -101,7 +101,9 @@ pub(crate) fn resume_ui(runtime: &mut Runtime, app: &mut App, operation: u64) ->
     // and playback requests after the retained resource has passed its guard.
     runtime.retire_catalog_playback(app);
     retire_for_catalog(app);
-    runtime.managed.active.as_mut().expect("checked active owner").generation = runtime.generation;
+    #[allow(clippy::expect_used)] // the active owner was checked above
+    let active = runtime.managed.active.as_mut().expect("checked active owner");
+    active.generation = runtime.generation;
     runtime.provider = ProviderKind::Plex;
     runtime.selected = None;
     runtime.managed_catalog();

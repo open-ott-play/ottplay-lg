@@ -190,6 +190,7 @@ pub(super) fn command(
     if request.mode == Mode::Off {
         candidate.settings.remove(stored::KEY);
     } else if request.mode == Mode::On && current.is_some() && request.query.is_none() {
+        #[allow(clippy::unwrap_used)] // proven above
         let current = current.as_ref().unwrap();
         let strict = request.strict.unwrap_or(current.strict());
         if strict == current.strict() {
@@ -297,6 +298,7 @@ pub(super) fn settled(
             Settlement::Unknown => rejected("Kiosk write could not be verified and completion ownership changed. Reconcile protected settings."),
         });
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let pending = runtime.command_receipts.kiosk.take().unwrap();
     match outcome {
         Settlement::NotApplied => Some(rejected("Could not save kiosk policy.")),

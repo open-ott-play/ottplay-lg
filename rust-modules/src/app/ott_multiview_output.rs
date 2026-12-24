@@ -345,12 +345,13 @@ pub(super) fn offer(
             receipt_current(receipt, runtime, app) && same_output(&receipt.proof, &proof)
         });
     if renew {
-        runtime
+        #[allow(clippy::expect_used)] // the renewal check above matched the admission
+        let admission = runtime
             .multiview_output
             .admission
             .as_mut()
-            .expect("renewed owned output")
-            .proof = Arc::new(proof);
+            .expect("renewed owned output");
+        admission.proof = Arc::new(proof);
         return Ok(());
     }
     if runtime.clock_sample.is_none_or(|sample| {
@@ -389,6 +390,7 @@ pub(super) fn tick(runtime: &mut Runtime, app: &mut App) {
             || !receipt_route_current(receipt, runtime, app)
             || !receipt.proof.current(runtime, app)
     }) {
+        #[allow(clippy::expect_used)] // proven above
         let receipt = state.admission.as_ref().expect("checked admission");
         let pending = state.pending.as_ref().filter(|pending| {
             !pending.cancelled.load(Ordering::Acquire)
@@ -427,6 +429,7 @@ pub(super) fn tick(runtime: &mut Runtime, app: &mut App) {
                     })
             });
         if !keep_old {
+            #[allow(clippy::expect_used)] // proven above
             let receipt = state.admission.take().expect("checked admission");
             stop_owned(runtime, app, &receipt);
             state.fail("Composite output authority changed");
@@ -519,6 +522,7 @@ pub(super) fn tick(runtime: &mut Runtime, app: &mut App) {
             .as_ref()
             .is_some_and(|receipt| !receipt.proof.current(runtime, app))
     {
+        #[allow(clippy::expect_used)] // proven above
         let receipt = state.admission.take().expect("checked stale admission");
         stop_owned(runtime, app, &receipt);
     }

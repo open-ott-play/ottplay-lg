@@ -69,6 +69,7 @@ fn poll_with<Token, Receipt, Error>(
         Err(TryRecvError::Empty) => return None,
         Err(TryRecvError::Disconnected) => false,
     };
+    #[allow(clippy::expect_used)] // proven above
     let write = pending.take().expect("the observed pending language write is retained");
     let epoch = if durable { publish(write.prepared).ok() } else { None };
     let result = if epoch.is_some() { LanguageApplyResult::LiveApplied }

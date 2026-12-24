@@ -150,20 +150,27 @@ fn restore(runtime: &mut Runtime) {
     let Some(view) = runtime.classic_bookmark.view.as_ref() else { return; };
     if !view.loaded {
         let Some(value) = public_preferences::classic_bookmark(&runtime.public_preferences, &view.source) else { return; };
+        #[allow(clippy::unwrap_used)] // proven above
         let view = runtime.classic_bookmark.view.as_mut().unwrap();
         view.value = value;
         view.loaded = true;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let view = runtime.classic_bookmark.view.as_ref().unwrap();
     if view.category_applied || view.last_catalog == Some((runtime.generation, runtime.catalog_revision)) { return; }
     let Some(value) = &view.value else {
-        runtime.classic_bookmark.view.as_mut().unwrap().category_applied = true;
+        #[allow(clippy::unwrap_used)] // the view was checked above
+        let view = runtime.classic_bookmark.view.as_mut().unwrap();
+        view.category_applied = true;
         return;
     };
     let category = category_id(&runtime.catalog, value.category.as_deref());
-    runtime.classic_bookmark.view.as_mut().unwrap().last_catalog = Some((runtime.generation, runtime.catalog_revision));
+    #[allow(clippy::unwrap_used)] // the view was checked above
+    let view = runtime.classic_bookmark.view.as_mut().unwrap();
+    view.last_catalog = Some((runtime.generation, runtime.catalog_revision));
     if let Some(category) = category {
         classic_source::set_view(runtime, &category);
+        #[allow(clippy::unwrap_used)] // proven above
         let view = runtime.classic_bookmark.view.as_mut().unwrap();
         view.category_applied = true;
         view.selection = Some(category);
@@ -180,7 +187,9 @@ pub(super) fn tick(runtime: &mut Runtime, app: &App) {
     let Some(value) = view.value.clone() else { return; };
     // One attempt per user boundary. A known failure retains the RAM value for
     // the next boundary; an uncertain public write keeps the existing lockout.
-    runtime.classic_bookmark.view.as_mut().unwrap().due = None;
+    #[allow(clippy::unwrap_used)] // the view was checked above
+    let view = runtime.classic_bookmark.view.as_mut().unwrap();
+    view.due = None;
     let status = runtime.status.clone();
     if runtime.save_public_preference(runtime.saved.clone(),
         public_preferences::Patch::ClassicBookmark(value.clone()), None, Value::Null).is_ok() {

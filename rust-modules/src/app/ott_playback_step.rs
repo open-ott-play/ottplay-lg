@@ -357,7 +357,9 @@ pub(super) fn with_failure_continuation(runtime: &mut Runtime, proof: Option<Fai
             && runtime.explicit_step.anchor.as_ref().is_some_and(|retained|
                 retained.failed && retained.same_attempt(candidate)));
     if promote {
-        runtime.explicit_step.anchor.as_mut().expect("same retained attempt").retry_exact = true;
+        #[allow(clippy::expect_used)] // the guard above proved the retained attempt
+        let anchor = runtime.explicit_step.anchor.as_mut().expect("same retained attempt");
+        anchor.retry_exact = true;
     }
     // A cooldown/discovery wait may retain only this exact failed candidate,
     // witnessed by the unchanged existing Continuity owner. It grants no input
@@ -488,7 +490,9 @@ pub(super) fn resolved(runtime: &mut Runtime, app: &App, generation: u64, refuse
             && runtime.play_target.as_ref() == Some(&anchor.request));
     if refused && current && runtime.explicit_step.anchor.as_ref()
         .is_some_and(|anchor| !anchor.request.advance_on_failure && anchor.outgoing.is_some()) {
-        runtime.explicit_step.anchor.as_mut().expect("checked explicit step").failed = true;
+        #[allow(clippy::expect_used)] // the guard above proved the explicit step
+        let anchor = runtime.explicit_step.anchor.as_mut().expect("checked explicit step");
+        anchor.failed = true;
     } else { runtime.explicit_step.clear(); }
 }
 
@@ -559,11 +563,15 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, offset: i64)
     // the same Arc/order is reused by every subsequent CH press.
     if let Some(list) = runtime.explicit_step.anchor.as_ref().and_then(|anchor| anchor.list.as_ref()) {
         let list = list.refreshed(runtime).ok_or("The playing queue changed")?;
-        runtime.explicit_step.anchor.as_mut().unwrap().list = Some(list);
+        #[allow(clippy::unwrap_used)] // the chained read above proved the anchor
+        let anchor = runtime.explicit_step.anchor.as_mut().unwrap();
+        anchor.list = Some(list);
     }
     if let Some(receipt) = runtime.explicit_step.admitted.as_ref().filter(|_| runtime.play_target.is_none()) {
         let list = receipt.list.refreshed(runtime).ok_or("The playing queue changed")?;
-        runtime.explicit_step.admitted.as_mut().unwrap().list = list;
+        #[allow(clippy::unwrap_used)] // the chained read above proved the admission
+        let admitted = runtime.explicit_step.admitted.as_mut().unwrap();
+        admitted.list = list;
     }
     if runtime.play_target.is_none() && runtime.playing.is_none() && runtime.failed_playback.is_none() {
         let source = player_browse::native_identity(runtime, app)

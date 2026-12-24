@@ -188,6 +188,7 @@ impl Tracker {
                 self.emit(&mut out, line);
             }
         }
+        #[allow(clippy::expect_used)] // proven above
         let t = self.tiles.get_mut(&id).expect("inserted above");
         if !shown {
             if t.start.is_some() {

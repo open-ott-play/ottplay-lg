@@ -113,7 +113,9 @@ impl Footers {
                 });
                 changed = true;
             }
+            #[allow(clippy::expect_used)] // proven above
             let footer = footer.as_mut().expect("admitted footer");
+            #[allow(clippy::expect_used)] // proven above
             let info = footer.playing.ott.as_mut().expect("OTT source projection");
             let dur_ms = if info.live.is_some() {
                 0

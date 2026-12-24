@@ -30,7 +30,9 @@ struct Pending {
     saving: bool,
 }
 fn digest(value: &impl serde::Serialize) -> String {
-    ott_data::ott::favorites_wire::hash(&serde_json::to_vec(value).expect("quality identity is serializable"))
+    #[allow(clippy::expect_used)] // the quality identity is serializable
+    let bytes = serde_json::to_vec(value).expect("quality identity is serializable");
+    ott_data::ott::favorites_wire::hash(&bytes)
 }
 fn setting(profile: &ProviderProfile) -> String { format!("{SETTING_PREFIX}{}", digest(&profile.id)) }
 fn fingerprint(profile: &ProviderProfile) -> String { digest(&(profile.kind, &profile.source)) }
@@ -130,7 +132,9 @@ pub(super) fn received(runtime: &mut Runtime, app: &mut App, generation: u64,
         return;
     }
     let selected = choices.selected;
-    runtime.quality.pending = Some(Pending { context: context.unwrap(), entry, choices, selected, saving: false });
+    #[allow(clippy::unwrap_used)] // the validity check above proved the context
+    let context = context.unwrap();
+    runtime.quality.pending = Some(Pending { context, entry, choices, selected, saving: false });
     runtime.page = "vportal-quality";
     preplay::phase(runtime, generation, preplay::Phase::AwaitingQuality);
     runtime.status.clear(); runtime.changed();
@@ -195,6 +199,7 @@ fn select(runtime: &mut Runtime, app: &mut App, token: &str, variant: &str) -> R
 }
 pub(super) fn settled(runtime: &mut Runtime, app: &mut App, success: bool) {
     if !runtime.quality.pending.as_ref().is_some_and(|pending| pending.saving) { return; }
+    #[allow(clippy::unwrap_used)] // proven above
     let mut pending = runtime.quality.pending.take().unwrap();
     if !current(runtime, app, &pending.context) || runtime.page != "vportal-quality" {
         runtime.quality.retired.extend(pending.choices.retire());
@@ -207,6 +212,7 @@ pub(super) fn settled(runtime: &mut Runtime, app: &mut App, success: bool) {
         preplay::failed(runtime, pending.context.play, preplay::Failure::QualitySaveFailed);
         pending.saving = false; runtime.quality.pending = Some(pending); return;
     }
+    #[allow(clippy::expect_used)] // proven above
     let index = pending.selected.expect("admitted quality save owns an index");
     if preference(&runtime.saved, &pending.context.profile).as_deref() != Some(pending.choices.options[index].key.as_str()) {
         runtime.quality.retired.extend(pending.choices.retire());
@@ -254,7 +260,9 @@ pub(super) fn inspect(source: ott_media::ff::ExternalSource, lease: Option<Lease
         if let Some(lease) = lease { lease.finish_off_frame()?; }
         return Err(result.err().unwrap_or("Playback request cancelled"));
     }
-    Ok(ReadySource::External(source, result.unwrap(), lease))
+    #[allow(clippy::unwrap_used)] // the error check above returned
+    let inspected = result.unwrap();
+    Ok(ReadySource::External(source, inspected, lease))
 }
 
 pub(super) fn completed_resolution(runtime: &mut Runtime, generation: u64) {

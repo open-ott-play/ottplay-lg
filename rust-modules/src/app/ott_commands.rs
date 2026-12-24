@@ -626,7 +626,9 @@ fn profiles(runtime: &mut Runtime, inv: &Invocation) -> Option<Value> {
             .map(|p| p.source.clone())
             .unwrap_or_default()
     };
-    if current.is_none() && !settings.as_object().unwrap().contains_key(source_key) {
+    #[allow(clippy::unwrap_used)] // settings were validated as an object above
+    let settings_object = settings.as_object().unwrap();
+    if current.is_none() && !settings_object.contains_key(source_key) {
         return Some(rejected("Use a valid playlist URL"));
     }
     let name = if let Some(name) = settings.get("name") {
@@ -654,6 +656,7 @@ fn profiles(runtime: &mut Runtime, inv: &Invocation) -> Option<Value> {
         && saved.profiles.active_profile.as_ref() == Some(&saved.profiles.profiles[index].id);
     let changed =
         saved.profiles != runtime.saved.profiles || saved.settings != runtime.saved.settings;
+    #[allow(clippy::unwrap_used)] // proven above
     let response = ok(
         json!({"provider":wire_provider(runtime.provider),"profile":metadata(&saved,runtime.provider,n),"saved":true,"fields":settings.as_object().unwrap().keys().collect::<Vec<_>>(),"reloaded":reload&&changed}),
     );
@@ -827,6 +830,7 @@ fn provider_settings(runtime: &mut Runtime, inv: &Invocation) -> Option<Value> {
     }
     let reload = !saved.profiles.profiles[index].source.is_empty()
         && saved.profiles.active_profile.as_ref() == Some(&saved.profiles.profiles[index].id);
+    #[allow(clippy::unwrap_used)] // proven above
     let mut data = json!({"provider":wire_provider(kind),"fields":settings.as_object().unwrap().keys().collect::<Vec<_>>(),"saved":true});
     if kind == ProviderKind::VPortal {
         data["runtime"] = json!(runtime.remote.runtime());
@@ -872,6 +876,7 @@ fn plex_settings(runtime: &mut Runtime, inv: &Invocation) -> Option<Value> {
     let current = stored_plex(runtime);
     if compare {
         let matched = current.is_some_and(|s| {
+            #[allow(clippy::unwrap_used)] // proven above
             let expected = ott_plex::plex::Origin::parse(
                 settings["server"]
                     .as_str()
@@ -881,7 +886,11 @@ fn plex_settings(runtime: &mut Runtime, inv: &Invocation) -> Option<Value> {
             );
             expected.is_some()
                 && expected.as_ref() == s.origin().as_ref()
-                && settings["token"].as_str().unwrap().trim() == s.token
+                && {
+                    #[allow(clippy::unwrap_used)] // validated settings carry a token string
+                    let token = settings["token"].as_str().unwrap();
+                    token.trim() == s.token
+                }
         });
         return Some(ok(json!({"provider":"plex","matched":matched})));
     }
@@ -1082,6 +1091,7 @@ fn playback_command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) -> O
         {
             return Some(rejected("Invalid channel movement"));
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let Some(id) = select_step(runtime, offset.unwrap()) else {
             return Some(rejected("No channel is available"));
         };
@@ -1728,7 +1738,9 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
             if !super::playback_allowed(app) {
                 data["input"] = json!([]);
             } else if super::player_volume_ready(runtime, app) {
-                data["input"].as_array_mut().unwrap().extend([
+                #[allow(clippy::unwrap_used)] // the control table declared input as an array
+                let input = data["input"].as_array_mut().unwrap();
+                input.extend([
                     json!("mute"),
                     json!("volume_up"),
                     json!("volume_down"),
@@ -1738,10 +1750,9 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
                 data["offline_profiles"] = json!({"version":1,"max_profiles":15,"max_sources":32,"operations":["list","load","save","export","import"]});
             }
             if controls::restartable(runtime, app) {
-                data["lifecycle"]
-                    .as_array_mut()
-                    .unwrap()
-                    .push(json!("restart_stream"));
+                #[allow(clippy::unwrap_used)] // the control table declared lifecycle as an array
+                let lifecycle = data["lifecycle"].as_array_mut().unwrap();
+                lifecycle.push(json!("restart_stream"));
             }
             if let Some(capabilities) = super::companion_adapter::capabilities(runtime).as_object()
             {
@@ -1800,6 +1811,7 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation) ->
         "profiles" | "profile" | "profile_settings" | "profile_save" | "profile_export"
         | "profile_import" => profiles(runtime, inv),
         "settings_compare" | "provider_settings" if provider_config::handles(inv) => {
+            #[allow(clippy::expect_used)] // proven above
             let anchor = runtime.clock_anchor.or(runtime.clock_sample).expect("sampled command dispatch");
             provider_config::command(runtime, inv, || {
                 let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).ok()?;

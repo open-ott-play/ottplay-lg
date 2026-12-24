@@ -111,8 +111,10 @@ pub(super) fn preferences(saved: &Saved) -> Preferences {
         .and_then(|n| u32::try_from(n).ok()).and_then(Seek13Duration::from_seconds).unwrap_or_default();
     let arrows = saved.settings.get(Field::ArrowFun.id()).and_then(Value::as_u64)
         .and_then(|n| u8::try_from(n).ok()).and_then(ArrowFunction::from_index).unwrap_or_default();
-    Preferences::from_values(page.rows(), position.index(), arrows.index(), seek.seconds())
-        .expect("each Classic preference is checked above")
+    #[allow(clippy::expect_used)] // each Classic preference is checked above
+    let preferences = Preferences::from_values(page.rows(), position.index(), arrows.index(), seek.seconds())
+        .expect("each Classic preference is checked above");
+    preferences
 }
 
 /// Provider preferences intentionally span profile slots, matching Classic M3U
@@ -120,8 +122,10 @@ pub(super) fn preferences(saved: &Saved) -> Preferences {
 pub(super) fn with_provider_display(preferences: Preferences, saved: &Saved, provider: &str) -> Preferences {
     let visible = |field: Field| saved.settings.get(&field.storage_key(provider))
         .and_then(Value::as_u64).filter(|value| *value <= 1).unwrap_or(1) as u8;
-    preferences.with_channel_display(visible(Field::ShowNumber), visible(Field::ShowName),
+    #[allow(clippy::expect_used)] // each visibility preference is checked above
+    let preferences = preferences.with_channel_display(visible(Field::ShowNumber), visible(Field::ShowName),
         visible(Field::ShowProgram), visible(Field::ShowDescription))
         .and_then(|preferences| preferences.with_show_progress(visible(Field::ShowProgress)))
-        .expect("each visibility preference is checked above")
+        .expect("each visibility preference is checked above");
+    preferences
 }

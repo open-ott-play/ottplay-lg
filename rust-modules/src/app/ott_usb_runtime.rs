@@ -184,17 +184,17 @@ impl Runtime {
             .find(|source| source.descriptor().id == source_id)
             .map(|source| source.descriptor().authority_ref)
             .unwrap_or_else(|| {
-                AuthorityRef(
-                    (1..=self.local_inventory.sources.len() as u64 + 1)
-                        .find(|id| {
-                            !self
-                                .local_inventory
-                                .sources
-                                .iter()
-                                .any(|source| source.descriptor().authority_ref.0 == *id)
-                        })
-                        .unwrap(),
-                )
+                #[allow(clippy::unwrap_used)] // the range always offers one unused id
+                let fresh = (1..=self.local_inventory.sources.len() as u64 + 1)
+                    .find(|id| {
+                        !self
+                            .local_inventory
+                            .sources
+                            .iter()
+                            .any(|source| source.descriptor().authority_ref.0 == *id)
+                    })
+                    .unwrap();
+                AuthorityRef(fresh)
             });
         Ok(Target {
             kiosk: None,
@@ -511,6 +511,7 @@ impl Runtime {
                 if self.local_inventory.usb.selecting && self.local_inventory.usb.automatic =>
             {
                 self.local_inventory.usb.delayed_mount = None;
+                #[allow(clippy::expect_used)] // proven above
                 let target = self.local_inventory.usb.target.clone().expect("checked target");
                 match self.usb_install_with_relocation(app, target, source, Some(relocation)) {
                     Ok(()) => self.local_inventory.usb.choices.clear(),
@@ -523,6 +524,7 @@ impl Runtime {
             }
             Ok(usb::Answer::Selected(source))
                 if self.local_inventory.usb.selecting && !self.local_inventory.usb.automatic => {
+                #[allow(clippy::expect_used)] // proven above
                 let target = self
                     .local_inventory
                     .usb
@@ -770,7 +772,9 @@ impl Runtime {
         rebased.local_favorite_proofs.reconcile_profiles(&rebased.profiles.profiles);
         let checkpoint = usb_resume::rebase(&self.saved, &mut rebased, &install.source, receipt)?;
         *candidate = rebased;
-        self.local_inventory.usb.install.as_mut().expect("checked staged install").checkpoint = Some(checkpoint);
+        #[allow(clippy::expect_used)] // the staged install was checked above
+        let install = self.local_inventory.usb.install.as_mut().expect("checked staged install");
+        install.checkpoint = Some(checkpoint);
         Ok(())
     }
 
@@ -906,6 +910,7 @@ impl Runtime {
             || self.usb_path_is_single_file(&folder.path, &folders)
         { return Ok(false); }
         let Some(binding) = folder.usb.clone() else { return Ok(false); };
+        #[allow(clippy::unwrap_used)] // proven above
         let authority = self.local_inventory.sources.iter()
             .find(|source| source.descriptor().id == source_id)
             .map(|source| source.descriptor().authority_ref)

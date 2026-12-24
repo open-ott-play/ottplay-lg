@@ -184,6 +184,7 @@ impl Runtime {
         if error == Error::Expired && self.usb_remote_authority(p).is_ok()
             && matches!(p.request.op, Op::Select(_)) && p.task.is_none() {
             if p.replied { return; }
+            #[allow(clippy::unwrap_used)] // proven above
             let p = self.local_inventory.usb.remote.pending.as_mut().unwrap();
             p.replied = true;
             let invocation = p.invocation.clone();
@@ -466,6 +467,7 @@ impl Runtime {
             .is_some_and(|c| c.serial == serial)
         {
             use crate::app::ott_local_session::LocalError;
+            #[allow(clippy::unwrap_used)] // proven above
             let authority = self
                 .local_inventory
                 .usb
@@ -474,6 +476,7 @@ impl Runtime {
                 .as_ref()
                 .map(|c| self.usb_consumer_authority(c))
                 .unwrap();
+            #[allow(clippy::unwrap_used)] // proven above
             let c = self.local_inventory.usb.remote.consumer.take().unwrap();
             if authority.is_ok() {
                 if let Ok(usb::Answer::SourceLost(lost)) = &result {
@@ -546,6 +549,7 @@ impl Runtime {
             self.usb_remote_fail(error);
             return;
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let p = self.local_inventory.usb.remote.pending.take().unwrap();
         if p.replied { return; }
         if input_policy::remote(self, &p.invocation).is_err() {
@@ -786,6 +790,7 @@ impl Runtime {
         // the RPC once, retaining only its addressed observation until done.
         // Do not cancel or launch a task here: a queued positive loss remains
         // evidence even when delivery happens after the request's deadline.
+        #[allow(clippy::unwrap_used)] // proven above
         let c = self.local_inventory.usb.remote.consumer.as_mut().unwrap();
         c.replied = true;
         let invocation = c.invocation.clone();

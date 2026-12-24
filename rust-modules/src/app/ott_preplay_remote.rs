@@ -41,6 +41,7 @@ pub(super) fn command(runtime: &mut Runtime, inv: &Invocation) -> Value {
     if runtime.now_ms() >= inv.deadline_ms { return failure(&token, "invalid_request"); }
     if !runtime.remote.invocation_is_current(inv) { return failure(&token, "unavailable"); }
     if input_policy::remote(runtime, inv).is_err() { return failure(&token, "policy_denied"); }
+    #[allow(clippy::expect_used)] // proven above
     let mut data = serde_json::to_value(preplay::diagnostic(runtime))
         .expect("closed preparation diagnostic is serializable");
     data["version"] = json!(1);

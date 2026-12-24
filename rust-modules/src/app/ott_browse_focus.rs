@@ -227,6 +227,7 @@ pub(super) fn flush(runtime: &mut Runtime) {
 pub(super) fn record(runtime: &mut Runtime, id: &str) {
     let favorites = runtime.view_selection().1;
     if !favorites && classic_source::binding_profile(runtime).is_some() {
+        #[allow(clippy::unwrap_used)] // proven above
         let profile = classic_source::binding_profile(runtime).unwrap().clone();
         let category = runtime.effective_category().to_owned();
         if !id.is_empty() && id.len() <= MAX_TEXT && category.len() <= MAX_TEXT {

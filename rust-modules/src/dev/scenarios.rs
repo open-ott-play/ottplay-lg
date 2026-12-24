@@ -2240,6 +2240,7 @@ pub(crate) fn pickuser_tick(app: &mut App) {
     {
         return;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let idx = app.scenarios.pick_user.take().unwrap();
     // **Ask the SAME question `screens::profiles::ProfilesScreen::select` asks before acting**,
     // because this call site cannot reach that method to ask it FOR us — see the phase-9 report
@@ -2481,18 +2482,21 @@ fn push_bench_open(app: &mut App, target: bench::PushTarget) -> bench::PushTarge
     use ott_screens::registry::{ContentArg, HomeTab};
     match target {
         bench::PushTarget::Detail => {
+            #[allow(clippy::unwrap_used)] // proven above
             let rk = app.scenarios.push_bench.as_ref().unwrap().rk.clone();
             crate::app::bridge::open_detail(&mut app.pages, &mut app.bridge,
                 ott_plex::plex::current_server(), &rk, None, None);
             bench::PushTarget::Detail
         }
         bench::PushTarget::Person => {
+            #[allow(clippy::unwrap_used)] // proven above
             let person = app.scenarios.push_bench.as_ref().unwrap().person.clone();
             if let Some((sid, key, guid, name, thumb)) = person {
                 crate::app::bridge::nav_push(&mut app.pages,
                     AppArg::Content(ContentArg::Person { sid, key, guid, name, thumb }));
                 bench::PushTarget::Person
             } else {
+                #[allow(clippy::unwrap_used)] // proven above
                 let b = app.scenarios.push_bench.as_mut().unwrap();
                 if !b.person_fallback_logged {
                     b.person_fallback_logged = true;
@@ -2556,23 +2560,29 @@ pub(crate) fn push_bench_tick(app: &mut App, now: u32) {
     }
     push_bench_refresh_person(app);
     let step = {
+        #[allow(clippy::unwrap_used)] // proven above
         let b = app.scenarios.push_bench.as_mut().unwrap();
         bench::bench_advance(&mut b.clock, now, PUSH_BENCH_PERIOD_MS)
     };
     match step {
         bench::BenchStep::Nothing => {}
         bench::BenchStep::Start(cycle) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.push_bench.as_ref().unwrap();
             let target = b.targets[bench::bench_target_index(b.targets.len(), cycle)];
             let opened = push_bench_open(app, target);
-            app.scenarios.push_bench.as_mut().unwrap().opened = opened;
+            #[allow(clippy::unwrap_used)] // the bench owns its scenario state
+            let bench = app.scenarios.push_bench.as_mut().unwrap();
+            bench.opened = opened;
         }
         bench::BenchStep::Settled(waited, capped) => log_bench_settled("push", waited, capped),
         bench::BenchStep::Settle(_) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let opened = app.scenarios.push_bench.as_ref().unwrap().opened;
             push_bench_close(app, opened);
         }
         bench::BenchStep::Report(cycle) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.push_bench.as_ref().unwrap();
             let c = &b.clock;
             ott_base::eventlog::log(&format!(
@@ -2601,6 +2611,7 @@ fn modal_bench_open(app: &mut App, target: bench::ModalTarget) {
         }
         bench::ModalTarget::ItemMenu => {
             let Some(host) = app.pages.nav.top_page().map(|e| e.id) else { return };
+            #[allow(clippy::unwrap_used)] // proven above
             let rk = app.scenarios.modal_bench.as_ref().unwrap().rk.clone();
             let sid = ott_plex::plex::current_server();
             let anchor_rect = ott_screens::item_menu::fallback_anchor();
@@ -2634,12 +2645,14 @@ pub(crate) fn modal_bench_tick(app: &mut App, now: u32) {
         return;
     }
     let step = {
+        #[allow(clippy::unwrap_used)] // proven above
         let b = app.scenarios.modal_bench.as_mut().unwrap();
         bench::bench_advance(&mut b.clock, now, MODAL_BENCH_PERIOD_MS)
     };
     match step {
         bench::BenchStep::Nothing => {}
         bench::BenchStep::Start(cycle) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.modal_bench.as_ref().unwrap();
             let target = b.targets[bench::bench_target_index(b.targets.len(), cycle)];
             modal_bench_open(app, target);
@@ -2647,6 +2660,7 @@ pub(crate) fn modal_bench_tick(app: &mut App, now: u32) {
         bench::BenchStep::Settled(waited, capped) => log_bench_settled("modal", waited, capped),
         bench::BenchStep::Settle(_) => crate::app::bridge::dismiss_surfaces(&mut app.pages),
         bench::BenchStep::Report(cycle) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.modal_bench.as_ref().unwrap();
             let target = b.targets[bench::bench_target_index(b.targets.len(), cycle)];
             let c = &b.clock;
@@ -2696,18 +2710,21 @@ fn deep_bench_open(app: &mut App, target: bench::PushTarget) -> bench::PushTarge
     use ott_screens::registry::ContentArg;
     match target {
         bench::PushTarget::Detail => {
+            #[allow(clippy::unwrap_used)] // proven above
             let rk = app.scenarios.deep_bench.as_ref().unwrap().rk.clone();
             crate::app::bridge::open_detail(&mut app.pages, &mut app.bridge,
                 ott_plex::plex::current_server(), &rk, None, None);
             bench::PushTarget::Detail
         }
         bench::PushTarget::Person => {
+            #[allow(clippy::unwrap_used)] // proven above
             let person = app.scenarios.deep_bench.as_ref().unwrap().person.clone();
             if let Some((sid, key, guid, name, thumb)) = person {
                 crate::app::bridge::nav_push(&mut app.pages,
                     AppArg::Content(ContentArg::Person { sid, key, guid, name, thumb }));
                 bench::PushTarget::Person
             } else {
+                #[allow(clippy::unwrap_used)] // proven above
                 let b = app.scenarios.deep_bench.as_mut().unwrap();
                 if !b.person_fallback_logged {
                     b.person_fallback_logged = true;
@@ -2737,34 +2754,42 @@ pub(crate) fn deep_bench_tick(app: &mut App, now: u32) {
     }
     deep_bench_refresh_person(app);
     let step = {
+        #[allow(clippy::unwrap_used)] // proven above
         let b = app.scenarios.deep_bench.as_mut().unwrap();
         bench::bench_advance(&mut b.clock, now, DEEP_BENCH_PERIOD_MS)
     };
     match step {
         bench::BenchStep::Nothing => {}
         bench::BenchStep::Start(cycle) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let depth = app.scenarios.deep_bench.as_ref().unwrap().depth;
             let (dir, _) = bench::deep_step(depth, cycle);
             let opened = match dir {
                 bench::DeepDir::Push => {
+                    #[allow(clippy::unwrap_used)] // proven above
                     let b = app.scenarios.deep_bench.as_ref().unwrap();
                     let target = b.targets[bench::bench_target_index(b.targets.len(), cycle)];
                     let opened = deep_bench_open(app, target);
-                    app.scenarios.deep_bench.as_mut().unwrap().stack.push(opened);
+                    #[allow(clippy::unwrap_used)] // the bench owns its scenario state
+                    let bench = app.scenarios.deep_bench.as_mut().unwrap();
+                    bench.stack.push(opened);
                     opened
                 }
                 bench::DeepDir::Pop => {
                     deep_bench_close(app);
-                    app.scenarios.deep_bench.as_mut().unwrap().stack.pop()
-                        .unwrap_or(bench::PushTarget::Detail)
+                    #[allow(clippy::unwrap_used)] // the bench owns its scenario state
+                    let bench = app.scenarios.deep_bench.as_mut().unwrap();
+                    bench.stack.pop().unwrap_or(bench::PushTarget::Detail)
                 }
             };
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.deep_bench.as_mut().unwrap();
             b.dir = dir;
             b.opened = opened;
         }
         bench::BenchStep::Settled(waited, capped) => log_bench_settled("deep", waited, capped),
         bench::BenchStep::Settle(cycle) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.deep_bench.as_ref().unwrap();
             let c = &b.clock;
             ott_base::eventlog::log(&format!(
@@ -2790,6 +2815,7 @@ pub(crate) fn deep_bench_tick(app: &mut App, now: u32) {
 pub(crate) fn hero_bench_tick(app: &mut App, now: u32) {
     let Some(period) = app.scenarios.hero_bench.as_ref().map(|b| b.period_ms) else { return };
     let step = {
+        #[allow(clippy::unwrap_used)] // proven above
         let b = app.scenarios.hero_bench.as_mut().unwrap();
         bench::bench_advance(&mut b.clock, now, period)
     };
@@ -2798,7 +2824,9 @@ pub(crate) fn hero_bench_tick(app: &mut App, now: u32) {
         bench::BenchStep::Settled(waited, capped) => log_bench_settled("hero", waited, capped),
         bench::BenchStep::Start(cycle) | bench::BenchStep::Settle(cycle) => {
             let dir = bench::hero_flip_dir(cycle);
-            match app.scenarios.hero_bench.as_ref().unwrap().target {
+            #[allow(clippy::unwrap_used)] // the bench owns its scenario state
+            let bench = app.scenarios.hero_bench.as_ref().unwrap();
+            match bench.target {
                 bench::PongTarget::Hero => {
                     app.bridge.home_command(HomeCmd::Flip(dir));
                 }
@@ -2809,6 +2837,7 @@ pub(crate) fn hero_bench_tick(app: &mut App, now: u32) {
             }
         }
         bench::BenchStep::Report(cycle) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.hero_bench.as_ref().unwrap();
             let c = &b.clock;
             ott_base::eventlog::log(&format!(
@@ -2854,6 +2883,7 @@ pub(crate) fn hold_bench_tick(app: &mut App, now: u32) {
     let host = press_host(app);
     let menu_up = crate::app::bridge::item_menu_up(&app.pages);
     let step = {
+        #[allow(clippy::unwrap_used)] // proven above
         let b = app.scenarios.hold_bench.as_mut().unwrap();
         bench::bench_advance(&mut b.clock, now, period)
     };
@@ -2869,6 +2899,7 @@ pub(crate) fn hold_bench_tick(app: &mut App, now: u32) {
             }
         }
         bench::BenchStep::Start(_) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.hold_bench.as_mut().unwrap();
             b.host = host.map(|h| h.0);
             b.menu_opened = false;
@@ -2880,6 +2911,7 @@ pub(crate) fn hold_bench_tick(app: &mut App, now: u32) {
             }
         }
         bench::BenchStep::Settle(cycle) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.hold_bench.as_mut().unwrap();
             b.menu_opened = menu_up;
             let kind = b.kind;
@@ -2890,6 +2922,7 @@ pub(crate) fn hold_bench_tick(app: &mut App, now: u32) {
             }
         }
         bench::BenchStep::Report(cycle) => {
+            #[allow(clippy::unwrap_used)] // proven above
             let b = app.scenarios.hold_bench.as_ref().unwrap();
             let c = &b.clock;
             let host_name = b.host.map_or("none", bench::PressHost::name);

@@ -667,7 +667,9 @@ fn observe_loop(main_thread: usize, #[cfg(feature = "threadcheck")] log_only: bo
         #[cfg(feature = "threadcheck")]
         {
             if observation.kill {
-                crate::eventlog::log(&format!("main-thread hang fatal: {}ms in {}; sending SIGABRT to main thread", observation.elapsed.unwrap(), label));
+                #[allow(clippy::unwrap_used)] // a kill decision is taken on a measured hang
+                let elapsed = observation.elapsed.unwrap();
+                crate::eventlog::log(&format!("main-thread hang fatal: {}ms in {}; sending SIGABRT to main thread", elapsed, label));
                 // Recheck progress after logging: recovery while the observer was delayed must
                 // not kill a healthy loop. The loop owner is the process-lifetime main thread.
                 // Logging can itself be delayed by a process stop. Do not signal using a

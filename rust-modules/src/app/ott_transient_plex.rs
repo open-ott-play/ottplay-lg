@@ -581,7 +581,11 @@ fn begin_preparation(
             .fold(
                 runtime
                     .entropy
-                    .map(|v| u32::from_le_bytes(v[..4].try_into().unwrap()))
+                    .map(|v| {
+                        #[allow(clippy::unwrap_used)] // an admitted entropy sample is four bytes
+                        let bytes: [u8; 4] = v[..4].try_into().unwrap();
+                        u32::from_le_bytes(bytes)
+                    })
                     .unwrap_or(1),
                 |seed, byte| seed.rotate_left(5) ^ u32::from(byte),
             )
@@ -646,6 +650,7 @@ fn begin_preparation(
         plex_choice: None,
     });
     if runtime.launch_resolver().is_err() {
+        #[allow(clippy::unwrap_used)] // proven above
         let candidate = take_candidate(runtime).unwrap();
         restore(runtime, &candidate);
         preparation_lifecycle::failed(
@@ -982,6 +987,7 @@ pub(in crate::app::ott_runtime) fn prepared(
     if c.work.owner != owner || c.work.purpose.key() != id {
         return;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let mut c = take_candidate(runtime).unwrap();
     let result = if c.is_play() && !playback_allowed(app)
         || (matches!(c.work.purpose, Purpose::KioskRestore { .. })
@@ -1058,6 +1064,7 @@ pub(in crate::app::ott_runtime) fn prepared(
         .queue_play_request(request, profile, Some(first), None, false)
         .is_err()
     {
+        #[allow(clippy::unwrap_used)] // proven above
         let c = take_candidate(runtime).unwrap();
         runtime.cancel_play_request();
         restore(runtime, &c);
@@ -1152,6 +1159,7 @@ pub(in crate::app::ott_runtime) fn finish_native(
         }) {
             return None;
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let c = take_candidate(runtime).unwrap();
         preparation_lifecycle::native_finished(runtime, app, &c, result, native);
         if result.is_err() {
@@ -1326,6 +1334,7 @@ pub(in crate::app::ott_runtime) fn pending_tick(runtime: &mut Runtime, app: &mut
         .is_some_and(|p| session(runtime).is_some_and(|s| s.native_matches(p, app)));
     if owned {
         let state = ott_media::player::state(&app.player.session);
+        #[allow(clippy::unwrap_used)] // proven above
         let s = session_mut(runtime).unwrap();
         let owner = s.queue.owner();
         let Some(token) = s.queue.playback() else {
@@ -1395,6 +1404,7 @@ fn set_repeat(
         Ok(value) => value,
         Err(_) => return rejected("Invalid Plex queue state"),
     };
+    #[allow(clippy::unwrap_used)] // proven above
     let s = session_mut(runtime).unwrap();
     if let Err(error) = s.queue.set_repeat(s.queue.owner(), repeat) {
         return failure_version(version, runtime.remote.runtime(), &request, error);
@@ -1576,6 +1586,7 @@ pub(in crate::app::ott_runtime) fn failure_event(runtime: &mut Runtime, app: &Ap
     if !session(runtime).is_some_and(|s| s.native_matches(playing, app)) {
         return false;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let s = session_mut(runtime).unwrap();
     if let Some(token) = s.queue.playback() {
         s.queue
@@ -1618,6 +1629,7 @@ pub(in crate::app::ott_runtime) fn ended(runtime: &mut Runtime, app: &mut App) -
     if runtime.play_target.is_some() || runtime.transient.owns_playback() {
         return true;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let s = session_mut(runtime).unwrap();
     let Some(token) = s.queue.playback() else {
         return true;
@@ -1670,6 +1682,7 @@ pub(in crate::app::ott_runtime) fn resolver_failed(runtime: &mut Runtime) {
     if !candidate(runtime).is_some_and(|c| c.staged.is_none()) {
         return;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let c = take_candidate(runtime).unwrap();
     c.work.cancel.store(true, Ordering::Release);
     restore(runtime, &c);
