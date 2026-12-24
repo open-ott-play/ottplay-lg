@@ -813,9 +813,11 @@ impl HomeScreen {
             return GroupId(self.groups[index].group);
         }
         let group = self.next_group.max(FIRST_HUB_GROUP);
-        self.next_group = group
+        #[allow(clippy::expect_used)] // a 32-bit group key space cannot wrap in practice
+        let next = group
             .checked_add(1)
             .expect("Home group-key space exhausted");
+        self.next_group = next;
         assert!(group < HEADING_BASE, "Home groups overlap the linked headings");
         self.push_group(HomeGroupKey {
             identity: identity.clone(),
@@ -885,9 +887,11 @@ impl HomeScreen {
             return index;
         }
         let elem = self.next_elem.max(FIRST_ITEM_ELEM);
-        self.next_elem = elem
+        #[allow(clippy::expect_used)] // a 32-bit element key space cannot wrap in practice
+        let next = elem
             .checked_add(1)
             .expect("Home element-key space exhausted");
+        self.next_elem = next;
         assert!(elem < HEADING_BASE, "Home elements overlap the linked headings");
         let identity = match item {
             ItemRef::Item { sid, rk } => HomeItemIdentity::Item { hub: hub.clone(), sid, rk: rk.into() },

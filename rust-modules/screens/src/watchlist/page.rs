@@ -173,11 +173,13 @@ const UNLOADED_ELEM: u32 = ott_ui::geom::NAMESPACE_FLOOR / 2;
 /// the namespace floor (some 134 million titles) is the loud failure of an impossible state, not a
 /// limit on the list.
 fn reserved_elem(i: usize) -> u32 {
-    u32::try_from(i)
+    #[allow(clippy::expect_used)] // the list longer than the key range is an impossible state
+    let elem = u32::try_from(i)
         .ok()
         .and_then(|i| UNLOADED_ELEM.checked_add(i))
         .filter(|&e| e < ott_ui::geom::NAMESPACE_FLOOR)
-        .expect("watchlist reserved-cell key space exhausted")
+        .expect("watchlist reserved-cell key space exhausted");
+    elem
 }
 
 const GRID_GROUP: GroupId = GroupId(0);

@@ -551,7 +551,11 @@ fn join(names: &[String]) -> String {
         [] => String::new(),
         [one] => one.clone(),
         [a, b] => ott_platform::i18n::msg::browse_search_join(a, b),
-        _ => ott_platform::i18n::msg::browse_search_join(&names[..names.len() - 1].join(", "), names.last().unwrap()),
+        _ => {
+            #[allow(clippy::unwrap_used)] // the leading arm already matched the empty and single lists
+            let last = names.last().unwrap();
+            ott_platform::i18n::msg::browse_search_join(&names[..names.len() - 1].join(", "), last)
+        }
     }
 }
 fn name_set(sources: &[&ScopeSource]) -> String {

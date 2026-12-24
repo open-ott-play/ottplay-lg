@@ -345,7 +345,7 @@ pub fn frame_end() {
             if available == 0 {
                 break;
             }
-            let pending = state.pending.pop_front().expect("front just existed");
+            let Some(pending) = state.pending.pop_front() else { break };
             let mut gpu_ns = 0u64;
             unsafe { (api.get_object_ui64v)(pending.id, GL_QUERY_RESULT_EXT, &mut gpu_ns) };
             state.free.push(pending.id);

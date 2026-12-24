@@ -132,7 +132,9 @@ impl SearchScreen {
             return key.elem;
         }
         let elem = self.next_elem;
-        self.next_elem = self.next_elem.checked_add(1).expect("Search element space exhausted");
+        #[allow(clippy::expect_used)] // a 32-bit element key space cannot wrap in practice
+        let next = self.next_elem.checked_add(1).expect("Search element space exhausted");
+        self.next_elem = next;
         self.keys.push(KeyEntry { identity, elem, group, slot });
         elem
     }

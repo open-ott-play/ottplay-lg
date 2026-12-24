@@ -12,6 +12,10 @@
 //! mounter's one match are `registry`'s since that phase; what is left in `app/bridge.rs` is the
 //! concrete host and the rig it lends the dispatcher.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod about_panel;
 pub mod account_menu;
 pub mod alt_sources;

@@ -1360,7 +1360,9 @@ impl LoginScreen {
     /// beside it. The Report ID and the support line are never here — they are the Details card's.
     fn report_note(&self) -> Option<Note> {
         if let Some(helper) = self.persistence_warning.and_then(|warning| warning.helper) {
-            return Some(Note { text: CString::new(helper.line()).unwrap(), busy: false });
+            #[allow(clippy::unwrap_used)] // the helper line is plain text with no NUL
+            let text = CString::new(helper.line()).unwrap();
+            return Some(Note { text, busy: false });
         }
         if !self.details_offered() {
             return None;

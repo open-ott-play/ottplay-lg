@@ -383,10 +383,12 @@ impl FilmographyScreen {
                 continue;
             }
             let elem = self.next_elem;
-            self.next_elem = self
+            #[allow(clippy::expect_used)] // a 32-bit element key space cannot wrap in practice
+            let next = self
                 .next_elem
                 .checked_add(1)
                 .expect("filmography element-key space exhausted");
+            self.next_elem = next;
             self.keys.push(FilmographyKey {
                 department,
                 catalog_id,

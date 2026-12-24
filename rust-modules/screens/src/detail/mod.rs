@@ -731,7 +731,9 @@ impl DetailScreen {
             };
             let elem = *interned.entry(identity.clone()).or_insert_with(|| {
                 let elem = self.next_elem;
-                self.next_elem = elem.checked_add(1).expect("detail element-key space exhausted");
+                #[allow(clippy::expect_used)] // a 32-bit element key space cannot wrap in practice
+                let next = elem.checked_add(1).expect("detail element-key space exhausted");
+                self.next_elem = next;
                 assert!(self.next_elem < ott_ui::dispatch::STRIP_BASE, "detail keys must not overlap chrome");
                 self.keys.push(DetailKey { identity, elem });
                 elem
@@ -1889,9 +1891,11 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                 }
                 if ctl.is_watch() {
                     let (controls, _) = hero::hero_ctls(set);
+                    #[allow(clippy::unwrap_used)] // the watch control always has an index
+                    let watch = hero::watch_index(set).unwrap();
                     return FocusKey {
                         entry: want.entry,
-                        elem: controls[hero::watch_index(set).unwrap()].elem(),
+                        elem: controls[watch].elem(),
                     };
                 }
             }

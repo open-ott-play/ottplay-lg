@@ -548,6 +548,7 @@ impl PlayerOverlayScreen {
     fn geometry_reply<H: AppLike>(&mut self, id: RequestId, outcome: &PlayerGeometryOutcome,
         ps: &ott_media::route::PlaybackSession, fx: &mut Effects<'_, H>) {
         if !self.geometry_pending.as_ref().is_some_and(|request| request.reply.req == id) { return; }
+        #[allow(clippy::expect_used)] // the guard above matched the pending request
         let request = self.geometry_pending.take().expect("matched geometry request");
         match outcome {
             PlayerGeometryOutcome::Submitted(state) if state.capability == ContentCapability::FitFillZoom
