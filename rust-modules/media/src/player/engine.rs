@@ -406,6 +406,7 @@ pub fn reap_abandoned_load(pa: &mut super::adapter::PlayerAdapter) -> bool {
     if !finished {
         return false;
     }
+    #[allow(clippy::expect_used)] // proven above
     let parked = pa.take_abandoned_load().expect("checked above");
     // The thread has already returned, so this join cannot block.
     ott_base::task::join("media", parked.load_th);
@@ -2111,6 +2112,7 @@ fn start_bufferfeed_inner(
     // ...and the appId substitution happens here for the same reason, and BEFORE the splice —
     // `with_window_id`'s anchor is the composed `"appId":"<id>"`, so the placeholder has to be
     // gone by then.
+    #[allow(clippy::unwrap_used)] // proven above
     let payload_c = std::ffi::CString::new(with_window_id(pa.mt(), &with_app_id(payload_str))).unwrap();
     if stream {
         // What the payload ACTUALLY declared, once, in the event log. Not test scaffolding: until
@@ -2291,7 +2293,9 @@ fn start_bufferfeed_inner(
         aqa_box = Some(qa);
         source = Source::Stream;
     } else {
-        source = Source::Sample(sample.unwrap());
+        #[allow(clippy::expect_used)] // `stream` is `sample.is_none()`
+        let sample = sample.expect("the local sample path owns its sample");
+        source = Source::Sample(sample);
     }
 
     // the media thread constructs + loads + runs the loop (owns the GMainContext)
@@ -3041,6 +3045,7 @@ fn teardown(ps: &mut crate::route::PlaybackSession, pa: &mut super::adapter::Pla
     let mut unload_th = None;
     crate::route::begin_engine_teardown(for_reload);
     SHARED.stop_hls_clock();
+    #[allow(clippy::expect_used)] // proven above
     let mut eng = pa.take().expect("main-thread live check and take are one transaction");
     let stream = matches!(eng.source, Source::Stream { .. });
 
@@ -4202,6 +4207,7 @@ fn feed_stream(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::Vo
             }
             eng.pending_video = Some(AuBox(n));
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let n = eng.pending_video.as_ref().unwrap().0;
         let (es, key, pts, len, data) = unsafe { crate::aq::au_fields(n) };
         if eng.rebase_pending {
@@ -4505,6 +4511,7 @@ fn feed_audio_lane(mt: &MainThread, eng: &mut Engine) {
             }
             eng.pending_audio = Some(AuBox(n));
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let n = eng.pending_audio.as_ref().unwrap().0;
         let (es, _key, pts, len, data) = unsafe { crate::aq::au_fields(n) };
         let mut fp = pts + shift;

@@ -216,18 +216,22 @@ impl HlsClockState {
     }
 
     fn token(&mut self) -> u64 {
-        self.next_token = self
+        #[allow(clippy::expect_used)] // a 64-bit transition token cannot be exhausted in practice
+        let next = self
             .next_token
             .checked_add(1)
             .expect("HLS clock transition token space exhausted");
-        self.next_token
+        self.next_token = next;
+        next
     }
 
     fn advance_user_sequence(&mut self) {
-        self.user_sequence = self
+        #[allow(clippy::expect_used)] // a 64-bit user clock sequence cannot be exhausted in practice
+        let next = self
             .user_sequence
             .checked_add(1)
             .expect("HLS user clock sequence exhausted");
+        self.user_sequence = next;
     }
 }
 
@@ -2014,9 +2018,15 @@ impl Shared {
         self.native_load_deferred_logged_epoch
             .store(0, Ordering::Relaxed);
         self.native_load_elapsed_ms.store(0, Ordering::Relaxed);
-        *self.media_id.lock().unwrap() = None;
-        *self.source_info.lock().unwrap() = None;
-        *self.container_hdr.lock().unwrap() = None;
+        #[allow(clippy::unwrap_used)] // no code path poisons this lock
+        let mut media_id = self.media_id.lock().unwrap();
+        *media_id = None;
+        #[allow(clippy::unwrap_used)] // no code path poisons this lock
+        let mut source_info = self.source_info.lock().unwrap();
+        *source_info = None;
+        #[allow(clippy::unwrap_used)] // no code path poisons this lock
+        let mut container_hdr = self.container_hdr.lock().unwrap();
+        *container_hdr = None;
         self.pts_shift.store(0, Ordering::Relaxed);
         self.disp_base.store(0, Ordering::Relaxed);
         self.seek_to_ns.store(-1, Ordering::Relaxed);
@@ -2048,12 +2058,16 @@ impl Shared {
             if for_reload { sources.retain_for_reload(); } else { sources.reset(); }
         }
         // The decoded bitmap store is transient render state and refills on read.
-        self.sub_bitmaps.lock().unwrap().clear();
+        #[allow(clippy::unwrap_used)] // no code path poisons this lock
+        let mut sub_bitmaps = self.sub_bitmaps.lock().unwrap();
+        sub_bitmaps.clear();
         // Cleared with them, and for the same reason: they describe the FILE the last demuxer had
         // open. A reload-based seek re-opens the same part and re-publishes the same names, but a
         // session that ends with a transcode reload would otherwise leave the direct-play file's
         // names sitting under the server's own track list.
-        *self.track_names.lock().unwrap() = TrackNames::new();
+        #[allow(clippy::unwrap_used)] // no code path poisons this lock
+        let mut track_names = self.track_names.lock().unwrap();
+        *track_names = TrackNames::new();
         self.file_size.store(0, Ordering::Relaxed);
         self.video_w.store(0, Ordering::Relaxed);
         self.video_h.store(0, Ordering::Relaxed);
@@ -2698,11 +2712,12 @@ impl Shared {
             {
                 return Err(HlsClockFenceError::Superseded);
             }
-            clock
+            #[allow(clippy::expect_used)] // the validated automatic owner remains present
+            let automatic = clock
                 .automatic
                 .as_mut()
-                .expect("the validated automatic owner remains present")
-                .phase = HlsAutomaticPhase::CommitAuthorized;
+                .expect("the validated automatic owner remains present");
+            automatic.phase = HlsAutomaticPhase::CommitAuthorized;
         }
         let stable = self.hls_candidate_generation.load(Ordering::Acquire);
         if stable & 1 != 0 {
@@ -3138,20 +3153,24 @@ impl Transport {
         match (clock.active_since, paused) {
             (None, true) => {
                 clock.active_since = Some(now);
-                clock.sequence = clock
+                #[allow(clippy::expect_used)] // a 64-bit accepted Pause sequence cannot be exhausted
+                let sequence = clock
                     .sequence
                     .checked_add(1)
                     .expect("accepted Pause sequence exhausted");
+                clock.sequence = sequence;
             }
             (Some(since), false) => {
                 clock.completed = clock
                     .completed
                     .saturating_add(now.saturating_duration_since(since));
                 clock.active_since = None;
-                clock.sequence = clock
+                #[allow(clippy::expect_used)] // a 64-bit accepted Pause sequence cannot be exhausted
+                let sequence = clock
                     .sequence
                     .checked_add(1)
                     .expect("accepted Pause sequence exhausted");
+                clock.sequence = sequence;
             }
             _ => {}
         }

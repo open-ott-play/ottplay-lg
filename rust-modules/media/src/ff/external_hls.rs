@@ -602,10 +602,11 @@ fn fetch_traced_attempt(url: &str, owner: &mut Owner<'_>,
         }.map_err(|error| trace.open_error(error))?;
         *transport = Some(source);
     }
-    transport.as_mut().expect("allocated HLS transport")
-        .reopen_until(url, Some(deadline), owner).map_err(|error| trace.open_error(error))?;
+    #[allow(clippy::expect_used)] // the allocation above filled an empty transport slot
+    let opened = transport.as_mut().expect("allocated HLS transport");
+    opened.reopen_until(url, Some(deadline), owner).map_err(|error| trace.open_error(error))?;
     trace.record("open", "ok", 0);
-    finish_playlist_response(transport.as_mut().expect("opened HLS transport"), Vec::new(), owner, deadline, &trace)
+    finish_playlist_response(opened, Vec::new(), owner, deadline, &trace)
 }
 
 /// Complete the response already admitted by the checked HTTP transport. A
@@ -1199,7 +1200,9 @@ pub(super) fn demux_video_for_epoch(
                     if SHARED.hls_candidate_generation.load(Ordering::Acquire) != recovery_generation {
                         return Err(HlsExit::Aborted);
                     }
-                    cold_entry.as_mut().expect("bounded cold entry").skipped(bytes)?;
+                    #[allow(clippy::expect_used)] // a bounded search owns its cold entry
+                    let entry = cold_entry.as_mut().expect("bounded cold entry");
+                    entry.skipped(bytes)?;
                     // No AU, audio, decoder reference or recovery credit is published.
                     // Only the declared presentation time and cursor advance.
                     timeline.commit(clock);
@@ -1245,6 +1248,7 @@ pub(super) fn demux_video_for_epoch(
                 .and_then(|(transport, local)| transport.checked_add(local));
             if media.ended {
                 if let Some(source_first) = source_first {
+                    #[allow(clippy::expect_used)] // proven above
                     let fed_first = output.aus.iter().find(|au| au.es == 1).expect("validated video").pts_ns;
                     let display_base = source_first.checked_sub(fed_first)
                         .and_then(|removed| cold_display_base.checked_add(removed))

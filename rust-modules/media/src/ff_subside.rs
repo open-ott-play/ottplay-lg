@@ -710,6 +710,7 @@ pub(crate) fn read_once(
         if let Err(end) = seek_video(&d, vi, resume_part_ns(delta_ns), stop) {
             return end;
         }
+        #[allow(clippy::expect_used)] // proven above
         let subs = d.subs.as_ref().expect("opened with its tracks");
         let mut delivery = Delivery::new();
         // The judged clock, read once per packet: the player's playhead (never behind where this

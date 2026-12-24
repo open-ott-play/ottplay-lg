@@ -550,6 +550,7 @@ pub fn select_without_fetch_for_test(stream_id: i64) {
 /// failure notice is up for [`FAILURE_SHOWN`] from then. For the player screen's frame-fingerprint
 /// tests, which cannot wait six seconds and cannot reach the private state.
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn fail_for_test(stream_id: i64, age: Duration) {
     select_without_fetch_for_test(stream_id);
     let mut st = state();

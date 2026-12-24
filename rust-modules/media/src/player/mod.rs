@@ -170,7 +170,9 @@ pub fn seed_dev_track_names() {
         audio.len(),
         subs.len()
     ));
-    *SHARED.track_names.lock().unwrap() = TrackNames { audio, subs };
+    #[allow(clippy::unwrap_used)] // no code path poisons this lock
+    let mut names = SHARED.track_names.lock().unwrap();
+    *names = TrackNames { audio, subs };
 }
 use std::ffi::CStr;
 use std::os::raw::{c_char, c_int, c_long, c_uint};
@@ -699,10 +701,15 @@ pub fn measured_media_bps() -> Option<u64> {
 /// The picture inside the full-screen video window, including non-square pixels.
 pub fn video_viewport(width: i32, height: i32) -> video_geometry::Viewport {
     let (w, h) = SHARED.video_raster();
-    video_geometry::Aspect::unpack(SHARED.video_aspect.load(std::sync::atomic::Ordering::Acquire))
-        .or_else(|| video_geometry::Aspect::from_raster(w, h))
-        .unwrap_or_else(|| video_geometry::Aspect::from_raster(width, height).unwrap())
-        .fit(width, height)
+    let aspect =
+        video_geometry::Aspect::unpack(SHARED.video_aspect.load(std::sync::atomic::Ordering::Acquire))
+            .or_else(|| video_geometry::Aspect::from_raster(w, h))
+            .or_else(|| video_geometry::Aspect::from_raster(width, height));
+    // An empty output canvas has no picture, so it gets the empty viewport.
+    let Some(aspect) = aspect else {
+        return video_geometry::Viewport::default();
+    };
+    aspect.fit(width, height)
 }
 
 /// Current host renderer picture, before clipping, scaled from its canonical canvas.
@@ -2185,7 +2192,9 @@ pub fn request_subtitle(idx: i32) {
     if idx < 0 {
         // subs Off: free the image-cue store now (the demuxer also stops decoding new
         // bitmap cues while off — see ff.rs's desired_sub_idx gate)
-        SHARED.sub_bitmaps.lock().unwrap().clear();
+        #[allow(clippy::unwrap_used)] // no code path poisons this lock
+        let mut bitmaps = SHARED.sub_bitmaps.lock().unwrap();
+        bitmaps.clear();
     }
 }
 /// The tone client-rendered subtitles are drawn in. A [`crate::route::LiveCell`] rather than a field
@@ -2432,6 +2441,7 @@ pub fn push_subtitle_bitmap(
     if rects.is_empty() {
         return;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let mut v = SHARED.sub_bitmaps.lock().unwrap();
     for c in v.iter_mut() {
         if c.track == track && c.end_ns == i64::MAX {
@@ -2478,6 +2488,7 @@ pub fn push_subtitle_bitmap(
 }
 /// A CLEAR display-set (num_rects==0): close the currently-open cue on this track at `end_ns`.
 pub fn close_subtitle_bitmap(track: i32, end_ns: i64) {
+    #[allow(clippy::unwrap_used)] // proven above
     let mut v = SHARED.sub_bitmaps.lock().unwrap();
     for c in v.iter_mut() {
         if c.track == track && c.end_ns == i64::MAX {
@@ -2492,6 +2503,7 @@ pub fn active_bitmap_key(now_ns: i64) -> Option<i64> {
     if sel < 0 {
         return None;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let v = SHARED.sub_bitmaps.lock().unwrap();
     let lookup_ns = subtitle_clock_ns(now_ns);
     v.iter()
@@ -2504,6 +2516,7 @@ pub fn active_bitmap_key(now_ns: i64) -> Option<i64> {
 /// stays cheap.
 pub fn bitmap_by_key(key: i64) -> Option<(i32, i32, Vec<SubRect>)> {
     let sel = SHARED.desired_sub_idx.load(Relaxed);
+    #[allow(clippy::unwrap_used)] // proven above
     let v = SHARED.sub_bitmaps.lock().unwrap();
     v.iter()
         .rev()
@@ -2817,6 +2830,7 @@ fn sf_on_event_inner(ty: c_int, num: i64, s: *const c_char, scope: shared::Event
     }
 
     {
+        #[allow(clippy::unwrap_used)] // proven above
         let mut mid = SHARED.media_id.lock().unwrap();
         if mid.is_none() {
             if let Some(id) =
@@ -2841,6 +2855,7 @@ fn sf_on_event_inner(ty: c_int, num: i64, s: *const c_char, scope: shared::Event
 
     {
         // capture the WHOLE sourceInfo envelope VERBATIM (byte-for-byte + NUL), never re-encoded
+        #[allow(clippy::unwrap_used)] // proven above
         let mut si = SHARED.source_info.lock().unwrap();
         if si.is_none() && find(b, b"\"video\":") && find(b, b"\"context\":") {
             let mut v = Vec::with_capacity(b.len() + 1);

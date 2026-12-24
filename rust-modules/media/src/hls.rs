@@ -722,6 +722,7 @@ pub fn parse_media(source: &Resource, text: &str) -> Result<MediaPlaylist, Error
             line: line_no,
             reason: "segment URI has no EXTINF",
         })?;
+        #[allow(clippy::expect_used)] // proven above
         let sequence = media_sequence
             .expect("EXTINF gate established the media sequence")
             .checked_add(segments.len() as u64)
@@ -876,12 +877,12 @@ fn parse_extinf(value: &str, line: usize) -> Result<Duration, Error> {
         {
             return malformed(line, "invalid EXTINF fraction");
         }
+        let digits = fraction.len() as u32;
         let fraction = fraction.parse::<u32>().map_err(|_| Error::Malformed {
             line,
             reason: "invalid EXTINF fraction",
         })?;
-        fraction
-            * 10_u32.pow(9 - number.split_once('.').expect("fraction is present").1.len() as u32)
+        fraction * 10_u32.pow(9 - digits)
     } else {
         0
     };
@@ -918,17 +919,13 @@ fn parse_signed_decimal_micros(value: &str, line: usize) -> Result<i64, Error> {
         {
             return malformed(line, "invalid start time offset");
         }
+        let digits = fraction.len() as u32;
         let fraction = fraction.parse::<i64>().map_err(|_| Error::Malformed {
             line,
             reason: "invalid start time offset",
         })?;
         micros = micros
-            .checked_add(
-                fraction
-                    * 10_i64.pow(
-                        6 - value.split_once('.').expect("fraction is present").1.len() as u32,
-                    ),
-            )
+            .checked_add(fraction * 10_i64.pow(6 - digits))
             .ok_or(Error::Malformed {
                 line,
                 reason: "start time offset overflows",

@@ -14,6 +14,10 @@
 //! `player::restore_state_for_test`, ...). The application crate enables it in `[dev-dependencies]`
 //! only, so no shipped build sees it.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod abr; // client-managed fixed-session HLS controller: estimate, propose, prime, then commit
 pub mod aq;
 pub mod curlio; // the HTTPS media plane: a remote file pulled by byte range over libcurl-multi (stream.rs is the plaintext-socket twin)

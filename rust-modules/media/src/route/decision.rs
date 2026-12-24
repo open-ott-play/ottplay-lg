@@ -2205,10 +2205,12 @@ pub fn claim_route_start_attempt(
         }
         _ => return None,
     };
-    control.next_start_attempt = control
+    #[allow(clippy::expect_used)] // a 64-bit Load attempt identity cannot be exhausted in practice
+    let next = control
         .next_start_attempt
         .checked_add(1)
         .expect("native Load attempt identity exhausted");
+    control.next_start_attempt = next;
     let attempt = control.next_start_attempt;
     control.phase = if original {
         ControlPhase::OriginalTrial(OriginalTrialPhase::Starting(ticket.serial, attempt))
@@ -4211,6 +4213,7 @@ fn dispatch_rebase_recovery(
     let Ok(plan) = plan_rebase(ps, offset_ns / 1_000_000_000, owner) else {
         return RecoveryDispatch::Refused;
     };
+    #[allow(clippy::expect_used)] // proven above
     let ticket = plan.route_start.expect("a recovery flight owns its start transaction");
     match owner {
         RebaseFor::Resume => begin_resume_flight(ticket.serial, offset_ns),
@@ -5927,6 +5930,7 @@ pub fn fail_initial_resolve_spawn_for_test(ps: &mut PlaybackSession) {
 /// Land the default plan produced when an initial resolve worker panics.
 /// This drives the real plan installer without spawning a worker or native Engine.
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn land_initial_resolve_panic_for_test(
     ps: &mut PlaybackSession,
     meta: &mut ott_data::stores::metadata::MetadataStore,
@@ -6956,10 +6960,12 @@ impl ScrobbleJoin {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         debug_assert_eq!(state.completed, state.generation);
         debug_assert!(!state.spawn_pending && !state.joining && state.handle.is_none());
-        state.generation = state
+        #[allow(clippy::expect_used)] // a 64-bit scrobble generation cannot be exhausted in practice
+        let generation = state
             .generation
             .checked_add(1)
             .expect("scrobble generation exhausted");
+        state.generation = generation;
         state.spawn_pending = true;
         state.generation
     }
@@ -7053,10 +7059,12 @@ impl TimelineStopFence {
 
     fn announce(&'static self) -> TimelineStopCompletion {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        state.announced = state
+        #[allow(clippy::expect_used)] // a 64-bit timeline stop generation cannot be exhausted in practice
+        let announced = state
             .announced
             .checked_add(1)
             .expect("timeline stop generation exhausted");
+        state.announced = announced;
         TimelineStopCompletion {
             generation: state.announced,
             finished: false,
@@ -7585,6 +7593,7 @@ pub fn dispatch_transcode_seek(ps: &mut PlaybackSession, target_ns: i64) -> Seek
         Err(RebaseRefusal::Busy) => return SeekDispatch::Busy,
         Err(RebaseRefusal::Refused) => return SeekDispatch::Refused,
     };
+    #[allow(clippy::expect_used)] // proven above
     let ticket = plan.route_start.expect("a seek flight owns its start transaction");
     begin_flight(ticket.serial);
     if spawn_flight(

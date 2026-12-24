@@ -107,7 +107,9 @@ impl Mixer {
                 lane.gain += (target - lane.gain)
                     .clamp(-1.0 / BLOCK_FRAMES as f32, 1.0 / BLOCK_FRAMES as f32);
                 for value in stereo {
-                    *value += f32::from(lane.samples.pop_front().unwrap()) * lane.gain;
+                    #[allow(clippy::unwrap_used)] // count is at most the lane's whole frames
+                    let sample = lane.samples.pop_front().unwrap();
+                    *value += f32::from(sample) * lane.gain;
                 }
             }
         }

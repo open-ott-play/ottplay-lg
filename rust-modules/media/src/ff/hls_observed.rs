@@ -508,6 +508,7 @@ impl Selection {
 mod tests;
 
 #[cfg(any(test,feature="test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 impl Snapshot {
     pub fn for_test(scope:Scope,sequence:u64,inventory:TrackInventory)->Result<Self,&'static str> {
         State::default().commit(scope,sequence,inventory)

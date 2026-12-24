@@ -35,44 +35,44 @@
       "measured_on": "2026-12-22"
     },
     "gfx/src/gfx.rs": {
-      "limit": 10461,
-      "measured": 10461,
-      "measured_on": "2026-12-22"
+      "limit": 10462,
+      "measured": 10462,
+      "measured_on": "2026-12-24"
     },
     "media/src/curlio.rs": {
-      "limit": 4680,
-      "measured": 4680,
-      "measured_on": "2026-12-22"
+      "limit": 4682,
+      "measured": 4682,
+      "measured_on": "2026-12-24"
     },
     "media/src/ff.rs": {
-      "limit": 11246,
-      "measured": 11246,
-      "measured_on": "2026-12-22"
+      "limit": 11266,
+      "measured": 11266,
+      "measured_on": "2026-12-24"
     },
     "media/src/player/engine.rs": {
-      "limit": 9960,
-      "measured": 9960,
-      "measured_on": "2026-12-22"
+      "limit": 9967,
+      "measured": 9967,
+      "measured_on": "2026-12-24"
     },
     "media/src/player/mod.rs": {
-      "limit": 4746,
-      "measured": 4746,
-      "measured_on": "2026-12-22"
+      "limit": 4761,
+      "measured": 4761,
+      "measured_on": "2026-12-24"
     },
     "media/src/player/pump.rs": {
-      "limit": 6713,
-      "measured": 6713,
-      "measured_on": "2026-12-22"
+      "limit": 6715,
+      "measured": 6715,
+      "measured_on": "2026-12-24"
     },
     "media/src/player/shared.rs": {
-      "limit": 4452,
-      "measured": 4452,
-      "measured_on": "2026-12-22"
+      "limit": 4471,
+      "measured": 4471,
+      "measured_on": "2026-12-24"
     },
     "media/src/route/decision.rs": {
-      "limit": 12219,
-      "measured": 12219,
-      "measured_on": "2026-12-22"
+      "limit": 12228,
+      "measured": 12228,
+      "measured_on": "2026-12-24"
     },
     "media/src/route/plan.rs": {
       "limit": 4032,
@@ -80,14 +80,14 @@
       "measured_on": "2026-12-22"
     },
     "net/src/net.rs": {
-      "limit": 5157,
-      "measured": 5157,
-      "measured_on": "2026-12-22"
+      "limit": 5165,
+      "measured": 5165,
+      "measured_on": "2026-12-24"
     },
     "plex/src/plex/session.rs": {
-      "limit": 6643,
-      "measured": 6643,
-      "measured_on": "2026-12-22"
+      "limit": 6646,
+      "measured": 6646,
+      "measured_on": "2026-12-24"
     },
     "screens/src/detail/mod.rs": {
       "limit": 4874,
@@ -145,14 +145,14 @@
       "measured_on": "2026-12-22"
     },
     "ui/src/table.rs": {
-      "limit": 4552,
-      "measured": 4552,
-      "measured_on": "2026-12-22"
+      "limit": 4553,
+      "measured": 4553,
+      "measured_on": "2026-12-24"
     },
     "ui/src/widgets.rs": {
-      "limit": 9676,
-      "measured": 9676,
-      "measured_on": "2026-12-22"
+      "limit": 9681,
+      "measured": 9681,
+      "measured_on": "2026-12-24"
     }
   }
 }
