@@ -130,14 +130,14 @@
       "measured_on": "2026-12-22"
     },
     "src/app/bridge.rs": {
-      "limit": 5043,
-      "measured": 5043,
-      "measured_on": "2026-12-22"
+      "limit": 5049,
+      "measured": 5049,
+      "measured_on": "2026-12-24"
     },
     "src/app/ott_runtime.rs": {
-      "limit": 9476,
-      "measured": 9476,
-      "measured_on": "2026-12-22"
+      "limit": 9480,
+      "measured": 9480,
+      "measured_on": "2026-12-24"
     },
     "src/app/run.rs": {
       "limit": 9304,

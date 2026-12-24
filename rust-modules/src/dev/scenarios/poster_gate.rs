@@ -275,7 +275,9 @@ impl Scene {
             // The final report includes the last completed present. Later draws
             // are outside this finite scene; there is no successor to reset for.
             self.finished = true;
-            ott_base::eventlog::log(&format!("poster-gate: kind={} phase=done", self.mode.unwrap().word()));
+            #[allow(clippy::unwrap_used)] // a finished gate always has its mode
+            let mode = self.mode.unwrap();
+            ott_base::eventlog::log(&format!("poster-gate: kind={} phase=done", mode.word()));
         } else {
             // advance() reports before this iteration draws. Transfer ownership
             // now: waiting until the next tick would erase the intervening

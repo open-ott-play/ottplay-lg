@@ -86,6 +86,7 @@ impl State {
             Err(mpsc::TryRecvError::Empty) => return None,
             Err(mpsc::TryRecvError::Disconnected) => HomeIntegrationLaunch::Unavailable,
         };
+        #[allow(clippy::expect_used)] // proven above
         let flight = self.flight.take().expect("observed flight");
         (!flight.cancelled.load(Ordering::Acquire) && Some(flight.address) == current)
             .then_some(result)

@@ -316,7 +316,9 @@ fn focus_key(k: WireKey) -> ott_machine::machine::FocusKey<u32> {
 }
 fn resolution_hash(value:&impl serde::Serialize)->u64 {
     let mut canon=Canon::new();
-    canon.str(&serde_json::to_string(value).expect("finite numeric resolution"));
+    #[allow(clippy::expect_used)] // the numeric resolution is serializable
+    let encoded = serde_json::to_string(value).expect("finite numeric resolution");
+    canon.str(&encoded);
     canon.finish()
 }
 impl ResolutionWire {
@@ -344,7 +346,9 @@ impl ResolutionWire {
                 let by = match by { 0 if phase==1 => By::Dir, 2 if phase<=1 => By::Restore,
                     3 if phase==2 => By::Reconcile, _ => return Err("invalid focus cause") };
                 if to.is_none() || focus != to || (phase!=0 && from == to) { return Err("invalid focus move"); }
-                Outcome::Moved { from:from.map(focus_key), to:focus_key(to.unwrap()), by }
+                #[allow(clippy::unwrap_used)] // a move always names its destination
+                let to = to.unwrap();
+                Outcome::Moved { from:from.map(focus_key), to:focus_key(to), by }
             }
             code if from.is_none() && to.is_none() && by == 0 => match code {
                 0 => Outcome::Nothing,
@@ -682,7 +686,11 @@ impl Recplay {
             Self::Off => actual,
             Self::Recording(r) => {
                 let start=std::time::Instant::now();
-                if let Some(value)=&actual { r.w.resolution(r.f,serde_json::to_value(value).expect("finite resolution")); }
+                if let Some(value)=&actual {
+                    #[allow(clippy::expect_used)] // the recorded resolution is serializable
+                    let encoded = serde_json::to_value(value).expect("finite resolution");
+                    r.w.resolution(r.f,encoded);
+                }
                 r.spent_ns+=start.elapsed().as_nanos() as u64;
                 actual
             }

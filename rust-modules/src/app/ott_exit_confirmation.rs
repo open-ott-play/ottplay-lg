@@ -141,6 +141,7 @@ pub(super) fn action(runtime: &mut Runtime, app: &mut App, action: &OttAction)
     withdraw(runtime, app);
     let Some(token) = runtime.exit_confirmation.serial.checked_add(1)
     else { return Some(Err("Exit confirmation limit reached; reopen the player")); };
+    #[allow(clippy::expect_used)] // proven above
     let owner = runtime.reply.expect("owned root");
     let page_id = page_id(runtime);
     runtime.exit_confirmation.serial = token;

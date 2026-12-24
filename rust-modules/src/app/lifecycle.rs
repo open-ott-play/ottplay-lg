@@ -181,6 +181,7 @@ impl ForegroundActuator for PlayerForegroundActuator<'_> {
             // `sf_load == 0` publishes Error but intentionally leaves the Engine available for
             // diagnostics. Retire it only if it still owns the observed token: player::pump may
             // already have launched a healthy replacement before foreground polls this result.
+            #[allow(clippy::unwrap_used)] // proven above
             let _ = ott_media::player::suspend_bufferfeed_if_attempt(ps, self.pa, attempt.unwrap());
         }
     }

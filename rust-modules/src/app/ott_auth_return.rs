@@ -62,6 +62,7 @@ pub(super) fn request(runtime: &mut Runtime, app: &App) -> Result<(), &'static s
 pub(super) fn finalize(runtime: &mut Runtime, app: &mut App) {
     if !runtime.auth_return.request.as_ref().is_some_and(|request| request.fence.is_none()) { return; }
     let captured = fence(runtime);
+    #[allow(clippy::unwrap_used)] // proven above
     let request = runtime.auth_return.request.as_mut().unwrap();
     request.fence = Some(captured);
     app.pages.emit(MachineId::Nav, Fx::App(AppFx::Loop(
@@ -104,7 +105,9 @@ pub(in crate::app) fn start(app: &mut App, id: u32) {
             && current_ui_owner(app) == Some(request.owner) && !app.pages.has_pending_navigation()
             && !app.pages.nav.tabs.stack.is_pending());
     if let Some(request) = offered {
-        runtime.auth_return.request.as_mut().unwrap().started = true;
+        #[allow(clippy::unwrap_used)] // the offered request is still held
+        let command = runtime.auth_return.request.as_mut().unwrap();
+        command.started = true;
         bridge::execute_session_command(&mut app.pages,
             ott_session::auth::SessionCmd::StartLoginFrom {
                 origin: u64::from(id), reply: ReplyTo { instance: request.owner.0, correlation: id },
@@ -144,7 +147,9 @@ pub(in crate::app) fn poll(app: &mut App) -> bool {
                         && !app.pages.nav.tabs.stack.is_pending();
                     if accepted && current && destination {
                         if can_return {
-                            runtime.auth_return.request.as_mut().unwrap().origin = Some(origin);
+                            #[allow(clippy::unwrap_used)] // the request was checked above
+                            let command = runtime.auth_return.request.as_mut().unwrap();
+                            command.origin = Some(origin);
                         } else { runtime.auth_return.request = None; }
                         // The Session accepted the start before the old screen is retired.
                         bridge::nav_root(&mut app.pages, AppArg::Login);

@@ -797,7 +797,11 @@ impl LocalContext {
         if category.is_empty() { self.seed = seed; }
         let mut ordered = values.into_iter();
         for id in &mut self.order {
-            if present.contains(id.as_str()) { *id = ordered.next().expect("same validated membership"); }
+            if present.contains(id.as_str()) {
+                #[allow(clippy::expect_used)] // the validated membership holds this id
+                let next = ordered.next().expect("same validated membership");
+                *id = next;
+            }
         }
         Ok(true)
     }

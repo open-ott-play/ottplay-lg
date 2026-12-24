@@ -362,10 +362,15 @@ impl Runtime {
             Kiosk::Off => KioskHealth::Idle,
             Kiosk::Armed { .. } => KioskHealth::Waiting,
             Kiosk::Locked { .. } if screen_suspended => KioskHealth::Waiting,
-            Kiosk::Locked { .. } if self.kiosk_preparation_health(app).is_some() =>
-                self.kiosk_preparation_health(app).unwrap(),
+            Kiosk::Locked { .. } if self.kiosk_preparation_health(app).is_some() => {
+                #[allow(clippy::unwrap_used)] // the guard above proved preparation health
+                let health = self.kiosk_preparation_health(app).unwrap();
+                health
+            }
             Kiosk::Locked { .. } if admitted.is_some() => {
-                if admitted.unwrap().failed { KioskHealth::Error }
+                #[allow(clippy::unwrap_used)] // the guard above proved an admitted recovery
+                let admitted = admitted.unwrap();
+                if admitted.failed { KioskHealth::Error }
                 else if self.source_lifecycle.retry_pending { KioskHealth::Retrying }
                 else { KioskHealth::Starting }
             }

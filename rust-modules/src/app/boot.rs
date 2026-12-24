@@ -1990,8 +1990,9 @@ pub(crate) unsafe fn construct(
     };
     if initial.is_none() { session_init.disk_identity = stored_identity; }
     let mut bridge = if controlled {
-        super::bridge::Bridge::controlled_home(ott_base::diag::heartbeat::now_us,
-            initial.as_ref().expect("controlled initialization"), &mt, preflight.replay())
+        #[allow(clippy::expect_used)] // the controlled branch carries its initial state
+        let initial = initial.as_ref().expect("controlled initialization");
+        super::bridge::Bridge::controlled_home(ott_base::diag::heartbeat::now_us, initial, &mt, preflight.replay())
     } else {
         super::bridge::Bridge::new(ott_base::diag::heartbeat::now_us, session_init,
             ott_telemetry::telemetry::consent::current().unwrap_or_default(), &mt)
@@ -2036,7 +2037,9 @@ pub(crate) unsafe fn construct(
             rec, false);
         if let Some(ready) = bridge.take_session_ready() {
             if controlled {
-                if bridge.bind_primary(primary_binding.expect("controlled initial binding")).is_err() {
+                #[allow(clippy::expect_used)] // the controlled bridge carries its initial binding
+                let primary_binding = primary_binding.expect("controlled initial binding");
+                if bridge.bind_primary(primary_binding).is_err() {
                     log("bootstrap: primary resource binding refused");
                     return BootTo::Login;
                 }
@@ -2679,6 +2682,7 @@ pub(crate) unsafe fn construct(
     // provider, or nothing, before any request is made.
     ott_plex::plex::account::announce_discover();
     if controlled {
+        #[allow(clippy::expect_used)] // proven above
         let initial = app.snapshot_init().expect("controlled constructor retains initial inputs");
         initial.validate().map_err(|reason| { log(&format!("rec: REFUSED — {reason}")); 1 })?;
         let replay = preflight.replay();

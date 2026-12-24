@@ -469,6 +469,7 @@ impl Driver {
         let mut recovery_ops = vec!["status"];
         let mut recovery_off = Vec::<&str>::new();
         if self.recovery_available(runtime, app) {
+            #[allow(clippy::unwrap_used)] // proven above
             let session = self.session.as_ref().unwrap();
             if self
                 .inputs
@@ -648,9 +649,9 @@ impl Driver {
         match request.operation().clone() {
             wire::Operation::Stop(slot) => {
                 let target = usize::from(slot.slot_id);
-                if self.inputs[target].is_none()
-                    || self.session.as_ref().unwrap().bindings[target].is_none()
-                {
+                #[allow(clippy::unwrap_used)] // a running driver owns its session
+                let session = self.session.as_ref().unwrap();
+                if self.inputs[target].is_none() || session.bindings[target].is_none() {
                     return Err(wire::Reason::SlotChanged);
                 }
                 let transition = runtime
@@ -693,6 +694,7 @@ impl Driver {
                 Ok(())
             }
             wire::Operation::Off(wire::OffMode::CloseOnly) => {
+                #[allow(clippy::unwrap_used)] // proven above
                 let session = self.session.as_ref().unwrap();
                 let prior = session
                     .bindings
@@ -737,7 +739,9 @@ impl Driver {
                 self.recovery_only = true;
                 self.receipts.clear();
                 self.accepted_output_budgets.clear();
-                self.pending.as_mut().unwrap().recovery_context = Some(context(runtime));
+                #[allow(clippy::unwrap_used)] // the recovery transaction is pending here
+                let pending = self.pending.as_mut().unwrap();
+                pending.recovery_context = Some(context(runtime));
                 Ok(())
             }
             _ => Err(wire::Reason::Unsupported),
@@ -1417,10 +1421,12 @@ impl Driver {
         {
             return;
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let mut pending = self.pending.take().unwrap();
         if let Some(thread) = pending.thread.take() {
             let _ = thread.join();
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let reply = pending.reply.take().unwrap();
         if matches!(&pending.kind, Kind::Cleanup { .. }) {
             match &reply {
@@ -1674,7 +1680,9 @@ impl Driver {
                         }
                         if let Some(s) = self.session.as_mut() {
                             s.lease_deadline = output_deadline(pending.sample, &status);
-                            s.bindings = staged.clone().unwrap();
+                            #[allow(clippy::unwrap_used)] // the staged output belongs to this effect
+                            let bindings = staged.clone().unwrap();
+                            s.bindings = bindings;
                             s.status = status;
                         }
                         Ok(None)
@@ -1779,7 +1787,9 @@ impl Driver {
                                     pending.admission_deadline.or(session.admission_deadline);
                             }
                             session.lease_deadline = output_deadline(pending.sample, &status);
-                            session.bindings = staged.clone().unwrap();
+                            #[allow(clippy::unwrap_used)] // the staged output belongs to this effect
+                            let bindings = staged.clone().unwrap();
+                            session.bindings = bindings;
                             session.status = status;
                         }
                         Ok(None)
@@ -1956,7 +1966,9 @@ impl Driver {
         self.selected[ticket.slot().index()] = Some(Box::new(joined));
         self.output_offered = None;
         if let Some(session) = self.session.as_mut() {
-            session.bindings = staged.unwrap();
+            #[allow(clippy::unwrap_used)] // the staged output belongs to this effect
+            let bindings = staged.unwrap();
+            session.bindings = bindings;
             session.lease_deadline = output_deadline(pending.sample, &played.status);
             session.admission_deadline = pending.admission_deadline.or(session.admission_deadline);
             session.status = played.status;
@@ -2555,10 +2567,12 @@ impl Driver {
         {
             return;
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let mut pending = self.pending.take().unwrap();
         if let Some(thread) = pending.thread.take() {
             let _ = thread.join();
         }
+        #[allow(clippy::unwrap_used)] // proven above
         let reply = pending.reply.take().unwrap().map(|reply| match reply {
             Reply::Played(played) => Reply::Status(played.status),
             other => other,

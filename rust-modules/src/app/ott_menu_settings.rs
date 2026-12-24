@@ -89,7 +89,9 @@ pub(super) fn bind(runtime: &mut Runtime, app: &mut App, reply: InstanceId) {
     { return; }
     let stale = origin.abandoned || origin.opening_epoch != runtime.navigation_epoch
         || !source_current(origin, runtime, app);
-    runtime.menu_settings.origin.as_mut().unwrap().panel = Some((panel.entry.id, reply));
+    #[allow(clippy::unwrap_used)] // the origin was checked above
+    let origin = runtime.menu_settings.origin.as_mut().unwrap();
+    origin.panel = Some((panel.entry.id, reply));
     if stale { retire(runtime, app, false); return; }
     // The caller has already accepted this exact Refresh as runtime.reply.
     let admission = input_policy::ui(runtime, &OttAction::ShowSettings)
@@ -154,7 +156,9 @@ pub(super) fn reconcile(runtime: &mut Runtime, app: &mut App) {
         {
             // Present may still be queued. Keep the neutral projection until its
             // real Refresh identifies the surface; never fall through to groups.
-            runtime.menu_settings.origin.as_mut().unwrap().abandoned = true;
+            #[allow(clippy::unwrap_used)] // the origin was checked above
+            let origin = runtime.menu_settings.origin.as_mut().unwrap();
+            origin.abandoned = true;
             return;
         }
         retire(runtime, app, false);
@@ -171,9 +175,12 @@ pub(super) fn reconcile(runtime: &mut Runtime, app: &mut App) {
     let result = input_policy::ui(runtime, &OttAction::ShowSettings)
         .and_then(|_| runtime.require_parental(parental::Target::Settings));
     let authorized = result.is_ok();
+    #[allow(clippy::unwrap_used)] // proven above
     let previous = runtime.menu_settings.origin.as_ref().unwrap().authorized;
     if authorized != previous {
-        runtime.menu_settings.origin.as_mut().unwrap().authorized = authorized;
+        #[allow(clippy::unwrap_used)] // the origin was checked above
+        let origin = runtime.menu_settings.origin.as_mut().unwrap();
+        origin.authorized = authorized;
         if !authorized { settings_groups::cancel(runtime); }
         runtime.changed();
     }
@@ -202,7 +209,9 @@ pub(super) fn back(runtime: &mut Runtime, app: &mut App, action: &OttAction)
     if !matches!(action, OttAction::Back) || runtime.page != "settings"
         || runtime.menu_settings.origin.is_none() { return None; }
     if let Err(error) = guard(runtime, app, action) { return Some(Err(error)); }
-    if runtime.menu_settings.origin.as_ref().unwrap().authorized {
+    #[allow(clippy::unwrap_used)] // the origin was checked above
+    let origin_authorized = runtime.menu_settings.origin.as_ref().unwrap().authorized;
+    if origin_authorized {
         runtime.menu_settings.memory = Some(app.pages.return_state().memory);
     }
     retire(runtime, app, true);

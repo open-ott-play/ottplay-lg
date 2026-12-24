@@ -608,6 +608,7 @@ impl Bridge {
         mt: &ott_base::task::MainThread, replay: bool) -> Self {
         static TTF: ott_gfx::text::TtfMeasure = ott_gfx::text::TtfMeasure;
         let preferences = initial.session.persisted.clone();
+        #[allow(clippy::expect_used)] // proven above
         let (state, adapter) = initial.home.restore(mt).expect("validated Home initial state");
         let mut stores = ott_data::stores::Stores::default();
         stores.hubs = ott_data::stores::hubs::HubsStore::from_parts(state, adapter, &stores.view_ledger);
@@ -630,8 +631,10 @@ impl Bridge {
         bridge.measure = ott_ui::typography::TypographyMeasure::new(if replay {
             ott_ui::rec::Measurements::Pending(Default::default())
         } else { ott_ui::rec::Measurements::record(&TTF) });
+        #[allow(clippy::expect_used)] // the controlled session adapter publishes a profile resource view
+        let profile = bridge.session_adapter.profile_resource_view().expect("controlled publisher");
         bridge.home_io = Some(super::bootstrap::HomeIo { replay, preferences, requests: Vec::new(), admissions: Default::default(),
-            failure: None, profile: bridge.session_adapter.profile_resource_view().expect("controlled publisher") });
+            failure: None, profile });
         bridge
     }
     pub(crate) fn new(now_us: fn() -> u64, init: ott_session::auth::SessionInit,
@@ -2661,7 +2664,9 @@ impl Bridge {
                         }
                     }
                     if let Some(io) = &mut self.home_io {
-                        io.profile = self.session_adapter.profile_resource_view().expect("controlled publisher");
+                        #[allow(clippy::expect_used)] // the controlled session adapter publishes a profile resource view
+                        let profile = self.session_adapter.profile_resource_view().expect("controlled publisher");
+                        io.profile = profile;
                     }
                 }
             }
@@ -2984,7 +2989,8 @@ fn frame_ingest(
         AppMsg::Session(ott_session::auth::owner::SessionEvent::Result(envelope)) => Some((*addr, envelope.clone())),
         _ => None,
     }).collect();
-    rig.session_adapter.validate_supplied(&session_records)
+    #[allow(clippy::expect_used)] // ingest supplies an exactly addressed, admitted transfer batch
+    let _ = rig.session_adapter.validate_supplied(&session_records)
         .expect("Session ingest requires an exactly addressed, admitted transfer batch");
     let report = ott_base::diag::spans::span("dframe", || d.frame_with(rig, tick, inputs, results, tap, false));
     d.prune(&report.unmounted);

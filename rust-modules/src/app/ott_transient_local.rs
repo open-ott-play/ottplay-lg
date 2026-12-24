@@ -428,9 +428,9 @@ pub(in crate::app::ott_runtime) fn binding_result(
             .complete_sources(&candidate_context(runtime, app, &candidate.purpose), &snapshot);
         if let Admission::Complete { data } = result {
             if data["state"] == "ready" {
-                runtime
-                    .local_inventory
-                    .install(query_observations.expect("Sources observations were scoped before publication"), generation);
+                #[allow(clippy::expect_used)] // Sources observations were scoped before publication
+                let observations = query_observations.expect("Sources observations were scoped before publication");
+                runtime.local_inventory.install(observations, generation);
                 runtime.catalog_dirty |= runtime.continuity.has_deferred_start(runtime.generation);
                 rebind_lifecycle_resume(runtime);
             }
@@ -490,6 +490,7 @@ pub(in crate::app::ott_runtime) fn binding_result(
         };
         runtime.transient.put_local_candidate(candidate);
         if runtime.save(saved, Some(invocation), false).is_err() {
+            #[allow(clippy::unwrap_used)] // proven above
             let candidate = runtime.transient.take_local_candidate().unwrap();
             fail_candidate(runtime, app, candidate, LocalError::NativeError);
         }
@@ -743,6 +744,7 @@ pub(in crate::app::ott_runtime) fn finish_native(
     }
     let candidate = runtime.transient.local_candidate()?;
     if !candidate_target_matches(runtime, candidate) { return None; }
+    #[allow(clippy::unwrap_used)] // proven above
     let mut candidate = runtime.transient.take_local_candidate().unwrap();
     let result = refresh_native_receipt(runtime, &mut candidate, result, native);
     let CandidatePhase::Scanning { source, state, .. } = &candidate.phase else {
@@ -789,8 +791,10 @@ pub(in crate::app::ott_runtime) fn finish_native(
     runtime.catalog_loading = state == local::ScanState::Scanning;
     runtime.catalog_revision = runtime.catalog_revision.wrapping_add(1);
     runtime.catalog_dirty = true;
+    #[allow(clippy::expect_used)] // the ready admission retained its root
+    let read = read.expect("ready admission retained its root");
     runtime.transient.accepted = Some(TransientMedia::Local(LocalSession {
-        read: read.expect("ready admission retained its root"),
+        read,
         context: local,
         profile,
         borrowed: None,
@@ -831,6 +835,7 @@ pub(in crate::app::ott_runtime) fn connection_saved(
     {
         return None;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let mut candidate = runtime.transient.take_local_candidate().unwrap();
     let CandidatePhase::SavingConnection(source) = &candidate.phase else {
         unreachable!()

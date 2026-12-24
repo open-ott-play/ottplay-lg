@@ -163,6 +163,7 @@ pub(super) fn bind(saved: &Saved, number: usize, path: &str) -> Result<Saved, &'
     let doc = document(saved, number)
         .filter(|d| valid_document(d))
         .ok_or("Import this local profile first")?;
+    #[allow(clippy::unwrap_used)] // proven above
     let sources = doc["sources"].as_array().unwrap();
     if sources.len() != 1 || sources[0]["kind"] != "folder" {
         return Err("This native folder editor accepts a single-folder profile");
@@ -175,9 +176,13 @@ pub(super) fn bind(saved: &Saved, number: usize, path: &str) -> Result<Saved, &'
         path.into(),
         doc["name"].as_str().map(str::to_owned),
     )?;
-    candidate.profiles.profiles[index].source_alias = sources[0]["name"].as_str().unwrap().into();
+    #[allow(clippy::unwrap_used)] // the imported document was validated above
+    let alias = sources[0]["name"].as_str().unwrap().into();
+    candidate.profiles.profiles[index].source_alias = alias;
+    #[allow(clippy::unwrap_used)] // the imported document was validated above
+    let binding_id = doc["binding_id"].as_str().unwrap();
     candidate.settings.insert(
-        format!("offlineBinding:{}", doc["binding_id"].as_str().unwrap()),
+        format!("offlineBinding:{binding_id}"),
         json!({"root":path,"sources":sources}),
     );
     Ok(candidate)
@@ -289,8 +294,10 @@ pub(super) fn request(runtime: &mut Runtime, inv: &Invocation) -> Option<Value> 
                 }
                 Err(e) => return Some(rejected(e)),
             };
+            #[allow(clippy::unwrap_used)] // the imported document was validated above
+            let binding_id = doc["binding_id"].as_str().unwrap();
             saved.settings.insert(
-                format!("offlineBinding:{}", doc["binding_id"].as_str().unwrap()),
+                format!("offlineBinding:{binding_id}"),
                 json!({"root":current.source,"sources":doc["sources"]}),
             );
             saved.settings.insert(format!("offlineProfile:{n}"), doc);

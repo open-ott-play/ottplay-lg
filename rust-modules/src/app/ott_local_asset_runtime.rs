@@ -360,7 +360,9 @@ impl Runtime {
             // Refresh only a verified same-source receipt after lifecycle wake.
             installed.context.read = context.read.clone();
             if let Some(request) = sidecar::peek_local_request() {
-                if request.playback() != context.playback.as_ref().unwrap() { sidecar::reset_local(); return; }
+                #[allow(clippy::unwrap_used)] // the installed receipt owns its playback
+                let installed_playback = context.playback.as_ref().unwrap();
+                if request.playback() != installed_playback { sidecar::reset_local(); return; }
                 let Some(path) = installed.subtitles.iter().find(|row| &row.target == request.target()).map(|row| row.path.clone()) else {
                     sidecar::reset_local(); return;
                 };

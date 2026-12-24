@@ -174,6 +174,7 @@ impl State {
             Err(mpsc::TryRecvError::Empty) => return None,
             Err(mpsc::TryRecvError::Disconnected) => Reply::Failed(network_error(flight.control)),
         };
+        #[allow(clippy::expect_used)] // proven above
         let flight = self.flight.take().expect("ready Smart Home reply");
         if flight.cancelled.load(Ordering::Acquire) {
             return None;
@@ -620,19 +621,23 @@ pub(super) fn tick(runtime: &mut Runtime, app: &App) {
         Some(Reply::Snapshot(snapshot)) => {
             if let Some(revision) = state.revision.checked_add(1) {
                 state.revision = revision;
+                #[allow(clippy::expect_used)] // a snapshot reply admits its owner
+                let owner = owner.expect("admitted Smart Home reply");
                 state.ready = Some(Ready {
                     received: now,
                     snapshot,
                     revision,
-                    owner: owner.expect("admitted Smart Home reply"),
+                    owner,
                 });
                 state.status = "Home connected";
             }
         }
         Some(Reply::Requested) => {
             state.ready = None;
+            #[allow(clippy::expect_used)] // a requested reply admits its owner
+            let owner = owner.expect("admitted Smart Home reply");
             state.status = if state
-                .begin(owner.expect("admitted Smart Home reply"), None)
+                .begin(owner, None)
                 .is_ok()
             {
                 "Action requested. Refreshing home status…"

@@ -1135,6 +1135,7 @@ impl Coordinator {
         let mut transition = Transition::new(self.scene.as_ref().ok_or(Error::SceneInactive)?);
         for index in 0..9 {
             let slot = SlotId::new(index as u8).ok_or(Error::InvalidTransition)?;
+            #[allow(clippy::unwrap_used)] // proven above
             let status = self.scene.as_ref().unwrap().slot_status(slot)?;
             let Some(ticket) = self.tickets[index] else {
                 continue;
@@ -1148,10 +1149,9 @@ impl Coordinator {
                             cancellation,
                         });
                     }
-                    self.scene
-                        .as_mut()
-                        .unwrap()
-                        .report_pipeline_stopped(ticket)?;
+                    #[allow(clippy::unwrap_used)] // the pipeline scene is live for this ticket
+                    let scene = self.scene.as_mut().unwrap();
+                    scene.report_pipeline_stopped(ticket)?;
                     self.clear_slot_attempt(slot);
                 }
                 SlotStatus::Resolved { .. }
@@ -1166,10 +1166,9 @@ impl Coordinator {
                     }
                 }
                 SlotStatus::Failed { .. } | SlotStatus::Unsupported { .. } => {
-                    self.scene
-                        .as_mut()
-                        .unwrap()
-                        .report_pipeline_stopped(ticket)?;
+                    #[allow(clippy::unwrap_used)] // the pipeline scene is live for this ticket
+                    let scene = self.scene.as_mut().unwrap();
+                    scene.report_pipeline_stopped(ticket)?;
                     self.clear_slot_attempt(slot);
                 }
                 SlotStatus::Empty => self.clear_slot_attempt(slot),

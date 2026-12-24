@@ -143,6 +143,7 @@ pub(super) fn reconcile(runtime: &mut Runtime, app: &mut App) -> bool {
     if !semantic_ready(runtime, app) || !settled_owner(app) { return false; }
     let Some(entry) = app.pages.nav.top_page() else { return false; };
     let native = entry.id;
+    #[allow(clippy::expect_used)] // proven above
     let owner = entry.inst.as_ref().expect("checked mounted page").id;
     let root_home = matches!(entry.arg, AppArg::Home)
         && app.pages.nav.tabs.stack.depth() == 1;
@@ -176,6 +177,7 @@ pub(super) fn reconcile(runtime: &mut Runtime, app: &mut App) -> bool {
     }
     if mode == UiMode::Modern {
         if !owned_top(runtime, app) { return false; }
+        #[allow(clippy::expect_used)] // proven above
         let owner = app.pages.top_page().expect("owned mounted page");
         app.pages.request(MachineId::Instance(owner), NavOp::Pop);
         return true;

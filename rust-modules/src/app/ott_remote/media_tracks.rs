@@ -480,15 +480,23 @@ pub struct Selection<K, C> {
 impl<K, C> Selection<K, C> {
     pub fn choice(&self) -> &C {
         match self.slot {
-            Slot::Track(index) => self.snapshot.tracks[index]
-                .choice
-                .as_ref()
-                .expect("validated immutable choice"),
-            Slot::Off => self
-                .snapshot
-                .subtitle_off
-                .as_ref()
-                .expect("validated immutable off choice"),
+            Slot::Track(index) => {
+                #[allow(clippy::expect_used)] // a selected track owns its validated choice
+                let choice = self.snapshot.tracks[index]
+                    .choice
+                    .as_ref()
+                    .expect("validated immutable choice");
+                choice
+            }
+            Slot::Off => {
+                #[allow(clippy::expect_used)] // an off slot owns its validated choice
+                let choice = self
+                    .snapshot
+                    .subtitle_off
+                    .as_ref()
+                    .expect("validated immutable off choice");
+                choice
+            }
         }
     }
     /// The captured deadline also bounds deferred application-side admission.

@@ -803,6 +803,7 @@ pub(super) fn play(runtime: &mut Runtime, app: &mut App, inv: &Invocation) -> Op
             let entropy = runtime.entropy.ok_or("Random entropy is unavailable")?;
             let seed_bytes = ott_base::sha256::sha256(
                 format!("{:?}:{}:{}", entropy, inv.id, receipt.token).as_bytes());
+            #[allow(clippy::unwrap_used)] // proven above
             let seed = u64::from_le_bytes(seed_bytes[..8].try_into().unwrap());
             let index = super::super::random::index(seed, indices.len())
                 .ok_or("The catalog selection is empty")?;

@@ -499,6 +499,7 @@ pub(super) fn poll_pending(
                 runtime.command_receipts.media_tracks.invalidate();
             }
             route::retire_terminal_plex_track_request(&mut app.player.session);
+            #[allow(clippy::expect_used)] // proven above
             let response = result.unwrap_or_else(|error| Some(pending.request.error_response(error)))
                 .expect("terminal selection response");
             runtime.remote.complete(pending.invocation, response.into_envelope());

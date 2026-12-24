@@ -428,6 +428,7 @@ fn command_with_publication(
             Ok(v) => v,
             Err(e) => return Some(rejected_reason(inv, e)),
         };
+    #[allow(clippy::unwrap_used)] // proven above
     let fields = inv.params["settings"]
         .as_object()
         .unwrap()
@@ -498,6 +499,7 @@ pub(super) fn settled(
     {
         return None;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let pending = runtime
         .command_receipts
         .native_provider

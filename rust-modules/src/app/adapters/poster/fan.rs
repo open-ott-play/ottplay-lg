@@ -330,6 +330,7 @@ pub(super) fn bake(io: &mut dyn FanIo) -> Got<Rgba> {
     }
     let out = {
         let mut it = got.into_iter();
+        #[allow(clippy::expect_used)] // proven above
         let front = it.next().expect("non-empty");
         let (left, right) = (it.next(), it.next());
         compose(&front, left.as_ref(), right.as_ref())

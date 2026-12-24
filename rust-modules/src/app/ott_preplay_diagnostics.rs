@@ -366,7 +366,11 @@ pub(super) fn begin(runtime: &mut Runtime, profile: &ProviderProfile) {
             generation: runtime.play_generation, catalog_generation: runtime.generation,
             runtime_token: runtime.remote.runtime().to_owned(),
             profile: profile.clone(), request: request.clone(),
-            scope: scope.expect("filtered pre-play provider"),
+            scope: {
+                #[allow(clippy::expect_used)] // the filter above proved the provider scope
+                let scope = scope.expect("filtered pre-play provider");
+                scope
+            },
         }));
     let now_ms = runtime.now_ms();
     match binding {

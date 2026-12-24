@@ -35,7 +35,9 @@ impl HomeIo {
             if recorded != request || answer.is_none() {
                 self.failure = Some("mismatched synchronous admission"); return false;
             }
-            answer.unwrap()
+            #[allow(clippy::unwrap_used)] // the replay check above proved the admitted flag
+            let admitted = answer.unwrap();
+            admitted
         } else { launch() };
         let mut recorded = request;
         recorded["admitted"] = serde_json::json!(admitted);

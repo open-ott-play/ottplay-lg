@@ -59,10 +59,12 @@ fn error(error: draft::Error) -> &'static str {
 fn source(runtime: &Runtime) -> String {
     // Drafts are tied to the source that opened them, including its descriptor.
     // Unrelated application settings can still be merged into current Saved.
-    serde_json::to_string(&json!([runtime.provider, runtime.saved.profiles.active_profile,
+    #[allow(clippy::expect_used)] // the source descriptor serializes
+    let source = serde_json::to_string(&json!([runtime.provider, runtime.saved.profiles.active_profile,
         runtime.provider_profile(), runtime.effective_profile(), runtime.generation,
         runtime.saved.settings.get("selectedProvider")]))
-        .expect("source descriptor serializes")
+        .expect("source descriptor serializes");
+    source
 }
 
 fn field(key: &'static str) -> draft::Field {
@@ -494,7 +496,9 @@ pub(super) fn reconcile_owned(runtime: &mut Runtime, app: &App) {
     if let Some((captured, surface)) = language_owner(runtime, app) {
         owner = Some(captured);
         if let Some(surface) = surface {
-            runtime.settings_groups.language.as_mut().unwrap().surface = Some(surface);
+            #[allow(clippy::unwrap_used)] // the language owner was just captured
+            let language = runtime.settings_groups.language.as_mut().unwrap();
+            language.surface = Some(surface);
         } else if !app.pages.has_pending_surface_navigation() {
             runtime.settings_groups.language = None;
         }

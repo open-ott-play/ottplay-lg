@@ -31,7 +31,9 @@ impl RequestId {
     }
 
     pub(crate) fn as_str(&self) -> &str {
-        std::str::from_utf8(&self.0).expect("validated ASCII request id")
+        #[allow(clippy::expect_used)] // the request id was validated as ASCII
+        let text = std::str::from_utf8(&self.0).expect("validated ASCII request id");
+        text
     }
 }
 

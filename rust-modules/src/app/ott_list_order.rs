@@ -446,6 +446,7 @@ fn begin_search(runtime: &mut Runtime, app: &mut App) -> Result<(), &'static str
     // Reuse the same admitted source/category. Failed editor admission must leave
     // the existing menu intact, including its nonce and captured row.
     runtime.page = "channels";
+    #[allow(clippy::expect_used)] // proven above
     let result = search::action(runtime, app, &OttAction::BeginSearch).expect("handled search action");
     if result.is_err() { runtime.page = "actions"; }
     else { runtime.organization.order_menu = None; }

@@ -141,6 +141,7 @@ pub(super) fn volume_command(runtime: &mut Runtime, app: &mut App, inv: &Invocat
     let Some(level) = volume_level(&params, app.player.volume.desired().level()) else {
         return rejected("Use a finite volume level or step");
     };
+    #[allow(clippy::unwrap_used)] // proven above
     let desired = ott_media::player::volume::DesiredVolume::new(i32::from(level), false).unwrap();
     let dispatched = super::set_player_volume_with_runtime(runtime, app, desired);
     // This firmware has no reliable volume getter. Keep requested state distinct

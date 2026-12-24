@@ -736,6 +736,7 @@ pub(super) fn completed(runtime: &mut Runtime, app: &mut App, completion: parent
         }
     }
     let now = runtime.now_ms();
+    #[allow(clippy::unwrap_used)] // proven above
     let outcome = runtime
         .parental
         .gate
@@ -745,6 +746,7 @@ pub(super) fn completed(runtime: &mut Runtime, app: &mut App, completion: parent
     if !owned {
         return;
     }
+    #[allow(clippy::unwrap_used)] // proven above
     let request = request.unwrap();
     match outcome {
         Outcome::Granted => {

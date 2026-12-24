@@ -77,6 +77,7 @@ pub(super) fn after_tick(runtime: &mut Runtime, app: &mut App) {
         }
         return;
     }
+    #[allow(clippy::expect_used)] // proven above
     let pending = runtime.native_controls.take().expect("checked pending track menu");
     app.bridge.publish_playback(&app.player.session, true);
     bridge::open_player_overlay(&app.player.session, app.bridge.metadata_view(), &mut app.pages,

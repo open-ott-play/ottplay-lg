@@ -64,7 +64,10 @@ pub(super) fn init() {
     *QUEUE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Queue { running: true, ..Default::default() });
     let worker = ott_base::task::spawn("image-refresh", run);
     if worker.is_none() {
-        QUEUE.lock().unwrap_or_else(|e| e.into_inner()).as_mut().unwrap().running = false;
+        let mut guard = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(queue) = guard.as_mut() {
+            queue.running = false;
+        }
     }
     *WORKER.lock().unwrap_or_else(|e| e.into_inner()) = worker;
 }
@@ -88,7 +91,9 @@ fn run() {
                 let Some(q) = guard.as_mut() else { return; };
                 if !q.running { return; }
                 if !q.jobs.is_empty() && super::store_idle() && ott_ui::tex::pending_bytes() == 0 {
-                    break q.jobs.pop_front().unwrap();
+                    #[allow(clippy::unwrap_used)] // the emptiness check above found a job
+                    let job = q.jobs.pop_front().unwrap();
+                    break job;
                 }
                 guard = READY.wait_timeout(guard, Duration::from_millis(250))
                     .map(|(g, _)| g).unwrap_or_else(|e| e.into_inner().0);

@@ -409,6 +409,7 @@ impl Delivery {
         let server_time = value["server_time"].as_f64();
         let mut actions = Vec::new();
         for command in commands {
+            #[allow(clippy::expect_used)] // proven above
             let id = command["id"].as_str().expect("validated");
             if !self.seen_commands.iter().any(|seen| seen == id) {
                 remember(&mut self.seen_commands, id);

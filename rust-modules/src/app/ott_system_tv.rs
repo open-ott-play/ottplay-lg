@@ -232,12 +232,14 @@ pub(super) fn tick(runtime: &mut Runtime, app: &mut App) {
             && runtime
                 .require_parental(parental::Target::Channel { marked: true })
                 .is_ok();
+        #[allow(clippy::expect_used)] // proven above
         let release = runtime.system_tv.release.as_ref().expect("pending handoff");
         if !allowed || release.connection != connection || runtime.now_ms() >= release.deadline {
             runtime.system_tv.release = None;
             runtime.status = "System TV handoff cancelled or decoder release timed out".into();
             runtime.changed();
         } else if decoder_released(&app.adapters.player) {
+            #[allow(clippy::expect_used)] // proven above
             let id = runtime
                 .system_tv
                 .release
