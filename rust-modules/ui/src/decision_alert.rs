@@ -166,16 +166,19 @@ fn layout_card(question_h: f32, body_h: f32, answers: Answers, controls: bool) -
     let viewport_h = text_h.min(SAFE.h - fixed_h);
     let h = fixed_h + viewport_h;
     let panel = Rect::new((Rect::FULL.w - PANEL_W) * 0.5, (Rect::FULL.h - h) * 0.5, PANEL_W, h);
+    #[allow(clippy::expect_used)] // proven above
     let by = VStack::new(&panel_items(viewport_h, controls), 0.0, Anchor::Top(panel.y)).span(PANEL_BUTTONS).expect("present").0;
     let (cancel, destructive) = if !controls {
         let absent = Rect::new(panel.cx(), by, 0.0, 0.0);
         (absent, absent)
     } else if answers == Answers::One {
         let lone = [HItem::new(BUTTON_W)];
+        #[allow(clippy::expect_used)] // proven above
         let at = HStack::new(&lone, BUTTON_GAP, StackAlign::Centre(panel.cx())).span(0).expect("present").0;
         (Rect::new(at, by, BUTTON_W, StatusOverlay::CTRL_H), Rect::new(panel.cx(), by, 0.0, StatusOverlay::CTRL_H))
     } else {
         let pair = [HItem::new(BUTTON_W), HItem::new(BUTTON_W)];
+        #[allow(clippy::expect_used)] // proven above
         let at = |i| HStack::new(&pair, BUTTON_GAP, StackAlign::Centre(panel.cx())).span(i).expect("present").0;
         (Rect::new(at(0), by, BUTTON_W, StatusOverlay::CTRL_H), Rect::new(at(1), by, BUTTON_W, StatusOverlay::CTRL_H))
     };

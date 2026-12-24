@@ -284,7 +284,9 @@ impl<H: Host> Navigation<H> {
                 out
             }
             NavOp::Dismiss(id) if self.covered_modals.iter().any(|(_, m)| m.surface(id).is_some()) => {
+                #[allow(clippy::unwrap_used)] // proven above
                 let modal = &mut self.covered_modals.iter_mut().find(|(_, m)| m.surface(id).is_some()).unwrap().1;
+                #[allow(clippy::unwrap_used)] // proven above
                 let at = modal.surfaces.iter().position(|s| s.entry.id == id).unwrap();
                 let surface = modal.surfaces.remove(at);
                 modal.retired.push(surface.entry);

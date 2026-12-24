@@ -594,6 +594,7 @@ impl<K: Copy + Eq + Hash> TexCache<K> {
             if !b.take(class, now_us()) {
                 break;
             }
+            #[allow(clippy::expect_used)] // proven above
             let (_, d) = self.pending.pop_front().expect("front() was Some");
             let bytes = d.rgba.len();
             // a key already resident is replaced in place and needs no ROOM, but its new pixels

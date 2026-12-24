@@ -7,6 +7,8 @@
 //! store landing and a poster result — one frame each — and is the spike's proof that the
 //! contracts COMPOSE. Every §15.1 phase-2 / 3b test is present below as an `#[ignore]`d name so
 //! the phase that makes it real only removes the attribute.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 #![cfg(any(test, feature = "test-support"))]
 
 use std::borrow::Cow;

@@ -661,6 +661,7 @@ pub fn composed_seat<H: Host, T: Composed<H> + ?Sized>(s: &T, g: GroupId, from: 
         }
     }
     // No part owns the group: the engine's last resort is the first part's first seat.
+    #[allow(clippy::expect_used)] // proven above
     let first = s
         .layout(cx)
         .first()

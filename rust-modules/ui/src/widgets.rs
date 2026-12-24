@@ -4945,7 +4945,9 @@ impl<'a> StatusOverlay<'a> {
 
     #[cfg(any(test, feature = "test-support"))]
     fn action_rect(&self, width: f32, bands: &StatusBands) -> Rect {
-        self.row_rects([Some(width), None, None, None], bands)[0].expect("one pill")
+        #[allow(clippy::expect_used)] // the row widths produce one pill
+        let pill = self.row_rects([Some(width), None, None, None], bands)[0].expect("one pill");
+        pill
     }
 
     /// Render through the very geometry used by `action_frames_measured`, without live font
@@ -4962,6 +4964,7 @@ impl<'a> StatusOverlay<'a> {
     fn busy_note_split(band: Rect, text_w: f32) -> (f32, Rect) {
         let pair = Spinner::inline_pair_items(text_w);
         let stack = crate::hstack::HStack::new(&pair, theme::space::XS, crate::hstack::Align::Centre(band.cx()));
+        #[allow(clippy::expect_used)] // proven above
         let (ring, text) = (stack.span(0).expect("present").0, stack.span(1).expect("present").0);
         (ring, Rect::new(text, band.y, text_w, band.h))
     }
@@ -5352,6 +5355,7 @@ pub fn diagnostic_lines(value: &str, width: f32, bold: bool) -> Vec<String> {
                 .and_then(measure)
                 .is_some_and(|w| w <= value_w)
             {
+                #[allow(clippy::expect_used)] // proven above
                 let line = out.last_mut().expect("joined implies a line");
                 line.push(' ');
                 line.push_str(word);
@@ -7774,6 +7778,7 @@ fn with_tab_metrics_for<R>(data: TabLabels<'_>, f: impl FnOnce(&[TabFace], &[CSt
             *cell.borrow_mut() = Some((data.generation, data.faces.to_vec(), words, widths));
         }
         let cache = cell.borrow();
+        #[allow(clippy::unwrap_used)] // proven above
         let (_, faces, words, widths) = cache.as_ref().unwrap();
         f(faces, words, widths)
     })

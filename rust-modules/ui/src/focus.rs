@@ -616,7 +616,9 @@ pub mod tree {
                 target_dx: 0.0,
                 promote: Vec::new(),
             });
-            self.groups.last_mut().unwrap()
+            #[allow(clippy::unwrap_used)] // a group is pushed just above
+            let group = self.groups.last_mut().unwrap();
+            group
         }
 
         /// A row of `n` tiles of width `w` on pitch `adv`, at `(x0, y)`, height `h`.

@@ -510,6 +510,7 @@ impl<'a> TextView<'a> {
             for shown in line.chars() {
                 if shown == ' ' && source.peek().is_some_and(|(_, c)| c.is_whitespace() && !matches!(*c, '\u{a0}' | '\u{202f}')) {
                     while source.peek().is_some_and(|(_, c)| c.is_whitespace() && !matches!(*c, '\u{a0}' | '\u{202f}')) {
+                        #[allow(clippy::unwrap_used)] // proven above
                         let (at, c) = source.next().unwrap();
                         end = start + at + c.len_utf8();
                     }

@@ -415,6 +415,7 @@ impl PageHeader {
                 _ => None,
             };
             if !theme::plex_ui() || item.is_none_or(|it| !it.surface) { continue; }
+            #[allow(clippy::expect_used)] // proven above
             let item = item.expect("surface item");
             let color = if item.selected_plate {
                 crate::palette::color(crate::palette::Role::Selection, theme::TAB_PLATE_SELECTED)
@@ -527,6 +528,7 @@ impl PageHeader {
             // where `run_w` put it, `FOLD_GAP` on.
             let mut run = Flow::new(x, 0.0);
             run.push(Item::new(0.0));
+            #[allow(clippy::expect_used)] // proven above
             let fold = run.push(fold_item()).expect("present");
             icons::draw(p, Icon::ChevronDown,
                 Rect::new(fold.box_x, text.y + dy + (text.h - FOLD_SIZE) * 0.5, FOLD_SIZE, FOLD_SIZE), to_accent(strong));
@@ -1014,7 +1016,9 @@ impl<R> SharedRow<R> {
     pub fn get(&self, key: u64, build: impl FnOnce() -> R) -> std::rc::Rc<R> {
         let mut cache = self.0.borrow_mut();
         cache.refresh(key, || std::rc::Rc::new(build()));
-        std::rc::Rc::clone(cache.row().expect("refreshed above"))
+        #[allow(clippy::expect_used)] // refresh above leaves the row
+        let row = cache.row().expect("refreshed above");
+        std::rc::Rc::clone(row)
     }
 
     /// How many times a row has been built.

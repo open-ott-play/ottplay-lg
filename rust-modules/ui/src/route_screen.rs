@@ -144,6 +144,7 @@ pub fn draw_back_crumb(p: Painter, band: Rect, back_to: &str, measure: &dyn Meas
     let items = [HItem::glyph(Icon::ChevronLeft, CRUMB_MARK), HItem::new(0.0)];
     let stack = HStack::new(&items, theme::space::XS, StackAlign::Leading(band.x + ink_l * CRUMB_MARK));
     let mut spans = stack.placed();
+    #[allow(clippy::expect_used)] // proven above
     let (mark, word) = (spans.next().expect("two items"), spans.next().expect("two items"));
     icons::draw(
         p,
@@ -929,6 +930,7 @@ impl RouteLayout {
         let row = Self::pair_row(&pair, self.action.x);
         if row.width() <= self.action.w {
             let mut spans = row.placed();
+            #[allow(clippy::expect_used)] // proven above
             let (leading, trailing) = (spans.next().expect("two items"), spans.next().expect("two items"));
             let (leading, trailing) = (Rect::new(leading.x, self.action.y, leading.w, self.action.h),
                 Rect::new(trailing.x, self.action.y, trailing.w, self.action.h));
@@ -939,6 +941,7 @@ impl RouteLayout {
             let heights = [HItem::new(self.action.h), HItem::new(self.action.h)];
             let column = VStack::new(&heights, crate::widgets::CONTROL_GAP, Anchor::Bottom(self.action.y + self.action.h));
             let mut spans = column.placed();
+            #[allow(clippy::expect_used)] // proven above
             let (top, bottom) = (spans.next().expect("two items"), spans.next().expect("two items"));
             let leading = Rect::new(self.action.x, top.y, leading_w, top.h);
             let trailing = Rect::new(self.action.x, bottom.y, trailing_w, bottom.h);
