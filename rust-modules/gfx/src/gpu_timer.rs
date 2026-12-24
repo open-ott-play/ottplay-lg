@@ -92,6 +92,7 @@ extern "C" {
 }
 
 fn proc(name: &'static CStr) -> Result<*mut c_void, String> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let address = unsafe { SDL_GL_GetProcAddress(name.as_ptr()) };
     if address.is_null() {
         return Err(format!("{} is unavailable", name.to_string_lossy()));
@@ -100,10 +101,12 @@ fn proc(name: &'static CStr) -> Result<*mut c_void, String> {
 }
 
 fn has_extension(name: &str) -> bool {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     let raw = unsafe { glGetString(GL_EXTENSIONS) };
     if raw.is_null() {
         return false;
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let extensions = unsafe { CStr::from_ptr(raw) }.to_string_lossy();
     extensions
         .split_ascii_whitespace()
@@ -116,13 +119,19 @@ pub fn init(filter: &str) -> Result<(), String> {
         return Err("GL_EXT_disjoint_timer_query is not advertised".to_string());
     }
 
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let gen: GenQueries = unsafe { std::mem::transmute(proc(c"glGenQueriesEXT")?) };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let begin: BeginQuery = unsafe { std::mem::transmute(proc(c"glBeginQueryEXT")?) };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let end: EndQuery = unsafe { std::mem::transmute(proc(c"glEndQueryEXT")?) };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let get_query_iv: GetQueryIv = unsafe { std::mem::transmute(proc(c"glGetQueryivEXT")?) };
     let get_object_uiv: GetQueryObjectUiv =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(proc(c"glGetQueryObjectuivEXT")?) };
     let get_object_ui64v: GetQueryObjectUi64v =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(proc(c"glGetQueryObjectui64vEXT")?) };
     let api = Api {
         begin,
@@ -133,12 +142,14 @@ pub fn init(filter: &str) -> Result<(), String> {
     };
 
     let mut bits = 0;
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe { (api.get_query_iv)(GL_TIME_ELAPSED_EXT, GL_QUERY_COUNTER_BITS_EXT, &mut bits) };
     if bits < 30 {
         return Err(format!("TIME_ELAPSED has only {bits} counter bits"));
     }
 
     let mut ids = [0; QUERY_COUNT];
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { gen(QUERY_COUNT as c_int, ids.as_mut_ptr()) };
     if ids.iter().any(|id| *id == 0) {
         return Err("glGenQueriesEXT returned query 0".to_string());
@@ -146,6 +157,7 @@ pub fn init(filter: &str) -> Result<(), String> {
 
     // Reading the flag establishes the start of the first validity interval.
     let mut ignored = 0;
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe { glGetIntegerv(GL_GPU_DISJOINT_EXT, &mut ignored) };
 
     let path = ott_base::paths::in_runtime_dir(ott_base::paths::runtime_file::GPU_TIME);
@@ -210,6 +222,7 @@ fn begin(name: &'static str) -> Option<c_uint> {
         // for the rest of the run, and the free list is the only pool there is.
         let api = state.api?;
         let id = state.free.pop()?;
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe { (api.begin)(GL_TIME_ELAPSED_EXT, id) };
         state.in_phase = true;
         Some(id)
@@ -220,6 +233,7 @@ fn end(id: c_uint, name: &'static str, discard: bool) {
     STATE.with(|slot| {
         let mut state = slot.borrow_mut();
         let Some(api) = state.api else { return };
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe { (api.end)(GL_TIME_ELAPSED_EXT) };
         state.in_phase = false;
         let issued_frame = state.frame;
@@ -319,6 +333,7 @@ pub fn frame_end() {
         return;
     }
     let mut disjoint = 0;
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe { glGetIntegerv(GL_GPU_DISJOINT_EXT, &mut disjoint) };
     let (messages, disjoint_message) = STATE.with(|slot| {
         let mut state = slot.borrow_mut();
@@ -339,6 +354,7 @@ pub fn frame_end() {
             };
             let Some(api) = state.api else { break };
             let mut available = 0;
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             unsafe {
                 (api.get_object_uiv)(front.id, GL_QUERY_RESULT_AVAILABLE_EXT, &mut available)
             };
@@ -347,6 +363,7 @@ pub fn frame_end() {
             }
             let Some(pending) = state.pending.pop_front() else { break };
             let mut gpu_ns = 0u64;
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             unsafe { (api.get_object_ui64v)(pending.id, GL_QUERY_RESULT_EXT, &mut gpu_ns) };
             state.free.push(pending.id);
             if !pending.discard {

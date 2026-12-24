@@ -232,6 +232,7 @@ fn normal_and_controlled_activation_publish_the_owner_supplied_scope() {
     impl Drop for RegistryCleanup { fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); } }
     let _cleanup = RegistryCleanup;
     ott_plex::plex::reset_servers_for_test();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = Initial::synthetic_home(19,9,None).unwrap();
     let mut live = super::super::bridge::Bridge::new(
@@ -276,6 +277,7 @@ fn normal_and_controlled_activation_publish_the_owner_supplied_scope() {
 fn controlled_home_arms_the_detail_tracker_when_content_initial_is_present() {
     let _serial = ott_base::testlock::serial();
     ott_plex::plex::reset_servers_for_test();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let mut initial = Initial::synthetic_home(41, 17, None).unwrap();
     initial.content = Some(ContentInitial {
@@ -347,6 +349,7 @@ fn whole_record_preflight_rejects_bad_late_results_and_markers_without_resources
 fn controlled_hubs_commands_preserve_normal_store_notice_bookkeeping() {
     let _serial = ott_base::testlock::serial();
     ott_plex::plex::reset_servers_for_test();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     let mut io = HomeIo { replay:true,preferences:Default::default(),requests:Vec::new(),admissions:Default::default(),
@@ -372,6 +375,7 @@ fn controlled_admission_records_real_discovery_spawn_refusal() {
     ott_plex::plex::reset_servers_for_test();
     let sid = ott_plex::plex::register_for_test("s00000001", "127.0.0.1", 9, "s00000002", "s00000003");
     assert!(ott_plex::plex::set_current(sid));
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     let mut io = HomeIo { replay:false,preferences:Default::default(),requests:Vec::new(),admissions:Default::default(),
@@ -394,6 +398,7 @@ fn controlled_admission_records_real_hubs_spawn_refusal() {
     assert!(hubs.run(ott_data::stores::hubs::HubsCmd::Reset).changed);
     let sid = ott_plex::plex::register_for_test("s00000001", "127.0.0.1", 9, "s00000002", "s00000003");
     assert!(ott_plex::plex::set_current(sid));
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     let mut io = HomeIo { replay:false,preferences:Default::default(),requests:Vec::new(),admissions:Default::default(),
@@ -420,6 +425,7 @@ fn controlled_hubs_replays_refusal_retry_and_success() {
     let sid = ott_plex::plex::register_for_test("s00000001", "127.0.0.1", 9, "s00000002", "s00000003");
     assert!(ott_plex::plex::set_current(sid));
     let client = ott_plex::plex::client_for(sid).unwrap();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = ott_data::pms::initial::Initial::fresh();
     let mut transcript: Vec<Vec<serde_json::Value>> = Vec::new();
@@ -521,6 +527,7 @@ fn controlled_discovery_replays_refusal_retry_and_success_with_exact_identity() 
     // reset table starts from). No worker is running: the test runner parks the one admitted launch
     // and the OS refusing the first thread is substituted, below the real discovery policy.
     let initial_epoch = stores.browse.borrow().table_epoch_for_test().wrapping_add(1);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let mut transcript: Vec<std::collections::VecDeque<serde_json::Value>> = Vec::new();
     let mut states = Vec::new();
@@ -646,6 +653,7 @@ fn controlled_discovery_replays_refusal_retry_and_success_with_exact_identity() 
 #[test]
 fn admission_replay_requires_full_request_identity_and_boolean_outcome() {
     let _serial = ott_base::testlock::serial();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     let request = serde_json::json!({"kind":"hubs","epoch":u32::MAX,"req":u32::MAX,

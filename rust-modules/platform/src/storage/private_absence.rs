@@ -38,6 +38,7 @@ fn absent(directory: &File) -> Result<(), StoreError> {
         // No open of the child: even special files or dangling symlinks are
         // simply present and refuse the proof. Only ENOENT proves absence.
         let mut metadata = std::mem::MaybeUninit::<libc::stat>::uninit();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let result = unsafe {
             libc::fstatat(
                 directory.as_raw_fd(),
@@ -160,6 +161,7 @@ mod tests {
         std::fs::remove_dir(&name).unwrap();
         use std::os::unix::ffi::OsStrExt;
         let c_name = std::ffi::CString::new(name.as_os_str().as_bytes()).unwrap();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         assert_eq!(unsafe { libc::mkfifo(c_name.as_ptr(), 0o600) }, 0);
         assert_eq!(
             prove_with(&store.directory, || store.check_root(), File::sync_all),

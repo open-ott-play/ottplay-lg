@@ -56,6 +56,7 @@ fn muxed_hevc_aac_keeps_native_caps_and_complete_av_timing() {
         loop {
             let node = crate::aq::aq_pop(queue, std::ptr::null_mut());
             if node.is_null() { break; }
+            // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
             unsafe {
                 let (es, key, pts, len, data) = crate::aq::au_fields(node);
                 let bytes = std::slice::from_raw_parts(data, len as usize);

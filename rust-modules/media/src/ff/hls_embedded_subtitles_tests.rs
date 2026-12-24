@@ -65,6 +65,7 @@ fn only_commit_advances_continuity_and_returns_owned_payload() {
 #[test]
 fn invalid_packet_poisons_the_segment_instead_of_committing_partial_cues() {
     let mut state = text_state();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     assert!(unsafe { state.packet(std::ptr::null_mut(), std::ptr::null_mut()) }.is_err());
     assert!(state.commit().is_err());
 }

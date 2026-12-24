@@ -227,6 +227,7 @@ fn append_locked(r: &Record) -> bool {
     };
     let Ok(meta) = f.metadata() else { return false };
     if !meta.file_type().is_file()
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         || meta.uid() != unsafe { libc::geteuid() }
         || meta.permissions().mode() & 0o077 != 0
     {

@@ -214,6 +214,7 @@ pub fn read_owned_bytes(path: &Path) -> Result<Option<(Vec<u8>, bool)>, StoreErr
     if !meta.is_file() {
         return Err(StoreError::RecordNotRegular);
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if meta.uid() != unsafe { libc::geteuid() } {
         return Err(StoreError::RecordWrongOwner);
     }
@@ -400,6 +401,7 @@ impl JsonStore {
                 Err(_) => continue,
             };
             if !meta.is_file()
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 || meta.uid() != unsafe { libc::geteuid() }
                 || meta.mode() & 0o077 != 0
             {
@@ -547,6 +549,7 @@ fn validate_root_metadata(meta: &std::fs::Metadata) -> Result<(), StoreError> {
     if !meta.is_dir() {
         return Err(StoreError::RootNotDirectory);
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let current_uid = unsafe { libc::geteuid() };
     if meta.uid() != current_uid && meta.uid() != 0 {
         return Err(StoreError::RootWrongOwner);
@@ -647,6 +650,7 @@ fn open_at(directory: &File, name: &str, flags: i32, mode: libc::mode_t) -> io::
     let flags = flags | libc::O_LARGEFILE;
     let name = std::ffi::CString::new(name)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid record name"))?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe {
         libc::openat(
             directory.as_raw_fd(),
@@ -658,12 +662,14 @@ fn open_at(directory: &File, name: &str, flags: i32, mode: libc::mode_t) -> io::
     if fd < 0 {
         Err(io::Error::last_os_error())
     } else {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         Ok(unsafe { File::from_raw_fd(fd) })
     }
 }
 
 fn remove_at(directory: &File, name: &str) {
     if let Ok(name) = std::ffi::CString::new(name) {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe {
             libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), 0);
         }
@@ -682,6 +688,7 @@ fn remove_at(directory: &File, name: &str) {
 fn unlink_at(directory: &File, name: &str) -> io::Result<()> {
     let name = std::ffi::CString::new(name)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid temporary name"))?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let result = unsafe { libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), 0) };
     if result == 0 {
         Ok(())
@@ -704,6 +711,7 @@ struct Directory(*mut libc::DIR);
 impl Drop for Directory {
     fn drop(&mut self) {
         if !self.0.is_null() {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::closedir(self.0) };
         }
     }
@@ -745,12 +753,15 @@ fn visit_directory_names_with<E: From<io::Error>>(
     mut visit: impl FnMut(&std::ffi::CStr) -> Result<bool, E>,
 ) -> Result<bool, E> {
     check()?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let duplicate = unsafe { libc::dup(directory.as_raw_fd()) };
     if duplicate < 0 {
         return Err(io::Error::last_os_error().into());
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let dir = unsafe { libc::fdopendir(duplicate) };
     if dir.is_null() {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::close(duplicate) };
         return Err(io::Error::last_os_error().into());
     }
@@ -759,6 +770,7 @@ fn visit_directory_names_with<E: From<io::Error>>(
         check()?;
         // POSIX distinguishes EOF from failure only through errno. A partial
         // directory listing is not proof that all sensitive temporaries are gone.
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe {
             #[cfg(target_os = "macos")]
             {
@@ -769,6 +781,7 @@ fn visit_directory_names_with<E: From<io::Error>>(
                 *libc::__errno_location() = 0;
             }
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let entry = unsafe { read_entry(dir.0) };
         let read_error = entry.is_null().then(io::Error::last_os_error);
         check()?;
@@ -780,6 +793,7 @@ fn visit_directory_names_with<E: From<io::Error>>(
             }
             return Ok(true);
         }
+        // SAFETY: the pointer is a NUL-terminated C string valid for this call.
         let name = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
         if !visit(name)? {
             check()?;
@@ -810,6 +824,7 @@ fn rename_at(directory: &File, from: &str, to: &str) -> io::Result<()> {
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "internally generated name"))?;
     let to = std::ffi::CString::new(to)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "fixed record name"))?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let result = unsafe {
         libc::renameat(
             directory.as_raw_fd(),
@@ -841,6 +856,7 @@ fn validate_destination(
     if !meta.is_file() {
         return Err(StoreError::DestinationNotRegular);
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if meta.uid() != unsafe { libc::geteuid() } {
         return Err(StoreError::DestinationWrongOwner);
     }
@@ -867,6 +883,7 @@ fn read_owned_regular(directory: &File, name: &str, mode: ReadMode) -> Result<Ve
     if !meta.is_file() {
         return Err(ReadFailure::Error(StoreError::RecordNotRegular));
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if meta.uid() != unsafe { libc::geteuid() } {
         return Err(ReadFailure::Error(StoreError::RecordWrongOwner));
     }
@@ -1144,6 +1161,7 @@ mod tests {
         let _ = std::fs::remove_file(d.0.join("session.json"));
         let c = std::ffi::CString::new(d.0.join("session.json").as_os_str().as_encoded_bytes())
             .unwrap();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::mkfifo(c.as_ptr(), 0o600) };
         assert_eq!(
             s.load(RecordKey::Session),
@@ -1350,6 +1368,7 @@ mod tests {
     fn directory_read_error_is_not_reported_as_successful_eof() {
         unsafe extern "C" fn failed_read(_: *mut libc::DIR) -> *mut NativeDirent {
             #[cfg(target_os = "macos")]
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe {
                 *libc::__error() = libc::EIO;
             }

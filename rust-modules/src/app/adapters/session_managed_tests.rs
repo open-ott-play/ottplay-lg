@@ -55,6 +55,7 @@ fn fixture() -> (SessionAdapter, ManagedActivation, SourceRef, ImportProof, Arc<
 // The injected sample is observation only: production still stores the exact
 // deadline constructed by its caller, and every assertion uses the real adapter.
 fn clock_sample() -> (ott_base::task::MainThread, ott_base::task::time::ClockSample) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let main = unsafe { ott_base::task::MainThread::assume() };
     let sample = ott_base::task::time::ClockSample::capture_main(&main).unwrap();
     (main, sample)

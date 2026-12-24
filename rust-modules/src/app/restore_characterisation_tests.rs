@@ -509,6 +509,7 @@ fn profile_picks_are_each_profiles_own_and_play_automatically_on_b_leaves_a_alon
     // B forces Direct Play itself, its playback fails under Force, and B presses Play Automatically.
     assert!(ott_media::route::set_direct_play_mode(DirectPlayMode::Forced));
     let mut player = ott_media::player::machine::Player::new();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mut adapter = ott_media::player::adapter::PlayerAdapter::new(unsafe {
         ott_base::task::MainThread::assume()
     });
@@ -550,6 +551,7 @@ fn play_automatically_publishes_direct_play_auto_once() {
     assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Forced);
 
     let mut player = ott_media::player::machine::Player::new();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mut adapter = ott_media::player::adapter::PlayerAdapter::new(unsafe {
         ott_base::task::MainThread::assume()
     });
@@ -894,6 +896,7 @@ fn play_automatically_resets_the_active_profiles_direct_play_only() {
     assert_eq!(ott_media::route::direct_play_mode(), DirectPlayMode::Forced, "A is forced");
 
     let mut player = ott_media::player::machine::Player::new();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mut adapter = ott_media::player::adapter::PlayerAdapter::new(unsafe {
         ott_base::task::MainThread::assume()
     });

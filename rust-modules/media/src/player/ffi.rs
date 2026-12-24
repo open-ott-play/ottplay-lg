@@ -181,6 +181,7 @@ impl ott_platform::tv::sink::VideoSink for StarfishSink {
     /// token: it only reads a memoized int and touches no pipeline state.
     #[inline]
     fn window_mode(&self) -> c_int {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { sys::vp_mode() }
     }
 

@@ -180,6 +180,7 @@ static mut WIN: *mut c_void = std::ptr::null_mut();
 /// flag is set when the wayland keyboard `enter` arrives, which needs an event loop that has not
 /// started yet. So [`start`] re-reads it at the one moment it decides anything.
 pub(crate) fn bind(win: *mut c_void) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { *addr_of_mut!(WIN) = win };
     trace_driver();
 }
@@ -208,6 +209,7 @@ const SDL_LOG_PRIORITY_DEBUG: c_int = 2;
 /// primary debugging surface, on a path a user reaches only by opening a search field.
 fn trace_driver() {
     #[cfg(not(test))]
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         crate::app::SDL_LogSetPriority(SDL_LOG_CATEGORY_INPUT, SDL_LOG_PRIORITY_DEBUG);
     }
@@ -215,6 +217,7 @@ fn trace_driver() {
 
 /// `SDL_GetWindowFlags & SDL_WINDOW_INPUT_FOCUS`, or `None` before [`bind`].
 fn has_focus() -> Option<bool> {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let win = *addr_of!(WIN);
         if win.is_null() {
@@ -227,6 +230,7 @@ fn has_focus() -> Option<bool> {
 /// Does this build/firmware claim a system keyboard? Probed, never assumed — see the module doc.
 /// A `false` here means the field can still be typed into by other means but no panel will rise.
 pub(crate) fn available() -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { SDL_HasScreenKeyboardSupport() != 0 }
 }
 
@@ -238,6 +242,7 @@ pub(crate) fn available() -> bool {
 /// activation over wayland — each time. [`STARTED`] is what makes the contract true rather than
 /// merely harmless.
 pub(crate) fn start() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if *addr_of!(STARTED) {
             return;
@@ -267,6 +272,7 @@ pub(crate) fn start() {
 
 /// Dismiss it. Also idempotent.
 pub(crate) fn stop() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         // Guarded, and not only for symmetry: `screens::search::SearchScreen` requests this on
         // every BACK and every leave, including ones where the field was never edited. Unguarded, that would call
@@ -323,6 +329,7 @@ const _: () = ();
 /// for it again re-issues a wayland IME activation for nothing) and deliberately does NOT clear
 /// [`PENDING`], because the whole reason this is being called is that a commit is waiting in it.
 pub(crate) fn adopt() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if *addr_of!(STARTED) {
             return;

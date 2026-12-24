@@ -179,6 +179,7 @@ pub(crate) fn read_flipped(vx: c_int, vy: c_int, vw: c_int, vh: c_int, ch: usize
         // The readback drains the pipeline: GL work, labelled so for the hang watchdog.
         #[cfg(feature = "threadcheck")]
         let _readback = ott_base::task::watchdog::readback_scope();
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe {
             glReadPixels(
                 vx,

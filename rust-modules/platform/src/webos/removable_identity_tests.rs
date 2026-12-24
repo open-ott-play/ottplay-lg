@@ -3,10 +3,12 @@ use super::*;
 #[test]
 fn null_missing_or_invalid_utf8_property_is_not_an_identity() {
     assert_eq!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { copy_string(std::ptr::null(), UUID_LIMIT) }.err(),
         Some(IdentityError::Unavailable)
     );
     assert_eq!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { copy_string([0xffu8, 0].as_ptr().cast(), UUID_LIMIT) }.err(),
         Some(IdentityError::Invalid)
     );
@@ -15,11 +17,13 @@ fn null_missing_or_invalid_utf8_property_is_not_an_identity() {
 #[test]
 fn library_owned_property_is_copied_and_nul_terminated_within_bound() {
     let bytes = std::ffi::CString::new("ABC-123").unwrap();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let copied = unsafe { copy_string(bytes.as_ptr(), 7) }.unwrap();
     drop(bytes);
     assert_eq!(copied, "ABC-123");
     let bytes = std::ffi::CString::new("ABC-1234").unwrap();
     assert_eq!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { copy_string(bytes.as_ptr(), 7) }.err(),
         Some(IdentityError::Invalid)
     );

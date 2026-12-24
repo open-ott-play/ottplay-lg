@@ -356,6 +356,7 @@ mod tests {
         let _guard = ott_base::testlock::serial();
         use ott_media::player::{claim_hold, transport};
         let was_paused = transport::paused();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mut adapter = PlayerAdapter::new(unsafe { ott_base::task::MainThread::assume() });
         transport::set_paused(true);
         claim_hold::hold_for_test(7, true);

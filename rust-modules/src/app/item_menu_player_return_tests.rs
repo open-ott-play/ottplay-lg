@@ -158,6 +158,7 @@ fn chain(host: AppArg, episode: bool, accept_request: bool, accept_start: bool) 
 
     let mut ps = ott_media::route::PlaybackSession::default();
     let mut pa =
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         ott_media::player::adapter::PlayerAdapter::new(unsafe { ott_base::task::MainThread::assume() });
     let mut resources = Resources {
         calls: Vec::new(),

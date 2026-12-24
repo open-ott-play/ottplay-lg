@@ -154,6 +154,7 @@ fn signal_error(app: &App, kind: FailureKind) {
 // evidence that the current attempt owns native diagnostics.
 fn install_owned_engine(app: &mut App) -> u32 {
     use ott_media::{player, route};
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     assert_eq!(unsafe {
         ott_platform::tv::sink::VideoSink::ready(&player::ffi_host::HostSink, app.adapters.player.mt())
     }, 0, "no loaded host object: cleanup must not launch an Unload worker");

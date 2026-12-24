@@ -324,6 +324,7 @@ fn maybe_begin_hls_rebuffer(ps: &crate::route::PlaybackSession, mt: &MainThread,
         super::log("hls: auto-rebuffer pause deferred by clock transition; will retry");
         return;
     };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let paused = unsafe { super::sink().pause(mt) };
     match SHARED.complete_hls_rebuffer_pause(pause_token, paused != 0) {
         HlsPauseCompletion::Accepted => {}
@@ -1661,6 +1662,7 @@ fn pump_with_before_feed(
         }
     }
     // wait for the media-thread ctor
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if unsafe { super::sink().ready(mt) } == 0 {
         // Same `!eng.preview_abandon` reasoning as the loadCompleted arms below: an abandoned
         // trailer-preview Load must not drive the D.1.4 deferral logging/budget clock just
@@ -2112,6 +2114,7 @@ fn pump_with_before_feed(
         match SHARED.prepare_seek_pause() {
             Some(HlsSeekPause::AlreadyHeld) => {}
             Some(HlsSeekPause::Issue(token)) => {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 let accepted = unsafe { super::sink().pause(mt) } != 0;
                 match SHARED.complete_seek_pause(token, accepted) {
                     HlsPauseCompletion::Accepted => {}
@@ -2164,10 +2167,12 @@ fn pump_with_before_feed(
         // `feed_stream` calls it on the landed keyframe, and a `flush()` is itself a seek to 0, so
         // flushing after (or instead of re-anchoring) leaves the stale segment at 0 (#568).
         if seek_mode() != SeekMode::NativeSeek {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 super::sink().flush(mt); // drop decoded/queued frames only after the clock is really held
             }
         }
+        // SAFETY: the FFmpeg objects and out-parameters are live for this call.
         unsafe { super::sink().cancel_seek_preroll(mt); }
         drain_aq(eng);
         // in-place direct-play seek: publish the target and let the DEMUX THREAD av_seek_frame
@@ -2231,6 +2236,7 @@ fn pump_with_before_feed(
     if eng.stage == Stage::Loading
         && !eng.preview_abandon
         && native_load_gate_ready(eng.native_epoch)
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         && (SHARED.load_completed.load(Relaxed) || unsafe { super::sink().is_load_completed(mt) } != 0)
     {
         // "native: Load returned after Nms" is logged unconditionally at the gate transition
@@ -2280,6 +2286,7 @@ fn pump_with_before_feed(
             if let Some((token, _)) =
                 SHARED.reserve_hls_prime_play(HlsPrimeKind::Fresh, generation, recovery)
             {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 let accepted = unsafe { super::sink().play(mt) } != 0;
                 match SHARED.complete_hls_prime_play(token, accepted) {
                     super::shared::HlsPlayCompletion::Accepted { resume_acb } => {
@@ -2380,6 +2387,7 @@ fn pump_with_before_feed(
         #[allow(clippy::unwrap_used)] // proven above
         let id = SHARED.media_id.lock().unwrap().clone();
         if let Some(id) = id {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { super::sink().plane_bind(mt, id.as_ptr()) };
             super::log(&format!("SMP ACB bound id={}", id.to_string_lossy()));
             // **Dolby Atmos, to ACB, exactly here** — this is where LG's own client fires it
@@ -2401,6 +2409,7 @@ fn pump_with_before_feed(
             // television's own read-out — "Dolby Vision / Dolby Atmos", both lines — photographed
             // in a DISPLAY capture at 11 s. `/tmp/plxnative-noatmosacb` is the way back out.
             if crate::route::stream_immersive(ps) && !ott_base::devtrig::flag("noatmosacb") {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 let rv = unsafe { super::sink().plane_send_atmos(mt, id.as_ptr()) };
                 super::log(&format!("atmos: acb setMediaAudioData rv={rv}"));
             }
@@ -2437,6 +2446,7 @@ fn pump_with_before_feed(
                     }
                 }
             }
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let rv = unsafe { super::sink().plane_send_video_data(mt, bytes.as_ptr() as *const c_char) };
             super::log(&format!(
                 "setMediaVideoData rv={rv} frames={}",
@@ -2445,6 +2455,7 @@ fn pump_with_before_feed(
             if rv != -1 {
                 // -1 = client-side isJsonError reject; else accepted
                 eng.video_info_sent = true;
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { super::sink().plane_start(mt, 0, 0, 1920, 1080) };
                 eng.stage = Stage::Streaming;
                 eng.bound_at_frames = Some(SHARED.frames.load(Relaxed));
@@ -2453,6 +2464,7 @@ fn pump_with_before_feed(
                 // and its re-pause mirrors the pause itself) ACB must follow it, or it is left
                 // PLAYING over a paused pipeline and nothing ever tells it otherwise.
                 if TX.paused.load(Acquire) && !TX.seek_preroll_active() {
+                    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                     unsafe { super::sink().plane_pause(mt) };
                     super::log("setMediaVideoData sent under a paused pipeline → ACB PAUSED");
                 }

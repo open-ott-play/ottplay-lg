@@ -151,6 +151,7 @@ pub(super) fn try_decode(hls: &mut Hls, limits: Limits, c: &Control) -> Option<R
                     terminal: None,
                     probe_bytes,
                 });
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { super::decode_input(&mut input, limits, c) }
             })
             .ok()?;

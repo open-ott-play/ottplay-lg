@@ -113,6 +113,7 @@ fn fifo_is_opened_nonblocking_then_rejected_as_nonregular() {
     let f = Fixture::new();
     let path = f.0.join("pipe.srt");
     let path = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
     assert_eq!(
         read_bounded(&f.root(), "pipe.srt", 32, &mut || true),

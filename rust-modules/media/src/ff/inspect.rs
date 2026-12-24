@@ -244,6 +244,7 @@ extern "C" fn read(opaque: *mut c_void, buffer: *mut u8, size: c_int) -> c_int {
         return AVERROR_IO;
     }
     // The owned Input and AVIO buffer outlive every synchronous libavformat call.
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let input = unsafe { &mut *opaque.cast::<Input>() };
     if input.stopped() {
         input.stopped_read();
@@ -253,6 +254,7 @@ extern "C" fn read(opaque: *mut c_void, buffer: *mut u8, size: c_int) -> c_int {
         return AVERROR_EOF;
     }
     let count = (size as usize).min(INSPECTION_BYTES - input.bytes);
+    // SAFETY: the pointer and length describe a live, uniquely borrowed allocation.
     let buffer = unsafe { std::slice::from_raw_parts_mut(buffer, count) };
     if input.prefix_at < input.prefix.len() {
         let n = buffer.len().min(input.prefix.len() - input.prefix_at);
@@ -280,6 +282,7 @@ extern "C" fn seek(opaque: *mut c_void, offset: i64, whence: c_int) -> i64 {
     if opaque.is_null() {
         return -1;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let input = unsafe { &mut *opaque.cast::<Input>() };
     if input.stopped() {
         input.stopped_read();
@@ -479,6 +482,7 @@ fn raw_inner_capture(
         checked_http,
         read_evidence: ReadEvidence::None,
     };
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     unsafe {
         let format = if lane.is_some() {
             let format = av_find_input_format(c"mpegts".as_ptr());

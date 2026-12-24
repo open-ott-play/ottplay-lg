@@ -720,6 +720,7 @@ mod activate_card_tests {
     fn a_show_or_season_play_no_longer_decides_on_the_press_frame() {
         let _guard = ott_base::testlock::serial();
         let mut ps = ott_media::route::PlaybackSession::default();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
         let mut pages = ott_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
@@ -740,6 +741,7 @@ mod activate_card_tests {
         let sid = ott_plex::plex::register_for_test("press-frame", "127.0.0.1", 1, "t", "c-press-frame");
         let mm = ott_data::pms::PmsMovie { sid, rk: "show-1".into(), kind: 1, ..Default::default() };
 
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             activate_card(&mut ps, &mut pa, &mm, true, HudStart::Fixed(1000), None,
                 &mut pages, &mut bridge, &mut menu_play_await, 0);
@@ -757,6 +759,7 @@ mod activate_card_tests {
 
         // Drive the continuation before anything can land (no worker has had a chance to run on
         // a fresh test process): it must still be waiting, not give up early.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             menu_play_tick(&mut ps, &mut pa, &mut pages, &mut bridge, &mut menu_play_await, 0);
         }
@@ -765,6 +768,7 @@ mod activate_card_tests {
 
         // Past the 12s ceiling (`dev::scenarios::play_arm`'s own), the wait must give up and land
         // on the page rather than hang forever.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             menu_play_tick(&mut ps, &mut pa, &mut pages, &mut bridge, &mut menu_play_await, 12_001);
         }
@@ -782,6 +786,7 @@ mod activate_card_tests {
         use ott_screens::item_menu::Action;
         let _guard = ott_base::testlock::serial();
         let mut ps = ott_media::route::PlaybackSession::default();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
         let mut pages = ott_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
@@ -807,10 +812,12 @@ mod activate_card_tests {
             let req = |act, item| ott_screens::registry::ItemMenuReq {
                 act, sid, item, season: None, loaded_episode: false, from_home: false };
             // a key that is not the captured row's: nothing happens
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { apply_item_action(&mut ps, &mut pa, req(Action::Play("other".into()), Some(card.clone())),
                 &mut pages, &mut bridge, &mut crate::app::playback::LivePlaybackResources,
                 &mut menu_play_await, 0); }
             assert!(menu_play_await.is_none(), "{}", card.rk);
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { apply_item_action(&mut ps, &mut pa, req(Action::Play(card.rk.clone()), Some(card.clone())),
                 &mut pages, &mut bridge, &mut crate::app::playback::LivePlaybackResources,
                 &mut menu_play_await, 7); }
@@ -827,6 +834,7 @@ mod activate_card_tests {
     fn a_collection_card_opens_the_collection_page() {
         let _guard = ott_base::testlock::serial();
         let mut ps = ott_media::route::PlaybackSession::default();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
         let mut pages = ott_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
@@ -834,6 +842,7 @@ mod activate_card_tests {
         let mut menu_play_await = None;
         let collection = ott_data::pms::PmsMovie { rk: "50001".into(),
             kind: ott_data::pms::KIND_COLLECTION, ..Default::default() };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { activate_card(&mut ps, &mut pa, &collection, false, HudStart::Fixed(1000), None,
             &mut pages, &mut bridge, &mut menu_play_await, 0); }
         assert!(pages.has_pending_navigation(), "a collection must queue its own page");

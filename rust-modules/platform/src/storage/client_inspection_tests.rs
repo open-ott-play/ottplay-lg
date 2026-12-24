@@ -25,6 +25,7 @@ fn descriptor() -> Descriptor {
         helper_generation: "02".repeat(16),
         socket: wire::SOCKET_NAME.into(),
         pid: std::process::id(),
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         uid: unsafe { libc::getuid() },
     }
 }

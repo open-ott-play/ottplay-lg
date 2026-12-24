@@ -419,6 +419,7 @@ fn numeric_ingress(app: &mut App, down: bool) {
         now: clock::now(), dt: 0.016, underlay_moving: false, player: false,
         present: false, deferred: false, rn: "ott",
     };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         run::ingest_sdl_event_with_window(app, &mut frame,
             |_| panic!("numeric input must not restore a window"));

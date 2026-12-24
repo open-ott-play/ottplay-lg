@@ -1,5 +1,6 @@
 //! Process-lifetime trust input for the explicitly enabled HostFixture adapter.
 //! Included only by the macOS + hostsim + devtriggers module; never persisted as authority.
+#![allow(clippy::unwrap_used, clippy::expect_used)] // a hostsim fixture fails loudly
 use super::{checked_file_at, read_bounded};
 use ott_base::sha256::sha256;
 use std::{
@@ -26,6 +27,7 @@ pub(super) fn validate_origin(origin: &str) -> Result<(), &'static str> {
 
 fn unlink(directory: &File) -> Result<(), &'static str> {
     let name = CString::new(NAME).expect("literal");
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if unsafe { libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), 0) } != 0 {
         return Err("cannot remove fixture CA snapshot");
     }
@@ -65,6 +67,7 @@ impl Snapshot {
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
             .open(input).map_err(|_| "cannot open fixture CA")?;
         let meta = source.metadata().map_err(|_| "invalid fixture CA metadata")?;
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if !meta.is_file() || meta.uid() != unsafe { libc::geteuid() }
             || meta.mode() & 0o022 != 0 || meta.nlink() != 1
         {

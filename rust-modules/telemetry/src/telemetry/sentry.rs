@@ -264,6 +264,7 @@ pub extern "C" fn ott_crash_write_image_marker(fd: std::os::raw::c_int) {
             image_size()
         )
     };
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         let _ = libc::write(fd, line.as_ptr().cast(), line.len());
     }

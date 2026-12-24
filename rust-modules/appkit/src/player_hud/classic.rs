@@ -495,6 +495,7 @@ pub(super) fn draw_player_title(
         Kicker::Context(text) => (text, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY), false),
     };
     if !text.is_null() {
+        // SAFETY: the pointer is a NUL-terminated C string valid for this call.
         let label = unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy();
         let fitted = measure.fit_line(&label, width, theme::size::CAPTION, bold);
         p.text(fitted.as_ptr(), SB_X, SCR_H - 312.0, theme::size::CAPTION, ink, 0, i32::from(bold));
@@ -503,12 +504,14 @@ pub(super) fn draw_player_title(
         clock.release();
         return;
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let full = unsafe { std::ffi::CStr::from_ptr(title) };
     let label = full.to_string_lossy();
     let full_width = measure.width(full, HUD_TITLE_SZ, true);
     if paused && full_width > width {
         // A show's display title can stay the same across episodes; the kicker is
         // part of the visible identity and must restart the reveal when it changes.
+        // SAFETY: the pointer is a NUL-terminated C string valid for this call.
         let kicker = if text.is_null() { "" } else { unsafe { std::ffi::CStr::from_ptr(text) }.to_str().unwrap_or("") };
         let key = format!("{kicker}\u{1}{label}");
         let elapsed = clock.read(&key) as f32;

@@ -39,6 +39,7 @@ impl Context {
         if !loaded() {
             return Err(IdentityError::Unsupported);
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let raw = unsafe { udev_new() };
         if raw.is_null() {
             Err(IdentityError::Unavailable)
@@ -49,6 +50,7 @@ impl Context {
 }
 impl Drop for Context {
     fn drop(&mut self) {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             udev_unref(self.0);
         }
@@ -60,6 +62,7 @@ struct Device<'a> {
 }
 impl<'a> Device<'a> {
     fn new(context: &'a Context, dev: libc::dev_t) -> Result<Self, IdentityError> {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let raw = unsafe { udev_device_new_from_devnum(context.0, b'b' as c_char, dev) };
         if raw.is_null() {
             Err(IdentityError::Unavailable)
@@ -73,6 +76,7 @@ impl<'a> Device<'a> {
     fn property(&self, key: &'static [u8], limit: usize) -> Result<String, IdentityError> {
         // All callers pass a literal NUL-terminated property name. Returned
         // storage belongs to this live Device and is copied before any unref.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             copy_string(
                 udev_device_get_property_value(self.raw, key.as_ptr().cast()),
@@ -83,6 +87,7 @@ impl<'a> Device<'a> {
 }
 impl Drop for Device<'_> {
     fn drop(&mut self) {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             udev_device_unref(self.raw);
         }
@@ -97,6 +102,7 @@ unsafe fn copy_string(ptr: *const c_char, limit: usize) -> Result<String, Identi
     }
     let mut bytes = Vec::new();
     for at in 0..=limit {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let byte = unsafe { *ptr.add(at) as u8 };
         if byte == 0 {
             return String::from_utf8(bytes).map_err(|_| IdentityError::Invalid);
@@ -301,17 +307,21 @@ fn read_identity(context: &Context, device: (u32, u32)) -> Result<StableIdentity
     // libc supplies the host/target dev_t layout; no hand-coded Linux bit shifts.
     let dev = device_number(device)?;
     let object = Device::new(context, dev)?;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if unsafe { udev_device_get_is_initialized(object.raw) } <= 0 {
         return Err(IdentityError::Unavailable);
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if unsafe { udev_device_get_devnum(object.raw) } != dev {
         return Err(IdentityError::Changed);
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let sys_path = unsafe { copy_string(udev_device_get_syspath(object.raw), PATH_LIMIT)? };
     if Path::new(&sys_path) != before.path {
         return Err(IdentityError::Changed);
     }
     let subsystem =
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { copy_string(udev_device_get_subsystem(object.raw), FILESYSTEM_LIMIT)? };
     if subsystem != "block" || object.property(b"ID_FS_USAGE\0", FILESYSTEM_LIMIT)? != "filesystem"
     {

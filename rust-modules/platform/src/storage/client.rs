@@ -678,6 +678,7 @@ fn read_helper_failure(root: &Path, generation: Option<&str>, activation_nonce: 
     let Ok(directory) = OpenOptions::new().read(true)
         .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC).open(root) else { return; };
     let Ok(meta) = directory.metadata() else { return; };
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if !meta.is_dir() || meta.uid() != unsafe { libc::getuid() } || meta.mode() & 0o7777 != 0o700 { return; }
     #[cfg(target_os = "linux")]
     let path = PathBuf::from(format!("/proc/self/fd/{}", directory.as_raw_fd())).join("last-error");
@@ -686,6 +687,7 @@ fn read_helper_failure(root: &Path, generation: Option<&str>, activation_nonce: 
     let Ok(mut file) = OpenOptions::new().read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK).open(path) else { return; };
     let Ok(meta) = file.metadata() else { return; };
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if !meta.is_file() || meta.uid() != unsafe { libc::getuid() } || meta.mode() & 0o7777 != 0o600
         || meta.nlink() != 1 || meta.len() > DESCRIPTOR_MAX { return; }
     let mut bytes = Vec::new();
@@ -832,6 +834,7 @@ fn read_descriptor(path: &Path) -> Result<Descriptor, ClientError> {
         .map_err(|e| io_failed(Stage::DescriptorInvalid, e))?;
     let meta = file.metadata().map_err(|e| io_failed(Stage::DescriptorInvalid, e))?;
     if !meta.is_file()
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         || meta.uid() != unsafe { libc::getuid() }
         || meta.mode() & 0o7777 != 0o600
         || meta.nlink() != 1

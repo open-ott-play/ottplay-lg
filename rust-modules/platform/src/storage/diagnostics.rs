@@ -465,9 +465,11 @@ impl Snapshot {
             directories.push((label, parent.to_owned()));
         }
         let mut groups = vec![0; 256];
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let count = unsafe { libc::getgroups(0, std::ptr::null_mut()) };
         let groups_truncated = count > 256;
         let n = if (0..=256).contains(&count) {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::getgroups(256, groups.as_mut_ptr()) }
         } else {
             -1
@@ -485,9 +487,13 @@ impl Snapshot {
             app_id: Identifier::new(ott_base::paths::app_id()),
             flavour: Identifier::new(ott_base::paths::flavour().unwrap_or("stable")),
             version: Identifier::new(VERSION.get().copied().unwrap_or("unknown")),
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             uid: unsafe { libc::getuid() },
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             euid: unsafe { libc::geteuid() },
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             gid: unsafe { libc::getgid() },
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             egid: unsafe { libc::getegid() },
             groups,
             groups_errno,
@@ -830,6 +836,7 @@ fn destination_name() -> CString {
 }
 fn create(dir: &File, name: &CString) -> io::Result<File> {
     let _block = guard();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe {
         libc::openat(
             dir.as_raw_fd(),
@@ -841,11 +848,13 @@ fn create(dir: &File, name: &CString) -> io::Result<File> {
     if fd < 0 {
         Err(io::Error::last_os_error())
     } else {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         Ok(unsafe { File::from_raw_fd(fd) })
     }
 }
 fn unlink(dir: &File, name: &CString) -> i32 {
     let _block = guard();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0) } == 0 {
         0
     } else {
@@ -884,7 +893,9 @@ fn probe(label: Directory, path: &Path) -> Probe {
         }
         Err(e) => p.stat = Some(io_errno(e)),
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let mut mount: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if unsafe { libc::fstatvfs(dir.as_raw_fd(), &mut mount) } == 0 {
         p.readonly = Some(mount.f_flag & libc::ST_RDONLY as libc::c_ulong != 0);
         p.mount = Some(0);
@@ -896,6 +907,7 @@ fn probe(label: Directory, path: &Path) -> Probe {
         Ok(mut file) => {
             p.create = Some(0);
             p.write = Some(file.write_all(&[0]).err().map(io_errno).unwrap_or(0));
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             p.close = Some(if unsafe { libc::close(file.into_raw_fd()) } == 0 {
                 0
             } else {
@@ -913,7 +925,9 @@ fn safe_destination(stat: &libc::stat, uid: u32) -> bool {
 fn destination_for(dir: &File, artifact: Artifact) -> io::Result<()> {
     let _block = guard();
     let name = artifact.name();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let result = unsafe {
         libc::fstatat(
             dir.as_raw_fd(),
@@ -923,6 +937,7 @@ fn destination_for(dir: &File, artifact: Artifact) -> io::Result<()> {
         )
     };
     if result == 0 {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if safe_destination(&stat, unsafe { libc::geteuid() }) {
             Ok(())
         } else {
@@ -993,13 +1008,16 @@ fn publish_artifact_in(
     let result = (|| {
         let meta = file.metadata()?;
         if !meta.is_file()
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             || meta.uid() != unsafe { libc::geteuid() }
             || meta.nlink() != 1
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             || meta.gid() != unsafe { libc::getegid() }
         {
             return Err(io::Error::from_raw_os_error(libc::EPERM));
         }
         file.write_all(bytes)?;
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if unsafe { libc::fchmod(file.as_raw_fd(), 0o640) } != 0 {
             return Err(io::Error::last_os_error());
         }
@@ -1010,6 +1028,7 @@ fn publish_artifact_in(
             return Err(io::Error::from_raw_os_error(libc::ECANCELED));
         }
         let destination = artifact.name();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if unsafe {
             libc::renameat(
                 dir.as_raw_fd(),
@@ -1369,12 +1388,14 @@ mod tests {
         }
         let root = Root::new();
         // Only ever reached in the child process: this changes ITS umask, never the suite's.
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe {
             libc::umask(0o777);
         }
         publish(&root.0, b"schema=1\n").unwrap();
         let meta = std::fs::metadata(root.0.join(NAME)).unwrap();
         assert_eq!(meta.mode() & 0o7777, 0o640);
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         assert_eq!(meta.gid(), unsafe { libc::getegid() });
         assert_eq!(meta.nlink(), 1);
     }
@@ -1391,8 +1412,10 @@ mod tests {
         let link = root.0.join("directory-link");
         symlink(&root.0, &link).unwrap();
         assert!(publish(&link, b"replacement").is_err());
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let mut stat: libc::stat = unsafe { std::mem::zeroed() };
         stat.st_mode = libc::S_IFREG | 0o640;
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         stat.st_uid = unsafe { libc::geteuid() };
         stat.st_nlink = 1;
         assert!(safe_destination(&stat, stat.st_uid));

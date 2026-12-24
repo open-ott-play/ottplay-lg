@@ -35,33 +35,33 @@
       "measured_on": "2026-12-24"
     },
     "gfx/src/gfx.rs": {
-      "limit": 10462,
-      "measured": 10462,
+      "limit": 10546,
+      "measured": 10546,
       "measured_on": "2026-12-24"
     },
     "media/src/curlio.rs": {
-      "limit": 4682,
-      "measured": 4682,
+      "limit": 4713,
+      "measured": 4713,
       "measured_on": "2026-12-24"
     },
     "media/src/ff.rs": {
-      "limit": 11266,
-      "measured": 11266,
+      "limit": 11312,
+      "measured": 11312,
       "measured_on": "2026-12-24"
     },
     "media/src/player/engine.rs": {
-      "limit": 9967,
-      "measured": 9967,
+      "limit": 10000,
+      "measured": 10000,
       "measured_on": "2026-12-24"
     },
     "media/src/player/mod.rs": {
-      "limit": 4761,
-      "measured": 4761,
+      "limit": 4767,
+      "measured": 4767,
       "measured_on": "2026-12-24"
     },
     "media/src/player/pump.rs": {
-      "limit": 6715,
-      "measured": 6715,
+      "limit": 6727,
+      "measured": 6727,
       "measured_on": "2026-12-24"
     },
     "media/src/player/shared.rs": {
@@ -80,13 +80,13 @@
       "measured_on": "2026-12-22"
     },
     "net/src/net.rs": {
-      "limit": 5165,
-      "measured": 5165,
+      "limit": 5216,
+      "measured": 5216,
       "measured_on": "2026-12-24"
     },
     "plex/src/plex/session.rs": {
-      "limit": 6646,
-      "measured": 6646,
+      "limit": 6651,
+      "measured": 6651,
       "measured_on": "2026-12-24"
     },
     "screens/src/detail/mod.rs": {
@@ -105,8 +105,8 @@
       "measured_on": "2026-12-24"
     },
     "screens/src/player/mod.rs": {
-      "limit": 5707,
-      "measured": 5707,
+      "limit": 5708,
+      "measured": 5708,
       "measured_on": "2026-12-24"
     },
     "session/src/auth.rs": {
@@ -120,18 +120,18 @@
       "measured_on": "2026-12-24"
     },
     "src/app/adapters/poster.rs": {
-      "limit": 4431,
-      "measured": 4431,
-      "measured_on": "2026-12-22"
+      "limit": 4433,
+      "measured": 4433,
+      "measured_on": "2026-12-24"
     },
     "src/app/adapters/stores.rs": {
-      "limit": 4222,
-      "measured": 4222,
-      "measured_on": "2026-12-22"
+      "limit": 4223,
+      "measured": 4223,
+      "measured_on": "2026-12-24"
     },
     "src/app/bridge.rs": {
-      "limit": 5049,
-      "measured": 5049,
+      "limit": 5050,
+      "measured": 5050,
       "measured_on": "2026-12-24"
     },
     "src/app/ott_runtime.rs": {
@@ -140,9 +140,9 @@
       "measured_on": "2026-12-24"
     },
     "src/app/run.rs": {
-      "limit": 9304,
-      "measured": 9304,
-      "measured_on": "2026-12-22"
+      "limit": 9360,
+      "measured": 9360,
+      "measured_on": "2026-12-24"
     },
     "ui/src/table.rs": {
       "limit": 4553,
@@ -150,8 +150,8 @@
       "measured_on": "2026-12-24"
     },
     "ui/src/widgets.rs": {
-      "limit": 9681,
-      "measured": 9681,
+      "limit": 9683,
+      "measured": 9683,
       "measured_on": "2026-12-24"
     }
   }

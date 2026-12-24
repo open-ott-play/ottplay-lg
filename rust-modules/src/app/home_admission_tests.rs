@@ -37,6 +37,7 @@ fn recording_home() -> (Bridge, ServerId, &'static ott_plex::plex::Client) {
     assert_eq!(sid.raw(), 0, "the first server registered is slot 0, which the recorded descriptors name");
     assert!(ott_plex::plex::set_current(sid));
     let client = ott_plex::plex::client_for(sid).expect("registered");
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = super::super::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     (Bridge::controlled_home(|| 0, &initial, &mt, false), sid, client)

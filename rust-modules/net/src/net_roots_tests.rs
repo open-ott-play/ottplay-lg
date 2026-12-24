@@ -344,6 +344,7 @@ fn an_empty_or_unreadable_bundle_is_no_bundle() {
         assert_eq!(decides(), None, "an empty file");
     }
     // Unreadable: root reads anything, so this half only means something for an ordinary user.
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if unsafe { libc::geteuid() } != 0 {
         let guard = keypin::test_roots::Guard::install(&mint_cert(&["unreadable.invalid"]).pem, "roots-unreadable");
         let path = keypin::test_roots::get().expect("installed");

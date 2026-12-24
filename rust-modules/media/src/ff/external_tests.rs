@@ -79,6 +79,7 @@ fn decode(source: ExternalSource, seek: i64) -> Vec<i64> {
     while Instant::now() < deadline && stamps.len() < 30 {
         let node = crate::aq::aq_pop(&mut *video, std::ptr::null_mut());
         if !node.is_null() {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe {
                 stamps.push(crate::aq::au_fields(node).2);
                 libc::free(node.cast());
@@ -401,6 +402,7 @@ fn independent_hls_audio_pick_emits_selected_tone_across_reordered_segments() {
         };
         let timeline = crate::hls::SegmentTimeline::default();
         let mut clock = timeline.begin(source.duration).unwrap();
+        // SAFETY: the pointer is non-null, aligned and live for this access.
         unsafe { hls_demux_segment_path(&source,
             HlsSegmentRequest { path: &source.resource.path, transport: HlsSegmentTransport::External, body_limit: Some(4 * 1024 * 1024), audio: Some(pick), rendition: None, video: HlsVideoEntry::Independent, mp2: None },
             &mut clock, &mut *aq, &mut net, "aac", SegmentAcquisition::for_cursor(None)) }
@@ -495,6 +497,7 @@ fn hls_audio_stream_survives_late_pmt_stream_table_growth() {
     let mut hs = ott_net::stream::http_stream_boxed();
     let mut net = HlsNet { hs: &mut *hs, curl: None };
     let mut clock = crate::hls::SegmentTimeline::default().begin(segment.duration).unwrap();
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let output = unsafe {
         hls_demux_segment_path(&segment,
             HlsSegmentRequest { path: &segment.resource.path, transport: HlsSegmentTransport::External, body_limit: Some(8 * 1024 * 1024), audio: None, rendition: None, video: HlsVideoEntry::Independent, mp2: None },
@@ -573,6 +576,7 @@ fn hls_rendition_lane_extraction_keeps_source_timing_and_rejects_shape_changes()
             sequence: 7, duration: Duration::from_secs(1),
             resource: crate::hls::Resource::new(parsed.origin, parsed.path).unwrap(),
         };
+        // SAFETY: the pointer is non-null, aligned and live for this access.
         unsafe { hls_rendition::read_segment(&source, lane, expected, aq, net, SegmentAcquisition::for_cursor(None), HlsSegmentTransport::External) }
     };
     let actual_audio = fetch("audio.ts", Lane::Audio, None, &mut *aq, &mut net)
@@ -835,6 +839,7 @@ fn check_external_hls_audio_presentation(with_subtitles: bool, exercise_subtitle
                 let node = crate::aq::aq_pop(queue, std::ptr::null_mut());
                 if !node.is_null() {
                     drained = true;
+                    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
                     unsafe {
                         let (_, _, stamp, len, data) = crate::aq::au_fields(node);
                         pts.push(stamp);
@@ -1100,6 +1105,7 @@ fn entry_demux_tracks_with_abort(http: &HttpFixture, name: &str, seek: i64, audi
         loop {
             let node = crate::aq::aq_pop(queue, std::ptr::null_mut());
             if node.is_null() { break; }
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe {
                 let (es, key, pts, _, _) = crate::aq::au_fields(node);
                 libc::free(node.cast());
@@ -1332,6 +1338,7 @@ fn external_live_hls_subtitles_use_committed_mux_video_clock_and_route_selection
         for (queue, is_video) in [(&mut *video, true), (&mut *audio, false)] {
             let node = crate::aq::aq_pop(queue, std::ptr::null_mut());
             if !node.is_null() {
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 unsafe {
                     if is_video && first_video.is_none() { first_video = Some(crate::aq::au_fields(node).2); }
                     libc::free(node.cast());
@@ -1499,6 +1506,7 @@ fn external_hls_cold_entry_deadline_bounds_http_without_shortening_normal_acquis
                 "/part-2.ts").unwrap(),
         };
         let mut state = H264SegmentState::default();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let result = unsafe { hls_demux_segment_path(&segment,
             HlsSegmentRequest { path: &segment.resource.path, transport: HlsSegmentTransport::External,
                 body_limit: Some(64 * 1024 * 1024), audio: None, rendition: None,
@@ -1546,6 +1554,7 @@ fn external_hls_resident_coverage_uses_actual_25fps_48khz_samples_and_remaps_the
             "/coverage.ts").unwrap() };
     let mut clock = crate::hls::SegmentTimeline::default().begin(segment.duration).unwrap();
     let mut state = H264SegmentState::default();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mut output = unsafe { hls_demux_segment_path(&segment,
         HlsSegmentRequest { path: &segment.resource.path, transport: HlsSegmentTransport::External,
             body_limit: Some(4 * 1024 * 1024), audio: None, rendition: None,

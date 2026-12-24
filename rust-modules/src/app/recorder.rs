@@ -1797,6 +1797,7 @@ mod tests {
         use ott_ui::dispatch::Rig;
         let _serial=ott_base::testlock::serial();
         let initial=super::super::bootstrap::Initial::synthetic_home(1,32517,None).unwrap();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt=unsafe {ott_base::task::MainThread::assume()};
         let mut bridge=super::super::bridge::Bridge::controlled_home(||0,&initial,&mt,true);
         bridge.split().measure.width(c"no fonts loaded",28,false);

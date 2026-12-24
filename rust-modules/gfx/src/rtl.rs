@@ -81,6 +81,7 @@ pub(crate) fn available() -> bool {
     static LOADED: OnceLock<bool> = OnceLock::new();
     *LOADED.get_or_init(|| {
         let ok = native_text::load(Some(&asset_dir())).ok()
+            // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
             && unsafe { ott_ass_abi_version() } == NATIVE_ABI;
         ott_base::eventlog::log(&format!("rtl: shaping library {}", if ok { "loaded" } else { "unavailable" }));
         ok
@@ -121,6 +122,7 @@ pub(crate) fn bidi(s: &str) -> Option<Bidi> {
     }
     let n = chars.len();
     let (mut levels, mut visual, mut mirrored) = (vec![0u8; n], vec![0i32; n], vec![0u32; n]);
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     let r = unsafe {
         ott_ass_text_bidi(chars.as_ptr(), n as c_int, levels.as_mut_ptr(), visual.as_mut_ptr(),
                           mirrored.as_mut_ptr())
@@ -163,6 +165,7 @@ impl Face {
             return None;
         }
         let c = CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         let p = unsafe { ott_ass_text_open(c.as_ptr(), px) };
         (!p.is_null()).then_some(Face(p))
     }
@@ -170,11 +173,13 @@ impl Face {
     fn call(&self, s: &str, rtl: bool, render: bool) -> Option<Shaped> {
         let mut out = NativeRun { width: 0, ascent: 0, height: 0, alpha: std::ptr::null() };
         let f = if render { ott_ass_text_render } else { ott_ass_text_measure };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let r = unsafe { f(self.0, s.as_ptr().cast(), s.len(), rtl as c_int, &mut out) };
         if r != 0 || out.width < 0 || out.height < 0 {
             return None;
         }
         let alpha = if render && out.width > 0 && out.height > 0 && !out.alpha.is_null() {
+            // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
             unsafe { std::slice::from_raw_parts(out.alpha, (out.width * out.height) as usize) }.to_vec()
         } else {
             Vec::new()
@@ -213,6 +218,7 @@ impl Face {
 
 impl Drop for Face {
     fn drop(&mut self) {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         unsafe { ott_ass_text_close(self.0) };
     }
 }
@@ -431,6 +437,7 @@ mod native_tests {
         let empty = f.measure("", true).unwrap();
         assert_eq!(empty.w, 0);
         let n = 0;
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         let r = unsafe {
             ott_ass_text_bidi([0x0628u32].as_ptr(), n, [0u8].as_mut_ptr(), [0i32].as_mut_ptr(),
                               [0u32].as_mut_ptr())

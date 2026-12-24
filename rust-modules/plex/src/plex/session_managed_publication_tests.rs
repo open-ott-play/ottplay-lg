@@ -18,6 +18,7 @@ fn pms_only_publication_cannot_borrow_blank_id_saved_account_authority() {
     *CACHE.lock().unwrap() = Cached::Settled(std::sync::Arc::new(ReadState::Ready {
         session: std::sync::Arc::new(stored.clone()), plaintext: false, retry_canonical: false }));
     assert_eq!(plex_tv_credential(&stored.user).as_deref(), Some("saved-account"));
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let mut publisher = ProfilePublisher::new(&mt);
     publisher.publish_pms_only(Some(UserRef { token: "imported-pms".into(), ..Default::default() }), 9, "nonempty".into());

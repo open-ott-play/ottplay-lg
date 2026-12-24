@@ -478,6 +478,7 @@ pub fn pause(pa: &mut adapter::PlayerAdapter) -> bool {
             return true;
         }
         Some(HlsUserPause::Issue(token)) => {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let accepted = unsafe { sink().pause(pa.mt()) } != 0;
             match SHARED.complete_hls_user_pause(token, accepted) {
                 HlsPauseCompletion::Accepted => {}
@@ -556,6 +557,7 @@ pub fn resume(pa: &mut adapter::PlayerAdapter) -> bool {
             true
         }
         Some(HlsUserResume::Issue(token)) => {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let accepted = unsafe { sink().play(pa.mt()) } != 0;
             match SHARED.complete_hls_prime_play(token, accepted) {
                 HlsPlayCompletion::Accepted { resume_acb } => {
@@ -648,6 +650,7 @@ pub fn acb_mirror_playstate_at(mt: &MainThread, stage: shared::Stage, playing: b
     if !acb_playstate_ready(stage) {
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if playing {
             sink().plane_resume(mt);
@@ -2689,6 +2692,7 @@ fn sf_on_event_inner(ty: c_int, num: i64, s: *const c_char, scope: shared::Event
         let preview = if s.is_null() {
             String::new()
         } else {
+            // SAFETY: the pointer is a NUL-terminated C string valid for this call.
             unsafe { CStr::from_ptr(s) }
                 .to_string_lossy()
                 .chars()
@@ -2817,6 +2821,7 @@ fn sf_on_event_inner(ty: c_int, num: i64, s: *const c_char, scope: shared::Event
     if s.is_null() {
         return;
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let b = unsafe { CStr::from_ptr(s) }.to_bytes();
 
     if let Some(fps_milli) = source_fps_milli(b) {
@@ -2873,6 +2878,7 @@ pub extern "C" fn acb_on_event(ev: c_long, reply: *const c_char) {
         let r = if reply.is_null() {
             String::new()
         } else {
+            // SAFETY: the pointer is a NUL-terminated C string valid for this call.
             unsafe { CStr::from_ptr(reply) }
                 .to_string_lossy()
                 .into_owned()

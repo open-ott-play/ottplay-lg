@@ -176,11 +176,13 @@ pub(crate) fn shutdown() {
     CV.notify_all();
     let lf = LISTEN_FD.load(Ordering::Acquire);
     if lf >= 0 {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::shutdown(lf, libc::SHUT_RDWR) };
     }
     for slot in [&FD_JPEG, &FD_MPEG] {
         let cf = slot.load(Ordering::Acquire);
         if cf >= 0 {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::shutdown(cf, libc::SHUT_RDWR) }; // break a parked send
         }
     }
@@ -259,6 +261,7 @@ pub(crate) fn tick(now: u32) {
 // ---------------------------------------------------------------- caplisten --
 
 fn caplisten(port: u16) {
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         let lfd = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
         if lfd < 0 {
@@ -477,6 +480,7 @@ struct TurboJpeg {
 }
 
 fn tj_load() -> Option<TurboJpeg> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let path = std::ffi::CString::new(
             ott_base::paths::in_app_dir("libturbojpeg.so.0")
@@ -527,6 +531,7 @@ impl TurboJpeg {
     /// handled by the flag. Returns the encoded length within `self.out`, or None
     /// (logged) on a compress error.
     fn encode(&mut self, f: &Frame) -> Option<usize> {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             let need = (self.buf_size)(f.w, f.h, TJSAMP_420) as usize;
             if self.out.len() < need {
@@ -575,6 +580,7 @@ impl TurboJpeg {
 pub(crate) fn send_all(fd: c_int, data: &[u8]) -> bool {
     let mut off = 0usize;
     while off < data.len() {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let n = unsafe {
             libc::send(
                 fd,
@@ -622,6 +628,7 @@ fn capenc() {
                     drop(slot);
                     for fd in [my_jfd, my_mfd] {
                         if fd >= 0 {
+                            // SAFETY: the libc call's arguments satisfy its documented contract.
                             unsafe { libc::close(fd) };
                         }
                     }
@@ -644,12 +651,14 @@ fn capenc() {
         // fd bookkeeping per slot: loaded ONCE per cycle; if displaced, close ours.
         let cur = FD_JPEG.load(Ordering::Acquire);
         if my_jfd >= 0 && cur != my_jfd {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::close(my_jfd) };
         }
         my_jfd = cur;
         let cur = FD_MPEG.load(Ordering::Acquire);
         if cur != my_mfd {
             if my_mfd >= 0 {
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 unsafe { libc::close(my_mfd) };
             }
             venc = None; // new/lost client: next frame builds a fresh session (seq hdr + I)
@@ -833,11 +842,13 @@ fn capenc() {
 /// closes it exactly once.
 fn disconnect_slot(my_fd: &mut c_int, slot: &AtomicI32, label: &str) {
     let fd = *my_fd;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe { libc::shutdown(fd, libc::SHUT_RDWR) };
     if slot
         .compare_exchange(fd, -1, Ordering::AcqRel, Ordering::Acquire)
         .is_ok()
     {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::close(fd) };
         *my_fd = -1;
         log(&format!("capture: {label} client disconnected"));

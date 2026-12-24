@@ -622,6 +622,7 @@ mod single_file_tests {
         std::os::unix::fs::symlink(f.path(), f.0.join("alias.mp4")).unwrap();
         let fifo = f.0.join("pipe.mp4");
         let raw = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         assert_eq!(unsafe { libc::mkfifo(raw.as_ptr(), 0o600) }, 0);
         for name in ["notes.txt", "alias.mp4", "pipe.mp4"] {
             let mut request = f.request(); request.lookup = Some(f.0.join(name).to_str().unwrap().into());

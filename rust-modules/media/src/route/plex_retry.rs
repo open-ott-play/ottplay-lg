@@ -125,7 +125,10 @@ mod tests {
         assert!(apply_plex_track_request(&mut ps, &off, deadline(), &main()).unwrap().is_none());
         (ps, item, client, Reset)
     }
-    fn main() -> MainThread { unsafe { MainThread::assume() } }
+    fn main() -> MainThread {
+        // SAFETY: the fixture runs its route code on the stand-in main thread.
+        unsafe { MainThread::assume() }
+    }
     fn deadline() -> Deadline { Deadline::after(&OffFrame::for_test(), Duration::from_secs(60)) }
     #[test]
     fn retained_retry_uses_new_attempt_without_losing_selection_or_source() {

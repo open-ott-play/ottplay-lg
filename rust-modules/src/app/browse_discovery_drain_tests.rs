@@ -123,6 +123,7 @@ fn the_controlled_discovery_arm_records_a_refused_launch_as_not_admitted() {
     let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     one_server();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = super::super::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     let mut bridge = Bridge::controlled_home(|| 0, &initial, &mt, false);

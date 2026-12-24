@@ -173,6 +173,7 @@ fn symlink_directory_fifo_and_noncanonical_file_inputs_are_rejected() {
     symlink(fixture.0.join("media"), fixture.0.join("alias")).unwrap();
     let fifo = fixture.0.join("media/pipe.mp4");
     let name = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
     for path in [
         fixture.0.join("media/link.mp4"),

@@ -39,6 +39,7 @@ impl Rig {
     fn new(root: AppArg) -> Rig {
         let guard = ott_base::testlock::serial();
         assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let pms = Pms::serve(one_movie);
         let _ = ott_platform::tv::launch::take_all();
@@ -96,6 +97,7 @@ impl Rig {
                 self.bridge.metadata_pump_detail();
                 let now = tick(self.i).ms;
                 deeplink::frame(&mut self.d, &mut self.link, &mut self.wait, true, false, now);
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe {
                     input::menu_play_tick(&mut self.ps, &mut self.pa, &mut self.d, &mut self.bridge,
                         &mut self.wait, now);

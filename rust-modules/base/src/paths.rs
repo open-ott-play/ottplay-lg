@@ -352,6 +352,7 @@ fn ensure_runtime_dir(d: &Path) {
         return;
     }
     #[cfg(unix)]
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     share_runtime_dir(d, unsafe { libc::geteuid() });
 }
 
@@ -899,6 +900,7 @@ mod tests {
         let base = std::env::temp_dir().join(format!("plx-runtime-root-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir(&base).unwrap();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let euid = unsafe { libc::geteuid() };
         let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().mode() & 0o7777;
 

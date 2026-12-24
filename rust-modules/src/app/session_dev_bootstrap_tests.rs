@@ -272,6 +272,7 @@ fn dev_native_activation_is_ephemeral_and_revoke_ack_precedes_clean_login_work()
     use ott_plex::plex::session::{self, Session, ServerRef, SourceRef};
     use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
     let _lock = ott_base::testlock::serial();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     for saved_account in [false, true] {
         let tmp = session::TempSession::new("dev-bootstrap-owner");
@@ -375,6 +376,7 @@ fn dev_boot_capture_cannot_keep_saved_account_as_worker_authority() {
 fn clean_login_replacement_checks_disk_identity_and_keeps_best_effort_ack_contract() {
     use ott_plex::plex::session::{self, Session, ServerRef};
     let _lock = ott_base::testlock::serial();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     for disk_case in 0..3 {
         let tmp = session::TempSession::new("dev-login-replacement");

@@ -38,6 +38,7 @@ impl Rig {
         // Under the lock: libcurl's one-time init and its capability probes are not for several
         // test threads at once.
         assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut bridge = super::bridge::Bridge::for_test(|| 0);
         ott_plex::plex::reset_servers_for_test();
@@ -70,6 +71,7 @@ impl Rig {
     /// `FrameScope`, with no exception open.
     fn tick(&mut self, now: u32) {
         let _frame = ott_base::task::FrameScope::enter();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             menu_play_tick(&mut self.ps, &mut self.pa, &mut self.pages, &mut self.bridge, &mut self.wait, now);
         }

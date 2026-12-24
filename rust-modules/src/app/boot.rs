@@ -130,6 +130,7 @@ fn desktop_window_ask() -> WindowAsk {
         return WindowAsk::Drawable(w, h);
     }
     let mut r = [0 as c_int; 4]; // SDL_Rect: x, y, w, h
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let ok = unsafe { SDL_GetDisplayUsableBounds(0, r.as_mut_ptr()) } == 0 && r[2] > 0 && r[3] > 0;
     if ok {
         WindowAsk::Fit(r[2], r[3])
@@ -1173,6 +1174,7 @@ mod cursor_door_tests {
     fn hiding_swaps_in_the_blank_cursor_and_motion_puts_the_previous_one_back() {
         let shown = AtomicUsize::new(0);
         let door = sdl(0x10, 0x20);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             hide_through(door, &shown);
             assert_eq!(installed(), [BLANK]);
@@ -1185,6 +1187,7 @@ mod cursor_door_tests {
     fn with_no_current_cursor_the_default_one_is_what_comes_back() {
         let shown = AtomicUsize::new(0);
         let door = sdl(0, 0x20);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             hide_through(door, &shown);
             show_through(door, &shown);
@@ -1196,6 +1199,7 @@ mod cursor_door_tests {
     fn hiding_again_while_hidden_keeps_the_cursor_to_restore() {
         let shown = AtomicUsize::new(0);
         let door = sdl(0x10, 0x20);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             hide_through(door, &shown);
             hide_through(door, &shown); // `get` now answers the blank cursor
@@ -1210,6 +1214,7 @@ mod cursor_door_tests {
     fn with_nothing_to_restore_the_cursor_is_left_alone() {
         let shown = AtomicUsize::new(0);
         let door = sdl(0, 0);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             hide_through(door, &shown);
             show_through(door, &shown);
@@ -1222,6 +1227,7 @@ mod cursor_door_tests {
     fn lgs_extension_is_asked_to_hide_and_motion_restores_visibility() {
         let shown = AtomicUsize::new(0);
         LG.with(|l| l.borrow_mut().clear());
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             hide_through(CursorDoor::Lg(lg), &shown);
             show_through(CursorDoor::Lg(lg), &shown);

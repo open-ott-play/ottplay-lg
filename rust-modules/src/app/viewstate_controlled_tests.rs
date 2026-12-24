@@ -23,6 +23,7 @@ use ott_screens::registry::ItemMenuReq;
 
 /// Send `fx` to a fresh controlled Bridge and say what that Bridge did with it.
 fn refused(replay: bool, fx: AppFx) -> (Option<&'static str>, Bridge, usize) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = super::super::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     let mut bridge = Bridge::controlled_home(|| 0, &initial, &mt, replay);

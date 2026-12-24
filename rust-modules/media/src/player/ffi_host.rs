@@ -1411,6 +1411,7 @@ impl VideoSink for HostSink {
         sf_quarantine()
     }
     fn window_mode(&self) -> c_int {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { vp_mode() }
     }
     fn window_id(&self) -> &'static CStr {

@@ -175,6 +175,7 @@ fn a_replaced_adapter_cannot_strand_an_in_flight_refresh() {
     crate::app::bridge::frame(&mut pages, &mut bridge, ott_machine::machine::Tick { ms, dt_us: 16_000 }, Vec::new());
     ms += 16;
     assert!(bridge.session.cache_refresh_in_flight().is_some(), "the first frame asked for a refresh");
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     bridge.session_adapter = crate::app::adapters::session::SessionAdapter::live_resources_for_test(&mt, false);
     assert!(session::refresh_need().is_some(), "the dropped adapter's parked job never ran: the need still stands");
@@ -250,6 +251,7 @@ fn a_controlled_run_refuses_a_cache_refresh_loudly() {
     use ott_machine::machine::{Effects, MachineId};
     let _serial = ott_base::testlock::serial();
     let mut bridge = Bridge::for_test(|| 0);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     bridge.home_io = Some(crate::app::bootstrap::HomeIo { replay: false, preferences: Default::default(),

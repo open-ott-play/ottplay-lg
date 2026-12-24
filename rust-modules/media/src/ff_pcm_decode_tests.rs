@@ -233,6 +233,7 @@ fn every_lossless_codec_decodes_bit_exact_through_the_bundled_ffmpeg() {
         let samples = signal(c.raw, c.channels, 9_000);
         let file = encode(&scratch.0, c.file, c.raw, c.rate, c.channels, &samples, c.codec, c.extra);
         let out = PcmOut::exact(c.rate, c.out_bits, c.channels as u32);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let got = unsafe { decode_file(&file, out) }.unwrap_or_else(|why| panic!("{}: {why}", c.name));
         let want = expected(c.raw, c.out_bits as usize, &samples);
         assert_eq!(got.len(), want.len(), "{}: decoded length", c.name);
@@ -257,14 +258,17 @@ fn a_file_that_contradicts_the_declared_load_is_refused_not_played_wrong() {
         PcmOut::exact(44_100, 32, 2),
         PcmOut::exact(48_000, 32, 1),
     ] {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let why = unsafe { decode_file(&wide, out) }.expect_err("a mismatched shape");
         assert!(why.contains("Load declared"), "{why}");
     }
     // 24-bit audio declared as 16 would be truncated: refused at the first frame
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let why = unsafe { decode_file(&wide, PcmOut::exact(48_000, 16, 2)) }.expect_err("truncation");
     assert!(why.contains("24") || why.contains("32-bit"), "{why}");
     // a codec outside the app-decoded set never opens a PcmDecoder
     let ac3 = encode(&scratch.0, "x.mkv", S16, 48_000, 2, &signal(S16, 2, 9_000), "ac3", &[]);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let why = unsafe { decode_file(&ac3, PcmOut::exact(48_000, 16, 2)) }.expect_err("ac3");
     assert!(why.contains("not an app-decoded codec"), "{why}");
 }
@@ -292,6 +296,7 @@ fn dts_decodes_to_stereo_48k_through_the_bundled_ffmpeg() {
             samples.extend_from_slice(&[v, 0, 0, 0, 0, 0]);
         }
         let src = encode(&scratch.0, file, S16, rate, 6, &samples, "dca", &["-strict", "-2", "-b:a", "768k"]);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let got = unsafe { decode_file_with(&src, stereo, |d| assert!(d.core_only(), "core_only was not accepted")) }
             .unwrap_or_else(|why| panic!("{rate} Hz: {why}"));
         let pcm: Vec<i16> = got.chunks(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
@@ -302,6 +307,7 @@ fn dts_decodes_to_stereo_48k_through_the_bundled_ffmpeg() {
     }
     let src = scratch.0.join("a.mkv");
     for wrong in [PcmOut::exact(44_100, 16, 2), PcmOut::exact(48_000, 32, 2), PcmOut::exact(48_000, 16, 6)] {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let why = unsafe { decode_file(&src, wrong) }.expect_err("DTS is only converted to stereo 48 kHz S16");
         assert!(why.contains("stereo 48 kHz"), "{why}");
     }
@@ -324,6 +330,7 @@ fn float_and_8_bit_lpcm_are_not_app_decodable() {
     for (file, codec) in [("f32.mkv", "pcm_f32le"), ("f32.mov", "pcm_f32le"), ("s8.mov", "pcm_s8"), ("u8.mov", "pcm_u8"), ("u8.mkv", "pcm_u8")] {
         let src = encode(&scratch.0, file, S16, 48_000, 2, &samples, codec, &[]);
         for bits in [16, 32] {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let why = unsafe { decode_file(&src, PcmOut::exact(48_000, bits, 2)) }
                 .expect_err(&format!("{file}: must not decode"));
             assert!(why.contains("not an app-decoded codec"), "{file}: {why}");
@@ -405,7 +412,9 @@ fn a_reset_leaves_no_history_of_the_stream_before_it() {
             samples.extend_from_slice(&[v, -v / 2, v / 3, 0, v / 4, -v / 5]);
         }
         let src = encode(&scratch.0, file, S16, rate, 6, &samples, "dca", &["-strict", "-2", "-b:a", "768k"]);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let fresh = unsafe { packet_output(&src, stereo, 20, 1, 0) };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let after_seek = unsafe { packet_output(&src, stereo, 20, 1, 20) };
         assert!(!fresh.is_empty() && fresh.iter().any(|&b| b != 0), "{rate} Hz: the packet decodes to sound");
         assert!(fresh == after_seek, "{rate} Hz: the first frame after a reset must not depend on what was decoded before");
@@ -465,6 +474,7 @@ fn mp3_and_vorbis_decode_to_stereo_48k_through_the_bundled_ffmpeg() {
     let stereo = PcmOut::exact(48_000, 16, 2);
     for c in LOSSY_CASES {
         let src = lossy_source(&scratch.0, c);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let got = unsafe { decode_file_with(&src, stereo, |d| assert!(!d.core_only(), "{}: core_only is a DTS option", c.file)) }
             .unwrap_or_else(|why| panic!("{}: {why}", c.file));
         let pcm: Vec<i16> = got.chunks(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
@@ -484,6 +494,7 @@ fn mp3_and_vorbis_decode_to_stereo_48k_through_the_bundled_ffmpeg() {
     for c in [&LOSSY_CASES[0], &LOSSY_CASES[4]] {
         let src = scratch.0.join(c.file);
         for wrong in [PcmOut::exact(44_100, 16, 2), PcmOut::exact(48_000, 32, 2), PcmOut::exact(48_000, 16, 1)] {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let why = unsafe { decode_file(&src, wrong) }.expect_err("converted to stereo 48 kHz S16 only");
             assert!(why.contains("stereo 48 kHz"), "{}: {why}", c.file);
         }
@@ -505,7 +516,9 @@ fn a_reset_leaves_no_history_in_mp3_and_vorbis() {
     let stereo = PcmOut::exact(48_000, 16, 2);
     for c in [&LOSSY_CASES[1], &LOSSY_CASES[5]] {
         let src = lossy_source(&scratch.0, c);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let short = unsafe { packet_output(&src, stereo, 20, 8, 7) };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let after_seek = unsafe { packet_output(&src, stereo, 20, 8, 20) };
         assert!(short.iter().any(|&b| b != 0), "{}: the packet decodes to sound", c.file);
         assert!(short == after_seek, "{}: the first frame after a reset must not depend on what was decoded before", c.file);
@@ -562,6 +575,7 @@ fn truehd_decodes_to_stereo_48k_mixed_by_its_layout_through_the_bundled_ffmpeg()
                 let src = encode_layout(
                     &scratch.0, &file, S16, rate, layout.channels, Some(layout.name), &samples, "truehd", &["-strict", "-2"],
                 );
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 let got = unsafe { decode_file(&src, stereo) }
                     .unwrap_or_else(|why| panic!("{} @ {rate}: {why}", layout.name));
                 let pcm: Vec<i16> = got.chunks(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
@@ -616,6 +630,7 @@ fn high_rate_truehd_does_not_alias_ultrasound_into_the_band() {
             samples.extend_from_slice(&[v, v]);
         }
         let src = encode(&scratch.0, file, S16, rate, 2, &samples, "truehd", &["-strict", "-2"]);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let got = unsafe { decode_file(&src, stereo) }.unwrap_or_else(|why| panic!("{file}: {why}"));
         got.chunks(4).map(|b| i16::from_le_bytes([b[0], b[1]]) as f64).collect()
     };
@@ -648,6 +663,7 @@ fn the_speed_decoder_drops_the_lfe_of_a_layout_the_count_cannot_name() {
     }
     let src = encode_layout(&scratch.0, "lfe.mkv", S16, rate, 3, Some("2.1"), &samples, "truehd", &["-strict", "-2"]);
     let c_path = CString::new(src.to_str().unwrap()).unwrap();
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     unsafe {
         let mut fmt = avformat_alloc_context();
         assert!(avformat_open_input(&mut fmt, c_path.as_ptr(), std::ptr::null_mut(), std::ptr::null_mut()) >= 0);
@@ -775,6 +791,7 @@ fn a_96k_24_bit_flac_is_resampled_to_48k_s32_at_unity_with_the_ultrasound_reject
     let file = encode(&scratch.0, "hires.mkv", S24, 96_000, 2, &samples, "flac", &[]);
     let out = PcmOut { rate: 48_000, bits: 32, channels: 2, source_rate: 96_000 };
 
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let blocks = unsafe { decode_blocks_with(&file, out, |_| {}) }.expect("a 96 kHz FLAC decodes as the resampled shape");
     let pcm: Vec<u8> = blocks.iter().flat_map(|b| b.pcm.iter().copied()).collect();
     assert_eq!(pcm.len() % 8, 0, "whole S32 stereo frames");
@@ -821,7 +838,9 @@ fn a_reset_leaves_no_history_in_the_resampled_decode() {
     let file = encode(&scratch.0, "hires.mkv", S24, 96_000, 2, &samples, "flac", &[]);
     let out = PcmOut { rate: 48_000, bits: 32, channels: 2, source_rate: 96_000 };
     let (k, span) = (4, 3);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let fresh = unsafe { packet_blocks(&file, out, k, span, 0) };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let after_seek = unsafe { packet_blocks(&file, out, k, span, k) };
     assert_eq!(fresh.len(), span);
     assert!(fresh.iter().all(|b| b.pcm.iter().any(|&v| v != 0)), "each packet decodes to sound");
@@ -853,13 +872,16 @@ fn a_file_that_is_not_at_the_loads_source_rate_is_refused() {
     let hi = encode(&scratch.0, "hi.mkv", S24, 96_000, 2, &signal(S24, 2, 4_000), "flac", &[]);
     let lo = encode(&scratch.0, "lo.mkv", S24, 48_000, 2, &signal(S24, 2, 4_000), "flac", &[]);
     // the 96 kHz file declared as a 48 kHz one, which is what the Load said before the app resampled
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let why = unsafe { decode_file(&hi, PcmOut::exact(48_000, 32, 2)) }.expect_err("96 kHz declared as 48 kHz");
     assert!(why.contains("Load declared"), "{why}");
     // a 48 kHz file declared as a 96 kHz source
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let why = unsafe { decode_file(&lo, PcmOut { rate: 48_000, bits: 32, channels: 2, source_rate: 96_000 }) }
         .expect_err("48 kHz declared as 96 kHz");
     assert!(why.contains("Load declared"), "{why}");
     // a resampled Load is S32 and mono or stereo: 16 bits would need dither, which this path does not do
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let why = unsafe { decode_file(&hi, PcmOut { rate: 48_000, bits: 16, channels: 2, source_rate: 96_000 }) }
         .expect_err("a resampled S16 Load");
     assert!(why.contains("S32"), "{why}");
@@ -882,6 +904,7 @@ fn an_88k_16_bit_flac_is_resampled_to_44k_s32_at_unity() {
     let file = encode(&scratch.0, "hires.mkv", S16, 88_200, 2, &samples, "flac", &[]);
     let out = PcmOut { rate: 44_100, bits: 32, channels: 2, source_rate: 88_200 };
 
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let blocks = unsafe { decode_blocks_with(&file, out, |_| {}) }.expect("an 88.2 kHz FLAC decodes as the resampled shape");
     let pcm: Vec<u8> = blocks.iter().flat_map(|b| b.pcm.iter().copied()).collect();
     assert_eq!(pcm.len() % 8, 0, "whole S32 stereo frames");

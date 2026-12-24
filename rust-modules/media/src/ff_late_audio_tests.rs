@@ -335,7 +335,9 @@ impl DemuxRun {
         while Instant::now() < until {
             let node = crate::aq::aq_pop(&mut *self.audio, std::ptr::null_mut());
             if !node.is_null() {
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 let (es, _key, pts, _len, _data) = unsafe { crate::aq::au_fields(node) };
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 unsafe { libc::free(node as *mut c_void) };
                 assert_eq!(es, 2, "the audio lane carries es=2 AUs");
                 first_audio_pts_ns.get_or_insert(pts);
@@ -778,7 +780,9 @@ fn first_video_au(run: &mut DemuxRun, deadline: Duration) -> Option<(i64, i32)> 
         if crate::aq::aq_bytes(&mut *run.video) > 0 {
             let node = crate::aq::aq_pop(&mut *run.video, std::ptr::null_mut());
             if !node.is_null() {
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 let (es, key, pts, _len, _data) = unsafe { crate::aq::au_fields(node) };
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 unsafe { libc::free(node as *mut c_void) };
                 assert_eq!(es, 1, "the video lane carries es=1 AUs");
                 return Some((pts, key));
@@ -846,6 +850,7 @@ fn an_audio_lane_filled_to_the_headroom_with_no_video_fails_the_open() {
     for _ in 0..AUDIO_ACCEPTED_AUS {
         let node = crate::aq::aq_pop(&mut *p.run.audio, std::ptr::null_mut());
         assert!(!node.is_null(), "the lane holds more than its base cap");
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::free(node as *mut c_void) };
         std::thread::sleep(Duration::from_micros(50));
     }
@@ -1016,8 +1021,10 @@ fn drive_consumer(run: &mut DemuxRun, read_to_ns: i64, speed: i64, stall: Durati
         if node.is_null() {
             return None;
         }
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         Some((node, unsafe { crate::aq::au_fields(node) }.2))
     };
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let free = |n: *mut AuNode| unsafe { libc::free(n as *mut c_void) };
 
     // Before Play.

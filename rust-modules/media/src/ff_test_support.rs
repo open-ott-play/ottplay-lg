@@ -15,6 +15,7 @@ pub(super) fn avcc(nals: &[&[u8]]) -> Vec<u8> {
 pub(super) fn to_annexb(buf: &[u8], is_hevc: bool, param: &[u8]) -> (bool, Vec<u8>) {
     let mut out = Vec::new();
     let key =
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { packet_to_annexb(buf.as_ptr(), buf.len(), 4, is_hevc, false, false, param, &mut out) };
     (key, out)
 }
@@ -22,6 +23,7 @@ pub(super) fn to_annexb(buf: &[u8], is_hevc: bool, param: &[u8]) -> (bool, Vec<u
 /// [`to_annexb`] for an H.264 packet the container flags as a keyframe (`AV_PKT_FLAG_KEY`).
 pub(super) fn to_annexb_flagged(buf: &[u8], param: &[u8]) -> (bool, Vec<u8>) {
     let mut out = Vec::new();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let key = unsafe { packet_to_annexb(buf.as_ptr(), buf.len(), 4, false, false, true, param, &mut out) };
     (key, out)
 }
@@ -29,6 +31,7 @@ pub(super) fn to_annexb_flagged(buf: &[u8], param: &[u8]) -> (bool, Vec<u8>) {
 /// [`to_annexb`] for an HEVC stream with the Dolby Vision Profile 7 -> 8.1 conversion armed.
 pub(super) fn to_annexb_p7(buf: &[u8], param: &[u8]) -> (bool, Vec<u8>) {
     let mut out = Vec::new();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let key = unsafe { packet_to_annexb(buf.as_ptr(), buf.len(), 4, true, true, false, param, &mut out) };
     (key, out)
 }
@@ -217,6 +220,7 @@ pub(super) fn cutting_server(
                 if reset {
                     use std::os::fd::AsRawFd;
                     let l = libc::linger { l_onoff: 1, l_linger: 0 };
+                    // SAFETY: the libc call's arguments satisfy its documented contract.
                     unsafe {
                         libc::setsockopt(
                             s.as_raw_fd(),

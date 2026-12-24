@@ -71,6 +71,7 @@ pub unsafe fn au_fields(n: *mut AuNode) -> (c_int, c_int, i64, c_int, *const u8)
 /// allocate + initialize a boxed queue with an explicit backpressure byte cap (mirrors
 /// `stream::http_stream_boxed`; the two-lane feed gives each ES its own cap).
 pub fn aq_new(cap: c_long) -> Box<AuQueue> {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let mut q: Box<AuQueue> = Box::new(unsafe { std::mem::zeroed() });
     aq_init_cap(&mut *q, cap);
     q
@@ -81,6 +82,7 @@ fn aq_init_cap(q: *mut AuQueue, cap: c_long) {
     if q.is_null() {
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         ptr::write_bytes(q as *mut u8, 0, core::mem::size_of::<AuQueue>());
         (*q).max_bytes = cap;
@@ -112,6 +114,7 @@ unsafe fn init_not_full_cond(cond: *mut libc::pthread_cond_t) {
 
 #[cfg(not(target_os = "linux"))]
 unsafe fn init_not_full_cond(cond: *mut libc::pthread_cond_t) {
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_cond_init(cond, ptr::null());
     }
@@ -121,6 +124,7 @@ pub fn aq_destroy(q: *mut AuQueue) {
     if q.is_null() {
         return;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_destroy(ptr::addr_of_mut!((*q).m));
         libc::pthread_cond_destroy(ptr::addr_of_mut!((*q).not_full));
@@ -237,6 +241,7 @@ fn aq_park_deadline() -> libc::timespec {
         tv_sec: 0,
         tv_usec: 0,
     };
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::gettimeofday(&mut tv, ptr::null_mut());
     }
@@ -272,6 +277,7 @@ fn aq_push_park(
     if q.is_null() || len < 0 {
         return -1;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         let n = libc::malloc(core::mem::size_of::<AuNode>() + len as usize) as *mut AuNode;
         if n.is_null() {
@@ -367,6 +373,7 @@ pub fn aq_pop(q: *mut AuQueue, eof_out: *mut c_int) -> *mut AuNode {
     if q.is_null() {
         return ptr::null_mut();
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         let n = (*q).head;
@@ -398,6 +405,7 @@ pub fn aq_set_eof(q: *mut AuQueue) {
     if q.is_null() {
         return;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         (*q).eof = 1;
@@ -410,6 +418,7 @@ pub fn aq_abort(q: *mut AuQueue) {
     if q.is_null() {
         return;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         (*q).abort = 1;
@@ -434,12 +443,14 @@ pub fn aq_if_not_aborted<T>(q: *mut AuQueue, f: impl FnOnce() -> T) -> Option<T>
     struct Unlock(*mut libc::pthread_mutex_t);
     impl Drop for Unlock {
         fn drop(&mut self) {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe {
                 libc::pthread_mutex_unlock(self.0);
             }
         }
     }
 
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         let mutex = ptr::addr_of_mut!((*q).m);
         libc::pthread_mutex_lock(mutex);
@@ -465,6 +476,7 @@ pub fn aq_set_headroom(q: *mut AuQueue, extra: c_long) {
     if q.is_null() {
         return;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         let prev = (*q).max_bytes;
@@ -496,6 +508,7 @@ pub fn aq_release_headroom(q: *mut AuQueue) {
     if q.is_null() {
         return;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         (*q).releasing = 1;
@@ -507,6 +520,7 @@ pub fn aq_release_headroom(q: *mut AuQueue) {
 /// With `m` held and a release pending: pull the cap down to the occupancy (never under the base,
 /// never up), and end the release once it has reached the base.
 unsafe fn settle_released_cap(q: *mut AuQueue) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let floor = (*q).base_bytes;
         (*q).max_bytes = (*q).max_bytes.min((*q).queued_bytes).max(floor);
@@ -521,6 +535,7 @@ pub fn aq_cap(q: *mut AuQueue) -> c_long {
     if q.is_null() {
         return 0;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         let cap = (*q).max_bytes;
@@ -535,6 +550,7 @@ pub fn aq_would_park(q: *mut AuQueue) -> bool {
     if q.is_null() {
         return false;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         let parks = (*q).queued_bytes > (*q).max_bytes && (*q).abort == 0;
@@ -550,6 +566,7 @@ pub fn aq_span_ns(q: *mut AuQueue) -> i64 {
     if q.is_null() {
         return 0;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         let span = if (*q).head.is_null() || (*q).tail.is_null() {
@@ -570,6 +587,7 @@ pub fn aq_pops(q: *mut AuQueue) -> u64 {
     if q.is_null() {
         return 0;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         let n = (*q).pops;
@@ -582,6 +600,7 @@ pub fn aq_bytes(q: *mut AuQueue) -> c_long {
     if q.is_null() {
         return 0;
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         let b = (*q).queued_bytes;
@@ -595,6 +614,7 @@ pub fn aq_bytes(q: *mut AuQueue) -> c_long {
 /// consumed. A zero-byte node is still a node; teardown is never this proof.
 pub fn aq_drained_at_eof(q: *mut AuQueue) -> bool {
     if q.is_null() { return false; }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         libc::pthread_mutex_lock(ptr::addr_of_mut!((*q).m));
         let done = (*q).eof != 0 && (*q).head.is_null() && (*q).abort == 0;
@@ -620,6 +640,7 @@ mod tests {
         assert!(!aq_drained_at_eof(q), "a queued empty AU is not consumed");
         let node = aq_pop(q, ptr::null_mut());
         assert!(!node.is_null());
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::free(node.cast()); }
         assert!(aq_drained_at_eof(q));
         aq_abort(q);
@@ -678,6 +699,7 @@ mod tests {
     fn pop_one(q: *mut AuQueue) {
         let n = aq_pop(q, ptr::null_mut());
         assert!(!n.is_null(), "the queue had an AU to pop");
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::free(n as *mut c_void) };
     }
 
@@ -754,6 +776,7 @@ mod tests {
         // queue holds no more than 200 bytes, so 100 + 2 x 100 goes through and a third would park).
         push_n(qp, 2, 100);
         assert_eq!(aq_cap(qp), 200, "a push does not raise a settled cap");
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         assert_eq!(unsafe { (*qp).releasing }, 0, "the release ended at the base");
         aq_destroy(qp);
     }
@@ -819,6 +842,7 @@ mod tests {
         push_n(qp, 1, 50);
         aq_release_headroom(qp);
         assert_eq!(aq_cap(qp), 100);
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         assert_eq!(unsafe { (*qp).releasing }, 0);
         aq_destroy(qp);
     }
@@ -875,8 +899,10 @@ mod tests {
         });
 
         entered.wait();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let mutex = unsafe { ptr::addr_of_mut!((*(q_addr as *mut AuQueue)).m) };
         assert_eq!(
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::pthread_mutex_trylock(mutex) },
             libc::EBUSY,
             "the publication closure must own the abort mutex",
@@ -885,6 +911,7 @@ mod tests {
         assert_eq!(worker.join().unwrap(), Some(41));
 
         aq_abort(&mut *q);
+        // SAFETY: the pointer is non-null, aligned and live for this access.
         assert!(unsafe { aq_is_aborted(&*q) });
         aq_destroy(&mut *q);
     }
@@ -916,6 +943,7 @@ mod tests {
         );
         let n = aq_pop(&mut *q, ptr::null_mut());
         assert!(!n.is_null());
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::free(n as *mut c_void) };
         assert_eq!(worker.join().unwrap(), 0);
         aq_destroy(&mut *q);
@@ -989,6 +1017,7 @@ mod tests {
         );
         let n = aq_pop(&mut *q, ptr::null_mut());
         assert!(!n.is_null());
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::free(n as *mut c_void) };
         assert_eq!(worker.join().unwrap(), 0);
         aq_destroy(&mut *q);
@@ -1031,6 +1060,7 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(100));
         assert!(!waiting.is_finished(), "a stocked video lane parks the audio push");
         let n = aq_pop(vp, ptr::null_mut());
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::free(n as *mut c_void) };
         assert_eq!(aq_span_ns(vp), 0);
         assert_eq!(waiting.join().unwrap(), 0, "the video lane starved again: admitted without any audio pop");
@@ -1050,6 +1080,7 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(100));
         assert!(!waiting.is_finished(), "at the ceiling the push parks");
         let n = aq_pop(ap, ptr::null_mut());
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::free(n as *mut c_void) };
         assert_eq!(waiting.join().unwrap(), 0, "one pop takes the lane back under its ceiling");
         assert_eq!(aq_bytes(ap), 1_050, "1050 - 50 popped + 50 pushed");

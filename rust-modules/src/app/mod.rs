@@ -647,7 +647,9 @@ fn enter_application(pms_host: *const c_char, pms_port: c_int) -> Result<App,c_i
     // A live boot's `install:`/`appdir:` preamble above owns the first two event-log lines.
     // Diagnostics probes `app_dir()` on its worker, so starting it earlier races that preamble.
     ott_platform::storage::diagnostics::start(env!("PLX_VERSION"));
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let main_thread = unsafe { ott_base::task::MainThread::assume() };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mut app = unsafe { boot(pms_host,pms_port,main_thread,preflight) }?;
     if telemetry_guard.is_some() { app.telemetry_guard = telemetry_guard; }
     Ok(app)
@@ -658,6 +660,7 @@ pub(crate) fn run_application(pms_host: *const c_char, pms_port: c_int) -> ! {
     // An early-boot refusal ends the same way: the workers it has already started (diagnostics,
     // capability probe, telemetry) are as live as after a played session.
     let mut app = match enter_application(pms_host,pms_port) { Ok(app) => app, Err(code) => exit_application(code) };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { run_and_shutdown(&mut app) }
 }
 

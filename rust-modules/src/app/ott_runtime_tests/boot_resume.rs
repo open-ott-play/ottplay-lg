@@ -263,6 +263,7 @@ fn home_cover_never_covers_auth_or_consent_and_ingress_cannot_act_on_hidden_home
     // stamps, so the still-hidden Home cannot receive delayed clicks/presses.
     for event in [0x300_u32, 0x301, 0x302, 0x303, 0x400, 0x401, 0x402, 0x403] {
         app.ev[..4].copy_from_slice(&event.to_ne_bytes());
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { run::ingest_sdl_event_with_window(&mut app, &mut frame, |_| panic!("no window operation")); }
         assert_eq!(app.last_input, stamp);
         assert!(app.inputs.is_empty());

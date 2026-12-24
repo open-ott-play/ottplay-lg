@@ -260,6 +260,7 @@ fn finite_eof_uses_the_admitted_category_after_browsing_elsewhere_and_denies_rev
             now: tick.ms, dt: 0.016, underlay_moving: false, player: true,
             present: false, deferred: false, rn: "player",
         };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { run::playback_tick(&mut app, &mut fr); }
         if revoked { assert!(queued(&app).is_none(), "revocation cannot fall through to browsed B"); }
         else { assert_eq!(queued(&app), Some("b")); }

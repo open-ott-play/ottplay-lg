@@ -666,6 +666,7 @@ pub fn note_blur_config(
 }
 
 #[cfg(all(test, feature = "devtriggers"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 mod tests {
     use super::imp::PHASES;
     use std::collections::BTreeSet;

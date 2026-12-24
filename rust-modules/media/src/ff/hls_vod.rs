@@ -17,6 +17,7 @@ fn read_at(media: &Vod, index: usize, binding: &Binding, clock: &mut LaneClock,
     origin: i64, aq: *mut AuQueue, net: &mut HlsNet) -> Result<MappedSegment, HlsExit>
 {
     let segment = media.segments.get(index).ok_or(HlsExit::Failed("HLS segment is missing"))?;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let raw = unsafe { hls_rendition::read_segment(&segment.segment, binding.lane(),
         Some(binding), aq, net, SegmentAcquisition::for_cursor(None), HlsSegmentTransport::External) }?;
     clock.map(raw, segment.pdt_ns, origin, segment.explicit_precision_ns).map_err(HlsExit::Failed)
@@ -72,6 +73,7 @@ pub(super) fn demux(playback: &HlsPlayback, aq: *mut AuQueue, aqa: *mut AuQueue,
     video_clock.restart();
     let mut audio_clock = LaneClock::default();
     'playback: loop {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(aq) } { return Err(HlsExit::Aborted); }
         let target = SHARED.seek_to_ns.swap(-1, Ordering::Acquire);
         let frames = if target >= 0 {

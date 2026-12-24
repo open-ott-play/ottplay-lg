@@ -212,6 +212,7 @@ fn collect(rows: &[CString]) -> Result<Vec<CString>, ()> { collect_with_psl(rows
 fn collect_with_psl(rows: &[CString], has_psl: bool) -> Result<Vec<CString>, ()> {
     let mut nodes: Vec<CookieNode> = rows.iter().map(|row| CookieNode { data: row.as_ptr(), next: std::ptr::null() }).collect();
     for i in 1..nodes.len() { nodes[i - 1].next = &nodes[i]; }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { collect_cookie_rows(nodes.first().map_or(std::ptr::null(), |node| node as *const _), has_psl) }
 }
 #[test]

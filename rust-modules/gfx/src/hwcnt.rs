@@ -100,6 +100,7 @@ struct Fd(c_int);
 impl Drop for Fd {
     fn drop(&mut self) {
         if self.0 >= 0 {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::close(self.0) };
         }
     }
@@ -114,6 +115,7 @@ struct Reader {
 impl Drop for Reader {
     fn drop(&mut self) {
         if !self.mapping.is_null() {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::munmap(self.mapping as *mut c_void, MAP_SIZE) };
         }
     }
@@ -158,6 +160,7 @@ unsafe fn call_ioctl<T>(
     // between a profiling leg that survives a stray signal and one that disables itself halfway
     // through and reports a truncated sample set as if it were the run.
     loop {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if unsafe { libc::ioctl(fd, request, ptr::from_mut(arg)) } >= 0 {
             return Ok(());
         }
@@ -170,6 +173,7 @@ unsafe fn call_ioctl<T>(
 
 impl Reader {
     fn open() -> Result<(Self, Info), String> {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let mali_fd = unsafe {
             libc::open(
                 c"/dev/mali0".as_ptr() as *const c_char,
@@ -188,6 +192,7 @@ impl Reader {
             padding: 0,
         };
         version.header.id = 0;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             call_ioctl(
                 mali.0,
@@ -196,6 +201,7 @@ impl Reader {
                 "UK version check",
             )?
         };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let version_ret = unsafe { version.header.ret };
         if version_ret != 0 || version.major != UK_MAJOR || version.minor != UK_MINOR {
             return Err(format!(
@@ -210,6 +216,7 @@ impl Reader {
             padding: 0,
         };
         flags.header.id = KBASE_FUNC_SET_FLAGS;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             call_ioctl(
                 mali.0,
@@ -218,6 +225,7 @@ impl Reader {
                 "SET_FLAGS",
             )?
         };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let flags_ret = unsafe { flags.header.ret };
         if flags_ret != 0 {
             return Err(format!("SET_FLAGS returned {flags_ret}"));
@@ -233,6 +241,7 @@ impl Reader {
             fd: -1,
         };
         setup.header.id = KBASE_FUNC_HWCNT_READER_SETUP;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             call_ioctl(
                 mali.0,
@@ -241,6 +250,7 @@ impl Reader {
                 "HWCNT_READER_SETUP",
             )?
         };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let setup_ret = unsafe { setup.header.ret };
         if setup_ret != 0 || setup.fd < 0 {
             return Err(format!(
@@ -253,6 +263,7 @@ impl Reader {
         let mut api = 0u32;
         let mut hwver = 0u32;
         let mut dump_size = 0u32;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             call_ioctl(reader.0, GET_API_VERSION, &mut api, "GET_API_VERSION")?;
             call_ioctl(reader.0, GET_HWVER, &mut hwver, "GET_HWVER")?;
@@ -264,6 +275,7 @@ impl Reader {
             ));
         }
 
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
         if page <= 0 {
             return Err(os_error("sysconf(_SC_PAGESIZE)"));
@@ -275,6 +287,7 @@ impl Reader {
             ));
         }
 
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let mapping = unsafe {
             libc::mmap(
                 ptr::null_mut(),
@@ -308,6 +321,7 @@ impl Reader {
 
     fn sample(&mut self) -> Result<Sample, String> {
         let mut ignored = 0u32;
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { call_ioctl(self.reader.0, DUMP, &mut ignored, "HWCNT_READER_DUMP")? };
 
         let mut pfd = libc::pollfd {
@@ -315,10 +329,12 @@ impl Reader {
             events: libc::POLLIN,
             revents: 0,
         };
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let mut ready = unsafe { libc::poll(&mut pfd, 1, POLL_TIMEOUT_MS) };
         while ready < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
         {
             pfd.revents = 0;
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             ready = unsafe { libc::poll(&mut pfd, 1, POLL_TIMEOUT_MS) };
         }
         if ready < 0 {
@@ -331,7 +347,9 @@ impl Reader {
             return Err(format!("poll HWCNT reader: revents=0x{:x}", pfd.revents));
         }
 
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mut meta: Metadata = unsafe { zeroed() };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             call_ioctl(
                 self.reader.0,
@@ -349,8 +367,11 @@ impl Reader {
         }
 
         let mut words = [0u32; RAW_WORDS];
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let source = unsafe { self.mapping.add(meta.buffer_idx as usize * DUMP_SIZE) };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { ptr::copy_nonoverlapping(source, words.as_mut_ptr().cast::<u8>(), DUMP_SIZE) };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             call_ioctl(
                 self.reader.0,

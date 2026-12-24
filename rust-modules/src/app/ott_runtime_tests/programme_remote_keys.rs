@@ -33,6 +33,7 @@ fn dispatch_batch_observed(
     for bytes in batch {
         before(app, bytes);
         app.ev = *bytes;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             run::ingest_sdl_event_with_window(app, &mut fr, |_| panic!("keyboard must not restore a window"));
         }

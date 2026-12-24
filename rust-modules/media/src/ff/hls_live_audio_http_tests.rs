@@ -118,6 +118,7 @@ fn separate_live_audio_refreshes_independent_windows_and_starts_near_edge_at_zer
     let mut stamps = Vec::new();
     for queue in [&mut *video_q,&mut *audio_q] {
         loop { let node = crate::aq::aq_pop(queue,std::ptr::null_mut()); if node.is_null() { break; }
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { let (es,_,pts,_,_) = crate::aq::au_fields(node); stamps.push((es,pts)); libc::free(node.cast()); }
         }
     }

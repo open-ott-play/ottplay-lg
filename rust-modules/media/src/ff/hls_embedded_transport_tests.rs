@@ -55,6 +55,7 @@ fn observed_ts_subtitle_packets_publish_only_after_full_feed_and_caption_failure
             let transaction = hls_observed_worker::begin_subtitle_segment(&source, &variant, sequence, sequence);
             let mut clock = timeline.begin(segment.duration).unwrap();
             let mut state = H264SegmentState::default();
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let mut output = unsafe { hls_demux_segment_path(&segment,
                 HlsSegmentRequest { path: &segment.resource.path, transport: HlsSegmentTransport::External,
                     body_limit: Some(8 * 1024 * 1024), audio: None, rendition: None,
@@ -119,6 +120,7 @@ fn observed_ts_subtitle_packets_publish_only_after_full_feed_and_caption_failure
                 loop {
                     let node = crate::aq::aq_pop(queue, std::ptr::null_mut());
                     if node.is_null() { break; }
+                    // SAFETY: the libc call's arguments satisfy its documented contract.
                     unsafe { libc::free(node.cast()); }
                 }
             }

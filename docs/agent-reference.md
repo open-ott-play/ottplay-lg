@@ -254,12 +254,14 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   (binaries already built): 78.8 s sequential -> 17.9 s with 4 jobs and 14 s with 6 or more, after
   the fixes to the 16 s test and to `ott_plex`'s TEST-NET connect-timeout test. The remaining long
   pole is `ott_media`'s chain of `serial()` tests (about 12 s end to end even alone).
-- `make lint` — three **named** clippy lints (`ifs_same_cond`, `same_functions_in_if_condition`,
-  `if_same_then_else`) over the whole crate, `-A clippy::all` first so nothing else can *fail* the
-  gate (rustc's own warnings still print). It exists for one bug class the unit suite cannot reach:
-  a **shadowed branch**. A duplicated `else if` with an empty body once hid the arm that opens the
-  player's track menu — rustc does not warn on a repeated condition, and the dispatch is inside the
-  SDL event loop where no host test can see it. Needs the **clippy component of the pinned toolchain** (`make setup-rust` installs it with
+- `make lint` — four **named** clippy lints (`ifs_same_cond`, `same_functions_in_if_condition`,
+  `if_same_then_else`, `undocumented_unsafe_blocks`) over the whole crate, `-A clippy::all` first so
+  nothing else can *fail* the gate (rustc's own warnings still print). The first three exist for one
+  bug class the unit suite cannot reach: a **shadowed branch**. A duplicated `else if` with an empty
+  body once hid the arm that opens the player's track menu — rustc does not warn on a repeated
+  condition, and the dispatch is inside the SDL event loop where no host test can see it.
+  `undocumented_unsafe_blocks` holds every unsafe block, unsafe impl and unsafe fn body to a
+  `// SAFETY:` comment saying what the code proves. Needs the **clippy component of the pinned toolchain** (`make setup-rust` installs it with
   `--profile minimal --component clippy`).
 - `make test-fast [T=filter]` — **opt-in** incremental inner loop: the same default-feature
   `cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens` as `check-cargo-unit-default` (throwaway runtime root, telemetry env), but

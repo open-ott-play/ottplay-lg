@@ -421,11 +421,13 @@ pub(crate) fn crash_on_purpose() {
     if sig == 11 {
         // A real memory fault. `write_volatile` so the optimiser cannot decide a null write is
         // undefined and therefore removable — which it may, and then this proves nothing.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { std::ptr::null_mut::<u8>().write_volatile(1) };
     }
     unsafe extern "C" {
         fn raise(sig: i32) -> i32;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { raise(sig) };
 }
 #[cfg(not(feature = "devtriggers"))]

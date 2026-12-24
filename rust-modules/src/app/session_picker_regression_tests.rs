@@ -187,6 +187,7 @@ impl Drop for ResourceCleanup<'_> {
 /// Called with the test's `testlock::serial()` guard held (the seat trigger writes the player's
 /// process-global cells from every rig in this file, so the whole test holds it, not this part).
 fn live_detachment() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let tmp = session::TempSession::new("picker-owner-detachment");
     let _cleanup = ResourceCleanup(&mt);

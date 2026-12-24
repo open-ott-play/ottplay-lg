@@ -65,6 +65,7 @@ fn focus_more(app: &mut App, mode: UiMode) -> u32 {
 fn auto_hide_phase(app: &mut App, now: u32) {
     let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
     fr.now = now;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { playback_tick(app, &mut fr); }
 }
 

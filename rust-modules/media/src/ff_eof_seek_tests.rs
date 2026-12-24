@@ -700,6 +700,7 @@ fn demux_video_aus(file: Virtual, want: usize) -> (usize, Vec<(Option<u64>, u16)
     while aus < want && Instant::now() < until {
         let node = crate::aq::aq_pop(&mut *video, std::ptr::null_mut());
         if !node.is_null() {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::free(node as *mut c_void) };
             aus += 1;
             continue;
@@ -707,6 +708,7 @@ fn demux_video_aus(file: Virtual, want: usize) -> (usize, Vec<(Option<u64>, u16)
         // Keep the audio lane moving too; nothing here grades it.
         let a = crate::aq::aq_pop(&mut *audio, std::ptr::null_mut());
         if !a.is_null() {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::free(a as *mut c_void) };
             continue;
         }

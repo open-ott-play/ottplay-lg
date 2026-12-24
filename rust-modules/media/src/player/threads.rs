@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 
 /// raw ptr we assert is Send for the spawn (the boxes/queue outlive the thread).
 pub struct SendPtr<T>(pub *mut T);
+// SAFETY: the wrapper only carries a process-lifetime handle, so moving and sharing it is sound.
 unsafe impl<T> Send for SendPtr<T> {}
 
 /// The time Starfish `Load` itself took: `since_issued` (what `Shared::mark_native_load_returned`
@@ -67,6 +68,7 @@ fn load_thread_guarded(
     allow_load: impl Fn() -> bool,
 ) {
     load_thread_effects(payload, native_epoch, route_start, pcm_lead, resolve_lead, allow_load,
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         |payload, epoch| unsafe { super::sink().load(payload.0, epoch) });
 }
 

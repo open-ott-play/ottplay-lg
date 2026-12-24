@@ -35,6 +35,7 @@ fn assert_reaped(pid: libc::pid_t) {
     let mut status = 0;
     // A zombie would return its PID here. ECHILD proves Process already waited;
     // checking kill(pid, 0) alone would not distinguish a live child from a zombie.
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let result = unsafe { libc::waitpid(pid, &mut status, libc::WNOHANG) };
     assert_eq!(result, -1, "child must have been terminated and reaped");
     assert_eq!(

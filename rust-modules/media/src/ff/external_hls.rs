@@ -363,6 +363,7 @@ impl Owner<'_> {
     fn stopped(&self) -> bool {
         match self {
             Self::Inspect(a) => a.load(Ordering::Relaxed),
+            // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
             Self::Playback(a) => unsafe { crate::aq::aq_is_aborted(*a) },
         }
     }
@@ -581,6 +582,7 @@ pub(super) fn playback_context(url: &str, aq: *mut AuQueue)
     -> Result<Box<crate::curlio::CurlSource>, crate::curlio::OpenErr>
 {
     let reserved = crate::curlio::CurlSource::reserve_open()?;
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         return Err(crate::curlio::OpenErr::Aborted);
     }
@@ -1049,6 +1051,7 @@ pub(super) fn demux_video_for_epoch(
         &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false })?;
     let mut first_media = Some((media_url.clone(), first_media));
     'refresh: loop {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(aq) } {
             return Err(HlsExit::Aborted);
         }
@@ -1176,6 +1179,7 @@ pub(super) fn demux_video_for_epoch(
             } else {
                 HlsSegmentTransport::ExternalLive
             };
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let output = unsafe {
                 hls_demux_segment_path(
                     &segment.inner,
@@ -1195,6 +1199,7 @@ pub(super) fn demux_video_for_epoch(
             };
             let mut output = match output {
                 Err(HlsExit::NoRandomAccessEntry { bytes }) if search_limit.is_some() => {
+                    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
                     if unsafe { crate::aq::aq_is_aborted(aq) } { return Err(HlsExit::Aborted); }
                     if SHARED.seek_to_ns.load(Ordering::Acquire) >= 0 { continue 'refresh; }
                     if SHARED.hls_candidate_generation.load(Ordering::Acquire) != recovery_generation {
@@ -1267,6 +1272,7 @@ pub(super) fn demux_video_for_epoch(
                 mp2 = (acodec == "mp2").then(hls_mp2::Decoder::default);
                 continue 'refresh;
             }
+            // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
             if unsafe { crate::aq::aq_is_aborted(aq) } { return Err(HlsExit::Aborted); }
             if SHARED.seek_to_ns.load(Ordering::Acquire) >= 0 {
                 video_continuation = None;

@@ -57,6 +57,7 @@ fn frame(app: &mut App, bytes: Option<[u8; 128]>) -> usize {
     if let Some(screen) = bridge::player_mut(&mut app.pages) { screen.slot = ctrl; }
     if let Some(bytes) = bytes {
         app.ev = bytes;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { run::ingest_sdl_event_with_window(app, &mut fr,
             |_| panic!("native key must not restore a window")); }
     }

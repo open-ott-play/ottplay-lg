@@ -14,6 +14,7 @@ fn physical_edge(app: &mut App, sym: u32, down: bool, repeat: bool) {
     let mut frame = run::Frame { ctrl, now: clock::now(), dt: 0.016,
         underlay_moving: false, player: true, present: false,
         deferred: false, rn: "player" };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         run::ingest_sdl_event_with_window(app, &mut frame,
             |_| panic!("physical input cannot restore a window"));

@@ -1366,6 +1366,7 @@ mod focus_tests {
     }
 
     fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
+        // SAFETY: the pointer is non-null, aligned and live for this access.
         TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
     }
 

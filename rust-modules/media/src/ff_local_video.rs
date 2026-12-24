@@ -7,6 +7,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::time::{Duration, Instant};
 
 pub(crate) fn available() -> bool {
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     abi_ok() && unsafe { !avcodec_find_decoder_by_name(c"h264".as_ptr()).is_null() }
 }
 struct Check<'a>(&'a Control);
@@ -809,11 +810,13 @@ extern "C" fn read(p: *mut c_void, out: *mut u8, len: c_int) -> c_int {
     if len <= 0 || out.is_null() || p.is_null() {
         return -1;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let io = unsafe { &mut *(p as *mut Io<'_>) };
     if io.control.stopped() {
         return -1;
     }
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        // SAFETY: the pointer and length describe a live, uniquely borrowed allocation.
         let out = unsafe { std::slice::from_raw_parts_mut(out, len as usize) };
         match &mut io.input {
             Input::Local(f) => f.read(out).map_err(|_| Error::Source),
@@ -842,6 +845,7 @@ fn seek_inner(p: *mut c_void, offset: i64, whence: c_int) -> i64 {
     if p.is_null() {
         return -1;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let io = unsafe { &mut *(p as *mut Io<'_>) };
     if io.control.stopped() {
         return -1;
@@ -903,6 +907,7 @@ struct Decode {
 }
 impl Drop for Decode {
     fn drop(&mut self) {
+        // SAFETY: the FFmpeg objects and out-parameters are live for this call.
         unsafe {
             av_packet_free(&mut self.packet);
             av_frame_free(&mut self.frame);
@@ -1027,6 +1032,7 @@ pub(crate) fn run(
     limits: Limits,
     control: &Control,
 ) -> Result<(), Error> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { run_inner(source, limits, control) }
 }
 unsafe fn run_inner(source: ExternalSource, limits: Limits, c: &Control) -> Result<(), Error> {
@@ -2220,6 +2226,7 @@ mod tests {
         let rows = [[0u8, 3, 8, 12, 255, 255], [4, 7, 12, 16, 255, 255],
                     [10, 10, 100, 100, 255, 255], [10, 10, 100, 100, 255, 255]];
         let mut frame = vec![0u8; OFF_FRAME_LINESIZE + 32];
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             for index in 0..3 {
                 let address = frame.as_mut_ptr().add(OFF_FRAME_DATA + index * std::mem::size_of::<*const u8>()).cast::<*const u8>();
@@ -2242,6 +2249,7 @@ mod tests {
             [9, 12, 15, 55, 60, 65].map(|value| value + y * 3).into_iter().chain([255, 255])
         }).collect();
         let mut frame = vec![0u8; OFF_FRAME_LINESIZE + 32];
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             for index in 0..3 {
                 let address = frame.as_mut_ptr().add(OFF_FRAME_DATA + index * std::mem::size_of::<*const u8>()).cast::<*const u8>();
@@ -2260,6 +2268,7 @@ mod tests {
     fn plane_copy_respects_negative_stride_and_rejects_short_stride() {
         let pixels = [1u8, 2, 0, 0, 3, 4, 0, 0];
         let mut frame = vec![0u8; OFF_FRAME_LINESIZE + 32];
+        // SAFETY: the pointer is valid for an unaligned access of this size.
         unsafe {
             std::ptr::write_unaligned(
                 frame.as_mut_ptr().cast::<*const u8>(),

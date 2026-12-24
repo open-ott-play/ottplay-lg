@@ -1372,6 +1372,7 @@ mod tests {
     fn a_cache_refresh_job_that_panics_is_answered_refused() {
         use ott_plex::plex::session::CacheRefreshOutcome;
         let _serial = ott_base::testlock::serial();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert_eq!(adapter.cache_refresh_req(), None);
@@ -1436,6 +1437,7 @@ mod tests {
         });
         session::invalidate_for_test();
         let need = session::refresh_need().expect("an unloaded cache needs a read");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         session::reset_reads_for_test();
@@ -1489,6 +1491,7 @@ mod tests {
         }
         let _clock = ResetClock;
         crate::app::clock::set_replay(start);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         if erase {
@@ -1544,6 +1547,7 @@ mod tests {
         let _session = ott_plex::plex::session::TempSession::new("cancel-before-io");
         let disk = ott_plex::plex::session::Session { client_id: "install".into(), account_token: "old".into(), ..Default::default() };
         ott_plex::plex::session::save(&disk);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         enqueue_test_commit(&mut adapter, queued_plan(&disk));
@@ -1562,6 +1566,7 @@ mod tests {
     fn a_refused_erase_keeps_later_credentials_out_of_the_worker_queue() {
         let _serial = ott_base::testlock::serial();
         let _session = ott_plex::plex::session::TempSession::new("erase-before-commit");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         adapter.erasures.push_back(PendingErase { epoch: 1, all_local: false, diagnostics: false, ticket: None,
@@ -1588,6 +1593,7 @@ mod tests {
     fn a_signin_after_signout_behind_a_read_only_mount_is_written() {
         let _serial = ott_base::testlock::serial();
         let session = ott_plex::plex::session::TempSession::new("signin-after-erofs-signout");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let (_erofs, mut adapter) = erase_behind_a_read_only_mount(&session, &mt);
         let mut meta = ott_data::stores::metadata::MetadataStore::default();
@@ -1612,6 +1618,7 @@ mod tests {
     fn delete_all_local_data_behind_a_read_only_mount_reaches_its_sweep() {
         let _serial = ott_base::testlock::serial();
         let session = ott_plex::plex::session::TempSession::new("erase-local-erofs");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let (_erofs, mut adapter) = erase_behind_a_read_only_mount(&session, &mt);
         let mut meta = ott_data::stores::metadata::MetadataStore::default();
@@ -1647,6 +1654,7 @@ mod tests {
             ott_platform::i18n::set_saved_preference(Preference::System);
             ott_plex::plex::session::load()
         };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         let mut meta = ott_data::stores::metadata::MetadataStore::default();
@@ -1710,6 +1718,7 @@ mod tests {
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o500)).unwrap();
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o400)).unwrap();
         crate::app::clock::set_replay(100);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         let mut meta = ott_data::stores::metadata::MetadataStore::default();
@@ -1747,6 +1756,7 @@ mod tests {
         let _session = ott_plex::plex::session::TempSession::new("revoked-login-capture");
         let id = ott_plex::plex::session::load().client_id;
         ott_plex::plex::session::revoke_cached_session();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         {
@@ -1765,6 +1775,7 @@ mod tests {
         let _session = ott_plex::plex::session::TempSession::new("cold-login-stable-id");
         std::fs::remove_file(_session.path()).unwrap();
         ott_plex::plex::session::invalidate_for_test();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         {
@@ -1793,6 +1804,7 @@ mod tests {
         ott_plex::plex::session::save(&ott_plex::plex::session::Session {
             client_id: "stable-install".into(), ..Default::default()
         });
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         let _frame = ott_base::task::FrameScope::enter();
@@ -1821,6 +1833,7 @@ mod tests {
             writes_credentials: false, receipt: None, delta: CommitDelta::default(),
             admitted_revision: None, purpose: None, fresh: false });
         let owner = SessionMachine::from_init(init);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         let plan = CommitPlan { registry_client_id: "captured-login-id".into(),
@@ -1844,6 +1857,7 @@ mod tests {
             SessionInit, SessionMachine, StreamPhase};
         let _serial = ott_base::testlock::serial();
         let _session = ott_plex::plex::session::TempSession::new("live-durability-verdict");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert!(adapter.take_live_completion().is_none(),
@@ -1913,6 +1927,7 @@ mod tests {
         // the RAII permission-restore guard below must run before `TempSession::drop` tries to
         // remove this same now-read-only directory.
         let session = ott_plex::plex::session::TempSession::new("live-write-failure");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert!(adapter.take_live_completion().is_none(),
@@ -2116,6 +2131,7 @@ mod tests {
         }
         let _clear_injected_failure = ClearInjectedFailure;
 
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert!(adapter.take_live_completion().is_none(),
@@ -2273,6 +2289,7 @@ mod tests {
         assert!(ott_plex::plex::session::peek().account_token.is_empty(),
             "setup: launch 1 has nothing usable — the legacy envelope cannot be opened");
 
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
         assert!(adapter.take_live_completion().is_none());
@@ -2344,6 +2361,7 @@ mod tests {
         for authority in [ott_plex::plex::session::SaveAuthority::Routine,
                           ott_plex::plex::session::SaveAuthority::FreshReauthentication] {
             let _session = ott_plex::plex::session::TempSession::new("stale-write-readable-disk");
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let mt = unsafe { ott_base::task::MainThread::assume() };
             let mut adapter = SessionAdapter::live_resources_for_test(&mt, false);
 

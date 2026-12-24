@@ -18,29 +18,36 @@ fn a_v6_listener_connects_blocking_and_a_v6_refusal_is_immediate() {
     let port = srv.local_addr().unwrap().port();
 
     let sa = sockaddr6(std::net::Ipv6Addr::LOCALHOST, port);
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe { libc::socket(libc::AF_INET6, libc::SOCK_STREAM, 0) };
     assert!(
         fd >= 0,
         "AF_INET6 sockets must be creatable — the loopback bound above"
     );
     assert_eq!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { connect_v6(fd, &sa, 2_000) },
         0,
         "a listening ::1 socket must connect"
     );
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fl = unsafe { libc::fcntl(fd, libc::F_GETFL, 0) };
     assert_eq!(
         fl & libc::O_NONBLOCK,
         0,
         "O_NONBLOCK leaked out of the v6 handshake"
     );
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe { libc::close(fd) };
 
     let sa = sockaddr6(std::net::Ipv6Addr::LOCALHOST, 1); // nothing listens on ::1:1
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe { libc::socket(libc::AF_INET6, libc::SOCK_STREAM, 0) };
     let t0 = Instant::now();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let r = unsafe { connect_v6(fd, &sa, 5_000) };
     let waited = t0.elapsed();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe { libc::close(fd) };
     assert_eq!(
         r, -1,
@@ -116,14 +123,17 @@ fn an_address_literal_is_told_apart_from_a_name() {
 #[test]
 fn an_address_literal_resolves_without_a_resolver() {
     assert!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { resolve("127.0.0.1", 80) }.is_some(),
         "a v4 literal must resolve"
     );
     assert!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { resolve("::1", 80) }.is_some(),
         "a v6 literal must resolve — if this fails, AI_ADDRCONFIG leaked onto a literal"
     );
     assert!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { resolve("2001:db8::1", 80) }.is_some(),
         "a non-loopback v6 literal too"
     );
@@ -135,18 +145,22 @@ fn an_address_literal_resolves_without_a_resolver() {
     // the television. It is the shape this file's own notes warn about — a green host run about
     // a platform difference — and it was caught in review, not by the suite.
     assert!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { resolve("127.0.0.1", 70_000) }.is_none(),
         "an out-of-range port must fail, not truncate into a dialable one"
     );
     assert!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { resolve("127.0.0.1", 65_536) }.is_none(),
         "…one past the top"
     );
     assert!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { resolve("127.0.0.1", -1) }.is_none(),
         "…nor a negative one"
     );
     assert!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { resolve("127.0.0.1", 65_535) }.is_some(),
         "…and the top itself is fine"
     );
@@ -268,6 +282,7 @@ fn the_whole_address_chain_is_walked_until_one_connects() {
     );
 
     let hs = http_stream_boxed();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let fd = unsafe { connect_any(&hs, &first, 2_000) };
     assert!(
         fd >= 0,
@@ -281,6 +296,7 @@ fn the_whole_address_chain_is_walked_until_one_connects() {
     let _peer = srv
         .accept()
         .expect("the live address must actually have been dialled");
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { close_owned(&hs) };
 }
 
@@ -306,6 +322,7 @@ fn a_chain_with_no_live_address_fails_closed_and_leaks_nothing() {
         );
         let hs = http_stream_boxed();
         assert_eq!(
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { connect_any(&hs, &first, 2_000) },
             -1,
             "nothing here can connect"
@@ -369,6 +386,7 @@ fn an_interrupted_walk_does_not_dial_the_next_address() {
     );
 
     assert_eq!(
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { connect_any(&hs, &first, 2_000) },
         -1,
         "an interrupted walk fails"

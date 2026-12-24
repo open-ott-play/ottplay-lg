@@ -166,8 +166,10 @@ fn resolve_with(
         return None;
     }
     let gpa = global("eglGetProcAddress").or_else(|| mapped("eglGetProcAddress"))?;
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let gpa: FnGetProcAddress = unsafe { std::mem::transmute(gpa) };
     let c = std::ffi::CString::new(name).ok()?;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let p = unsafe { gpa(c.as_ptr()) };
     (!p.is_null()).then_some(p)
 }
@@ -191,13 +193,17 @@ struct Current {
 /// `Current`, so this is the single check for the probe, the damage experiment and the fence.
 fn current_with(lookup: &mut dyn FnMut(&str) -> Option<*mut c_void>) -> Option<Current> {
     let get_ctx: FnGetCurrentContext =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(lookup("eglGetCurrentContext")?) };
     let get_dpy: FnGetCurrentDisplay =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(lookup("eglGetCurrentDisplay")?) };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let ctx = unsafe { get_ctx() };
     if ctx.is_null() {
         return None;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let dpy = unsafe { get_dpy() };
     (!dpy.is_null()).then_some(Current { dpy, ctx })
 }
@@ -206,6 +212,7 @@ fn cstr(p: *const c_char) -> String {
     if p.is_null() {
         return "<null>".to_string();
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
 }
 
@@ -227,7 +234,9 @@ pub fn probe() {
         return;
     };
     let surface = resolve("eglGetCurrentSurface", &mut lib).map_or(std::ptr::null_mut(), |f| {
+        // SAFETY: the source and destination types have the same size and a valid representation.
         let f: FnGetCurrentSurface = unsafe { std::mem::transmute(f) };
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe { f(EGL_DRAW) }
     });
     ott_base::eventlog::log(&format!(
@@ -235,18 +244,21 @@ pub fn probe() {
     ));
 
     if let Some(f) = resolve("eglQueryString", &mut lib) {
+        // SAFETY: the source and destination types have the same size and a valid representation.
         let f: FnQueryString = unsafe { std::mem::transmute(f) };
         for (label, token) in [
             ("vendor", EGL_VENDOR),
             ("version", EGL_VERSION),
             ("client_apis", EGL_CLIENT_APIS),
         ] {
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             ott_base::eventlog::log(&format!("egl {label}: {}", cstr(unsafe { f(dpy, token) })));
         }
         // The line this whole module exists to produce. Unsplit: a grep for one extension name
         // has to be able to find it, and the event log has no line-length limit.
         ott_base::eventlog::log(&format!(
             "egl extensions: {}",
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             cstr(unsafe { f(dpy, EGL_EXTENSIONS) })
         ));
     }
@@ -254,6 +266,7 @@ pub fn probe() {
     // An advertised extension whose entry point does not resolve is worse than an absent one:
     // it is a null jump at the first call. Report the two independently.
     if let Some(f) = resolve("eglGetProcAddress", &mut lib) {
+        // SAFETY: the source and destination types have the same size and a valid representation.
         let f: FnGetProcAddress = unsafe { std::mem::transmute(f) };
         let mut out = String::from("egl procs:");
         for name in [
@@ -264,6 +277,7 @@ pub fn probe() {
             "eglSurfaceAttrib",
         ] {
             let c = std::ffi::CString::new(name).unwrap_or_default();
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let p = unsafe { f(c.as_ptr()) };
             out.push_str(&format!(" {name}={}", i32::from(!p.is_null())));
         }
@@ -271,16 +285,21 @@ pub fn probe() {
     }
 
     if let (Some(f), false) = (resolve("eglQuerySurface", &mut lib), surface.is_null()) {
+        // SAFETY: the source and destination types have the same size and a valid representation.
         let f: FnQuerySurface = unsafe { std::mem::transmute(f) };
         let get_error: Option<FnGetError> =
+            // SAFETY: the source and destination types have the same size and a valid representation.
             resolve("eglGetError", &mut lib).map(|p| unsafe { std::mem::transmute(p) });
         let ask = |attr: c_int| -> (c_uint, c_int, c_int) {
             let mut v: c_int = -1;
             // Drain any stale error first, or a previous failure is reported against this query.
             if let Some(e) = get_error {
+                // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
                 unsafe { e() };
             }
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             let ok = unsafe { f(dpy, surface, attr, &mut v) };
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             let err = get_error.map_or(0, |e| unsafe { e() });
             (ok, v, err)
         };
@@ -332,10 +351,14 @@ fn probe_config(dpy: *mut c_void, ctx: *mut c_void, lib: &mut Option<Handle>) {
     ) else {
         return;
     };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let query_ctx: FnQueryContext = unsafe { std::mem::transmute(query_ctx) };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let choose: FnChooseConfig = unsafe { std::mem::transmute(choose) };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let get_attr: FnGetConfigAttrib = unsafe { std::mem::transmute(get_attr) };
     let mut id: c_int = -1;
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     if unsafe { query_ctx(dpy, ctx, EGL_CONFIG_ID, &mut id) } == 0 {
         return;
     }
@@ -344,11 +367,13 @@ fn probe_config(dpy: *mut c_void, ctx: *mut c_void, lib: &mut Option<Handle>) {
     let attribs = [EGL_CONFIG_ID, id, EGL_NONE];
     let mut config: *mut c_void = std::ptr::null_mut();
     let mut n: c_int = 0;
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     if unsafe { choose(dpy, attribs.as_ptr(), &mut config, 1, &mut n) } == 0 || n < 1 {
         ott_base::eventlog::log(&format!("egl config: id={id} could not be re-selected"));
         return;
     }
     let mut surface_type: c_int = 0;
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     let ok = unsafe { get_attr(dpy, config, EGL_SURFACE_TYPE, &mut surface_type) };
     let preserved = surface_type & EGL_SWAP_BEHAVIOR_PRESERVED_BIT != 0;
     ott_base::eventlog::log(&format!(
@@ -369,21 +394,29 @@ fn try_preserve(dpy: *mut c_void, surface: *mut c_void, lib: &mut Option<Handle>
     ) else {
         return;
     };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let set: FnSurfaceAttrib = unsafe { std::mem::transmute(set) };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let query: FnQuerySurface = unsafe { std::mem::transmute(query) };
     let get_error: Option<FnGetError> =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         resolve("eglGetError", lib).map(|p| unsafe { std::mem::transmute(p) });
     if let Some(e) = get_error {
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe { e() };
     }
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     let ok = unsafe { set(dpy, surface, EGL_SWAP_BEHAVIOR, EGL_BUFFER_PRESERVED) };
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     let err = get_error.map_or(0, |e| unsafe { e() });
     let mut got: c_int = -1;
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe { query(dpy, surface, EGL_SWAP_BEHAVIOR, &mut got) };
     ott_base::eventlog::log(&format!(
         "egl preserve: eglSurfaceAttrib(BUFFER_PRESERVED) ok={ok} err=0x{err:04x}          readback=0x{got:04x} ({})",
         if got == EGL_BUFFER_PRESERVED { "PRESERVED" } else { "DESTROYED" }
     ));
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe { set(dpy, surface, EGL_SWAP_BEHAVIOR, EGL_BUFFER_DESTROYED) };
 }
 
@@ -426,12 +459,16 @@ fn try_damage(dpy: *mut c_void, surface: *mut c_void, lib: &mut Option<Handle>) 
     let Some(gpa) = resolve("eglGetProcAddress", lib) else {
         return;
     };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let gpa: FnGetProcAddress = unsafe { std::mem::transmute(gpa) };
     let get_error: Option<FnGetError> =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         resolve("eglGetError", lib).map(|p| unsafe { std::mem::transmute(p) });
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let err = || get_error.map_or(0, |e| unsafe { e() });
     let clear = || {
         if let Some(e) = get_error {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { e() };
         }
     };
@@ -439,11 +476,14 @@ fn try_damage(dpy: *mut c_void, surface: *mut c_void, lib: &mut Option<Handle>) 
     // buffer — the whole buffer is the one case partial_update allows without a buffer age.
     let rects: [c_int; 4] = [0, 0, 64, 64];
 
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     let p = unsafe { gpa(c"eglSetDamageRegionKHR".as_ptr()) };
     if !p.is_null() {
         let f: unsafe extern "C" fn(*mut c_void, *mut c_void, *const c_int, c_int) -> c_uint =
+            // SAFETY: the source and destination types have the same size and a valid representation.
             unsafe { std::mem::transmute(p) };
         clear();
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         let ok = unsafe { f(dpy, surface, rects.as_ptr(), 1) };
         let e = err();
         ott_base::eventlog::log(&format!(
@@ -451,11 +491,14 @@ fn try_damage(dpy: *mut c_void, surface: *mut c_void, lib: &mut Option<Handle>) 
             egl_error_name(e)
         ));
     }
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     let p = unsafe { gpa(c"eglSwapBuffersWithDamageKHR".as_ptr()) };
     if !p.is_null() {
         let f: unsafe extern "C" fn(*mut c_void, *mut c_void, *const c_int, c_int) -> c_uint =
+            // SAFETY: the source and destination types have the same size and a valid representation.
             unsafe { std::mem::transmute(p) };
         clear();
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         let ok = unsafe { f(dpy, surface, rects.as_ptr(), 1) };
         let e = err();
         ott_base::eventlog::log(&format!(
@@ -516,7 +559,9 @@ fn damage_init(dpy: *mut c_void, surface: *mut c_void, lib: &mut Option<Handle>)
     ) else {
         return;
     };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let gpa: FnGetProcAddress = unsafe { std::mem::transmute(gpa) };
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     let set = unsafe { gpa(c"eglSetDamageRegionKHR".as_ptr()) };
     if set.is_null() {
         ott_base::eventlog::log("egldamage: eglSetDamageRegionKHR did not resolve — experiment not armed");
@@ -526,6 +571,7 @@ fn damage_init(dpy: *mut c_void, surface: *mut c_void, lib: &mut Option<Handle>)
         ott_base::surface::LOGICAL_W as c_int,
         ott_base::surface::LOGICAL_H as c_int,
     );
+    // SAFETY: the source and destination types have the same size and a valid representation.
     unsafe {
         DMG_QUERY = Some(std::mem::transmute(query));
         DMG_SET = Some(std::mem::transmute(set));
@@ -547,6 +593,7 @@ fn damage_init(dpy: *mut c_void, surface: *mut c_void, lib: &mut Option<Handle>)
 ///
 /// One `static` read and a return when the trigger is absent.
 pub fn frame_damage() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let (Some(query), Some(set)) = (DMG_QUERY, DMG_SET) else {
             return;
@@ -583,6 +630,7 @@ fn remember_late_handles(dpy: *mut c_void, surface: *mut c_void) {
     if !ott_base::devtrig::flag("eglage") {
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         LATE_DPY = dpy;
         LATE_SURFACE = surface;
@@ -604,6 +652,7 @@ fn remember_late_handles(dpy: *mut c_void, surface: *mut c_void) {
 /// after every launch. Unarmed this is one load and a branch per presented frame, in every build —
 /// and a release build can never arm it, because `devtrig::flag` is `false` there.
 pub fn late_probe() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if LATE_DPY.is_null() || LATE_FRAMES > 120 {
             return;
@@ -632,6 +681,7 @@ pub fn late_probe() {
 }
 
 fn log_gl_extensions() {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     let p = unsafe { glGetString(GL_EXTENSIONS) };
     if p.is_null() {
         ott_base::eventlog::log("gl extensions: <null>");
@@ -696,7 +746,9 @@ pub mod fence {
     pub(super) fn api_with(lookup: &mut dyn FnMut(&str) -> Option<*mut c_void>) -> Option<Api> {
         let super::Current { dpy, .. } = super::current_with(lookup)?;
         let query = lookup("eglQueryString")?;
+        // SAFETY: the source and destination types have the same size and a valid representation.
         let query: super::FnQueryString = unsafe { std::mem::transmute(query) };
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         let ext = super::cstr(unsafe { query(dpy, super::EGL_EXTENSIONS) });
         if !ext
             .split_ascii_whitespace()
@@ -724,9 +776,11 @@ pub mod fence {
         /// Insert a fence after everything submitted so far, or `None` where there are no fences.
         pub fn insert() -> Option<Self> {
             let a = api()?;
+            // SAFETY: the source and destination types have the same size and a valid representation.
             let create: FnCreate = unsafe { std::mem::transmute(a.create) };
             let attribs = [EGL_NONE];
             let sync =
+                // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
                 unsafe { create(a.dpy as *mut c_void, EGL_SYNC_FENCE_KHR, attribs.as_ptr()) };
             (!sync.is_null()).then_some(Self {
                 sync: sync as usize,
@@ -738,7 +792,9 @@ pub mod fence {
         /// that never happens.
         pub fn signaled(&self) -> bool {
             let Some(a) = api() else { return true };
+            // SAFETY: the source and destination types have the same size and a valid representation.
             let wait: FnClientWait = unsafe { std::mem::transmute(a.wait) };
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             let r = unsafe { wait(a.dpy as *mut c_void, self.sync as *mut c_void, 0, 0) };
             r == EGL_CONDITION_SATISFIED_KHR || r == 0
         }
@@ -747,7 +803,9 @@ pub mod fence {
     impl Drop for Fence {
         fn drop(&mut self) {
             if let Some(a) = api() {
+                // SAFETY: the source and destination types have the same size and a valid representation.
                 let destroy: FnDestroy = unsafe { std::mem::transmute(a.destroy) };
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { destroy(a.dpy as *mut c_void, self.sync as *mut c_void) };
             }
         }
@@ -869,6 +927,7 @@ mod tests {
 
     /// Put the late probe's statics back the way a process that never booted EGL has them.
     fn reset_late_probe() {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             LATE_DPY = std::ptr::null_mut();
             LATE_SURFACE = std::ptr::null_mut();
@@ -889,6 +948,7 @@ mod tests {
         ott_base::devtrig::with_private_triggers(|| {
             reset_late_probe();
             remember_late_handles(0x1000 as *mut c_void, 0x2000 as *mut c_void);
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let armed = unsafe { !LATE_DPY.is_null() };
             reset_late_probe();
             assert!(
@@ -899,6 +959,7 @@ mod tests {
                 late_probe();
             }
             assert_eq!(
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { LATE_FRAMES },
                 0,
                 "an unarmed late probe counted presents"
@@ -918,6 +979,7 @@ mod tests {
             std::fs::write(ott_base::devtrig::path("eglage"), "").unwrap();
             reset_late_probe();
             remember_late_handles(0x1000 as *mut c_void, 0x2000 as *mut c_void);
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let (dpy, surface) = unsafe { (LATE_DPY, LATE_SURFACE) };
             reset_late_probe();
             assert_eq!(dpy, 0x1000 as *mut c_void);

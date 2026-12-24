@@ -350,7 +350,10 @@ mod tests {
         reset_player_control_for_test(&ps);
         (ps, item, Reset)
     }
-    fn main() -> MainThread { unsafe { MainThread::assume() } }
+    fn main() -> MainThread {
+        // SAFETY: the fixture runs its route code on the stand-in main thread.
+        unsafe { MainThread::assume() }
+    }
     fn deadline() -> Deadline { Deadline::after(&ott_base::task::OffFrame::for_test(), Duration::from_secs(60)) }
     fn audio(ps: &PlaybackSession, item: &PlayingItem) -> PlexTrackChoice {
         let tracks = PlexTracks::capture(ps, item).expect("complete bound fixture");

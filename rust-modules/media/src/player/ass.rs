@@ -703,6 +703,7 @@ impl Engine {
                     let Content::Embedded { events, .. } = &request.source.content else {
                         unreachable!()
                     };
+                    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
                     unsafe { ott_ass_prune_before(native.0, prune_deadline(events)) };
                     native.append(&request.source, from)
                 } else if self
@@ -716,6 +717,7 @@ impl Engine {
                     // timeline. Reset events only, retaining parsed header, fonts and caches.
                     #[allow(clippy::unwrap_used)] // proven above
                     let native = self.native.as_mut().unwrap();
+                    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
                     unsafe { ott_ass_flush_events(native.0) };
                     native.append(&request.source, 0)
                 } else if self.source.as_ref().is_some_and(|old| restyles(old, &request.source)) {
@@ -909,6 +911,7 @@ fn asset_dir() -> &'static std::path::Path {
 
 impl Drop for Native {
     fn drop(&mut self) {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         unsafe { ott_ass_destroy(self.0) };
     }
 }
@@ -932,6 +935,7 @@ impl Native {
         OPEN_DATA_CALLS.with(|c| c.set(c.get() + 1));
         static LOADED: OnceLock<bool> = OnceLock::new();
         let loaded = *LOADED.get_or_init(|| {
+            // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
             native_ass::load(Some(asset_dir())).ok() && unsafe { ott_ass_abi_version() } == NATIVE_ABI
         });
         if !loaded {
@@ -940,6 +944,7 @@ impl Native {
         let fallback = asset_dir().join("appfont-cjk.ttf");
         let fallback = CString::new(fallback.to_string_lossy().as_bytes())
             .map_err(|_| Fault::FontsUnavailable)?;
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         let ptr = unsafe { ott_ass_create(fallback.as_ptr()) };
         if ptr.is_null() {
             return Err(Fault::InitFailed);
@@ -970,6 +975,7 @@ impl Native {
             }
             let _ = native.font(&font.name, &font.data);
         }
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { ott_ass_load(native.0, data.as_ptr(), data.len(), script) } < 0 {
             return Err(Fault::Unreadable);
         }
@@ -979,6 +985,7 @@ impl Native {
     /// The renderer settings every renderer starts with. Authored scripts break lines the way
     /// they always have (at spaces and `\N`), with no extra line spacing.
     fn configure(&mut self) -> Result<(), Fault> {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         let applied = unsafe {
             ott_ass_set_cache_limits(self.0, CACHE_GLYPHS, CACHE_BITMAP_MIB) >= 0
                 && ott_ass_set_features(self.0, 0) >= 0
@@ -989,11 +996,13 @@ impl Native {
 
     /// Break lines by the Unicode rules (libunibreak) in the loaded track and every later one.
     fn set_wrap_unicode(&mut self, on: bool) -> bool {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         unsafe { ott_ass_set_features(self.0, i32::from(on)) >= 0 }
     }
 
     /// Extra pixels between lines at the render size; negative tightens.
     fn set_line_spacing(&mut self, spacing: f64) -> bool {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         unsafe { ott_ass_set_line_spacing(self.0, spacing) >= 0 }
     }
 
@@ -1001,6 +1010,7 @@ impl Native {
     /// face. Only for a track whose `[Fonts]` section is the first one's (a window of the same
     /// script, or a header without one): the new track's fonts are not extracted.
     fn replace_track(&mut self, data: &[u8], script: i32) -> Result<(), Fault> {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { ott_ass_replace_track(self.0, data.as_ptr(), data.len(), script) } < 0 {
             return Err(Fault::Unreadable);
         }
@@ -1010,12 +1020,14 @@ impl Native {
     #[cfg(test)]
     fn stats(&self) -> NativeStats {
         let mut stats = NativeStats::default();
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         assert!(unsafe { ott_ass_stats(self.0, &mut stats) } >= 0);
         stats
     }
 
     fn font(&mut self, name: &str, bytes: &[u8]) -> Result<(), Fault> {
         let name = CString::new(name).map_err(|_| Fault::FontName)?;
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { ott_ass_add_font(self.0, name.as_ptr(), bytes.as_ptr(), bytes.len()) } < 0 {
             return Err(Fault::TrackFonts);
         }
@@ -1025,6 +1037,7 @@ impl Native {
     fn append(&mut self, source: &Source, from: usize) -> Result<(), Fault> {
         if let Content::Embedded { events, .. } = &source.content {
             for event in &events[from..] {
+                // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
                 if unsafe {
                     ott_ass_chunk(
                         self.0,
@@ -1045,6 +1058,7 @@ impl Native {
     fn render(&mut self, key: Key, now_ms: i64, previous: &[Rect]) -> Result<Option<Vec<Rect>>, Fault> {
         let mut frame = NativeFrame::default();
         let started = std::time::Instant::now();
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         let result = unsafe {
             ott_ass_render(
                 self.0,
@@ -1069,6 +1083,7 @@ impl Native {
         if frame.count > MAX_REGIONS || frame.regions.is_null() {
             return Err(Fault::InvalidRegions);
         }
+        // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
         let bitmaps = unsafe { std::slice::from_raw_parts(frame.regions, frame.count) };
         let mut rects: Vec<Rect> = Vec::with_capacity(frame.count);
         let mut total_pixels = 0usize;
@@ -1106,6 +1121,7 @@ impl Native {
             {
                 return Err(Fault::OverlappingRegions);
             }
+            // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
             let pixels = unsafe { std::slice::from_raw_parts(bitmap.rgba, bitmap.bytes) };
             let same_pixels = |old: &&Rect| {
                 old.width == bitmap.width

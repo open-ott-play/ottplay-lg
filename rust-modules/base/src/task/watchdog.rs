@@ -204,6 +204,7 @@ impl Signals {
         // Only new()/publish_label() write this pointer, and both require immutable static
         // storage. The descriptor (including the str's pointer and length) never changes or
         // disappears when a scope ends; the observer needs no lock or stack-pointer dereference.
+        // SAFETY: the pointer is non-null, aligned and live for this access.
         unsafe { &*self.label.load(Ordering::Acquire) }.text
     }
 }
@@ -388,6 +389,7 @@ impl LoopWatch {
             // ARM Linux); fwcompat inventories export `pthread_self` and `pthread_kill` at
             // GLIBC_2.4 across all releases: libpthread on older firmware, libc after the glibc
             // pthread merge.
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             let main_thread = unsafe { libc::pthread_self() } as usize;
             #[cfg(feature = "threadcheck")]
             let log_only = crate::devtrig::guard_log_only();
@@ -676,6 +678,7 @@ fn observe_loop(main_thread: usize, #[cfg(feature = "threadcheck")] log_only: bo
                 // stale sample; the next poll will rebase and discard its warning as well.
                 let sample_age = origin.elapsed().as_millis().saturating_sub(now as u128);
                 if sample_age <= MAX_POLL_GAP_MS as u128 && SIGNALS.progress() == progress {
+                    // SAFETY: the libc call's arguments satisfy its documented contract.
                     let rc = unsafe { libc::pthread_kill(main_thread as libc::pthread_t, libc::SIGABRT) };
                     if rc != 0 { crate::eventlog::log(&format!("main-thread hang: pthread_kill failed: {rc}")); }
                 }
@@ -1230,6 +1233,7 @@ mod tests {
     fn the_probe_is_not_sent_where_no_handler_is_installed() {
         // The test harness installs no tracer, so SIGUSR2 has its default (fatal) disposition and
         // sending it would kill this test process. Sending nothing is the behaviour under test.
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let me = unsafe { libc::pthread_self() } as usize;
         assert!(!probe_main_thread(me, 1));
         assert_eq!(ott_freeze_seq.load(Ordering::Acquire), 0, "an unsent probe arms nothing");

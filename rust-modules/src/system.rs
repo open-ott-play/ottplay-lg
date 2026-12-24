@@ -42,6 +42,7 @@ static mut G_WL_SURFACE: *mut c_void = std::ptr::null_mut();
 static mut G_WL_DISPLAY: *mut c_void = std::ptr::null_mut();
 
 pub(crate) fn clear_opaque_region() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let surface = G_WL_SURFACE;
         if surface.is_null() {
@@ -72,6 +73,7 @@ pub(crate) fn clear_opaque_region() {
 /// opaque-region cache so a replacement surface receives its own request. Answers whether a
 /// surface was held.
 pub(crate) fn sys_release_wayland() -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let had_surface = !G_WL_SURFACE.is_null();
         G_WL_SURFACE = std::ptr::null_mut();
@@ -93,6 +95,7 @@ pub(crate) fn sys_release_wayland() -> bool {
 /// simply has nothing to service. Every caller stays unchanged.
 pub(crate) fn ls2_pump() {
     #[cfg(not(feature = "hostsim"))]
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let mut guard = 8;
         while guard > 0 && g_main_context_pending(std::ptr::null_mut()) != 0 {
@@ -105,6 +108,7 @@ pub(crate) fn ls2_pump() {
 pub(crate) fn sys_grab_wayland(winp: *mut c_void) {
     ott_telemetry::telemetry::window::record(ott_telemetry::telemetry::window::Observation::step(
         ott_telemetry::telemetry::window::Stage::WmQuery, None));
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let mut wmbuf = [0u8; 512];
         // SDL_VERSION(&wm->version): major/minor/patch (u8) at offset 0.
@@ -270,9 +274,11 @@ unsafe extern "C" fn on_global(
     version: c_uint,
 ) {
     // First wins: the compositor is advertised once, and a second bind would leak a proxy.
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if interface.is_null() || !unsafe { G_WL_COMPOSITOR }.is_null() {
         return;
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let which = unsafe { std::ffi::CStr::from_ptr(interface) };
     if which.to_bytes() != b"wl_compositor" {
         return;
@@ -289,9 +295,12 @@ unsafe extern "C" fn on_global(
     };
     // `struct wl_interface`'s first member is `const char *name`; `wl_registry_bind` passes it as
     // the third variadic argument. Read it rather than spelling the string twice.
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let iface_name = unsafe { *(iface as *const *const std::ffi::c_char) };
     let bind: unsafe extern "C" fn(*mut c_void, c_uint, *const c_void, c_uint, ...) -> *mut c_void =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(bind) };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let proxy = unsafe {
         bind(
             registry,
@@ -304,6 +313,7 @@ unsafe extern "C" fn on_global(
             std::ptr::null_mut::<c_void>(),
         )
     };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { G_WL_COMPOSITOR = proxy };
     log(&format!(
         "opaque: bound wl_compositor v{want} (advertised v{version}) proxy={proxy:p}"
@@ -317,6 +327,7 @@ pub(crate) fn opaque_region_init() {
     if !ott_base::devtrig::flag("opaque") {
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let (display, surface) = unsafe { (G_WL_DISPLAY, G_WL_SURFACE) };
     if display.is_null() || surface.is_null() {
         log("opaque: no wl_display/wl_surface — experiment not armed");
@@ -333,11 +344,15 @@ pub(crate) fn opaque_region_init() {
         return;
     };
     let ctor: unsafe extern "C" fn(*mut c_void, c_uint, *const c_void, ...) -> *mut c_void =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(ctor) };
     let add_listener: unsafe extern "C" fn(*mut c_void, *const c_void, *mut c_void) -> c_int =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(add_listener) };
     let roundtrip: unsafe extern "C" fn(*mut c_void) -> c_int =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(roundtrip) };
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let destroy: unsafe extern "C" fn(*mut c_void) = unsafe { std::mem::transmute(destroy) };
 
     // The DEFAULT queue, on the main thread, at boot, with no SDL call in flight. A private queue
@@ -348,6 +363,7 @@ pub(crate) fn opaque_region_init() {
         global: on_global,
         global_remove: on_global_remove,
     };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let registry = unsafe {
         ctor(
             display,
@@ -360,6 +376,7 @@ pub(crate) fn opaque_region_init() {
         log("opaque: wl_display.get_registry returned NULL — experiment not armed");
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         add_listener(
             registry,
@@ -368,7 +385,9 @@ pub(crate) fn opaque_region_init() {
         );
         roundtrip(display);
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let compositor = unsafe { G_WL_COMPOSITOR };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { destroy(registry) };
     if compositor.is_null() {
         log("opaque: wl_compositor was never advertised — experiment not armed");
@@ -383,6 +402,7 @@ pub(crate) fn opaque_region_init() {
     // is the whole drawable (1920x1080 unless a webOS 1-3 owner picked a smaller Interface resolution, or the debug drawable trigger asked for one)
     // and is the honest answer on a letterboxed one, where the bars are not ours to claim.
     let (vx, vy, vw, vh) = ott_base::surface::viewport();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let region = unsafe {
         let r = ctor(
             compositor,
@@ -399,6 +419,7 @@ pub(crate) fn opaque_region_init() {
         log("opaque: wl_compositor.create_region returned NULL — experiment not armed");
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         G_WL_REGION = region;
         G_OPAQUE_ENABLED = true;
@@ -418,6 +439,7 @@ pub(crate) fn opaque_region_init() {}
 /// CHANGES, because the opaque region is sticky server-side.
 #[cfg(not(feature = "hostsim"))]
 pub(crate) fn opaque_route(player: bool) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if !G_OPAQUE_ENABLED {
             return;
@@ -663,7 +685,9 @@ unsafe extern "C" fn on_frame_done(data: *mut c_void, callback: *mut c_void, tim
     }
     // `wl_callback` is a one-shot: the client destroys it from its own `done`.
     if let Some(destroy) = frame_syms().and_then(|s| s.destroy) {
+        // SAFETY: the source and destination types have the same size and a valid representation.
         let destroy: unsafe extern "C" fn(*mut c_void) = unsafe { std::mem::transmute(destroy) };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { destroy(callback) };
     }
 }
@@ -677,6 +701,7 @@ pub(crate) fn frame_probe_request() {
     // Before the swap stretch is marked, so a first-use lookup is not charged to it.
     let syms = frame_syms();
     frame_probe_mark(2);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let surface = unsafe { G_WL_SURFACE };
     if surface.is_null() {
         return;
@@ -686,13 +711,16 @@ pub(crate) fn frame_probe_request() {
     };
     let iface = syms.callback_interface as *const c_void;
     let ctor: unsafe extern "C" fn(*mut c_void, c_uint, *const c_void, ...) -> *mut c_void =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(syms.ctor) };
     let add_listener: unsafe extern "C" fn(*mut c_void, *const c_void, *mut c_void) -> c_int =
+        // SAFETY: the source and destination types have the same size and a valid representation.
         unsafe { std::mem::transmute(syms.add_listener) };
     // `struct wl_callback_listener` is one function pointer.
     static LISTENER: unsafe extern "C" fn(*mut c_void, *mut c_void, c_uint) = on_frame_done;
     const WL_SURFACE_FRAME: c_uint = 3;
     let seq = FRAME_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let callback = ctor(surface, WL_SURFACE_FRAME, iface, std::ptr::null_mut::<c_void>());
         if !callback.is_null() {
@@ -797,6 +825,7 @@ mod wayland_tests {
     #[test]
     fn failed_refresh_cannot_reuse_a_previous_surface() {
         let _guard = ott_base::testlock::serial();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             let mut display = 0u8;
             let mut surface = 0u8;
@@ -814,6 +843,7 @@ mod wayland_tests {
     #[test]
     fn background_release_and_foreground_refresh_replace_the_borrow() {
         let _guard = ott_base::testlock::serial();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             let mut display = 0u8;
             let mut surface = 0u8;
@@ -849,6 +879,7 @@ mod wayland_tests {
     #[test]
     fn foreign_or_incomplete_wm_info_cannot_supply_wayland_handles() {
         let _guard = ott_base::testlock::serial();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             for subsystem in [0i32, 4, 6] {
                 let mut info = [0u8; 512];

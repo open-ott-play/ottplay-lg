@@ -193,6 +193,7 @@ impl Refresh {
     }
 }
 fn stopped(aq: *mut AuQueue) -> Result<(), HlsExit> {
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } { return Err(HlsExit::Aborted); }
     if SHARED.seek_to_ns.swap(-1, Ordering::Acquire) >= 0 {
         return Err(HlsExit::Failed("Seeking requires a finite HLS playlist"));
@@ -204,6 +205,7 @@ fn read(window: &Window, index: usize, binding: &Binding, clock: &mut LaneClock,
 {
     stopped(aq)?;
     let segment = &window.media.segments[index];
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let raw = unsafe { crate::ff::hls_rendition::read_segment(&segment.segment, binding.lane(), Some(binding),
         aq, net, SegmentAcquisition::for_cursor(None), HlsSegmentTransport::ExternalLive) }?;
     stopped(aq)?;

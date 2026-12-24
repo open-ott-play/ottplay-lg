@@ -720,6 +720,7 @@ pub fn local_calendar_date(seconds: i64) -> Option<[i32; 3]> {
     let mut out = std::mem::MaybeUninit::<libc::tm>::uninit();
     // SAFETY: both pointers are valid for localtime_r; the result is read only on success.
     if unsafe { libc::localtime_r(&stamp, out.as_mut_ptr()) }.is_null() { return None; }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let date = unsafe { out.assume_init() };
     Some([date.tm_year.checked_add(1900)?, date.tm_mon + 1, date.tm_mday])
 }
@@ -740,6 +741,7 @@ pub fn local_clock_parts(seconds: i64) -> Option<[u8; 3]> {
     let mut out = std::mem::MaybeUninit::<libc::tm>::uninit();
     // SAFETY: both pointers are valid and the result is read only after success.
     if unsafe { libc::localtime_r(&stamp, out.as_mut_ptr()) }.is_null() { return None; }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let time = unsafe { out.assume_init() };
     let parts = [u8::try_from(time.tm_hour).ok()?, u8::try_from(time.tm_min).ok()?, u8::try_from(time.tm_sec).ok()?];
     (parts[0] < 24 && parts[1] < 60 && parts[2] < 60).then_some(parts)
@@ -769,6 +771,7 @@ pub fn local_day_window(seconds: i64, offset: i32) -> Option<(i64, i64)> {
     let mut out = std::mem::MaybeUninit::<libc::tm>::uninit();
     // SAFETY: pointers refer to valid timestamp and output storage.
     if unsafe { libc::localtime_r(&stamp, out.as_mut_ptr()) }.is_null() { return None; }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mut day = unsafe { out.assume_init() };
     day.tm_hour = 0; day.tm_min = 0; day.tm_sec = 0; day.tm_isdst = -1;
     day.tm_mday = day.tm_mday.checked_add(offset)?;
@@ -779,6 +782,7 @@ pub fn local_day_window(seconds: i64, offset: i32) -> Option<(i64, i64)> {
     // The first midnight can normalize to 01:00 at a DST transition.
     // The following civil date still starts at its own midnight.
     day.tm_hour = 0; day.tm_min = 0; day.tm_sec = 0; day.tm_isdst = -1;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let end = unsafe { libc::mktime(&mut day) };
     let (start, end) = (i64::try_from(start).ok()?, i64::try_from(end).ok()?);
     (end > start && end.checked_sub(start)? <= 172800).then_some((start, end))

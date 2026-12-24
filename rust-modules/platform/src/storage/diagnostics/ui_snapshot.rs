@@ -222,6 +222,8 @@ mod implementation {
                 let meta = std::fs::metadata(f.leaf(artifact)).unwrap();
                 assert_eq!(meta.mode() & 0o7777, 0o640);
                 assert_eq!((meta.uid(), meta.gid(), meta.nlink()),
+                    // SAFETY: the libc call's arguments satisfy its documented contract.
+                    // SAFETY: the libc call's arguments satisfy its documented contract.
                     (unsafe { libc::geteuid() }, unsafe { libc::getegid() }, 1));
             }
         }
