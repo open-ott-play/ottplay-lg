@@ -238,6 +238,7 @@ pub unsafe extern "C" fn ott_launch_args(json: *const c_char) {
     if json.is_null() {
         return;
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let raw = unsafe { std::ffi::CStr::from_ptr(json) }.to_string_lossy();
     #[cfg(feature = "devtriggers")]
     crate::dev::capture_cold_launch_diagnostics(&raw);

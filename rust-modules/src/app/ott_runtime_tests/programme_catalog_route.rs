@@ -103,6 +103,7 @@ fn open_more(app: &mut App) {
                 deferred: false, rn: "player" };
             if let Some(screen) = bridge::player_mut(&mut app.pages) { screen.slot = ctrl; }
             app.ev = crate::app::events::encode_key(0, ott_ui::consts::WCODE_YELLOW, down);
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 run::ingest_sdl_event_with_window(app, &mut fr,
                     |_| panic!("Menu key must not restore a window"));
@@ -554,6 +555,7 @@ fn native_eos_under_catalog_admits_one_successor_without_exiting_player() {
         now: tick.ms, dt: 0.016, underlay_moving: false, player: true,
         present: false, deferred: false, rn: "player",
     };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { run::playback_tick(&mut app, &mut fr); }
     let runtime = app.ott.as_ref().unwrap();
     assert_eq!(runtime.play_target.as_ref().map(|request| request.id.as_str()), Some("a"));
@@ -569,6 +571,7 @@ fn native_eos_under_catalog_admits_one_successor_without_exiting_player() {
     assert!(!app.pages.has_pending_navigation());
     assert!(!app.refresh_hubs);
     fr.now = fr.now.wrapping_add(16);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { run::playback_tick(&mut app, &mut fr); }
     assert_eq!(app.ott.as_ref().unwrap().play_generation, generation,
         "a repeated loop cannot consume the old EOS again");

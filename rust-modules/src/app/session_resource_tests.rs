@@ -98,6 +98,7 @@ mod tests {
     #[test]
     fn held_online_roster_uses_real_disk_registry_and_cannot_resurrect_after_erase() {
         let _lock = ott_base::testlock::serial();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         for erase_before_roster in [false, true] {
             let tmp = session::TempSession::new("owner-native-held-roster");
@@ -391,6 +392,7 @@ mod tests {
     #[test]
     fn real_offline_worker_preserves_native_client_and_file_until_owner_handoff_and_erase() {
         let _lock = ott_base::testlock::serial();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         for erase_before_apply in [false, true] {
             let tmp = session::TempSession::new("owner-native-profile");
@@ -601,6 +603,7 @@ mod tests {
         #[test]
         fn accepted_activation_preserves_https_and_resolve_pin() {
             let _lock = ott_base::testlock::serial();
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let mt = unsafe { ott_base::task::MainThread::assume() };
             let tmp = session::TempSession::new("native-owner-activation");
             let _cleanup = ResourceCleanup(&mt);
@@ -659,6 +662,7 @@ mod tests {
         #[test]
         fn kid_seated_refresh_activation_does_not_install_the_account_grant() {
             let _lock = ott_base::testlock::serial();
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let mt = unsafe { ott_base::task::MainThread::assume() };
             let _cleanup = ResourceCleanup(&mt);
             ott_plex::plex::reset_servers_for_test();
@@ -687,6 +691,7 @@ mod tests {
         #[test]
         fn endpoint_result_from_a_replaced_client_incarnation_cannot_overwrite_its_route() {
             let _lock = ott_base::testlock::serial();
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let mt = unsafe { ott_base::task::MainThread::assume() };
             let tmp = session::TempSession::new("native-owner-endpoint-incarnation");
             let _cleanup = ResourceCleanup(&mt);

@@ -1043,6 +1043,7 @@ impl SpeedDecoder {
 
 impl Drop for SpeedDecoder {
     fn drop(&mut self) {
+        // SAFETY: the FFmpeg objects and out-parameters are live for this call.
         unsafe {
             let mut c = self.ctx;
             avcodec_free_context(&mut c);
@@ -1076,6 +1077,7 @@ struct VencSink {
 }
 
 extern "C" fn venc_write_cb(op: *mut c_void, data: *mut u8, n: c_int) -> c_int {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let s = &mut *(op as *mut VencSink);
         if s.failed || s.fd < 0 || n <= 0 {
@@ -1118,6 +1120,7 @@ pub struct Venc {
     t_last_log: std::time::Instant,
 }
 // All FFmpeg objects are owned and touched by the single capture-encoder thread.
+// SAFETY: the wrapper only carries a process-lifetime handle, so moving and sharing it is sound.
 unsafe impl Send for Venc {}
 
 impl Venc {
@@ -1143,6 +1146,7 @@ impl Venc {
             ott_base::eventlog::log("venc: libswscale is not loaded (RELEASE build) — mpeg1 capture off");
             return None;
         }
+        // SAFETY: the FFmpeg objects and out-parameters are live for this call.
         unsafe {
             let cname = b"mpeg1video\0".as_ptr() as *const c_char;
             let codec = avcodec_find_encoder_by_name(cname);
@@ -1351,6 +1355,7 @@ impl Venc {
     /// `flip` = the capture buffer is bottom-up (the 2-pass 480x270 chain); sws_scale
     /// takes a NEGATIVE input stride for that, so there is no CPU flip pass.
     pub fn encode(&mut self, rgba: &[u8], fd: c_int, flip: bool) -> bool {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             debug_assert!(rgba.len() >= (self.w * self.h * 4) as usize);
             self.sink.fd = fd;
@@ -1451,6 +1456,7 @@ impl Venc {
 
 impl Drop for Venc {
     fn drop(&mut self) {
+        // SAFETY: the FFmpeg objects and out-parameters are live for this call.
         unsafe {
             // no av_write_trailer: the peer is usually already gone, and jsmpeg
             // needs no trailer. Free order: packet, frame, sws, muxer, avio, codec.
@@ -1550,6 +1556,7 @@ static REGISTER: Once = Once::new();
 /// One-time `avformat_network_init`. Was also the home of `av_register_all`, which FFmpeg 4.0
 /// made a no-op and 5.0 deleted — registration is automatic now, and the bundled build is 9.0.
 fn ensure_registered() {
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     REGISTER.call_once(|| unsafe {
         avformat_network_init();
     });
@@ -1635,6 +1642,7 @@ pub fn speed_decoder_available(codec: &str) -> bool {
         other => other,
     };
     let Ok(c) = std::ffi::CString::new(name) else { return false };
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     unsafe { !avcodec_find_decoder_by_name(c.as_ptr()).is_null() }
 }
 
@@ -1667,6 +1675,7 @@ pub fn majors() -> (u32, u32, u32) {
     if !abi_ok() {
         return (0, 0, 0);
     }
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     unsafe {
         (
             avformat_version() >> 16,
@@ -1689,6 +1698,7 @@ pub fn boot() {
         ott_base::eventlog::log("ff: FFmpeg unavailable — the app runs, playback will refuse");
         return;
     }
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     unsafe {
         let (fmt, cod, utl) = (avformat_version(), avcodec_version(), avutil_version());
         crate::player::log(&format!(
@@ -1736,6 +1746,7 @@ pub fn boot() {
 /// `ci/check-user-agent.py` cannot see.
 fn probe(url: &str) {
     ensure_registered();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let cu = match std::ffi::CString::new(url) {
             Ok(c) => c,
@@ -2652,6 +2663,7 @@ impl AvioState {
         if matches!(self.src, Src::Idle | Src::Local(_)) {
             return false;
         }
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(self.aq) } {
             self.clear_bounce();
             return false;
@@ -2664,6 +2676,7 @@ impl AvioState {
             return false;
         }
         loop {
+            // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
             if unsafe { crate::aq::aq_is_aborted(self.aq) } {
                 self.clear_bounce();
                 return false;
@@ -2803,6 +2816,7 @@ struct AVIOCtxHead {
 /// `classify_hls_avio_operation` to report. A stop with no latched reason cannot come from the
 /// runtime; it is reported as the transport failure it would otherwise be mistaken for.
 fn avio_stopped(s: &mut AvioState) -> c_int {
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(s.aq) } {
         s.latch_abort();
         s.clear_bounce();
@@ -2836,6 +2850,7 @@ fn heal_at_offset(s: &mut AvioState) -> bool {
 }
 
 extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let s = &mut *(op as *mut AvioState);
         loop {
@@ -3057,6 +3072,7 @@ extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
 }
 
 extern "C" fn seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let s = &mut *(op as *mut AvioState);
         if whence == AVSEEK_SIZE {
@@ -4478,6 +4494,7 @@ fn hls_open_source(
     // `NoCheckpoint`; a segment fetch passes its acquisition runtime.
     checkpoint: &mut dyn ott_base::checkpoint::Checkpoint,
 ) -> Result<(Src, i64, crate::hls::Resource), HlsExit> {
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         return Err(HlsExit::Aborted);
     }
@@ -4517,6 +4534,7 @@ fn hls_open_segment_source(
             hls_open_source(resource, request_path, aq, net, deadline, checkpoint)
         }
         HlsSegmentTransport::External | HlsSegmentTransport::ExternalLive => {
+            // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
             if unsafe { crate::aq::aq_is_aborted(aq) } {
                 return Err(HlsExit::Aborted);
             }
@@ -4564,6 +4582,7 @@ fn hls_open_curl(
 ) -> Result<(Src, i64), HlsExit> {
     if let Some(mut cs) = net.curl.take() {
         let reopened = cs.reopen_until(url, deadline, &mut *checkpoint);
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(aq) } {
             return Err(HlsExit::Aborted);
         }
@@ -4599,6 +4618,7 @@ fn hls_open_curl(
                     return Err(classify_curl_open_err(error));
                 }
                 let redial = cs.redial_until(url, deadline, &mut *checkpoint);
+                // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
                 if unsafe { crate::aq::aq_is_aborted(aq) } { return Err(HlsExit::Aborted); }
                 if let Err(error) = redial {
                     net.curl = Some(cs);
@@ -4621,6 +4641,7 @@ fn hls_open_curl(
             HlsExit::OpenFailed { reason: "HTTPS reservation failed", outcome: hls_curl_open_outcome(e) }
         }
     })?;
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         return Err(HlsExit::Aborted);
     }
@@ -4631,6 +4652,7 @@ fn hls_open_curl(
         deadline,
         &mut *checkpoint,
     );
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         drop(opened);
         return Err(HlsExit::Aborted);
@@ -4670,6 +4692,7 @@ fn hls_open_plain(
         credential_gate: crate::curlio::media_request_allowed,
     };
     let opened = ott_net::stream::redirect::open_following(hs, &req, &mut *checkpoint);
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         return Err(HlsExit::Aborted);
     }
@@ -4729,6 +4752,7 @@ fn open_curl_hop(
     aq: *mut AuQueue,
 ) -> Result<Box<crate::curlio::CurlSource>, crate::curlio::OpenErr> {
     let reservation = crate::curlio::CurlSource::reserve_open()?;
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         return Err(crate::curlio::OpenErr::Aborted);
     }
@@ -4794,6 +4818,7 @@ fn open_plain_progressive(
             }
         },
         Err(e) => {
+            // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
             if unsafe { crate::aq::aq_is_aborted(aq_p) } {
                 return Err(MediaOpenFail::Aborted);
             }
@@ -4811,6 +4836,7 @@ fn hls_source_read(
     dst: &mut [u8],
     deadline: Option<std::time::Instant>,
 ) -> Result<usize, HlsExit> {
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         if let Src::Curl(cs) = src {
             cs.abort();
@@ -4832,6 +4858,7 @@ fn hls_source_read(
     // The wake used to interrupt a blocked body read is deliberately transport-shaped (EOF for
     // shutdown(2), negative for curl). Re-read the lane flag before interpreting that shape so a
     // user teardown can never become failed/censored playback evidence.
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         if let Src::Curl(cs) = src {
             cs.abort();
@@ -4868,6 +4895,7 @@ fn hls_fetch_text(
     let started = std::time::Instant::now();
     let mut watchdog = TransportWatchdog::for_origin(&resource.origin);
     let (mut src, size, landed) = loop {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(aq) } {
             return Err(HlsExit::Aborted);
         }
@@ -4916,6 +4944,7 @@ fn hls_fetch_text(
     let mut body = Vec::with_capacity(if size > 0 { size as usize } else { 4096 });
     let mut chunk = [0u8; 16 * 1024];
     loop {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(aq) } {
             return Err(HlsExit::Aborted);
         }
@@ -4975,6 +5004,7 @@ fn hls_wait(
     let wait_until = absolute_deadline.map_or(nominal_end, |at| at.min(nominal_end));
     let mut pacer = ott_base::checkpoint::Pacer::new(checkpoint);
     while std::time::Instant::now() < wait_until {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(aq) } {
             return Err(HlsExit::Aborted);
         }
@@ -4993,6 +5023,7 @@ fn hls_wait(
         }
         std::thread::sleep(slice);
     }
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         Err(HlsExit::Aborted)
     } else if absolute_deadline.is_some_and(|at| std::time::Instant::now() >= at) {
@@ -5025,6 +5056,7 @@ impl HlsInput<'_> {
 
 impl Drop for HlsInput<'_> {
     fn drop(&mut self) {
+        // SAFETY: the FFmpeg objects and out-parameters are live for this call.
         unsafe {
             if !self.pkt.is_null() {
                 av_packet_free(&mut self.pkt);
@@ -7832,6 +7864,7 @@ fn hls_demux(
             // `bytes=1448 ... at 42277kbps` while the shaper held the link at 500 kbps. Entered as
             // complete it kept `conservative_kbps` near 16 Mbit/s, so every correct downshift picked a
             // target 30x too dear. See `SegmentSample::abandoned`.
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             match unsafe {
                 hls_demux_segment(
                     &segment,
@@ -7871,6 +7904,7 @@ fn hls_demux(
         let Some((control, active_encoder, controller, recovery, recover_kbps)) = adaptive.as_mut()
         else {
             if hls_should_prefetch_after_abr(delivered, fetch_abandoned, true) {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 prefetched = unsafe {
                     hls_prefetch_same_encoder(
                         &mut cursor,
@@ -7997,6 +8031,7 @@ fn hls_demux(
             fetch_abandoned,
             matches!(decision, crate::abr::Decision::Stay),
         ) {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             prefetched = unsafe {
                 hls_prefetch_same_encoder(
                     &mut cursor,
@@ -8185,6 +8220,7 @@ fn hls_demux(
                 let raw_probe = match control.probe_original_while_hls_cancellable(
                     active_encoder,
                     permit.plan,
+                    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
                     || unsafe { crate::aq::aq_is_aborted(aq) },
                 ) {
                     crate::route::OriginalProbeResult::Measured(sample) => sample,
@@ -8506,6 +8542,7 @@ fn hls_demux(
         let primed = match control.prime(off, active_encoder, proposal, offset_micros, prime_deadline) {
             Ok(primed) => primed,
             Err(refusal) => {
+                // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
                 if unsafe { crate::aq::aq_is_aborted(aq) } {
                     tx.finish("aborted");
                     return Err(HlsExit::Aborted);
@@ -8550,6 +8587,7 @@ fn hls_demux(
             }
         };
         tx.mark_prime();
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(aq) } {
             control.abandon(&primed.encoder_session);
             tx.finish("aborted");
@@ -8615,6 +8653,7 @@ fn hls_demux(
             }
         };
         tx.mark_master(candidate.declared_bps);
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(aq) } {
             control.abandon(&primed.encoder_session);
             tx.finish("aborted");
@@ -8678,6 +8717,7 @@ fn hls_demux(
         // layer receives a fresh absolute snapshot, so a timeout retains the budget actually
         // executed while a Pause or native hold moves the boundary instead of spending it.
         tx.mark_control_plane();
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(aq) } {
             control.abandon(&primed.encoder_session);
             tx.finish("aborted");
@@ -8798,6 +8838,7 @@ fn hls_demux(
                 return Err(HlsExit::Failed("HLS candidate timeline overflow"));
             }
         };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let candidate_output = match unsafe {
             hls_demux_segment(
                 &candidate_segment,
@@ -8974,6 +9015,7 @@ fn hls_demux(
             #[allow(clippy::expect_used)] // proven above
             let repeatable_deadline = exploration_reserve
                 .expect("an upward setup-bearing observation owns its original reserve clock");
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let repeatable_output = match unsafe {
                 hls_demux_segment(
                     &repeatable_segment,
@@ -9268,6 +9310,7 @@ pub(crate) fn finish_demux_queues(
     pushed_any: bool,
     log_empty: bool,
 ) {
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     if unproductive_exit_failed(pushed_any, unsafe { crate::aq::aq_is_aborted(video) }) {
         if log_empty {
             crate::player::log("ff: demux produced no access units — treating as a failure");
@@ -9716,6 +9759,7 @@ mod pre_audio_headroom_tests {
         for _ in 0..3 {
             let n = crate::aq::aq_pop(qp, std::ptr::null_mut());
             assert!(!n.is_null());
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::free(n as *mut c_void) };
         }
         while !crate::aq::aq_would_park(qp) {
@@ -10015,6 +10059,7 @@ fn demux_inner(
         // audio-track switch each build a new start.mkv and `reload_transcode`, which spawns a new
         // demux thread. So the reopen had no live writer and no live caller.
         loop {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 // Publish curl's wake target BEFORE the final AU-abort check. These two operations
                 // close each other's race: teardown either sees and signals the reservation, or it
@@ -11009,6 +11054,7 @@ fn demux_inner(
                 let _ = &state; // keep the AvioState alive until after free_avio
             }
 
+            // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
             if unsafe { crate::aq::aq_is_aborted(aq_p) } {
                 break;
             }

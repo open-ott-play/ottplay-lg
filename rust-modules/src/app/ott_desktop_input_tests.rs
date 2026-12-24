@@ -142,6 +142,7 @@ fn ingest(app: &mut App, bytes: [u8; 128]) {
         deferred: false,
         rn: "player",
     };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         run::ingest_sdl_event_with_window(app, &mut frame, |_| {
             panic!("keyboard cannot restore a window")

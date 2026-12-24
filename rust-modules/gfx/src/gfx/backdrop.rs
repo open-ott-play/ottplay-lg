@@ -382,6 +382,7 @@ pub fn text_value(s: *const std::ffi::c_char, values: &mut Vec<u64>) {
         return;
     }
     // The same live C string the text renderer consumes; no pointer address enters identity.
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let bytes = unsafe { std::ffi::CStr::from_ptr(s) }.to_bytes();
     values.push(bytes.len() as u64);
     // Eight bytes per recorded word, not one word per byte. The exact-draw-description walk

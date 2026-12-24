@@ -21,6 +21,7 @@ mod tests {
     #[test]
     fn endpoint_request_refusal_early_return_and_retoken_release_exact_admission() {
         let _lock = ott_base::testlock::serial();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         for scenario in 0..4 {
             let tmp = session::TempSession::new("owner-endpoint-policy");

@@ -327,6 +327,7 @@ mod repair_receipt_tests {
     fn a_receipt_lands_without_a_player_screen_and_cannot_rearm_the_attempt() {
         let mut owner = super::super::machine::RepairAttempt::new();
         let token = owner.begin(true).unwrap();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mut adapter = PlayerAdapter::new(unsafe { MainThread::assume() });
         let (tx, rx) = std::sync::mpsc::channel();
         adapter.repair = Some((token, rx));

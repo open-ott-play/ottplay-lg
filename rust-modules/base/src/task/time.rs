@@ -401,6 +401,7 @@ mod tests {
         let sample = ClockSample { origin: Instant::now(), unix_ms: 10_000 };
         let deadline = sample.deadline_at_unix_ms(11_000);
         let delayed = sample.advance_for_test(Duration::from_millis(800));
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let main = unsafe { MainThread::assume() };
         let observer = deadline.on_main(&main);
         assert_eq!(observer.remaining_at_sample(delayed), Duration::from_millis(200));

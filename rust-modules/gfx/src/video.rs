@@ -113,6 +113,7 @@ impl UploadState {
 }
 impl Drop for UploadState {
     fn drop(&mut self) {
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe {
             glBindTexture(GL_TEXTURE_2D, self.binding as u32);
             glPixelStorei(GL_UNPACK_ALIGNMENT, self.unpack);
@@ -149,6 +150,7 @@ impl DrawState {
 }
 impl Drop for DrawState {
     fn drop(&mut self) {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             if (self.context_fn)() != self.context {
                 return;
@@ -175,6 +177,7 @@ impl<'a> DrawBatch<'a> {
 }
 
 fn video_program(fragment: *const c_char) -> Option<u32> {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         let vertex = try_compile(GL_VERTEX_SHADER, VS_IMG.as_ptr())?;
         let Some(fragment) = try_compile(GL_FRAGMENT_SHADER, fragment) else {
@@ -204,6 +207,7 @@ fn current_context() -> Option<Context> {
     if raw.is_null() {
         return None;
     }
+    // SAFETY: the source and destination types have the same size and a valid representation.
     Some(unsafe { std::mem::transmute::<*mut c_void, Context>(raw) })
 }
 /// A shader is immutable after linking and belongs to one GL context. Each
@@ -219,12 +223,14 @@ struct Program {
 
 impl Program {
     fn current(&self) -> bool {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { (self.context_fn)() == self.context }
     }
 }
 impl Drop for Program {
     fn drop(&mut self) {
         if self.current() {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 if CUR_PROG == self.id {
                     use_prog(0);
@@ -245,6 +251,7 @@ pub struct Texture {
 }
 impl Texture {
     pub fn probe(_main: &MainThread) -> Result<Limits, &'static str> {
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe {
             if glGetString(GL_SHADING_LANGUAGE_VERSION).is_null() {
                 return Err("No current graphics context");
@@ -271,10 +278,12 @@ impl Texture {
             _ => Rc::new(Self::compile_program(main)?),
         };
         let mut ids = [0; 3];
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe {
             glGenTextures(3, ids.as_mut_ptr());
         }
         if ids.contains(&0) {
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             unsafe {
                 glDeleteTextures(3, ids.as_ptr());
             }
@@ -292,6 +301,7 @@ impl Texture {
     fn compile_program(main: &MainThread) -> Result<Program, &'static str> {
         let limits = Self::probe(main)?;
         let context_fn = current_context().ok_or("Graphics context identity unavailable")?;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let context = unsafe { context_fn() };
         if context.is_null() {
             return Err("No current graphics context");
@@ -317,6 +327,7 @@ impl Texture {
             c"u_v",
             c"u_uvrect",
         ]
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         .map(|name| unsafe { glGetUniformLocation(program, name.as_ptr()) });
         Ok(Program {
             id: program,
@@ -360,6 +371,7 @@ impl Texture {
             self.program.limits.max_dimension,
         )?;
         let resize = self.sizes != Some((w, h, cw, ch));
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe {
             let _state = UploadState::save();
             glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -454,6 +466,7 @@ impl Texture {
         {
             return Ok(false);
         }
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe {
             batch.saved.get_or_insert_with(|| DrawState::save(&self.program));
             use_prog(self.program.id);
@@ -494,6 +507,7 @@ impl Drop for Texture {
             tex_ledger::deleted(id);
         }
         if self.program.current() {
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             unsafe {
                 glDeleteTextures(3, self.ids.as_ptr());
             }

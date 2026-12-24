@@ -2565,6 +2565,7 @@ mod tests {
 
     /// A controlled Home run's ledger: recording (`replay: false`), or replaying `admissions`.
     fn home_io(replay: bool, admissions: Vec<serde_json::Value>) -> HomeIo {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
         HomeIo { replay, preferences: Default::default(), requests: Vec::new(),

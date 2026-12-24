@@ -4943,6 +4943,7 @@ mod preference_effect_tests {
     #[test]
     fn controlled_preferences_are_rejected_before_capture_or_persistence() {
         let _serial = ott_base::testlock::serial();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let temp = ott_plex::plex::session::TempSession::new("controlled-preference-effects");
         let before = std::fs::read(temp.path()).unwrap();

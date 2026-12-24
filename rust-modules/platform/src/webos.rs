@@ -246,6 +246,7 @@ fn probe_jail() {
     let name = read_machine_name();
     let result = if is_realtek_k5lp_family(&name) {
         let readable = std::ffi::CString::new(RTKMEM_DEVICE)
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             .map(|path| unsafe { libc::access(path.as_ptr(), libc::R_OK) } == 0)
             .unwrap_or(false);
         if readable {

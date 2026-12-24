@@ -6,6 +6,7 @@ use ott_plex::plex::session::{self, Session};
 #[test]
 fn owned_recording_files_are_erased_after_quiescence_and_leftovers_are_acked() {
     let _serial = ott_base::testlock::serial();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     for partial in [false, true] {
         let temp = session::TempSession::new(if partial {
@@ -119,6 +120,7 @@ fn owned_recording_files_are_erased_after_quiescence_and_leftovers_are_acked() {
 #[test]
 fn replay_cannot_authorize_erasure_of_a_recording_target() {
     let _serial = ott_base::testlock::serial();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let temp = session::TempSession::new("replay-no-erasure");
     temp.assert_only_target();

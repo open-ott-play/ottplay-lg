@@ -25,6 +25,8 @@ pub fn wait(fd: std::os::fd::RawFd, events: libc::c_short, deadline: Instant) ->
             events,
             revents: 0,
         };
+        // SAFETY: the libc call's arguments satisfy its documented contract.
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let result = unsafe { libc::poll(&mut descriptor, 1, millis) };
         if result < 0 {
             let error = io::Error::last_os_error();

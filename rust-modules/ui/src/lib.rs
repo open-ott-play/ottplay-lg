@@ -306,6 +306,7 @@ fn recorded_text_width(s: *const c_char, sz: c_int, bold: c_int) -> f32 {
         return 0.0;
     }
     use ott_machine::machine::Measure as _;
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     widgets::LegacyMeasure.unscaled_width(unsafe { CStr::from_ptr(s) }, sz, bold != 0)
 }
 
@@ -583,6 +584,7 @@ fn declared_text_bounds(s: *const c_char, sz: c_int, bold: c_int) -> (f32,f32) {
     // `Painter::declare`; discovery is a description pass, not resource preparation.
     if frame::backdrop::recording_excluded() { return (0.0, 0.0); }
     if s.is_null() { return (0.0,0.0); }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     widgets::LegacyMeasure.bounds(unsafe { CStr::from_ptr(s) },sz,bold!=0)
 }
 
@@ -1861,6 +1863,7 @@ impl Painter {
             let (width,height)=declared_text_bounds(s,sz,bold);
             #[cfg(any(test, feature = "test-support"))]
             if !s.is_null() {
+                // SAFETY: the pointer is a NUL-terminated C string valid for this call.
                 let text = unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned();
                 let at = self.place(Rect::new(match align { 1 => x-width*0.5, 2 => x-width, _ => x },y,width,height));
                 draw_census::note_text(text.clone(), at);
@@ -1888,8 +1891,10 @@ impl Painter {
             {
                 let at = self.place(Rect::new(x, y, w, 0.0));
                 draw_census::note(100, at);
+                // SAFETY: the pointer is a NUL-terminated C string valid for this call.
                 draw_census::note_text(unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned(), at);
                 draw_census::note_run(draw_census::Run {
+                    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
                     text: unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned(),
                     size: sz, ink: self.c(col), bold: bold != 0, align, at,
                     clip: draw_census::clip(), fade: None, lead: None, label: false,
@@ -1979,6 +1984,7 @@ impl Painter {
             // dissolves at its edges (a gliding caption) is read here too, as `text` does.
             #[cfg(any(test, feature = "test-support"))]
             if !s.is_null() {
+                // SAFETY: the pointer is a NUL-terminated C string valid for this call.
                 let text = unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned();
                 let at = self.place(Rect::new(x, y, width, height));
                 draw_census::note_text(text.clone(), at);
@@ -2007,6 +2013,7 @@ impl Painter {
                 let at = self.place(Rect::new(x, y, w, 0.0));
                 draw_census::note(100, at);
                 if !s.is_null() {
+                    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
                     let text = unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned();
                     draw_census::note_text(text.clone(), at);
                     let absolute = |b: Option<(f32, f32)>| b.map(|(from, to)| (at.x + from, at.x + to));

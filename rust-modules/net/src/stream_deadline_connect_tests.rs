@@ -20,6 +20,7 @@ fn an_absolute_read_deadline_beats_the_socket_inactivity_timeout() {
     let mut byte = 0u8;
     let started = Instant::now();
     let deadline = started + std::time::Duration::from_millis(80);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let r = unsafe {
         recv_until(
             reader.as_raw_fd(),
@@ -88,11 +89,14 @@ fn a_typed_open_reports_the_header_deadline_that_stopped_it() {
 #[test]
 fn connect_to_a_black_hole_gives_up_on_the_deadline() {
     let sa = sockaddr([192, 0, 2, 1], 32400);
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe { libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0) };
     assert!(fd >= 0);
     let t0 = Instant::now();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let r = unsafe { connect_v4(fd, &sa, 300) };
     let waited = t0.elapsed();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe { libc::close(fd) };
     assert_eq!(r, -1, "an unroutable host must fail, not connect");
     assert!(
@@ -106,11 +110,14 @@ fn connect_to_a_black_hole_gives_up_on_the_deadline() {
 #[test]
 fn a_refused_connection_fails_fast_and_is_not_reported_as_success() {
     let sa = sockaddr([127, 0, 0, 1], 1);
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe { libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0) };
     assert!(fd >= 0);
     let t0 = Instant::now();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let r = unsafe { connect_v4(fd, &sa, 5_000) };
     let waited = t0.elapsed();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe { libc::close(fd) };
     assert_eq!(
         r, -1,
@@ -197,24 +204,29 @@ fn shutdown_wakes_a_reader_that_is_already_blocked_in_recv() {
     let srv = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = srv.local_addr().unwrap().port();
     let sa = sockaddr([127, 0, 0, 1], port);
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe { libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0) };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     assert_eq!(unsafe { connect_v4(fd, &sa, 2_000) }, 0);
     let _peer = srv.accept().expect("accept"); // held open: nothing will ever be sent
     let (tx, rx) = mpsc::channel();
     let reader = std::thread::spawn(move || {
         let mut b = [0u8; 16];
         // blocks here until the socket is shut down (the peer never writes)
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let r = unsafe { libc::recv(fd, b.as_mut_ptr() as *mut c_void, b.len(), 0) };
         let _ = tx.send(r);
     });
     // give the reader time to actually enter recv, then interrupt it
     std::thread::sleep(std::time::Duration::from_millis(150));
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe { libc::shutdown(fd, libc::SHUT_RDWR) };
     let r = rx
         .recv_timeout(std::time::Duration::from_secs(3))
         .expect("shutdown did not wake the blocked recv");
     assert_eq!(r, 0, "a shut-down socket must report EOF");
     reader.join().unwrap();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe { libc::close(fd) };
 }
 
@@ -299,15 +311,19 @@ fn a_live_listener_connects_and_the_socket_is_left_blocking() {
     let srv = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = srv.local_addr().unwrap().port();
     let sa = sockaddr([127, 0, 0, 1], port);
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe { libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0) };
     assert!(fd >= 0);
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let r = unsafe { connect_v4(fd, &sa, 2_000) };
     assert_eq!(r, 0, "a listening socket must connect");
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fl = unsafe { libc::fcntl(fd, libc::F_GETFL, 0) };
     assert_eq!(
         fl & libc::O_NONBLOCK,
         0,
         "O_NONBLOCK leaked out of the handshake"
     );
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe { libc::close(fd) };
 }

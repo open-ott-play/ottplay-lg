@@ -95,6 +95,7 @@ impl Remote {
         // lossy conversion would silently `mkfifo` a DIFFERENT path than the one asked for.
         use std::os::unix::ffi::OsStringExt;
         let path = std::ffi::CString::new(fifo_path().into_os_string().into_vec()).ok()?;
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe {
             // mkfifo; an existing FIFO (EEXIST) is fine, anything else and open() fails below.
             libc::mkfifo(path.as_ptr(), 0o666);
@@ -140,6 +141,7 @@ impl Remote {
     pub fn drain(&mut self, mut f: impl FnMut(&str)) {
         let mut tmp = [0u8; 512];
         loop {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             let n = unsafe { libc::read(self.fd, tmp.as_mut_ptr() as *mut c_void, tmp.len()) };
             if n <= 0 {
                 break; // EAGAIN (empty) or error → nothing more this frame
@@ -186,6 +188,7 @@ impl Remote {
 
 impl Drop for Remote {
     fn drop(&mut self) {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe {
             libc::close(self.fd);
         }

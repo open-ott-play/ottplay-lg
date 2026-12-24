@@ -1112,6 +1112,7 @@ fn segment_missing_after_bounded_retries_preserves_server_state_but_auth_stays_r
         let mut clock = crate::hls::SegmentTimeline::default().begin(segment.duration).unwrap();
         let mut state = H264SegmentState::default();
         let start = Instant::now();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let result = unsafe { hls_demux_segment_path(&segment,
             HlsSegmentRequest { path: &segment.resource.path, transport: HlsSegmentTransport::External,
                 body_limit: None, audio: None, rendition: None,

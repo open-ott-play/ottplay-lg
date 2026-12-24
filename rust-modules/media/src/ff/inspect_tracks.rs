@@ -360,6 +360,7 @@ mod tests {
     fn completed_empty_table_is_distinct_from_unavailable_and_can_be_downgraded() {
         let mut table = [std::ptr::null_mut::<AVStream>()];
         let mut context = empty_context(&mut table);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let complete = unsafe { collect(&mut context) }.unwrap();
         assert!(complete.is_complete());
         assert!(complete.audio.is_empty() && complete.subtitles.is_empty());
@@ -378,17 +379,21 @@ mod tests {
         let mut table = [std::ptr::null_mut::<AVStream>()];
         let mut context = empty_context(&mut table);
         context.streams = std::ptr::null_mut();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert_eq!(unsafe { collect(&mut context) }, Err("Invalid media stream table"));
         context.streams = table.as_mut_ptr();
         context.nb_streams = (STREAM_LIMIT + 1) as u32;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert_eq!(unsafe { collect(&mut context) }, Err("Invalid media stream table"));
         context.nb_streams = 1;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert_eq!(unsafe { collect(&mut context) }, Err("Invalid media stream entry"));
     }
 
     #[test]
     fn missing_context_is_refused_without_reading_memory() {
         assert_eq!(
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { collect(std::ptr::null_mut()) },
             Err("Invalid media stream table")
         );

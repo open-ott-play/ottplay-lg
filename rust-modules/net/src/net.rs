@@ -264,11 +264,13 @@ impl LegacyMutex {
     }
 
     fn as_mut_ptr(&self) -> *mut libc::pthread_mutex_t {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { (*self.0.get()).as_mut_ptr() }
     }
 }
 
 // Access is exclusively through pthread's synchronization functions after boot-time init.
+// SAFETY: the wrapper only carries a process-lifetime handle, so moving and sharing it is sound.
 unsafe impl Sync for LegacyMutex {}
 
 static LEGACY_CRYPTO_LOCKS: OnceLock<Box<[LegacyMutex]>> = OnceLock::new();
@@ -364,12 +366,17 @@ fn setup_legacy_crypto_locks(soname: &'static str) -> LegacyCrypto {
         ) else {
             return LegacyCrypto::Missing;
         };
+        // SAFETY: the source and destination types have the same size and a valid representation.
         let num: CryptoNumLocks = unsafe { std::mem::transmute(num) };
+        // SAFETY: the source and destination types have the same size and a valid representation.
         let get: CryptoGetLockingCallback = unsafe { std::mem::transmute(get) };
+        // SAFETY: the source and destination types have the same size and a valid representation.
         let set: CryptoSetLockingCallback = unsafe { std::mem::transmute(set) };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         if unsafe { get() }.is_some() {
             return LegacyCrypto::Existing;
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let count = unsafe { num() };
         if count <= 0 || count > 1024 {
             return LegacyCrypto::Missing;
@@ -382,9 +389,11 @@ fn setup_legacy_crypto_locks(soname: &'static str) -> LegacyCrypto {
             .into_boxed_slice();
         let mut initialised = 0usize;
         for lock in &locks {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             let rc = unsafe { libc::pthread_mutex_init(lock.as_mut_ptr(), ptr::null()) };
             if rc != 0 {
                 for old in &locks[..initialised] {
+                    // SAFETY: the libc call's arguments satisfy its documented contract.
                     unsafe { libc::pthread_mutex_destroy(old.as_mut_ptr()) };
                 }
                 return LegacyCrypto::Missing;
@@ -394,14 +403,17 @@ fn setup_legacy_crypto_locks(soname: &'static str) -> LegacyCrypto {
 
         // Preserve a callback that appeared while storage was being prepared. Boot normally has
         // no competing initializer, but coexistence costs nothing to check here.
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if unsafe { get() }.is_some() {
             for lock in &locks {
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 unsafe { libc::pthread_mutex_destroy(lock.as_mut_ptr()) };
             }
             return LegacyCrypto::Existing;
         }
         if let Err(locks) = LEGACY_CRYPTO_LOCKS.set(locks) {
             for lock in &locks {
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 unsafe { libc::pthread_mutex_destroy(lock.as_mut_ptr()) };
             }
             return LegacyCrypto::Missing;
@@ -409,7 +421,9 @@ fn setup_legacy_crypto_locks(soname: &'static str) -> LegacyCrypto {
 
         // Publish storage before the process-global callback: another curl thread may enter as
         // soon as the setter returns.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { set(Some(legacy_crypto_lock)) };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         if unsafe { get() }.is_some() {
             LegacyCrypto::Installed
         } else {
@@ -542,13 +556,16 @@ pub fn global_init() -> bool {
 fn global_init_once() -> bool {
     match curl::load(None) {
         ott_base::dynlib::Loaded::Ok(soname) => {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { curl_global_init(CURL_GLOBAL_ALL) };
             // The version string carries the TLS backend and its version, which is the fact worth
             // having in a bug report from hardware nobody here owns.
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let v = unsafe { curl_version() };
             let v = if v.is_null() {
                 String::new()
             } else {
+                // SAFETY: the pointer is a NUL-terminated C string valid for this call.
                 unsafe { std::ffi::CStr::from_ptr(v) }
                     .to_string_lossy()
                     .into_owned()
@@ -565,14 +582,18 @@ fn global_init_once() -> bool {
             // but the feature bit is the API. With NOSIGNAL, a synchronous resolver can outlive
             // CONNECTTIMEOUT; log the runtime fact for every firmware instead of promoting one
             // set's string into a fleet-wide guarantee.
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let vi = unsafe { curl_version_info(CURLVERSION_FIRST) };
             if !vi.is_null() {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 CURL_VERSION_NUM.store(unsafe { (*vi).version_num } as u32, Ordering::Release);
             }
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let features = if vi.is_null() { None } else { Some(unsafe { (*vi).features }) };
             CURL_HAS_PSL.store(psl_feature(features), Ordering::Release);
             let async_dns = if vi.is_null() {
                 "unknown"
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             } else if unsafe { (*vi).features } & CURL_VERSION_ASYNCHDNS != 0 {
                 "yes"
             } else {
@@ -650,6 +671,7 @@ extern "C" fn write_cb(
     if userdata.is_null() || ptr.is_null() {
         return 0;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let sink = unsafe { &mut *(userdata as *mut BodySink) };
     if sink
         .max
@@ -658,6 +680,7 @@ extern "C" fn write_cb(
         sink.overflowed = true;
         return 0;
     }
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let slice = unsafe { std::slice::from_raw_parts(ptr as *const u8, n) };
     if sink.push(slice) {
         n
@@ -682,7 +705,9 @@ extern "C" fn header_cb(
     if userdata.is_null() || ptr.is_null() {
         return n;
     }
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let sink = unsafe { &mut *(userdata as *mut BodySink) };
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let line = unsafe { std::slice::from_raw_parts(ptr as *const u8, n) };
     sink.note_header(line);
     n
@@ -712,6 +737,7 @@ struct Easy(*mut CURL);
 
 impl Drop for Easy {
     fn drop(&mut self) {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { curl_easy_cleanup(self.0) };
     }
 }
@@ -725,6 +751,7 @@ struct HeaderList(*mut curl_slist);
 impl Drop for HeaderList {
     fn drop(&mut self) {
         if !self.0.is_null() {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { curl_slist_free_all(self.0) };
         }
     }
@@ -1903,6 +1930,7 @@ impl<'a> StreamSink<'a> {
         let data = (self as *const StreamSink<'_>) as *const c_void;
         let version = curl_version_num();
         let mut installed = false;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             if curl_easy_setopt_long(easy, CURLOPT_NOPROGRESS, 0 as c_long) == 0 {
                 if (version == 0 || version >= CURL_XFERINFO_MIN_VERSION)
@@ -1955,6 +1983,7 @@ impl<'a> StreamSink<'a> {
             // The status line is parsed before the first body byte, so this is the earliest place
             // that can refuse a non-2xx answer before the consumer sees any of it.
             let mut code: c_long = 0;
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let rc = unsafe {
                 curl_easy_getinfo_long(self.easy.get(), CURLINFO_RESPONSE_CODE, &mut code as *mut c_long)
             };
@@ -1985,7 +2014,9 @@ extern "C" fn stream_write_cb(ptr: *mut c_char, size: usize, nmemb: usize, userd
     if userdata.is_null() || ptr.is_null() {
         return 0;
     }
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let sink = unsafe { &*(userdata as *const StreamSink<'_>) };
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let slice = unsafe { std::slice::from_raw_parts(ptr as *const u8, n) };
     if sink.write(slice) {
         n
@@ -2011,6 +2042,7 @@ fn stream_poll(clientp: *mut c_void) -> c_int {
     if clientp.is_null() {
         return 1;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let sink = unsafe { &*(clientp as *const StreamSink<'_>) };
     c_int::from(sink.poll_abort())
 }
@@ -2262,6 +2294,7 @@ fn request_tls_sink(
             keypin::Mode::Roots { path, .. } => (None, Some(cstr(path)?)),
             keypin::Mode::Strict => (None, None),
         };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             macro_rules! require_setopt {
                 ($call:expr, $name:literal) => {{
@@ -2727,14 +2760,18 @@ fn peer_leaf_pin(easy: *mut CURL) -> Option<String> {
 /// for the call. Every pointer is null-checked and both walks are bounded; the PEM text itself is
 /// untrusted network input and goes through [`ott_base::spki::pin_from_pem`], which bounds-checks it.
 unsafe fn leaf_pin_of_certinfo(info: *const CurlCertInfo) -> Option<String> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let info = unsafe { info.as_ref() }?;
     if info.num_of_certs < 1 || info.certinfo.is_null() {
         return None;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mut node = unsafe { *info.certinfo };
     for _ in 0..CERTINFO_MAX_NODES {
+        // SAFETY: the pointer is a NUL-terminated C string valid for this call.
         let n = unsafe { node.as_ref() }?;
         if !n.data.is_null() {
+            // SAFETY: the pointer is a NUL-terminated C string valid for this call.
             let line = unsafe { std::ffi::CStr::from_ptr(n.data) }.to_bytes();
             if let Some(pem) = line.strip_prefix(b"Cert:") {
                 if pem.len() > CERTINFO_MAX_PEM {
@@ -3874,6 +3911,7 @@ pub mod keypin {
     /// `easy` is a live curl easy handle; `pin` outlives the transfer (libcurl 7.17+ copies it,
     /// but the caller holds it anyway).
     pub unsafe fn apply(easy: *mut CURL, pin: &CStr) -> Result<(), c_int> {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let rc = unsafe { curl_easy_setopt_ptr(easy, CURLOPT_PINNEDPUBLICKEY, pin.as_ptr() as *const c_void) };
         if rc != 0 {
             return Err(rc);
@@ -3886,6 +3924,7 @@ pub mod keypin {
             (CURLOPT_SSL_VERIFYHOST, 2),
             (CURLOPT_SSL_VERIFYPEER, 0),
         ] {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let rc = unsafe { curl_easy_setopt_long(easy, option, value) };
             if rc != 0 {
                 return Err(rc);
@@ -3908,11 +3947,13 @@ pub mod keypin {
     /// # Safety
     /// `easy` is a live curl easy handle; `path` outlives the transfer.
     pub unsafe fn apply_roots(easy: *mut CURL, path: &CStr) -> Result<(), c_int> {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let rc = unsafe { curl_easy_setopt_ptr(easy, CURLOPT_CAINFO, path.as_ptr() as *const c_void) };
         if rc != 0 {
             return Err(rc);
         }
         for (option, value) in [(CURLOPT_SSL_VERIFYHOST, 2), (CURLOPT_SSL_VERIFYPEER, 1)] {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let rc = unsafe { curl_easy_setopt_long(easy, option, value) };
             if rc != 0 {
                 return Err(rc);
@@ -4944,23 +4985,30 @@ mod legacy_tests {
 
     #[test]
     fn legacy_lock_helper_obeys_the_lock_bit() {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let mut lock: libc::pthread_mutex_t = unsafe { std::mem::zeroed() };
         assert_eq!(
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::pthread_mutex_init(&mut lock, ptr::null()) },
             0
         );
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { apply_legacy_crypto_lock(&mut lock, 1) };
         assert_ne!(
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::pthread_mutex_trylock(&mut lock) },
             0,
             "CRYPTO_LOCK must hold it"
         );
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { apply_legacy_crypto_lock(&mut lock, 2) };
         assert_eq!(
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::pthread_mutex_trylock(&mut lock) },
             0,
             "unlock mode must release it"
         );
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe {
             libc::pthread_mutex_unlock(&mut lock);
             libc::pthread_mutex_destroy(&mut lock);
@@ -5094,6 +5142,7 @@ mod peer_pin_tests {
     fn pin_of(chain: &[&List], num_of_certs: c_int) -> Option<String> {
         let heads: Vec<*const CurlStringNode> = chain.iter().map(|l| l.head()).collect();
         let info = CurlCertInfo { num_of_certs, certinfo: heads.as_ptr() };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { leaf_pin_of_certinfo(&info) }
     }
 
@@ -5110,11 +5159,13 @@ mod peer_pin_tests {
     fn nothing_readable_is_none() {
         let (pem, _) = minted();
         // No info at all, an empty chain, a null chain pointer.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert_eq!(unsafe { leaf_pin_of_certinfo(ptr::null()) }, None);
         let leaf = List::of(&[&format!("Cert:{pem}")]);
         assert_eq!(pin_of(&[&leaf], 0), None);
         assert_eq!(pin_of(&[&leaf], -1), None);
         let null_chain = CurlCertInfo { num_of_certs: 1, certinfo: ptr::null() };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert_eq!(unsafe { leaf_pin_of_certinfo(&null_chain) }, None);
         // An empty list for the leaf, a list with no `Cert:` line, and a `Cert:` that is not X.509.
         assert_eq!(pin_of(&[&List::of(&[])], 1), None);

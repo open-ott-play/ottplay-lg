@@ -16,6 +16,7 @@ fn immediate_types_are_observed_without_following_links_or_opening_bodies() {
     outside.write("outside.srt", b"outside");
     symlink(outside.0.join("outside.srt"), f.0.join("season/link.srt")).unwrap();
     let fifo = std::ffi::CString::new(f.0.join("season/pipe.srt").as_os_str().as_bytes()).unwrap();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
     let result = list_bounded(&f.root(), "season", 8, 1024, &mut || true).unwrap();
     assert!(result.complete);

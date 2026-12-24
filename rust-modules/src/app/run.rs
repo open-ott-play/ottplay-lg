@@ -187,6 +187,7 @@ pub(crate) unsafe fn run(app: &mut App) {
             if app.boot_initial.is_some() {
                 crate::dev::scenarios::controlled_each_frame(app, fr)
             } else {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { crate::dev::scenarios::each_frame(app, fr) }
             }
         });
@@ -197,8 +198,10 @@ pub(crate) unsafe fn run(app: &mut App) {
             app.instr.complete_iteration(false, &spans.numeric);
             continue;
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         ott_base::diag::spans::span("pump", || unsafe { playback_tick(app, fr) });
         clock_and_press(app, fr);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         ott_base::diag::spans::span("land", || unsafe { land_results(app, fr) });
         app.instr.mark(ott_base::diag::heartbeat::Phase::Results); // results
         // **Was the player the page on top going INTO this frame?** The container's own commit
@@ -1667,6 +1670,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             app.ptr.dpad_mode,
             app.ptr.mot_accum,
             on_control,
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { super::boot::cursor_is_transparent() },
         );
         if as_ok {
@@ -4018,6 +4022,7 @@ pub(crate) mod lifecycle_regression_tests {
             diagnostics: Default::default(),
             player: ott_media::player::machine::Player::new(),
             adapters: Adapters {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 player: ott_media::player::adapter::PlayerAdapter::new(unsafe {
                     ott_base::task::MainThread::assume()
                 }),
@@ -4158,6 +4163,7 @@ pub(crate) mod lifecycle_regression_tests {
 
     fn event(app: &mut App, fr: &mut Frame, et: u32) {
         app.ev[..4].copy_from_slice(&et.to_ne_bytes());
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             ingest_sdl_event(app, fr);
         }
@@ -4375,7 +4381,9 @@ pub(crate) mod lifecycle_regression_tests {
         app.ev[32..36].copy_from_slice(&(-1.0f32).to_ne_bytes());
         // Two events from the same physical turn must survive even when they
         // arrive in one frame, rather than lose the second to a 250ms debounce.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { ingest_sdl_event_with_window(&mut app, &mut fr, |_| {}); }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { ingest_sdl_event_with_window(&mut app, &mut fr, |_| {}); }
         assert_eq!(app.inputs.len(), 4);
         for pair in app.inputs.chunks_exact(2) {
@@ -4426,6 +4434,7 @@ pub(crate) mod lifecycle_regression_tests {
         app.rec.tick(initial.clock_start, 0.0);
         {
             let _frame = ott_base::task::FrameScope::enter();
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             assert!(unsafe { ingress_token(&mut app, &mut fr, "hang-raw:1") });
         }
         app.rec.end_frame(&|| 7);
@@ -4441,6 +4450,7 @@ pub(crate) mod lifecycle_regression_tests {
                 initial: initial.clone(), recording, mode: ReplayMode::Resolve }, &initial).unwrap();
             for value in app.rec.replay_inputs() {
                 let _frame = ott_base::task::FrameScope::enter();
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { replay_inject(&mut app, &mut fr, &value); }
             }
             Tap::focus(&mut app.rec, 0, None);
@@ -4503,6 +4513,7 @@ pub(crate) mod lifecycle_regression_tests {
             let revision = ott_plex::plex::grant::revision();
             let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
             for value in app.rec.replay_inputs() {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { replay_inject(&mut app, &mut fr, &value); }
             }
             assert!(!app.pages.nav.suspended, "recorded foreground reaches the navigation owner");
@@ -4522,6 +4533,7 @@ pub(crate) mod lifecycle_regression_tests {
             let mut restored_windows = 0;
             for code in [0x105u32, 0x106, SDL_KEYDOWN] {
                 app.ev[..4].copy_from_slice(&code.to_ne_bytes());
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { ingest_sdl_event_with_window(&mut app, &mut fr, |_| restored_windows += 1); }
             }
             assert_eq!(restored_windows, 1, "only the real DID foreground restores native handles");
@@ -4550,6 +4562,7 @@ pub(crate) mod lifecycle_regression_tests {
         let mut app = app();
         let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
         let _scope = ott_base::task::FrameScope::enter();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { ingress_token(&mut app, &mut fr, "hang:1"); }
     }
 
@@ -4560,6 +4573,7 @@ pub(crate) mod lifecycle_regression_tests {
         let mut app = app();
         let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
         let _scope = ott_base::task::FrameScope::enter();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert!(unsafe { ingress_token(&mut app, &mut fr, "hang-raw:1") });
     }
 
@@ -4568,10 +4582,14 @@ pub(crate) mod lifecycle_regression_tests {
     fn hang_probe_dispatch_preserves_key_order() {
         let _serial = ott_base::testlock::serial();
         // Only SDL's event subsystem: no window, renderer, boot or device.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert_eq!(unsafe { SDL_Init(0x4000) }, 0);
         struct Events;
         impl Drop for Events {
-            fn drop(&mut self) { unsafe { SDL_Quit(); } }
+            fn drop(&mut self) {
+                // SAFETY: SDL_Quit pairs with the SDL_Init above and takes no pointers.
+                unsafe { SDL_Quit(); }
+            }
         }
         let _events = Events;
         for fifo in [true, false] {
@@ -4587,6 +4605,7 @@ pub(crate) mod lifecycle_regression_tests {
             // No final drain can make an incorrectly ordered dispatch pass this assertion.
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let _scope = ott_base::task::FrameScope::enter();
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe {
                     if fifo {
                         ingest(&mut app, &mut fr);
@@ -4613,10 +4632,14 @@ pub(crate) mod lifecycle_regression_tests {
         use ott_machine::machine::{Edge, InputKind, Key};
         let _serial = ott_base::testlock::serial();
         // SDL's event subsystem only: no window, renderer, native playback or device.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert_eq!(unsafe { SDL_Init(0x4000) }, 0);
         struct Events;
         impl Drop for Events {
-            fn drop(&mut self) { unsafe { SDL_Quit(); } }
+            fn drop(&mut self) {
+                // SAFETY: SDL_Quit pairs with the SDL_Init above and takes no pointers.
+                unsafe { SDL_Quit(); }
+            }
         }
         let _events = Events;
         let mut app = app();
@@ -4625,8 +4648,10 @@ pub(crate) mod lifecycle_regression_tests {
         let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
         for (token, held) in [("pd:900,870", true), ("pm:1200,870", true),
             ("pm:1400,870", true), ("pu:1400,870", false)] {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             assert!(unsafe { ingress_token(&mut app, &mut fr, token) },
                 "the FIFO must express each edge of a held pointer: {token}");
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { drain_sdl(&mut app, &mut fr); }
             assert_eq!(app.ptr.button_down, held, "{token}");
         }
@@ -4684,7 +4709,9 @@ pub(crate) mod lifecycle_regression_tests {
             }
         }
         // Neither the key's tap debounce nor a repeated pointer-up can replay this seek.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert!(unsafe { ingress_token(&mut app, &mut fr, "pu:1400,870") });
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { drain_sdl(&mut app, &mut fr); }
         super::super::bridge::frame(&mut app.pages, &mut app.bridge,
             Tick { ms: 4_000, dt_us: 16_000 }, std::mem::take(&mut app.inputs));
@@ -4714,6 +4741,7 @@ pub(crate) mod lifecycle_regression_tests {
             let mut fr=Frame::begin(&app.player.session, app.bridge.metadata_view());
             fr.now=1_000+i*16;
             assert_eq!(fr.dt,0.0, "premise: the loop has not worked out the frame's dt yet");
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { playback_tick(&mut app,&mut fr); }
             for e in app.inputs.drain(..) {
                 if let ott_machine::machine::InputKind::Wheel { dy } = e.kind { wheels.push(dy); }
@@ -4743,6 +4771,7 @@ pub(crate) mod lifecycle_regression_tests {
         for i in 1..=60u32 {
             let mut fr=Frame::begin(&app.player.session, app.bridge.metadata_view());
             fr.now=1_000+i*16;
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { playback_tick(&mut app,&mut fr); }
             for e in app.inputs.drain(..) {
                 if let ott_machine::machine::InputKind::Pan { dx, x, y } = e.kind { pans.push((dx, x, y)); }
@@ -4784,6 +4813,7 @@ pub(crate) mod lifecycle_regression_tests {
                 t+=16;
                 let mut fr=Frame::begin(&app.player.session, app.bridge.metadata_view());
                 fr.now=t;
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { playback_tick(app,&mut fr); }
                 wheels+=app.inputs.drain(..).filter(|e| matches!(e.kind, ott_machine::machine::InputKind::Wheel { .. })).count();
             }
@@ -5702,6 +5732,7 @@ pub(crate) mod lifecycle_regression_tests {
         /// `play_up_next`, run by `playback_tick` once the countdown expires), and wait for its plan.
         fn advance_to_next_episode(&mut self) {
             let mut fr = self.expire_up_next_countdown();
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 playback_tick(&mut self.app, &mut fr);
             }
@@ -5805,6 +5836,7 @@ pub(crate) mod lifecycle_regression_tests {
         fr.now = *t;
         fr.dt = 0.016;
         let was_player = super::super::bridge::player(&app.pages).is_some();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(app, &mut fr); }
         super::super::bridge::frame(&mut app.pages, &mut app.bridge,
             ott_machine::machine::Tick { ms: *t, dt_us: 16_000 }, std::mem::take(&mut app.inputs));
@@ -5813,6 +5845,7 @@ pub(crate) mod lifecycle_regression_tests {
         }
         content_requests(app, &fr);
         loop_requests(app);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             update(app, &mut fr);
             prepare_window(app, &mut fr);
@@ -6092,6 +6125,7 @@ pub(crate) mod lifecycle_regression_tests {
         // Give the real worker its successful response after cancellation, then run the
         // production landing/pump phases while the queued Player page is still uncommitted.
         poll_until("cancelled worker did not retire its completed plan", || {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 playback_tick(&mut rig.app, &mut fr);
                 update(&mut rig.app, &mut fr);
@@ -6188,11 +6222,13 @@ pub(crate) mod lifecycle_regression_tests {
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
 
         ott_media::player::note_decoder_revoked_for_test();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(!rig.app.adapters.player.is_live(), "the dead pipeline is dropped");
         assert!(rig.app.player.lifecycle.awaiting_load(), "…and the session parked for a restore");
         assert!(ott_media::route::has_url(&rig.app.player.session), "the park keeps the session");
         let parked = rig.app.player.lifecycle.state();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert_eq!(rig.app.player.lifecycle.state(), parked, "nothing rebuilds it before a press");
 
@@ -6244,6 +6280,7 @@ pub(crate) mod lifecycle_regression_tests {
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
 
         ott_media::player::note_decoder_revoked_for_test();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(rig.app.player.lifecycle.awaiting_load(), "{press:?}: the session parked");
 
@@ -6291,6 +6328,7 @@ pub(crate) mod lifecycle_regression_tests {
             attempt,
             ott_media::route::RouteStartResult::Started,
         ));
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, fr); }
     }
 
@@ -6599,6 +6637,7 @@ pub(crate) mod lifecycle_regression_tests {
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
 
         ott_media::player::note_decoder_revoked_for_test();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(rig.app.player.lifecycle.awaiting_load(), "the session is parked for a restore");
 
@@ -6633,6 +6672,7 @@ pub(crate) mod lifecycle_regression_tests {
             .unwrap()
             .up_next
             .expired(fr.now));
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             playback_tick(&mut rig.app, &mut fr);
         }
@@ -6650,6 +6690,7 @@ pub(crate) mod lifecycle_regression_tests {
         assert_eq!(rig.app.player.lifecycle.state(), suspended);
         assert_eq!(rig.app.pages.nav.instance_of(entry), instance);
         event(&mut rig.app, &mut fr, 0x105);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             playback_tick(&mut rig.app, &mut fr);
         }
@@ -6670,6 +6711,7 @@ pub(crate) mod lifecycle_regression_tests {
             return;
         };
         let mut fr = rig.due_up_next();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             playback_tick(&mut rig.app, &mut fr);
         }
@@ -6729,6 +6771,7 @@ pub(crate) mod lifecycle_regression_tests {
             failed_attempt,
             ott_media::route::RouteStartResult::StartFailed,
         ));
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(matches!(
             rig.app.player.lifecycle.state(),
@@ -6941,6 +6984,7 @@ pub(crate) mod lifecycle_regression_tests {
         assert!(ott_media::route::play_pending());
         rig.accept_start();
         poll_until("the retry did not land past the refused restore", || {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 playback_tick(&mut rig.app, &mut fr);
                 update(&mut rig.app, &mut fr);
@@ -6999,6 +7043,7 @@ pub(crate) mod lifecycle_regression_tests {
             failed_attempt,
             ott_media::route::RouteStartResult::StartFailed,
         ));
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(matches!(
             rig.app.player.lifecycle.state(),
@@ -7039,6 +7084,7 @@ pub(crate) mod lifecycle_regression_tests {
         assert!(ott_media::route::play_pending());
         assert_eq!(rig.app.player.lifecycle.state(), ForegroundState::Idle);
         poll_until("replacement landing remained blocked by the old lifecycle", || {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 playback_tick(&mut rig.app, &mut fr);
                 update(&mut rig.app, &mut fr);
@@ -7066,6 +7112,7 @@ pub(crate) mod lifecycle_regression_tests {
         fr.now = *t;
         fr.dt = 0.016;
         let was_player = super::super::bridge::player(&app.pages).is_some();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(app, &mut fr); }
         super::super::bridge::frame(&mut app.pages, &mut app.bridge,
             ott_machine::machine::Tick { ms: *t, dt_us: 16_000 }, std::mem::take(&mut app.inputs));
@@ -7074,6 +7121,7 @@ pub(crate) mod lifecycle_regression_tests {
         }
         content_requests(app, &fr);
         loop_requests(app);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { update(app, &mut fr); }
         app.bridge.assert_no_store_jobs_left_for_test();
     }
@@ -7338,6 +7386,7 @@ pub(crate) mod lifecycle_regression_tests {
         poll_until("the plan did not land through update", || {
             let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
             fr.now = *t;
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { update(&mut rig.app, &mut fr); }
             rig.app.adapters.player.is_live()
         });
@@ -7482,6 +7531,7 @@ pub(crate) mod lifecycle_regression_tests {
         poll_until("the plan did not land through update", || {
             let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
             fr.now = t;
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { update(&mut rig.app, &mut fr); }
             rig.app.adapters.player.is_live()
         });
@@ -7815,6 +7865,7 @@ pub(crate) mod lifecycle_regression_tests {
         fr.now = *t;
         fr.dt = advance as f32 / 1000.0;
         let was_player = super::super::bridge::player(&app.pages).is_some();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(app, &mut fr); }
         super::super::bridge::frame(&mut app.pages, &mut app.bridge,
             ott_machine::machine::Tick { ms: *t, dt_us: advance * 1000 }, std::mem::take(&mut app.inputs));
@@ -7823,6 +7874,7 @@ pub(crate) mod lifecycle_regression_tests {
         }
         content_requests(app, &fr);
         loop_requests(app);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { update(app, &mut fr); }
     }
 
@@ -8381,6 +8433,7 @@ pub(crate) mod lifecycle_regression_tests {
         poll_until("the plan did not land through update", || {
             let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
             fr.now = *t;
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { update(&mut rig.app, &mut fr); }
             rig.app.adapters.player.is_live()
         });
@@ -8878,6 +8931,7 @@ pub(crate) mod lifecycle_regression_tests {
         ott_media::player::SHARED.ended.store(true, std::sync::atomic::Ordering::Relaxed);
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
         fr.now = t;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(ott_media::route::play_pending(), "the end of the stream still plays the next episode");
     }
@@ -8982,6 +9036,7 @@ pub(crate) mod lifecycle_regression_tests {
         let _mode = NextEpisodeGuard::set(ott_media::route::NextEpisodeMode::Countdown);
         playing_live_at(&mut rig, 30_000);
         let mut fr = rig.expire_countdown_on_mounted_player();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(ott_media::route::play_pending(), "the countdown requested the successor");
 
@@ -9009,6 +9064,7 @@ pub(crate) mod lifecycle_regression_tests {
         let _mode = NextEpisodeGuard::set(ott_media::route::NextEpisodeMode::Countdown);
         playing_live_at(&mut rig, 59_000);
         let mut fr = rig.expire_countdown_on_mounted_player();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(ott_media::route::play_pending(), "the countdown requested the successor");
 

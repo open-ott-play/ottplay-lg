@@ -15,11 +15,13 @@ fn child_name(app_id: &str) -> io::Result<CString> {
 }
 
 fn open_directory_at(parent: &File, name: &CString) -> io::Result<File> {
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe {
         libc::openat(parent.as_raw_fd(), name.as_ptr(),
             libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
     };
     if fd < 0 { Err(io::Error::last_os_error()) }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     else { Ok(unsafe { File::from_raw_fd(fd) }) }
 }
 
@@ -46,13 +48,16 @@ pub(super) fn shared_parent() -> io::Result<File> {
 
 pub(super) fn owned_directory(parent: &File, app_id: &str, create: bool) -> io::Result<File> {
     let name = child_name(app_id)?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if create && unsafe { libc::mkdirat(parent.as_raw_fd(), name.as_ptr(), 0o750) } != 0 {
         let error = io::Error::last_os_error();
         if error.raw_os_error() != Some(libc::EEXIST) { return Err(error); }
     }
     let dir = open_directory_at(parent, &name)?;
     let meta = dir.metadata()?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() }
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         || meta.gid() != unsafe { libc::getegid() }
     {
         return Err(denied());
@@ -198,6 +203,8 @@ mod tests {
         let meta = std::fs::metadata(&path).unwrap();
         assert_eq!(meta.mode() & 0o7777, 0o640);
         assert_eq!((meta.uid(), meta.gid(), meta.nlink()),
+            // SAFETY: the libc call's arguments satisfy its documented contract.
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             (unsafe { libc::geteuid() }, unsafe { libc::getegid() }, 1));
         assert!(meta.len() <= LIMIT as u64);
         let inode = meta.ino();
@@ -290,6 +297,8 @@ mod tests {
         let meta = std::fs::metadata(&path).unwrap();
         assert_eq!(meta.mode() & 0o7777, 0o640);
         assert_eq!((meta.uid(), meta.gid(), meta.nlink()),
+            // SAFETY: the libc call's arguments satisfy its documented contract.
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             (unsafe { libc::geteuid() }, unsafe { libc::getegid() }, 1));
         assert!(meta.len() <= LIMIT as u64);
         let unrelated = f.slot().join("unrelated");

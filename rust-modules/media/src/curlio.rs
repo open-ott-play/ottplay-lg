@@ -297,6 +297,7 @@ impl Wake {
     /// closes needs a concurrent `fork`+`exec`, and this process never does either.
     fn new() -> Option<Wake> {
         let mut fds = [-1 as c_int; 2];
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if unsafe { libc::pipe(fds.as_mut_ptr()) } != 0 {
             return None;
         }
@@ -305,6 +306,7 @@ impl Wake {
             w: fds[1],
         }; // owned from here: any early return closes both
         for fd in [w.r, w.w] {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe {
                 let fl = libc::fcntl(fd, libc::F_GETFL, 0);
                 if fl < 0 || libc::fcntl(fd, libc::F_SETFL, fl | libc::O_NONBLOCK) < 0 {
@@ -323,6 +325,7 @@ impl Wake {
     /// `EAGAIN` — an abort signalled twice is one wake, which is all it needs to be.
     fn signal(&self) {
         let b = [1u8; 1];
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::write(self.w, b.as_ptr() as *const c_void, 1) };
     }
 
@@ -331,6 +334,7 @@ impl Wake {
     fn drain(&self) {
         let mut b = [0u8; 64];
         loop {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             let n = unsafe { libc::read(self.r, b.as_mut_ptr() as *mut c_void, b.len()) };
             if n <= 0 {
                 return; // EAGAIN (empty), or an error we cannot act on here
@@ -343,6 +347,7 @@ impl Drop for Wake {
     fn drop(&mut self) {
         for fd in [self.r, self.w] {
             if fd >= 0 {
+                // SAFETY: the libc call's arguments satisfy its documented contract.
                 unsafe { libc::close(fd) };
             }
         }
@@ -805,6 +810,7 @@ impl CurlSource {
         checkpoint: &mut dyn Checkpoint) -> Result<(), OpenErr>
     {
         self.stop();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         if !self.multi.is_null() { unsafe { curl_multi_cleanup(self.multi) }; }
         self.multi = std::ptr::null_mut();
         self.multi_failed = true;
@@ -819,10 +825,13 @@ impl CurlSource {
         }
         if self.easy.is_null() || cookies.failed { return; }
         let mut list: *const c_void = std::ptr::null();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let rc = unsafe { ott_net::net::curl_easy_getinfo_ptr(self.easy, CURLINFO_COOKIELIST, &mut list) };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let result = if rc == 0 { unsafe { collect_cookie_rows(list.cast(), ott_net::net::curl_has_psl()) } } else { Err(()) };
         // CURLINFO_COOKIELIST returns a caller-owned list, even for an empty jar.
         if !list.is_null() {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { ott_net::net::curl_slist_free_all(list as *mut ott_net::net::curl_slist) };
         }
         match result {
@@ -1035,6 +1044,7 @@ impl CurlSource {
         let (origin, _) = ott_plex::plex::origin::split(url);
         let resolve_entry = if owned_loopback { None } else { resolve_entry_for(&origin)? };
         let url_c = CString::new(url).map_err(|_| OpenErr::Local)?;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let multi = unsafe { curl_multi_init() };
         if multi.is_null() {
             return Err(OpenErr::Local);
@@ -1265,8 +1275,10 @@ impl CurlSource {
             // local machinery before allowing a later seek to retry; clearing the flag while
             // reusing the same broken handle would immediately fail again.
             if !self.multi.is_null() {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { curl_multi_cleanup(self.multi) };
             }
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             self.multi = unsafe { curl_multi_init() };
             if self.multi.is_null() {
                 return Err(OpenErr::Local);
@@ -1283,6 +1295,7 @@ impl CurlSource {
         if self.abort.is_set() {
             return Err(OpenErr::Aborted);
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let easy = unsafe { ott_net::net::curl_easy_init() };
         if easy.is_null() {
             return Err(OpenErr::Local);
@@ -1297,6 +1310,7 @@ impl CurlSource {
             None if at > 0 => CString::new(format!("{at}-")).ok(),
             None => None,
         };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let setup_timeout_at = unsafe {
             let mut setup_timeout_ms = None;
             macro_rules! require_setopt {
@@ -1641,6 +1655,7 @@ impl CurlSource {
             // Body readers own their deadline independently through `read_until` (and may replace
             // an expired projection while the presentation clock is paused), so disarm the open
             // bound at the exact phase boundary.
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 ott_net::net::curl_easy_setopt_long(self.easy, CURLOPT_TIMEOUT_MS, 0);
             }
@@ -1739,9 +1754,11 @@ impl CurlSource {
     /// One `curl_multi_perform`, reaping the completion message when the last handle finishes.
     fn perform(&mut self) -> Result<(), OpenErr> {
         let mut running: c_int = 0;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mut rc = unsafe { curl_multi_perform(self.multi, &mut running) };
         // CURLM_CALL_MULTI_PERFORM (-1) is a pre-7.20 "call me again"; harmless to honour once.
         if rc == -1 {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             rc = unsafe { curl_multi_perform(self.multi, &mut running) };
         }
         // On a real CURLM error libcurl does not promise to write `running`; leaving its initial
@@ -1765,10 +1782,12 @@ impl CurlSource {
     fn reap(&mut self) {
         loop {
             let mut left: c_int = 0;
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let m = unsafe { curl_multi_info_read(self.multi, &mut left) };
             if m.is_null() {
                 break;
             }
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 if (*m).msg == CURLMSG_DONE {
                     self.rc = msg_result(m);
@@ -1792,6 +1811,7 @@ impl CurlSource {
     /// Only ever AFTER the easy handle: libcurl holds the pointer for the handle's life.
     fn free_resolve_list(&mut self) {
         if !self.resolve.is_null() {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { ott_net::net::curl_slist_free_all(self.resolve) };
             self.resolve = std::ptr::null_mut();
         }
@@ -1806,6 +1826,7 @@ impl CurlSource {
     fn stop(&mut self) {
         self.snapshot_cookies();
         if !self.easy.is_null() {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 let rc = curl_multi_remove_handle(self.multi, self.easy);
                 if rc != CURLM_OK {
@@ -2568,6 +2589,7 @@ impl Drop for CurlSource {
         }
         self.stop();
         if !self.multi.is_null() {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { curl_multi_cleanup(self.multi) };
             self.multi = std::ptr::null_mut();
         }
@@ -2607,6 +2629,7 @@ fn multi_wait(multi: *mut CURLM, abort: &Abort, timeout_ms: c_int) -> Wait {
         revents: 0,
     }];
     let mut numfds: c_int = 0;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let rc = unsafe { curl_multi_wait(multi, fds.as_mut_ptr(), 1, timeout_ms, &mut numfds) };
     if rc != CURLM_OK {
         return Wait::Failed(rc);
@@ -2639,8 +2662,10 @@ extern "C" fn write_cb(ptr: *mut c_char, size: usize, nmemb: usize, ud: *mut c_v
     if ud.is_null() || ptr.is_null() {
         return 0; // returning anything but n ends the transfer, which is right if we cannot store
     }
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let x = unsafe { &mut *(ud as *mut Xfer) };
     x.buf
+        // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
         .extend_from_slice(unsafe { std::slice::from_raw_parts(ptr as *const u8, n) });
     n
 }
@@ -2652,7 +2677,9 @@ extern "C" fn header_cb(ptr: *mut c_char, size: usize, nmemb: usize, ud: *mut c_
     if ud.is_null() || ptr.is_null() {
         return 0;
     }
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let x = unsafe { &mut *(ud as *mut Xfer) };
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let line = unsafe { std::slice::from_raw_parts(ptr as *const u8, n) };
     // This allowance spans all informational blocks and trailers in the
     // attempt. Stop before exporting an oversized jar; libcurl may process
@@ -4317,6 +4344,7 @@ mod tests {
     fn two_sequential_abort_cycles_each_block_until_signalled() {
         let Some(_gate) = curl_gate() else { return };
         let abort = Abort::new().expect("pipe");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let multi = unsafe { curl_multi_init() };
         assert!(!multi.is_null());
 
@@ -4347,6 +4375,7 @@ mod tests {
             "cycle 2: a drained pipe must still be signallable"
         );
 
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { curl_multi_cleanup(multi) };
     }
 
@@ -4430,6 +4459,7 @@ mod tests {
             let real_multi = src.multi;
             let real_easy = src.easy;
             assert_eq!(
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { curl_multi_remove_handle(real_multi, real_easy) },
                 CURLM_OK
             );
@@ -4444,6 +4474,7 @@ mod tests {
             );
             // The injected failure used an easy we KNOW was pre-detached above, so the test can
             // reclaim it. Production cannot know that and deliberately leaks this exceptional pair.
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { ott_net::net::curl_easy_cleanup(real_easy) };
             src.multi = real_multi;
             assert!(

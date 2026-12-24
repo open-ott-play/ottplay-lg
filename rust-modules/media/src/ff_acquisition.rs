@@ -237,6 +237,7 @@ impl AcquisitionRuntime {
     /// stopped. Teardown outranks a latched abort however they interleaved. A pre-body abort
     /// reports what was really acquired: no body byte and no body read, over the elapsed request.
     pub(super) fn stopped_exit(&self, audio_expected: bool) -> Option<HlsExit> {
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(self.aq) } || self.stop == Some(StopReason::Teardown) {
             return Some(HlsExit::Aborted);
         }
@@ -287,6 +288,7 @@ impl AcquisitionRuntime {
         if self.stop.is_some() {
             return Flow::Stop;
         }
+        // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
         if unsafe { crate::aq::aq_is_aborted(self.aq) } {
             self.stop = Some(StopReason::Teardown);
             return Flow::Stop;

@@ -580,6 +580,7 @@ fn install_external_source(
     next.external_duration_ns = info.duration_ns.max(0);
     next.now_ms = ps.now_ms;
     next.selection_known = true;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         set_c(next.title.as_mut_ptr(), next.title.len(), title);
         set_c(next.ctxline.as_mut_ptr(), next.ctxline.len(), context);

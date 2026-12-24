@@ -26,6 +26,7 @@ fn native_key(app: &mut App, sym: u32, code: u32) {
         player: true, present: false, deferred: false, rn: "player" };
     if let Some(screen) = bridge::player_mut(&mut app.pages) { screen.slot = ctrl; }
     app.ev = crate::app::events::encode_key(sym, code, true);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { run::ingest_sdl_event_with_window(app, &mut fr, |_| panic!("remote key must not restore a window")); }
     run::publish_playback_frame(app, true);
     let inputs = std::mem::take(&mut app.inputs);

@@ -358,6 +358,7 @@ fn controlled_replay_return_uses_logical_owner_not_physical_window_activity() {
     };
     let mut restored_windows = 0;
     app.ev[..4].copy_from_slice(&0x106u32.to_ne_bytes());
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { run::ingest_sdl_event_with_window(app, &mut frame, |_| restored_windows += 1); }
     assert_eq!(restored_windows, 1, "only physical window safety follows ambient SDL");
     assert_eq!(app.bridge.auth_read().0.origin_cancel, Some(origin),

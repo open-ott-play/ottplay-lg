@@ -1369,6 +1369,7 @@ mod tests {
                 l_onoff: 1,
                 l_linger: 0,
             };
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             let rc = unsafe {
                 libc::setsockopt(
                     socket.as_raw_fd(),

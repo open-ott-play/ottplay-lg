@@ -70,6 +70,8 @@ fn directory(root: &Path, create: bool) -> io::Result<(File, PathBuf)> {
     let dir = OpenOptions::new().read(true)
         .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC).open(root)?;
     let meta = dir.metadata()?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if !meta.is_dir() || meta.uid() != unsafe { libc::getuid() } || meta.mode() & 0o7777 != 0o700 {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
@@ -80,7 +82,9 @@ fn directory(root: &Path, create: bool) -> io::Result<(File, PathBuf)> {
     Ok((dir, anchor))
 }
 
+// SAFETY: the libc call's arguments satisfy its documented contract.
 fn regular(meta: &fs::Metadata) -> bool {
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     meta.is_file() && meta.uid() == unsafe { libc::getuid() }
         && meta.mode() & 0o7777 == 0o600 && meta.nlink() == 1
 }

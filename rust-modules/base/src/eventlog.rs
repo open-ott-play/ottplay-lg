@@ -331,6 +331,7 @@ pub fn open_log_append(path: &std::path::Path) -> std::io::Result<std::fs::File>
         other => other?,
     };
     let meta = file.metadata()?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if !meta.file_type().is_file() || meta.uid() != unsafe { libc::geteuid() } || meta.nlink() != 1 {
         return Err(std::io::Error::new(
             std::io::ErrorKind::PermissionDenied,
@@ -574,6 +575,7 @@ mod log_sink_tests {
         std::fs::create_dir(&dir).unwrap();
         // Only ever reached in the child process: this changes ITS umask, never the suite's.
         for restrictive in [0o077, 0o777] {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe {
                 libc::umask(restrictive);
             }

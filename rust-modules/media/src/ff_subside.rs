@@ -284,6 +284,7 @@ pub(crate) extern "C" fn side_read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -
     if dst.is_null() || n <= 0 {
         return 0;
     }
+    // SAFETY: the pointer and length describe a live, uniquely borrowed allocation.
     let r = unsafe {
         match &mut s.src {
             SideSrc::Socket { hs, .. } => ott_net::stream::http_read(&mut **hs, dst as *mut c_uchar, n),

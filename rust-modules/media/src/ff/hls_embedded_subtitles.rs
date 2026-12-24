@@ -37,7 +37,12 @@ struct Decoder {
     track: i32,
 }
 impl Drop for Decoder {
-    fn drop(&mut self) { if !self.context.is_null() { unsafe { avcodec_free_context(&mut self.context); } } }
+    fn drop(&mut self) {
+        if !self.context.is_null() {
+            // SAFETY: the context came from avcodec_alloc_context and is freed once, here.
+            unsafe { avcodec_free_context(&mut self.context); }
+        }
+    }
 }
 impl Decoder {
     unsafe fn open(track: &InspectedTrack, cp: *const AVCodecParameters, ordinal: i32) -> Result<Self, &'static str> {
@@ -247,7 +252,12 @@ impl State {
 
 unsafe fn decode_bitmap(decoder: &Decoder, pending: &mut Pending, pkt: *mut AVPacket, pts: i64) -> Result<(), &'static str> {
     struct Display(AVSubtitle);
-    impl Drop for Display { fn drop(&mut self) { unsafe { avsubtitle_free(&mut self.0); } } }
+    impl Drop for Display {
+        fn drop(&mut self) {
+            // SAFETY: the subtitle was filled by avcodec_decode_subtitle2 and is freed once.
+            unsafe { avsubtitle_free(&mut self.0); }
+        }
+    }
     let mut display = Display(std::mem::zeroed());
     let sub = &mut display.0;
     sub.pts = AV_NOPTS_VALUE;

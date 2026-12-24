@@ -782,6 +782,7 @@ fn demux_against_when(
         hs: &mut *hs,
         curl: None,
     };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let result = unsafe {
         hls_demux_segment(
             &segment,

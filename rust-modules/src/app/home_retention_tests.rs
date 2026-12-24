@@ -692,6 +692,7 @@ fn controlled_discovery_recaptures_the_directory_in_its_delivery_turn() {
     rig.stores.browse.borrow_mut().queue_discovery_for_test(
         client, client.token_gen(), true);
     let result = rig.stores.browse.borrow_mut().take_discovery().unwrap();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     rig.home_io = Some(crate::app::HomeIo {

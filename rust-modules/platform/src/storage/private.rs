@@ -427,6 +427,7 @@ fn remove_owned_file(store: &JsonStore, name: &str, private: bool) -> Result<(),
             if !meta.is_file() {
                 return Err(StoreError::RecordNotRegular);
             }
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             if meta.uid() != unsafe { libc::geteuid() } {
                 return Err(StoreError::RecordWrongOwner);
             }
@@ -467,6 +468,7 @@ fn open_or_create(path: &Path) -> Result<JsonStore, Error> {
         .ok_or(Error::Invalid)?;
     let name = std::ffi::CString::new(name).map_err(|_| Error::Invalid)?;
     let parent = JsonStore::new(parent_path.to_owned())?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if unsafe { libc::mkdirat(parent.directory.as_raw_fd(), name.as_ptr(), 0o700) } != 0 {
         let error = std::io::Error::last_os_error();
         if error.kind() != std::io::ErrorKind::AlreadyExists {

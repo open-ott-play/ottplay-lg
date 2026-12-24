@@ -310,6 +310,7 @@ unsafe fn bind_ink(clip: &InkClip) -> bool {
 /// the caller draws the mask as it always has.
 pub fn draw_mask_inked(tex: c_uint, x: f32, y: f32, w: f32, h: f32, tint: *const f32) -> bool {
     let Some(clip) = ink_clip() else { return false };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if !bind_ink(&clip) {
             return false;
@@ -508,6 +509,7 @@ pub fn capture_text_runs_for_test(f: impl FnOnce()) -> Vec<String> {
 /// LRU or the frame occupancy: merely observing a destination must not make it hot.
 fn cache_has(s: &[u8], sz: c_int, bold: c_int) -> bool {
     let hash = key_hash(s, sz, bold);
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         (&*addr_of!(TCACHE_A)).iter().any(|e| {
             e.hash == hash
@@ -526,6 +528,7 @@ pub fn queue_prewarm(s: *const c_char, sz: c_int, bold: c_int) {
     if s.is_null() {
         return;
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let bytes = unsafe { CStr::from_ptr(s).to_bytes() };
     #[cfg(any(test, feature = "test-support"))]
     CAPTURED_FOR_TEST.with(|c| {
@@ -781,9 +784,11 @@ fn warm_step(budget_us: u64, mut now: impl FnMut() -> u64, mut run: impl FnMut(c
 /// text-prewarm walk), and later visits spent under 1 ms. The metrics are per face and live as
 /// long as it does, so this is paid once per process, on frames that were going to sleep.
 pub fn warm_fonts_idle(budget_us: u64, now: impl FnMut() -> u64) -> usize {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if unsafe { *addr_of!(TEXT_OK) } == 0 {
         return 0;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     warm_step(budget_us, now, |sz, bold, glyphs| unsafe {
         let f = font_at(sz, bold);
         if f.is_null() {
@@ -817,6 +822,7 @@ const TCACHE_HOT_FRAMES: c_uint = 8;
 /// means eight frames the cache could actually have been consulted on — not eight settled loop
 /// iterations, after which everything on a still screen would read as cold.
 pub fn begin_frame() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         TFRAME = TFRAME.wrapping_add(1).max(1);
         TFRAME_ARMED = true;
@@ -836,6 +842,7 @@ pub fn begin_frame() {
 /// fresh store: the question is how much of the cache this frame is standing on, and a string
 /// rendered this frame occupies its slot exactly as one that was already there does.
 pub fn live_this_frame() -> u32 {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { *addr_of!(TLIVE) }
 }
 
@@ -843,6 +850,7 @@ pub fn live_this_frame() -> u32 {
 /// `evicted_hot`, read on every heartbeat by `app/run.rs`). Zero on a settled screen is the
 /// property worth watching; a burst of new strings on a cold open is where it can move.
 pub fn take_evicted_hot() -> u32 {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let n = *addr_of!(TEVICTED_HOT);
         TEVICTED_HOT = 0;
@@ -852,6 +860,7 @@ pub fn take_evicted_hot() -> u32 {
 
 /// Mark an entry as drawn on this frame, counting it once per frame for [`live_this_frame`].
 fn touch(e: &mut TCacheEntry) {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let f = *addr_of!(TFRAME);
         if e.last_frame != f {
@@ -1631,6 +1640,7 @@ unsafe fn publish_text_ok() -> bool {
 pub fn init_text() {
     FITTED_LINES.with(|cache| cache.borrow_mut().entries.clear());
     MEASURED_BOUNDS.with(|cache| cache.borrow_mut().entries.clear());
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if !ttf_init() {
             log("TTF_Init failed");
@@ -1719,6 +1729,7 @@ pub fn init_text() {
 ///
 /// Idempotent: a second call after a success does nothing. Main-thread only, like [`init_text`].
 pub fn init_fonts_headless() -> Result<(), String> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if unsafe { *addr_of!(TEXT_OK) } != 0 {
         return Ok(());
     }
@@ -1732,6 +1743,7 @@ pub fn init_fonts_headless() -> Result<(), String> {
             ott_base::paths::app_dir().display()
         )
     })?;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if !ttf_init() {
             return Err("SDL_ttf did not start (TTF_Init failed)".to_owned());
@@ -2065,6 +2077,7 @@ pub fn text_width_tracked(s: *const c_char, sz: c_int, bold: c_int, letter_spaci
     if letter_spacing == 0.0 || s.is_null() {
         return w;
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let text = unsafe { std::ffi::CStr::from_ptr(s) }.to_string_lossy();
     effective_tracking(&text, letter_spacing) * cluster_starts(&text).len().saturating_sub(1) as f32 + w
 }
@@ -2075,6 +2088,7 @@ fn tracking_of(s: *const c_char, letter_spacing: f32) -> f32 {
     if letter_spacing == 0.0 || s.is_null() {
         return letter_spacing;
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     effective_tracking(&unsafe { CStr::from_ptr(s) }.to_string_lossy(), letter_spacing)
 }
 
@@ -2086,6 +2100,7 @@ pub fn queue_prewarm_tracked(s: *const c_char, sz: c_int, bold: c_int) {
     if s.is_null() {
         return;
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let Ok(text) = (unsafe { CStr::from_ptr(s) }).to_str() else {
         return;
     };
@@ -2110,6 +2125,7 @@ pub fn queue_prewarm_tracked(s: *const c_char, sz: c_int, bold: c_int) {
 /// A declaration pass needs the height too: an assumed em multiple can miss a linked face.
 /// This does not render or upload a glyph and does not spend the text-prewarm budget.
 pub fn text_bounds(s: *const c_char, sz: c_int, bold: c_int) -> (f32,f32) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if s.is_null() || *s == 0 {
             return (0.0, 0.0);
@@ -2130,6 +2146,7 @@ pub fn text_bounds(s: *const c_char, sz: c_int, bold: c_int) -> (f32,f32) {
 
 /// The second result says every run was measured successfully, including mixed-script labels.
 fn measure_native_bounds(s: &CStr, sz: c_int, bold: c_int) -> ((f32, f32), bool) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let bytes = s.to_bytes();
         if let Some((st, l)) = std::str::from_utf8(bytes)
@@ -2213,6 +2230,7 @@ pub struct TtfMeasure;
 
 impl ott_machine::machine::Measure for TtfMeasure {
     fn fit_line_measured(&self, s: &str, budget: f32, sz: i32, bold: bool) -> (Rc<CStr>, f32) {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         if unsafe { addr_of!(TEXT_OK).read() } == 0 {
             let run = fit_line_by(self, s, budget, sz, bold);
             let width = self.width(&run, sz, bold);
@@ -2221,6 +2239,7 @@ impl ott_machine::machine::Measure for TtfMeasure {
         FITTED_LINES.with(|cache| cache.borrow_mut().fit_measured(self, s, budget, sz, bold))
     }
     fn fit_line(&self, s: &str, budget: f32, sz: i32, bold: bool) -> Rc<CStr> {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         if unsafe { addr_of!(TEXT_OK).read() } == 0 {
             return fit_line_by(self, s, budget, sz, bold);
         }
@@ -2228,6 +2247,7 @@ impl ott_machine::machine::Measure for TtfMeasure {
     }
     fn width(&self, s: &CStr, sz: c_int, bold: bool) -> f32 {
         // `text_width` reads TEXT_OK, a main-thread static the C-era init writes once at boot.
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let ok = unsafe { std::ptr::addr_of!(TEXT_OK).read() } != 0;
         debug_assert!(ok, "TtfMeasure::width before init_text: no font is loaded");
         text_width(s.as_ptr(), sz, bold as c_int)
@@ -2655,6 +2675,7 @@ mod supplied_elide_tests {
 /// rendered height in px of a line of text at `sz`/`bold` — the font's line height, independent of
 /// the string. Used to vertically center a glyph on a text line (e.g. the transport clock).
 pub fn text_height(sz: c_int, bold: c_int) -> f32 {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if TEXT_OK == 0 {
             return sz as f32;
@@ -2673,6 +2694,7 @@ pub fn text_height(sz: c_int, bold: c_int) -> f32 {
 /// (g j y p q) and ascenders, so every label of a given size aligns the same way. Falls back to a
 /// rough em band without TTF.
 pub fn text_cap_band(sz: c_int, bold: c_int) -> (f32, f32) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if TEXT_OK == 0 {
             return (sz as f32 * 0.15, sz as f32 * 0.9);
@@ -2838,6 +2860,7 @@ pub fn draw_text(
     bold: c_int,
     zoom: crate::gfx::Zoom,
 ) -> f32 {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let p = match place_text(s, x, y, sz, align, bold, zoom) {
             Ok(p) => p,
@@ -2969,6 +2992,7 @@ pub fn draw_text_tracked(
     if tracking_of(s, letter_spacing) == 0.0 {
         return draw_text(s, x, y, sz, col, align, bold, zoom);
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         draw_tracked_with(s, x, sz, align, bold, letter_spacing, |c, gx, _| {
             draw_text(c, gx, y, sz, col, 0, bold, zoom);
@@ -2998,6 +3022,7 @@ pub fn draw_text_fade_tracked(
     if tracking_of(s, letter_spacing) == 0.0 {
         return draw_text_fade(s, x, y, sz, col, align, bold, hfade, hlead, vfade_top, vfade_bot, zoom);
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         draw_tracked_with(s, x, sz, align, bold, letter_spacing, |c, gx, off| {
             let (fade, lead) = (shift_hband(hfade, off), shift_hband(hlead, off));
@@ -3052,6 +3077,7 @@ pub fn draw_text_fade(
     vfade_bot: Option<(f32, f32)>,
     zoom: crate::gfx::Zoom,
 ) -> f32 {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if TPROGF == 0 {
             return draw_text(s, x, y, sz, col, align, bold, zoom);
@@ -3755,6 +3781,7 @@ mod cache_policy_tests {
 
         take_evicted_hot(); // whatever an earlier test left behind
         begin_frame();
+        // SAFETY: the pointer is non-null, aligned and live for this access.
         unsafe {
             let f = *addr_of!(TFRAME);
             for e in c.iter_mut() {

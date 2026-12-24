@@ -150,6 +150,7 @@ fn discovery_rig() -> Bridge {
     ott_plex::plex::reset_servers_for_test();
     ott_plex::plex::register_for_test("discovery-dump", "127.0.0.1", 9, "synthetic", "cid");
     let mut rig = Bridge::for_test(|| 0);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     rig.home_io = Some(crate::app::HomeIo {

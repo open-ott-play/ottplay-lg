@@ -137,6 +137,7 @@ fn check_budget(off: &OffFrame, budget: Budget) -> Result<(), Error> {
 }
 
 fn open_directory(parent: &File, name: &CStr) -> io::Result<File> {
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe {
         libc::openat(
             parent.as_raw_fd(),
@@ -147,12 +148,14 @@ fn open_directory(parent: &File, name: &CStr) -> io::Result<File> {
     if fd < 0 {
         Err(io::Error::last_os_error())
     } else {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         Ok(unsafe { File::from_raw_fd(fd) })
     }
 }
 
 fn entry_stat(parent: &File, name: &CStr) -> io::Result<libc::stat> {
     let mut result = std::mem::MaybeUninit::<libc::stat>::uninit();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let status = unsafe {
         libc::fstatat(
             parent.as_raw_fd(),
@@ -162,6 +165,7 @@ fn entry_stat(parent: &File, name: &CStr) -> io::Result<libc::stat> {
         )
     };
     if status == 0 {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         Ok(unsafe { result.assume_init() })
     } else {
         Err(io::Error::last_os_error())
@@ -278,6 +282,7 @@ fn erase_opened_root(
     ancestors.validate(off, budget)?;
     same_directory(ancestors.parent(), name, directory)?;
     let metadata = directory.metadata().map_err(|_| FAILED)?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if metadata.uid() != unsafe { libc::geteuid() } || metadata.mode() & 0o022 != 0 {
         return Err(UNSAFE);
     }
@@ -292,17 +297,21 @@ fn erase_opened_root(
 struct Directory(*mut libc::DIR);
 impl Drop for Directory {
     fn drop(&mut self) {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::closedir(self.0) };
     }
 }
 
 fn directory_stream(directory: &File) -> Result<Directory, Error> {
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let duplicate = unsafe { libc::fcntl(directory.as_raw_fd(), libc::F_DUPFD_CLOEXEC, 0) };
     if duplicate < 0 {
         return Err(FAILED);
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let stream = unsafe { libc::fdopendir(duplicate) };
     if stream.is_null() {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::close(duplicate) };
         return Err(FAILED);
     }
@@ -311,6 +320,7 @@ fn directory_stream(directory: &File) -> Result<Directory, Error> {
 
 fn next_entry(directory: &Directory) -> Result<Option<CString>, Error> {
     // POSIX distinguishes end-of-directory from an error through errno.
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         #[cfg(target_os = "macos")]
         let errno = libc::__error();
@@ -354,6 +364,7 @@ fn erase_directory(
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(_) => return Err(FAILED),
         };
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if metadata.st_uid != unsafe { libc::geteuid() } || metadata.st_dev as u64 != device {
             return Err(UNSAFE);
         }
@@ -368,6 +379,7 @@ fn erase_directory(
         } else {
             // unlinkat removes a symlink itself, never the file it names.
             check_budget(off, budget)?;
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             if unsafe { libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), 0) } != 0 {
                 return Err(FAILED);
             }
@@ -392,6 +404,7 @@ fn remove_directory(
     {
         return Err(UNSAFE);
     }
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if unsafe { libc::unlinkat(parent.as_raw_fd(), name.as_ptr(), libc::AT_REMOVEDIR) } != 0 {
         return Err(FAILED);
     }

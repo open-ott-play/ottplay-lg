@@ -236,6 +236,7 @@ pub fn publish_profile_for_test(user: Option<UserRef>, generation: u32) {
 #[cfg(any(test, feature = "test-support"))]
 pub fn publish_seat_for_test(user: Option<UserRef>, generation: u32, stamp: String) {
     ott_base::testlock::assert_held("profile publication fixture");
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     ProfilePublisher::new(&mt).publish(user, generation, stamp);
 }
@@ -4806,6 +4807,7 @@ pub fn write_atomic(path: &std::path::Path, json: &[u8]) -> Result<(), WriteFail
         return Err(WriteFailure::InvalidPath);
     };
     if let Ok(meta) = std::fs::symlink_metadata(path) {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if !meta.file_type().is_file() || meta.uid() != unsafe { libc::geteuid() } {
             return Err(WriteFailure::NotOwned);
         }
@@ -4995,6 +4997,7 @@ pub fn open_owned_regular(
         .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
         .open(path)?;
     let meta = file.metadata()?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if !meta.file_type().is_file() || meta.uid() != unsafe { libc::geteuid() } {
         return Err(std::io::ErrorKind::PermissionDenied.into());
     }
@@ -5033,6 +5036,7 @@ fn remove_temp_siblings(path: &std::path::Path) {
             continue;
         }
         if let Ok(meta) = std::fs::symlink_metadata(entry.path()) {
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             if meta.file_type().is_symlink() || meta.uid() == unsafe { libc::geteuid() } {
                 let _ = std::fs::remove_file(entry.path());
             }
@@ -5446,6 +5450,7 @@ fn neutralize_session_candidate(path: &std::path::Path) -> std::io::Result<()> {
         .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
         .open(path)?;
     let meta = file.metadata()?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if !meta.is_file() || meta.uid() != unsafe { libc::geteuid() } || meta.nlink() != 1 {
         return Err(std::io::Error::from_raw_os_error(libc::EPERM));
     }

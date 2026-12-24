@@ -39,6 +39,7 @@ fn one_server() -> (ServerId, &'static ott_plex::plex::Client) {
 }
 
 fn controlled(replay: bool) -> Bridge {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = crate::app::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     Bridge::controlled_home(|| 0, &initial, &mt, replay)

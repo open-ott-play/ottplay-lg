@@ -59,7 +59,9 @@ const RTLD_NOW_GLOBAL: libc::c_int = RTLD_NOW | RTLD_GLOBAL;
 /// inside it is a way to unmap code that is executing.
 #[derive(Clone, Copy)]
 pub struct Handle(*mut c_void);
+// SAFETY: the wrapper only carries a process-lifetime handle, so moving and sharing it is sound.
 unsafe impl Send for Handle {}
+// SAFETY: the wrapper only carries a process-lifetime handle, so moving and sharing it is sound.
 unsafe impl Sync for Handle {}
 
 impl Handle {
@@ -81,6 +83,7 @@ impl Handle {
     /// The `dlopen` itself, once, so `open_in`'s two branches cannot drift.
     fn dlopen_str(path: &str) -> *mut c_void {
         match CString::new(path) {
+            // SAFETY: the dynamic-loader call receives valid arguments for its contract.
             Ok(c) => unsafe { dlopen(c.as_ptr(), RTLD_NOW_GLOBAL) },
             Err(_) => null_mut(),
         }
@@ -125,6 +128,7 @@ impl Handle {
     pub fn open_loaded<'a>(candidates: &[&'a str]) -> Option<(Handle, &'a str)> {
         candidates.iter().find_map(|name| {
             let c = CString::new(*name).ok()?;
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             let h = unsafe { dlopen(c.as_ptr(), RTLD_NOW | libc::RTLD_NOLOAD) };
             (!h.is_null()).then_some((Handle(h), *name))
         })
@@ -143,10 +147,12 @@ impl Handle {
 
     pub fn sym(&self, name: &str) -> Option<*mut c_void> {
         let c = CString::new(name).ok()?;
+        // SAFETY: the dynamic-loader call receives valid arguments for its contract.
         let p = unsafe {
             dlerror(); // clear any stale error so a NULL-valued symbol is distinguishable
             dlsym(self.0, c.as_ptr())
         };
+        // SAFETY: the dynamic-loader call receives valid arguments for its contract.
         if p.is_null() && !unsafe { dlerror() }.is_null() {
             None
         } else {
@@ -536,6 +542,7 @@ mod tests {
         // pass itself off as "already mapped".
         let is_mapped = |lib: &str| {
             let c = CString::new(lib).unwrap();
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             !unsafe { dlopen(c.as_ptr(), RTLD_NOW | libc::RTLD_NOLOAD) }.is_null()
         };
         let mut tried = Vec::new();

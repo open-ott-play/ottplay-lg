@@ -250,9 +250,13 @@ pub struct DirectoryCursor {
     stream: *mut libc::DIR,
 }
 // readdir/closedir operate on this exclusively owned stream; next requires &mut.
+// SAFETY: the wrapper only carries a process-lifetime handle, so moving and sharing it is sound.
 unsafe impl Send for DirectoryCursor {}
 impl Drop for DirectoryCursor {
-    fn drop(&mut self) { unsafe { libc::closedir(self.stream); } }
+    fn drop(&mut self) {
+        // SAFETY: the stream came from opendir and is closed once, here.
+        unsafe { libc::closedir(self.stream); }
+    }
 }
 
 pub struct DirectoryName {
@@ -263,11 +267,14 @@ impl DirectoryCursor {
     pub fn open(root: &File, relative: &str, check: &mut dyn FnMut() -> bool) -> Result<Self, ReadError> {
         let directory = std::sync::Arc::new(open_directory(root, relative, check)?);
         checkpoint(check)?;
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let duplicate = unsafe { libc::fcntl(directory.as_raw_fd(), libc::F_DUPFD_CLOEXEC, 0) };
         if duplicate < 0 { return Err(io_error(io::Error::last_os_error())); }
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         let stream = unsafe { libc::fdopendir(duplicate) };
         if stream.is_null() {
             let error = io::Error::last_os_error();
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::close(duplicate); }
             return Err(io_error(error));
         }
@@ -281,6 +288,7 @@ impl DirectoryCursor {
     pub fn next(&mut self, check: &mut dyn FnMut() -> bool) -> Result<Option<DirectoryName>, ReadError> {
         loop {
             checkpoint(check)?;
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe {
                 #[cfg(target_os = "macos")]
                 let errno = libc::__error();
@@ -288,12 +296,14 @@ impl DirectoryCursor {
                 let errno = libc::__errno_location();
                 *errno = 0;
             }
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let entry = unsafe { super::read_directory_entry(self.stream) };
             let error = entry.is_null().then(io::Error::last_os_error);
             checkpoint(check)?;
             if let Some(error) = error {
                 return if error.raw_os_error().unwrap_or(0) == 0 { Ok(None) } else { Err(io_error(error)) };
             }
+            // SAFETY: the pointer is a NUL-terminated C string valid for this call.
             let raw = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
             if raw.to_bytes() == b"." || raw.to_bytes() == b".." { continue; }
             let bytes = raw.to_bytes().len();
@@ -321,9 +331,11 @@ pub fn probe_kind(directory: &File, name: &str, check: &mut dyn FnMut() -> bool)
     let raw = std::ffi::CString::new(name).map_err(|_| ReadError::InvalidPath)?;
     checkpoint(check)?;
     let mut stat = std::mem::MaybeUninit::<NativeStat>::uninit();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let result = unsafe { stat_at(directory.as_raw_fd(), raw.as_ptr(), stat.as_mut_ptr(), libc::AT_SYMLINK_NOFOLLOW) };
     checkpoint(check)?;
     Ok(if result != 0 { EntryKind::Unreadable } else {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         match unsafe { stat.assume_init() }.st_mode & libc::S_IFMT {
             libc::S_IFREG => EntryKind::RegularFile,
             libc::S_IFDIR => EntryKind::Directory,

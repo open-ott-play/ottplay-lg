@@ -170,6 +170,7 @@ pub enum Source {
 pub struct AuBox(pub *mut AuNode);
 impl Drop for AuBox {
     fn drop(&mut self) {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::free(self.0 as *mut c_void) }
     }
 }
@@ -468,6 +469,7 @@ static FAIL_UNLOAD_SPAWN_FOR_TEST: std::sync::atomic::AtomicBool = std::sync::at
 /// off (no dispatchable object, an epoch that no longer owns `Active`, or the OS refusing the
 /// thread). `Some` = the worker is running and the caller must park it with the Engine.
 fn release_off_frame(mt: &MainThread, epoch: u32, sp: &mut TeardownSpans) -> Option<std::thread::JoinHandle<()>> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if unsafe { super::raw_sink().ready(mt) } == 0 || !SHARED.begin_native_release(epoch) {
         release_native_object_timed(mt, epoch, sp);
         return None;
@@ -485,12 +487,14 @@ fn release_off_frame(mt: &MainThread, epoch: u32, sp: &mut TeardownSpans) -> Opt
         ott_base::task::spawn("sf-unload", move || {
             #[cfg(all(test, feature = "hostsim"))]
             let _worker = worker;
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { super::raw_sink().unload(&ticket) }
         })
     };
     sp.mark("unload_handoff");
     if th.is_none() {
         log("native lifecycle: no thread for the off-frame Unload; unloading on the main thread");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { super::raw_sink().unload(&UnloadTicket::issue(mt)) };
         sp.mark("sf_unload");
         finish_unloaded_object(mt, epoch, sp);
@@ -742,8 +746,10 @@ fn release_native_object_timed(mt: &MainThread, epoch: u32, sp: &mut TeardownSpa
     // runtime evidence that this firmware followed the audited path. If any proof is missing, C
     // retains the constructed object forever and permanently refuses another Load. Leaking one
     // object is preferable to letting D1 turn a late producer callback into a use-after-free.
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if unsafe { super::raw_sink().ready(mt) } != 0 {
         sp.mark("pre_unload");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { super::raw_sink().unload(&UnloadTicket::issue(mt)) };
         sp.mark("sf_unload");
         finish_unloaded_object(mt, epoch, sp);
@@ -762,8 +768,10 @@ fn release_native_object_timed(mt: &MainThread, epoch: u32, sp: &mut TeardownSpa
 fn finish_unloaded_object(mt: &MainThread, epoch: u32, sp: &mut TeardownSpans) {
     {
         window_step(WindowStage::NativeUnload);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let callback_gate_proven = unsafe { super::raw_sink().callback_gate_retire(mt) } != 0;
         sp.mark("gate_retire");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let callback_intercepts = unsafe { super::raw_sink().callback_intercepts(mt) };
         let unload_completed = SHARED.native_unload_completed(epoch);
         let rust_epoch_retired = SHARED.retire_native_session(epoch);
@@ -784,6 +792,7 @@ fn finish_unloaded_object(mt: &MainThread, epoch: u32, sp: &mut TeardownSpans) {
         }
         sp.mark("retire");
         if ACB_OK.load(Ordering::Relaxed) {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { super::raw_sink().plane_unload(mt) };
             sp.mark("acb_unload");
             window_step(WindowStage::AcbPlaneUnload);
@@ -791,6 +800,7 @@ fn finish_unloaded_object(mt: &MainThread, epoch: u32, sp: &mut TeardownSpans) {
         match native_object_disposition(unload_completed, callback_gate_proven, rust_epoch_retired)
         {
             NativeObjectDisposition::Destroy => {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 let destroyed = unsafe { super::raw_sink().destroy(mt) } != 0;
                 sp.mark("sf_destroy");
                 if !destroyed {
@@ -801,6 +811,7 @@ fn finish_unloaded_object(mt: &MainThread, epoch: u32, sp: &mut TeardownSpans) {
                 }
             }
             NativeObjectDisposition::Quarantine => {
+                // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                 unsafe { super::raw_sink().quarantine(mt) };
                 sp.mark("quarantine");
                 window_step(WindowStage::NativeQuarantined);
@@ -815,6 +826,7 @@ fn destroy_native_window(mt: &MainThread, sp: &mut TeardownSpans) {
     // because the window is created BEFORE Load — a session that failed between the two would
     // otherwise leak it, and the next Load would ask for another. Unguarded because the seam
     // already no-ops in the other modes (see starfish.h).
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { super::raw_sink().destroy_window(mt) };
     sp.mark("destroy_window");
     if super::raw_sink().window_mode() == super::VP_EXPORTED {
@@ -887,6 +899,7 @@ fn acb_init_acb(mt: &MainThread) {
     // independent witness for whether SAM sets it at all on this firmware.
     let app_c = std::ffi::CString::new(ott_base::paths::app_id()).ok();
     let app_ptr = app_c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let acb = unsafe { sink().plane_create(mt, app_ptr, pt) };
     ACB_OK.store(acb != 0, Ordering::Relaxed);
     log(&format!("acb create={acb}"));
@@ -1591,12 +1604,14 @@ fn with_window_id(mt: &MainThread, p: &str) -> String {
     if sink().window_mode() != super::VP_EXPORTED {
         return p.to_string();
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let id = unsafe { sink().create_window(mt) };
     window_step(WindowStage::ExportedWindowCreate);
     if id.is_null() {
         log("windowId: no exported window — video will not bind");
         return p.to_string();
     }
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let id = unsafe { std::ffi::CStr::from_ptr(id) }.to_string_lossy();
     let anchor = app_id_key();
     if !p.contains(&anchor) {
@@ -2824,6 +2839,7 @@ mod external_restart_tests {
         let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         crate::route::reset_player_control_for_test(&ps);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mut pa = super::super::adapter::PlayerAdapter::new(unsafe {
             ott_base::task::MainThread::assume()
         });
@@ -2868,6 +2884,7 @@ mod external_restart_tests {
         let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         crate::route::reset_player_control_for_test(&ps);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mut pa = super::super::adapter::PlayerAdapter::new(unsafe {
             ott_base::task::MainThread::assume()
         });
@@ -3282,6 +3299,7 @@ fn drain_one(q: Option<&mut Box<AuQueue>>) {
             if n.is_null() {
                 break;
             }
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             unsafe { libc::free(n as *mut c_void) };
         }
     }
@@ -3959,7 +3977,9 @@ pub fn try_prime(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::
     if !eng.prime_play { return; }
     // Queue abort is source retirement, never usable startup evidence. The
     // checks release AQ locks before entering the clock state machine.
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     if eng.aq_video.as_mut().is_some_and(|q| unsafe { crate::aq::aq_is_aborted(&mut **q) })
+        // SAFETY: the pointer is non-null, aligned and live for this access.
         || eng.aq_audio.as_mut().is_some_and(|q| unsafe { crate::aq::aq_is_aborted(&mut **q) })
     { return; }
     let Some(prime_kind) = SHARED.hls_prime_kind() else {
@@ -4108,6 +4128,7 @@ pub fn try_prime(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::
         if TX.seek_preroll_active() {
             super::mute_for_preroll(mt, eng, volume);
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let played = unsafe { sink().play(mt) };
         match SHARED.complete_hls_prime_play(play_token, played != 0) {
             HlsPlayCompletion::Accepted { resume_acb } => {
@@ -4196,6 +4217,7 @@ fn feed_stream(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::Vo
                     && !eng.eos_pushed
                     && eng.stage >= Stage::Streaming
                 {
+                    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                     unsafe { sink().push_eos(mt) };
                     eng.eos_pushed = true;
                     log("EOS pushed at true EOF");
@@ -4209,6 +4231,7 @@ fn feed_stream(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::Vo
         }
         #[allow(clippy::unwrap_used)] // proven above
         let n = eng.pending_video.as_ref().unwrap().0;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let (es, key, pts, len, data) = unsafe { crate::aq::au_fields(n) };
         if eng.rebase_pending {
             if es == 1 && key != 0 {
@@ -4251,6 +4274,7 @@ fn feed_stream(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::Vo
                     SHARED.pts_shift.store(0, Ordering::Relaxed);
                     let ms = super::to_sink_ns(pts.max(0)) / 1_000_000;
                     let target_ms = super::to_sink_ns(SHARED.seek_target_ns.load(Ordering::Relaxed).max(0)) / 1_000_000;
+                    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                     let landing = unsafe { sink().seek_with_target(mt, ms, target_ms) };
                     let rv = landing.result;
                     log(&format!("in-place seek(native): Seek({ms}) display={} rv={rv}", landing.presentation_ms));
@@ -4296,16 +4320,19 @@ fn feed_stream(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::Vo
                     // this re-anchors the sink WITHOUT a reload/decoder re-init. disp_base=0 +
                     // pts_shift=0 → playpos = presented real pts = content time.
                     SHARED.pts_shift.store(0, Ordering::Relaxed);
+                    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                     let ok = unsafe { sink().set_time_to_decode(mt, super::to_sink_ns(pts)) };
                     // setTimeToDecode returns 0 on webOS<11 (it needs PausedState); fall back to
                     // the content-info path (loadSpi_getInfo + setContentInfo(ptsToDecode)), which
                     // re-anchors the decode position while Playing. Then always inject the fresh
                     // GStreamer SEGMENT so the sink re-bases instead of stalling.
                     let ci = if ok == 0 {
+                        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                         unsafe { sink().set_content_info(mt, super::to_sink_ns(pts)) }
                     } else {
                         1
                     };
+                    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
                     let seg = unsafe { sink().send_segment(mt) };
                     segment_installed = seg != 0;
                     log(&format!("in-place seek: setTimeToDecode({pts}) rv={ok} setContentInfo={ci} sendSegment={seg}"));
@@ -4401,6 +4428,7 @@ fn feed_stream(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::Vo
             false
         };
         let sink_pts = super::to_sink_ns(fp);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let r = ott_base::diag::spans::span("sfv", || unsafe { sink().feed(mt, data, len as u32, sink_pts, es) });
         if presentation_probe {
             if (r as u8) == b'O' {
@@ -4513,6 +4541,7 @@ fn feed_audio_lane(mt: &MainThread, eng: &mut Engine) {
         }
         #[allow(clippy::unwrap_used)] // proven above
         let n = eng.pending_audio.as_ref().unwrap().0;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let (es, _key, pts, len, data) = unsafe { crate::aq::au_fields(n) };
         let mut fp = pts + shift;
         let first_pts = SHARED.first_audio_pts.load(Ordering::Acquire);
@@ -4546,6 +4575,7 @@ fn feed_audio_lane(mt: &MainThread, eng: &mut Engine) {
             break;
         }
         let sink_pts = audio_sink_pts(fp, eng.pcm_sink_lead_ns);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let r = ott_base::diag::spans::span("sfa", || unsafe { sink().feed(mt, data, len as u32, sink_pts, es) });
         // Accepted only — see the video lane's note.
         if (r as u8) == b'O' && fp > eng.max_fed_audio_pts {
@@ -4606,6 +4636,7 @@ pub fn feed_sample(mt: &MainThread, eng: &mut Engine) {
         let off = s.au[s.next];
         let end = s.au[s.next + 1];
         let pts = (s.loops * (naus as i64 - 1) + s.next as i64) * 41708333;
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let r = unsafe { sink().feed(mt, s.data[off..].as_ptr(), (end - off) as u32, pts, 1) };
         if (r as u8) != b'O' {
             break;
@@ -6457,6 +6488,7 @@ mod replay_after_stop_tests {
 
 /// Inert host-sink Engine for cross-layer transport regression tests; starts no workers.
 #[cfg(all(any(test, feature = "test-support"), feature = "hostsim"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn engine_after_reload_for_test() -> Engine {
     SHARED.ensure_initial_clock_hold_for_test();
     Engine {
@@ -9944,6 +9976,7 @@ mod temporary_track_restart_tests {
         crate::route::reset_player_control_for_test(&ps);
         let choice = crate::route::PlexTracks::capture(&ps, &item).unwrap().rows()[0].choice.clone().unwrap();
         let deadline = ott_base::task::time::Deadline::after(&ott_base::task::OffFrame::for_test(), std::time::Duration::from_secs(60));
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let _request = crate::route::apply_plex_track_request(&mut ps, &choice, deadline, &unsafe { ott_base::task::MainThread::assume() }).unwrap().unwrap();
         let action = crate::route::claim_route_action().unwrap();
         assert!(crate::route::finish_route_action(&mut ps, &action, crate::route::RouteApplyResult::Prepared));

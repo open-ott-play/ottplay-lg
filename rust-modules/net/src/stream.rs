@@ -272,16 +272,19 @@ pub fn note_short_body(method: &str, path: &str, hs: &HttpStream, recv_err: bool
 /// crate-internal accessors (fields are private) — the player engine reads these.
 #[inline]
 pub fn hs_content_length(hs: *const HttpStream) -> i64 {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { (*hs).content_length }
 }
 #[inline]
 pub fn hs_status(hs: *const HttpStream) -> c_int {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { (*hs).status }
 }
 /// First byte of the response's `Content-Range`, or -1 when it carried none (or an unparsable one,
 /// or `bytes */N`).
 #[inline]
 pub fn hs_range_start(hs: *const HttpStream) -> i64 {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { (*hs).range_start }
 }
 
@@ -896,6 +899,7 @@ struct AddrList {
 
 impl Drop for AddrList {
     fn drop(&mut self) {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe { libc::freeaddrinfo(self.head) };
     }
 }
@@ -1363,6 +1367,7 @@ fn http_open_with_timeouts(
     }
     let mut pacer = Pacer::new(checkpoint);
     let pacer = &mut pacer;
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let hs = &mut *hs;
         if open_deadline.is_some_and(|at| Instant::now() >= at) {
@@ -1796,6 +1801,7 @@ pub fn hs_redirect_location(hs: *const HttpStream) -> Option<String> {
     if hs.is_null() {
         return None;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let hs = unsafe { &*hs };
     let n = (hs.location_len.max(0) as usize).min(LOCATION_CAP);
     (n > 0).then(|| String::from_utf8_lossy(&hs.location[..n]).into_owned())
@@ -1824,6 +1830,7 @@ pub fn http_read_until(
     }
     let mut pacer = Pacer::new(checkpoint);
     let pacer = &mut pacer;
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let hs = &mut *hs;
         let n = n as usize;
@@ -2015,6 +2022,7 @@ pub fn http_close(hs: *mut HttpStream) {
     if hs.is_null() {
         return;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe { close_owned(&*hs) }
 }
 
@@ -2022,6 +2030,7 @@ pub fn http_body_done(hs: *const HttpStream) -> bool {
     if hs.is_null() {
         return true;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { (*hs).body_is_done() }
 }
 
@@ -2031,6 +2040,7 @@ pub fn http_body_truncated(hs: *const HttpStream) -> bool {
     if hs.is_null() {
         return false;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let hs = unsafe { &*hs };
     hs.body_truncated && !hs.interrupted()
 }
@@ -2065,6 +2075,7 @@ pub fn http_body_receipt(hs: *const HttpStream) -> BodyReceipt {
     if hs.is_null() {
         return nothing;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let hs = unsafe { &*hs };
     if hs.body_is_done() {
         return BodyReceipt {
@@ -2079,6 +2090,7 @@ pub fn http_body_receipt(hs: *const HttpStream) -> BodyReceipt {
     let buffered = (hs.blen - hs.bpos).max(0) as i64;
     let fd = hs.fd();
     let mut queued: c_int = 0;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if fd < 0 || unsafe { libc::ioctl(fd, libc::FIONREAD as _, &mut queued) } < 0 {
         queued = 0;
     }
@@ -2235,6 +2247,7 @@ pub fn http_drain_available(hs: *mut HttpStream, dst: &mut [u8]) -> c_int {
     if hs.is_null() || dst.is_empty() {
         return 0;
     }
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let hs = &mut *hs;
         if hs.body_done != 0 {
@@ -2355,6 +2368,7 @@ pub fn http_shutdown(hs: *mut HttpStream) {
         return;
     }
     let _gate = FD_GATE.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         (*hs).interrupted.store(1, Ordering::Release);
         // Re-read UNDER the gate. The `take_fd` swap alone makes exactly one caller close, but it

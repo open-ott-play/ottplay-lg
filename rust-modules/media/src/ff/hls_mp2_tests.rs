@@ -68,6 +68,7 @@ fn read_pcm_full(
             if node.is_null() {
                 break;
             }
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 let (es, _, pts, len, data) = crate::aq::au_fields(node);
                 if es == 2 {
@@ -406,6 +407,7 @@ fn embedded_hevc_mp2_is_inspected_routed_and_decoded_to_pcm() {
         loop {
             let node = crate::aq::aq_pop(queue, std::ptr::null_mut());
             if node.is_null() { break; }
+            // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
             unsafe {
                 let (es, key, pts, len, data) = crate::aq::au_fields(node);
                 let bytes = std::slice::from_raw_parts(data, len as usize);

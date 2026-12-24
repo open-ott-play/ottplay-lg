@@ -95,6 +95,7 @@ fn check_native_ac3_transport(fixture: &Path, video_codec: &str, start_live: boo
             loop {
                 let node = crate::aq::aq_pop(queue, std::ptr::null_mut());
                 if node.is_null() { break; }
+                // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
                 unsafe {
                     let (es, key, pts, len, data) = crate::aq::au_fields(node);
                     let bytes = std::slice::from_raw_parts(data, len as usize);

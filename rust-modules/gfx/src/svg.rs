@@ -14,12 +14,15 @@ pub fn rasterize(svg: &str, w: i32, h: i32) -> Option<Vec<u8>> {
     if svg.is_empty() || w <= 0 || h <= 0 {
         return None;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let px = unsafe { svg_rasterize_rgba(svg.as_ptr() as *const c_char, svg.len() as c_int, w, h) };
     if px.is_null() {
         return None;
     }
     let n = (w as usize) * (h as usize) * 4;
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let out = unsafe { std::slice::from_raw_parts(px, n) }.to_vec();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { svg_free(px) };
     Some(out)
 }

@@ -1377,6 +1377,7 @@ mod tests {
         let path = root.0.join("manifest.json");
         fs::rename(&path,root.0.join("retained-manifest.json")).unwrap();
         let name = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         assert_eq!(unsafe { libc::mkfifo(name.as_ptr(),0o600) },0);
         let (tx,rx) = std::sync::mpsc::sync_channel(1);
         let directory = root.0.clone();

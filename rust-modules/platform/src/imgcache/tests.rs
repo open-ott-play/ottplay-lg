@@ -502,6 +502,7 @@ fn a_looser_private_root_we_own_is_tightened_and_a_foreign_or_linked_one_is_refu
     let theirs = dir.0.join("theirs");
     fs::create_dir(&theirs).unwrap();
     fs::set_permissions(&theirs, fs::Permissions::from_mode(0o755)).unwrap();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     assert!(!private_dir(&theirs, unsafe { libc::geteuid() } + 1));
     assert_eq!(mode(&theirs), 0o755);
     // A link planted at the name must not carry the chmod, or the cache, to its target.

@@ -665,7 +665,9 @@ fn byte_cap(limit: u64, free: Option<u64>, held: u64) -> Option<u64> {
 fn free_bytes(path: &Path) -> Option<u64> {
     use std::os::unix::ffi::OsStrExt;
     let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
         return None;
     }
@@ -702,6 +704,7 @@ fn private_dir(path: &Path, owner: u32) -> bool {
 
 fn probe_dir(path: &Path, private: bool) -> bool {
     let made = if private {
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         private_dir(path, unsafe { libc::geteuid() })
     } else {
         fs::create_dir_all(path).is_ok()

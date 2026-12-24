@@ -109,6 +109,7 @@ fn outside_a_controlled_run_the_same_table_asks_for_a_directory_and_a_page() {
 fn a_controlled_runs_browse_commands_emit_no_page_or_directory_read() {
     let _serial = ott_base::testlock::serial();
     let _reset = Reset;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     for replay in [false, true] {
         let (own, shared, client) = two_servers();

@@ -288,6 +288,7 @@ impl PcmConverter {
 }
 
 // Owned by the one demux thread that opened it.
+// SAFETY: the wrapper only carries a process-lifetime handle, so moving and sharing it is sound.
 unsafe impl Send for PcmDecoder {}
 
 impl PcmDecoder {
@@ -441,6 +442,7 @@ impl PcmDecoder {
     /// to frame, which is a click at every seek), the frame buffer emptied, the error count started again and a converter's
     /// filter tail and clock forgotten ([`PcmConverter::reset`]).
     pub fn reset_stream(&mut self) {
+        // SAFETY: the FFmpeg objects and out-parameters are live for this call.
         unsafe { crate::ff::avcodec_flush_buffers(self.ctx) };
         self.buf.clear();
         self.errors = ErrorBudget::default();
@@ -543,6 +545,7 @@ impl Drop for PcmDecoder {
                 ));
             }
         }
+        // SAFETY: the FFmpeg objects and out-parameters are live for this call.
         unsafe {
             crate::ff::av_frame_free(&mut self.frame);
             crate::ff::avcodec_free_context(&mut self.ctx);

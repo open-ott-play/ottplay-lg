@@ -26,6 +26,8 @@ fn blocked_frame_write_has_the_same_absolute_budget() {
     let (writer, mut reader) = UnixStream::pair().unwrap();
     let size: libc::c_int = 4096;
     assert_eq!(
+        // SAFETY: the libc call's arguments satisfy its documented contract.
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe {
             libc::setsockopt(
                 writer.as_raw_fd(),

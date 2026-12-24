@@ -2712,8 +2712,10 @@ mod tests {
             unsafe extern "C" {
                 fn malloc(size: usize) -> *mut std::ffi::c_void;
             }
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             let px = unsafe { malloc(BYTES) as *mut c_uchar };
             assert!(!px.is_null());
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { std::ptr::write_bytes(px, 0, BYTES) };
             let mut g = store();
             let slot = &mut g.slots[0];

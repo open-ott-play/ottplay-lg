@@ -73,6 +73,7 @@ fn inject_roster_terminal(rig: &mut Bridge, expected: ott_session::auth::Session
 
 fn prove_home_observations(conflicting_owner: bool) {
     let _lock = ott_base::testlock::serial();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let tmp = session::TempSession::new("stored-home-owned-observations");
     let _cleanup = Cleanup(&mt);
@@ -198,6 +199,7 @@ fn conflicting_live_ctl_rejects_stored_home_observations() {
 #[test]
 fn admitted_endpoint_lifecycle_and_nonterminal_rejections_preserve_current_interest() {
     let _lock = ott_base::testlock::serial();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     for nonterminal in [false, true] {
         let tmp = session::TempSession::new("admitted-endpoint-negative");

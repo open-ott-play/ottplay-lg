@@ -26,6 +26,7 @@ mod tests {
     #[test]
     fn endpoint_repair_upgrades_a_stored_plaintext_session_and_its_cached_profile() {
         let _lock = ott_base::testlock::serial();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let tmp = session::TempSession::new("owner-plaintext-repair");
         let _cleanup = Cleanup(&mt);

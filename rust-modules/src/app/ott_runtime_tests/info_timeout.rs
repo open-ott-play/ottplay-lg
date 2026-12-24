@@ -324,6 +324,7 @@ fn info_timeout_pending_menu_play_uses_value_accepted_after_the_request() {
     let sid = ott_plex::plex::ServerId::from_raw(0);
     let now = app.loop_t;
     let mut pending = Some(crate::app::input::MenuPlayAwait::for_link(sid, "pending-info".into(), false, now));
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         crate::app::input::menu_play_tick(&mut app.player.session, &mut app.adapters.player,
             &mut app.pages, &mut app.bridge, &mut pending, now);
@@ -355,6 +356,7 @@ fn info_timeout_pending_menu_play_uses_value_accepted_after_the_request() {
         ..Default::default()
     }));
     let ticket = ott_media::route::play_request_ticket();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         crate::app::input::menu_play_tick(&mut app.player.session, &mut app.adapters.player,
             &mut app.pages, &mut app.bridge, &mut pending, now + 16);

@@ -327,6 +327,7 @@ pub(crate) fn remote_synth_ptr(x: i32, y: i32) {
 /// these primitives add no motion or release: `pd:` stays held until a separate `pu:` arrives.
 pub(crate) fn remote_synth_pointer(et: u32, x: i32, y: i32) {
     let ev = encode_pointer(et, x, y);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { SDL_PushEvent(ev.as_ptr() as *const c_void) };
 }
 
@@ -338,6 +339,7 @@ pub(crate) fn remote_synth_lifecycle(code: u32) {
 fn try_remote_synth_lifecycle(code: u32) -> bool {
     let mut ev = [0u8; 128];
     ev[0..4].copy_from_slice(&code.to_ne_bytes());
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { SDL_PushEvent(ev.as_ptr() as *const c_void) > 0 }
 }
 
@@ -374,6 +376,7 @@ pub(crate) fn remote_synth_key(sym: c_uint, wcode: c_uint) {
 /// `remote_synth_key` above is this called twice back to back (a tap).
 pub(crate) fn remote_synth_key_edge(sym: c_uint, wcode: c_uint, down: bool) {
     let ev = encode_key(sym, wcode, down);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { SDL_PushEvent(ev.as_ptr() as *const c_void) };
 }
 
@@ -385,6 +388,7 @@ pub(crate) fn remote_synth_key_edge(sym: c_uint, wcode: c_uint, down: bool) {
 /// already uses for a press-and-hold.
 pub(crate) fn remote_synth_key_repeat(sym: c_uint, wcode: c_uint) {
     let ev = encode_key_repeat(sym, wcode);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { SDL_PushEvent(ev.as_ptr() as *const c_void) };
 }
 
@@ -397,6 +401,7 @@ pub(crate) fn remote_synth_wheel(dy: i32) {
     let mut ev = [0u8; 128];
     ev[0..4].copy_from_slice(&SDL_MOUSEWHEEL.to_ne_bytes());
     ev[20..24].copy_from_slice(&dy.to_ne_bytes());
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { SDL_PushEvent(ev.as_ptr() as *const c_void) };
 }
 

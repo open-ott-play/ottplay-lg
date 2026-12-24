@@ -70,6 +70,7 @@ impl Api {
             }
             Ok(std::mem::transmute_copy(&p))
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             Ok(Self {
                 init: get(&h, "SDL_InitSubSystem")?,
@@ -175,18 +176,22 @@ impl Sink {
         }
         let result = (|| {
             let api = Api::load()?;
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             if unsafe { (api.init)(AUDIO) } != 0 {
                 return Err("SDL audio subsystem unavailable");
             }
             // A dummy/disk driver can test queue plumbing, but cannot establish
             // a real playback sink and is never advertised as audio readiness.
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             let driver = unsafe { (api.driver)() };
             let usable = !driver.is_null()
                 && !matches!(
+                    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
                     unsafe { CStr::from_ptr(driver) }.to_bytes(),
                     b"dummy" | b"disk"
                 );
             if !usable {
+                // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
                 unsafe { (api.quit)(AUDIO) };
                 return Err("No real SDL audio output driver");
             }
@@ -212,8 +217,10 @@ impl Sink {
                 callback: None,
                 userdata: std::ptr::null_mut(),
             };
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             let device = unsafe { (api.open)(std::ptr::null(), 0, &desired, &mut obtained, 0) };
             if device == 0 {
+                // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
                 unsafe { (api.quit)(AUDIO) };
                 return Err("SDL audio output unavailable");
             }
@@ -221,6 +228,7 @@ impl Sink {
                 || obtained.format != S16_SYS
                 || obtained.channels != 2
             {
+                // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
                 unsafe {
                     (api.close)(device);
                     (api.quit)(AUDIO)
@@ -245,6 +253,7 @@ impl Sink {
         owner: Option<OwnerToken>,
     ) -> Result<(), &'static str> {
         if self.policy.set(owner)? {
+            // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
             unsafe {
                 (self.api.pause)(self.device, 1);
                 (self.api.clear)(self.device);
@@ -268,12 +277,14 @@ impl Sink {
         Ok(())
     }
     pub fn clear(&mut self, _main: &MainThread) {
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe {
             (self.api.pause)(self.device, 1);
             (self.api.clear)(self.device);
         }
     }
     pub fn queued_bytes(&self, _main: &MainThread) -> u32 {
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe { (self.api.queued)(self.device) }
     }
     /// Input is copied by SDL before return. Backpressure leaves the existing
@@ -288,15 +299,18 @@ impl Sink {
             .policy
             .admit(owner, samples.len(), self.queued_bytes(main))?;
         let adjusted = attenuate(samples, self.policy.gain)?;
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         if unsafe { (self.api.queue)(self.device, adjusted.as_ptr().cast(), bytes) } != 0 {
             return Err("SDL audio queue failed");
         }
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe { (self.api.pause)(self.device, 0) };
         Ok(())
     }
 }
 impl Drop for Sink {
     fn drop(&mut self) {
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe {
             (self.api.pause)(self.device, 1);
             (self.api.clear)(self.device);

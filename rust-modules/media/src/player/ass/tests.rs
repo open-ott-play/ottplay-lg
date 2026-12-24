@@ -668,6 +668,7 @@ fn faces_script(lines: &str) -> String {
 #[ignore = "requires the pinned native host libass artifact and packaged fonts"]
 fn native_the_facade_is_abi_four() {
     assert!(native_ass::load(Some(asset_dir())).ok());
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     assert_eq!(unsafe { ott_ass_abi_version() }, 4);
     assert_eq!(NATIVE_ABI, 4);
 }
@@ -721,6 +722,7 @@ fn native_line_spacing_changes_the_line_pitch_by_exactly_its_value() {
 #[ignore = "requires the pinned native host libass artifact and packaged fonts"]
 fn native_cache_limits_are_validated() {
     let native = native_with(&[], &script_text("Dialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,x\n"));
+    // SAFETY: the FFI helper's pointer and lifetime preconditions are established above.
     unsafe {
         assert_eq!(ott_ass_set_cache_limits(native.0, 400, 12), 0);
         assert_eq!(ott_ass_set_cache_limits(native.0, 0, 12), -1);

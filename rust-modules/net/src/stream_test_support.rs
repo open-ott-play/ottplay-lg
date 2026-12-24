@@ -69,6 +69,7 @@ pub(super) fn open_fd_count() -> usize {
 }
 
 pub(super) fn sockaddr(ip: [u8; 4], port: u16) -> libc::sockaddr_in {
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let mut sa: libc::sockaddr_in = unsafe { std::mem::zeroed() };
     sa.sin_family = libc::AF_INET as libc::sa_family_t;
     sa.sin_port = port.to_be();
@@ -77,6 +78,7 @@ pub(super) fn sockaddr(ip: [u8; 4], port: u16) -> libc::sockaddr_in {
 }
 
 pub(super) fn sockaddr6(ip: std::net::Ipv6Addr, port: u16) -> libc::sockaddr_in6 {
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let mut sa: libc::sockaddr_in6 = unsafe { std::mem::zeroed() };
     sa.sin6_family = libc::AF_INET6 as libc::sa_family_t;
     sa.sin6_port = port.to_be();
@@ -117,6 +119,7 @@ pub(super) fn ainfo(
     len: libc::socklen_t,
     next: *mut libc::addrinfo,
 ) -> libc::addrinfo {
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let mut ai: libc::addrinfo = unsafe { std::mem::zeroed() };
     ai.ai_family = family;
     ai.ai_socktype = libc::SOCK_STREAM;

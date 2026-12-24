@@ -712,6 +712,7 @@ impl Drop for Process<'_> {
             return;
         }
         // A child cannot have a recycled PID before wait reaps it.
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe {
             libc::kill(self.child.id() as libc::pid_t, libc::SIGTERM);
         }
@@ -741,6 +742,7 @@ struct Output {
 impl Output {
     fn new(pipe: ChildStderr) -> Result<Self, Error> {
         let fd = pipe.as_raw_fd();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         unsafe {
             let flags = libc::fcntl(fd, libc::F_GETFL);
             if flags < 0 || libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) < 0 {
@@ -822,6 +824,7 @@ fn private_directory(root: &Path) -> Result<(), Error> {
         fs::symlink_metadata(root).map_err(|_| Error("companion_directory_unavailable"))?;
     if !metadata.is_dir()
         || metadata.file_type().is_symlink()
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         || metadata.uid() != unsafe { libc::geteuid() }
     {
         return Err(Error("companion_invalid_directory"));
@@ -857,6 +860,7 @@ fn free_bytes(root: &Path) -> Result<u64, Error> {
     let name = CString::new(root.as_os_str().as_bytes())
         .map_err(|_| Error("companion_invalid_directory"))?;
     let mut stats = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     unsafe {
         if libc::statvfs(name.as_ptr(), stats.as_mut_ptr()) != 0 {
             return Err(Error("companion_disk_unavailable"));

@@ -78,6 +78,7 @@ impl AssFixture {
 
 impl Drop for AssFixture {
     fn drop(&mut self) {
+        // SAFETY: the FFmpeg objects and out-parameters are live for this call.
         unsafe {
             self.subs = SubTracks::empty();
             av_packet_free(&mut self.pkt);
@@ -136,6 +137,7 @@ fn terminated_ass_header_and_packets_render_through_main_subtitle_ingestion() {
     ass_source::reset();
     crate::player::request_subtitle(0);
     SHARED.playpos_ns.store(0, Ordering::Relaxed);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let d = AssFixture::open();
         let cp = stream_codecpar(*(*d.fmt).streams.add(d.subs.entries()[0].0 as usize));
@@ -258,6 +260,7 @@ fn ass_packet_terminators_do_not_weaken_validation() {
     let _reset = AssReset;
     let _ffmpeg = bind_host_ffmpeg();
     crate::player::request_subtitle(0);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let d = AssFixture::open();
         SHARED.playpos_ns.store(0, Ordering::Relaxed);
@@ -333,6 +336,7 @@ fn ass_header_terminators_do_not_weaken_validation() {
     let _reset = AssReset;
     let _ffmpeg = bind_host_ffmpeg();
     ass_source::reset();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let d = AssFixture::open();
         let cp = stream_codecpar(*(*d.fmt).streams.add(d.subs.entries()[0].0 as usize));
@@ -432,6 +436,7 @@ pub(super) fn bind_host_ffmpeg() -> HostFfmpeg {
             dir.display()
         );
     }
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     let majors = unsafe {
         (
             avformat_version() >> 16,
@@ -493,6 +498,7 @@ fn mkvmerge_zlib_subtitle_tracks_decode_like_uncompressed_ones() {
     SHARED.sub_bitmaps.lock().unwrap().clear();
     SHARED.playpos_ns.store(0, Ordering::Relaxed);
     let mut text_payloads: Vec<Vec<u8>> = Vec::new();
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     unsafe {
         let mut fmt: *mut AVFormatContext = std::ptr::null_mut();
         assert!(

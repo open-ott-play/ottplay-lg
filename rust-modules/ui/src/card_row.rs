@@ -1789,6 +1789,7 @@ fn title_marquee(
     }
     let text_x0 = at.x + lead;
     // an Arabic or Hebrew title glides mirrored, from its first words at the window's right edge
+    // SAFETY: the pointer is a NUL-terminated C string valid for this call.
     let rtl = !text.is_null() && ott_gfx::text::is_rtl_paragraph(&unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy());
     TITLE_CLOCK.with(|clock| {
         MARQUEE.glide_in(
@@ -1816,6 +1817,7 @@ fn title_w(text: *const c_char, measure: &dyn ott_machine::machine::Measure) -> 
     if text.is_null() {
         0.0
     } else {
+        // SAFETY: the pointer is a NUL-terminated C string valid for this call.
         measure.width(unsafe { std::ffi::CStr::from_ptr(text) }, theme::size::LABEL, true)
     }
 }

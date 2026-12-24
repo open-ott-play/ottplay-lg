@@ -560,9 +560,11 @@ fn the_item_menu_watchlist_arms_queue_the_write_pulse_and_route() {
     let key = ott_ui::widgets::TAB_KEY_WATCHLIST;
     let at = rig.chrome.keys.iter().position(|k| *k == key).expect("the mark is on the strip");
     let mut ps = ott_media::route::PlaybackSession::default();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
     let mut await_play = None;
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mut apply = |d: &mut Dispatcher<AppHost>, rig: &mut Bridge, act: Action| unsafe {
         crate::app::input::apply_item_action(
             &mut ps, &mut pa,

@@ -24,6 +24,7 @@ fn a_gbk_subrip_track_reads_as_chinese_not_replacement_characters() {
     let _ffmpeg = bind_host_ffmpeg();
     ass_source::reset();
     crate::player::request_subtitle(0);
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     unsafe {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/gbk-subrip.mkv");
         let path = CString::new(path.to_str().unwrap()).unwrap();
@@ -82,6 +83,7 @@ fn a_packet_without_a_duration_is_clipped_by_the_cue_after_it() {
     ass_source::reset();
     crate::player::request_subtitle(0);
     let mut starts = Vec::new();
+    // SAFETY: the FFmpeg objects and out-parameters are live for this call.
     unsafe {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/gbk-subrip.mkv");
         let path = CString::new(path.to_str().unwrap()).unwrap();

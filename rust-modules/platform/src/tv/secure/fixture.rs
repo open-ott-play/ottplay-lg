@@ -2,6 +2,7 @@
 //! The parent module excludes this entire adapter from every shipping/TV build.
 //! One immutable entrypoint authority is shared with storage workers; no screen or
 //! machine consults it. The held lock excludes a second process until process exit.
+#![allow(clippy::unwrap_used, clippy::expect_used)] // a hostsim fixture fails loudly
 use super::{Backend, Namespace, Sealed};
 use ott_base::{
     b64,
@@ -318,6 +319,7 @@ fn private_directory(path: &Path) -> Result<File, &'static str> {
         .open(path)
         .map_err(|_| "cannot open private directory")?;
     let meta = file.metadata().map_err(|_| "invalid directory metadata")?;
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } || meta.mode() & 0o777 != 0o700 {
         return Err("directory must be owned by this user with mode 0700");
     }
@@ -333,6 +335,7 @@ fn same_directory(file: &File, path: &Path) -> Result<(), &'static str> {
     if !live.is_dir()
         || held.dev() != live.dev()
         || held.ino() != live.ino()
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         || live.uid() != unsafe { libc::geteuid() }
         || live.mode() & 0o777 != 0o700
     {
@@ -358,13 +361,16 @@ fn checked_file_at(
         } else {
             libc::O_RDONLY
         };
+    // SAFETY: the libc call's arguments satisfy its documented contract.
     let fd = unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), flags, 0o600) };
     if fd < 0 {
         return Err("cannot open private fixture file");
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let file = unsafe { File::from_raw_fd(fd) };
     let meta = file.metadata().map_err(|_| "invalid fixture metadata")?;
     if !meta.is_file()
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         || meta.uid() != unsafe { libc::geteuid() }
         || (private && meta.mode() & 0o777 != 0o600)
         || meta.mode() & 0o022 != 0
@@ -428,6 +434,7 @@ impl Context {
             return Err("not a complete fixture root");
         }
         let lock = open_file_at(&directory, "lock", create)?;
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
             return Err("fixture already in use");
         }
@@ -449,6 +456,7 @@ impl Context {
         }
         if create {
             let name = CString::new("records").expect("literal");
+            // SAFETY: the libc call's arguments satisfy its documented contract.
             if unsafe { libc::mkdirat(directory.as_raw_fd(), name.as_ptr(), 0o700) } != 0 {
                 return Err("cannot create fixture records");
             }

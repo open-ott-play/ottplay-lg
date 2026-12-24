@@ -407,12 +407,14 @@ mod exit_ingress {
         fn new() -> Self {
             // Exercise the production FIFO -> SDL queue -> ingress path, without
             // a window, renderer, decoder, protected state or device.
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             assert_eq!(unsafe { crate::app::SDL_Init(0x4000) }, 0);
             Self
         }
     }
     impl Drop for Events {
         fn drop(&mut self) {
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe { crate::app::SDL_Quit(); }
         }
     }
@@ -444,6 +446,7 @@ mod exit_ingress {
             deferred: false,
             rn: "ott",
         };
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { run::ingest(app, &mut frame); }
     }
 

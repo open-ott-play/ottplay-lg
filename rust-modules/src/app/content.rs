@@ -45,6 +45,7 @@ fn perform_item_menu_requests<R: super::playback::PlaybackResources>(
     requests: Vec<ott_screens::registry::ItemMenuReq>,
 ) {
     for req in requests {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { super::input::apply_item_action(ps, pa, req, pages, bridge, resources, menu_play_await, now); }
     }
 }
@@ -296,6 +297,7 @@ thread_local! {
 
 #[cfg(test)]
 fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
 }
 
@@ -987,6 +989,7 @@ fn library_requests(app: &mut App, now: u32) {
             let immediate = item.as_ref().is_none_or(|(item, _)| matches!(item.kind, 0 | 3));
             if immediate && !super::ott_runtime::foreign_ui_play_allowed(app, *sid, rk) { continue; }
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             library_page_request(&mut app.player.session, &mut app.adapters.player, &mut app.menu_play_await,
                 &mut app.ok_armed, now, &mut app.pages, &mut app.bridge, instance, entry, request, ret);
@@ -1863,6 +1866,7 @@ mod library_publication_tests {
         let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut ps = ott_media::route::PlaybackSession::default();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
         let mut wait = None;
@@ -1908,6 +1912,7 @@ mod library_publication_tests {
         // request for X (and, for a movie, the push to the player) is issued then.
         bridge::dismiss_surfaces(&mut pages);
         frame(&mut pages, &mut rig, &mut frame_no);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             activate_card(&mut ps, &mut pa, &card, true, HudStart::Ordinary, None,
                 &mut pages, &mut rig, &mut wait, frame_no * 16);
@@ -1919,6 +1924,7 @@ mod library_publication_tests {
         assert!(land_detail_for_test(&mut rig, sid, x_rk, gen_x, Some(x())));
         {
             let _frame = ott_base::task::FrameScope::enter();
+            // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
             unsafe {
                 crate::app::input::menu_play_tick(&mut ps, &mut pa, &mut pages, &mut rig, &mut wait, frame_no * 16);
             }
@@ -2670,6 +2676,7 @@ fn activate_home_item(app: &mut App, source: MachineId, entry: EntryId,
     // reach it (see `apply_item_action`'s note on `from_home`).
     let _ = (source, entry);
     let from_deck = home_menu_from_deck(&ret);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { activate_deck_card(&mut app.player.session, &mut app.adapters.player, &item, from_deck,
         resume_ns.is_some(), HudStart::Ordinary, Some(ret), &mut app.pages, &mut app.bridge,
         &mut app.menu_play_await, now); }

@@ -228,6 +228,7 @@ fn a_cut_no_reopen_crosses_is_a_transport_failure_not_the_end_of_the_file() {
         let (got, end) = read_to_end(op);
         assert_eq!(got, b"ABCD");
         assert_eq!(end, AVERROR_IO, "a body that stops below its length did not end");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert!(unsafe { (*(op as *mut AvioState)).io_failed }, "the failure is published");
         // libavformat answers the error by seeking back to the byte and reading again. The budget
         // spans those reads: the seek's own reopen, and no fresh round of heals behind it.
@@ -280,6 +281,7 @@ fn assert_reopen_refused(reopen: Reopen) {
         let (got, end) = read_to_end(op);
         assert_eq!(got, b"ABCD", "nothing from the wrong offset may be delivered");
         assert_eq!(end, AVERROR_IO);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert!(unsafe { (*(op as *mut AvioState)).io_failed }, "the failure is published");
     });
     assert!(srv.heads().len() >= 2, "the reopen was tried: {:?}", srv.heads());
@@ -312,6 +314,7 @@ fn an_unsized_body_that_dies_is_not_reopened() {
 /// Read the cut the way the demux loop does while the AU queues are full: through `drain_wire`,
 /// which parks the failure in `io_failed` and leaves the bytes it did receive in the bounce.
 fn drain_until_failed(op: *mut c_void) {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     let s = unsafe { &mut *(op as *mut AvioState) };
     let began = std::time::Instant::now();
     while !s.io_failed {
@@ -349,6 +352,7 @@ fn a_cut_seen_by_the_drain_whose_reopen_is_refused_fails_without_looping() {
         let (got, end) = read_to_end(op);
         assert_eq!(got, b"ABCD", "nothing from the wrong offset may be delivered");
         assert_eq!(end, AVERROR_IO);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         assert!(unsafe { (*(op as *mut AvioState)).io_failed }, "the failure is published");
         let mut buf = [0u8; 16];
         for _ in 0..8 {

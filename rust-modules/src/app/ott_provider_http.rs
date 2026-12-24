@@ -834,6 +834,7 @@ fn utc_stamp(seconds: i64, with_time: bool) -> Result<String, &'static str> {
     let mut output = std::mem::MaybeUninit::<libc::tm>::uninit();
     // SAFETY: valid input/output pointers; read the initialized tm only on success.
     if unsafe { libc::gmtime_r(&stamp, output.as_mut_ptr()) }.is_null() { return Err("Invalid provider timestamp"); }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let time = unsafe { output.assume_init() };
     let date = format!("{:04}-{:02}-{:02}", time.tm_year + 1900, time.tm_mon + 1, time.tm_mday);
     Ok(if with_time { format!("{date}:{:02}-{:02}", time.tm_hour, time.tm_min) } else { date })

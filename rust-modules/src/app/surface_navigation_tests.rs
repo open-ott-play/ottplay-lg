@@ -1381,6 +1381,7 @@ fn a_deck_episode_press_opens_the_show_and_nothing_else_reroutes() {
 fn activating_a_deck_episode_seeds_the_show_page_on_its_season_and_a_discovery_one_its_own() {
     let _g = ott_base::testlock::serial();
     let mut ps = ott_media::route::PlaybackSession::default();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let mt = unsafe { ott_base::task::MainThread::assume() };
     let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
     let mut wait = None;
@@ -1395,6 +1396,7 @@ fn activating_a_deck_episode_seeds_the_show_page_on_its_season_and_a_discovery_o
         let mut d = Dispatcher::<AppHost>::new();
         let mut rig = Bridge::for_test(|| 0);
         frame(&mut d, &mut rig, AppArg::Home, tick(0), vec![]);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             crate::app::input::activate_deck_card(&mut ps, &mut pa, &episode, from_deck, false, ott_screens::player::input::HudStart::Fixed(0), None,
                 &mut d, &mut rig, &mut wait, 0);

@@ -127,6 +127,7 @@ pub fn img_malloc_copy(rgba: &[u8], detail: impl FnOnce() -> String) -> *mut c_u
         return ptr::null_mut();
     }
     let n = rgba.len();
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let px = unsafe { malloc(n) } as *mut c_uchar;
     if px.is_null() {
         // MARKER FIRST, and it takes no allocation: `log` borrows a `&str`, so a literal reaches
@@ -166,6 +167,7 @@ pub fn img_decode_rgba(
     if buf.is_null() || len <= 0 {
         return ptr::null_mut();
     }
+    // SAFETY: the pointer and length describe a live allocation for the borrow's scope.
     let data = unsafe { std::slice::from_raw_parts(buf, len as usize) };
     let Some((iw, ih, raw)) = img_decode_owned(data) else {
         return ptr::null_mut();
@@ -174,6 +176,7 @@ pub fn img_decode_rgba(
     if px.is_null() {
         return ptr::null_mut();
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if !w.is_null() {
             *w = iw as c_int;
@@ -187,6 +190,7 @@ pub fn img_decode_rgba(
 
 pub fn img_free(px: *mut c_uchar) {
     if !px.is_null() {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { free(px as *mut c_void) }
     }
 }

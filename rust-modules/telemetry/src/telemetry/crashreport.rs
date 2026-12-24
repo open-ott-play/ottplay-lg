@@ -2875,6 +2875,7 @@ mod tests {
         let (dir, mut m) = installed_module("fifo", 0);
         let fifo = dir.join("pipe");
         let c = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
+        // SAFETY: the libc call's arguments satisfy its documented contract.
         assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
         m.path = fifo.to_str().unwrap().to_string();
         assert!(read_module_head(&m).is_none(), "returns at all, and with nothing");

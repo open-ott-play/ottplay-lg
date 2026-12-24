@@ -322,6 +322,7 @@ fn failed_live_restart_fixture() -> RestartFixture {
     // Attach the existing inert Engine to the real admitted start transaction.
     // Its native callback epoch owns the same closed failure seen on the TV;
     // no decoder producer or loaded HostSink object exists in this fixture.
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     assert_eq!(unsafe {
         ott_platform::tv::sink::VideoSink::ready(&ott_media::player::ffi_host::HostSink,
             app.adapters.player.mt())

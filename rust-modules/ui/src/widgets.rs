@@ -8860,6 +8860,7 @@ impl Button {
         // identical `text_width` this line called directly.
         use ott_machine::machine::Measure as _;
         let advance = LegacyMeasure.width(
+            // SAFETY: the pointer is a NUL-terminated C string valid for this call.
             unsafe { std::ffi::CStr::from_ptr(label) },
             sz,
             true,
@@ -9013,6 +9014,7 @@ impl View for Button {
         let tw = {
             use ott_machine::machine::Measure as _;
             LegacyMeasure.width(
+                // SAFETY: the pointer is a NUL-terminated C string valid for this call.
                 unsafe { std::ffi::CStr::from_ptr(self.label) },
                 self.sz,
                 true,

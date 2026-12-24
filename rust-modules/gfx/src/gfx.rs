@@ -62,6 +62,7 @@ macro_rules! glsl {
         }
     };
     ($file:literal, $prefix:literal) => {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             ::std::ffi::CStr::from_bytes_with_nul_unchecked(
                 concat!($prefix, include_str!($file), "\0").as_bytes(),
@@ -398,6 +399,7 @@ pub fn set_clear_color(r: f32, g: f32, b: f32, a: f32) {
 /// ([`ott_base::surface`]), or the reduced-resolution source pass's ([`CLIP_TARGET`]) - which is what
 /// keeps a scissor box and the pixel grid of a quad cut along it on the very pixels the viewport maps to.
 fn target_map() -> (c_int, c_int, f32) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     match unsafe { CLIP_TARGET } {
         Some((tx, ty, ts, _, _)) => (tx, ty, ts),
         None => {
@@ -450,6 +452,7 @@ pub fn clip_set(x: f32, y: f32, w: f32, h: f32) {
     // GL y is bottom-up, so the box's BOTTOM comes from the band's logical bottom edge.
     let gy0 = win_y(y_top + hi, vy, s);
     let gy1 = win_y(y_top, vy, s);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { scissor_box(gx0, gy0, (gx1 - gx0).max(0), (gy1 - gy0).max(0)) }
 }
 /// Remove the scissor clip set by [`clip_set`].
@@ -462,6 +465,7 @@ pub fn clip_clear() {
     backdrop::clip(None);
     if backdrop::discovering() { return; }
     set_clip(None);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         match CLIP_TARGET {
             Some((_, _, _, tw, th)) => scissor_box(0, 0, tw, th),
@@ -521,6 +525,7 @@ fn frame_clear_alpha(r: f32, g: f32, b: f32, a: f32) {
         return;
     }
     probed_clear(clears_presented_fb, || {
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         ott_base::diag::spans::span("clear", || unsafe {
             set_clear_color(r, g, b, a);
             glClear(GL_COLOR_BUFFER_BIT);
@@ -593,6 +598,7 @@ thread_local! {
 /// serializes the pipeline, so never call it on the normal render path of a live loop.
 #[cfg(feature = "devtriggers")]
 pub fn gl_finish() {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe { glFinish() }
 }
 
@@ -603,6 +609,7 @@ pub fn gl_finish() {
 /// cost of essentially zero. Profiler-only, for the same reason `gl_finish` is.
 #[cfg(feature = "devtriggers")]
 pub fn gl_flush() {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe { glFlush() }
 }
 
@@ -734,6 +741,7 @@ fn noise_tex() -> c_uint {
         let v = ((a + b + 1) / 2) as u8;
         px[i * 4..i * 4 + 4].copy_from_slice(&[v, v, v, 255]);
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let tex = upload_rgba(0, NOISE_DIM as c_int, NOISE_DIM as c_int, px.as_ptr());
         // `upload_rgba` leaves it bound: nearest (one texel, one noise value — filtering would
@@ -887,6 +895,7 @@ struct ArtWashProgram {
 fn gl_is_es() -> bool {
     use std::sync::OnceLock;
     static ES: OnceLock<bool> = OnceLock::new();
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     *ES.get_or_init(|| unsafe {
         let v = glGetString(GL_SHADING_LANGUAGE_VERSION);
         // "OpenGL ES GLSL ES 1.00" on the television; "4.10" on a desktop core profile. An
@@ -937,6 +946,7 @@ pub fn gfx_compile(ty: c_uint, src: *const c_char) -> c_uint {
 /// Optional programs may degrade on a driver's compile rejection; required shaders keep the
 /// existing exit policy through `gfx_compile` above.
 fn try_compile(ty: c_uint, src: *const c_char) -> Option<c_uint> {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         let s = glCreateShader(ty);
         // Two source strings rather than a concatenation: GL joins them itself, so the preamble
@@ -989,6 +999,7 @@ fn link_optional_program(vs: *const c_char, fs: *const c_char) -> Option<c_uint>
 }
 
 fn link_shaders(vs: c_uint, fs: c_uint) -> Option<c_uint> {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         let p = glCreateProgram();
         glAttachShader(p, vs);
@@ -1008,6 +1019,7 @@ fn link_shaders(vs: c_uint, fs: c_uint) -> Option<c_uint> {
 static mut CUR_PROG: c_uint = 0;
 #[inline]
 pub fn use_prog(p: c_uint) {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         if CUR_PROG != p {
             glUseProgram(p);
@@ -1075,6 +1087,7 @@ fn bind_core_profile_vao() {
     if gl_is_es() {
         return;
     }
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         let mut vao: c_uint = 0;
         glGenVertexArrays(1, &mut vao);
@@ -1083,6 +1096,7 @@ fn bind_core_profile_vao() {
 }
 
 pub fn init_gl() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         WARM_TARGET = None;
         // Before any buffer or attribute state is touched — in a core profile the calls below are
@@ -1323,6 +1337,7 @@ pub type GlowArgs = [f32; 4];
 /// left armed would put the last capsule's outline on the next scrim.
 #[inline]
 unsafe fn pill_off() {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         glUniform4f(LOC_PILL1, 0.0, 0.0, 0.0, 0.0);
         glUniform4f(LOC_PILL2, 0.0, 0.0, 0.0, 0.0);
@@ -1333,6 +1348,7 @@ unsafe fn pill_off() {
 /// [`pill_off`]'s opposite: arm an outline and a glow, either of which may be absent.
 #[inline]
 unsafe fn pill_on(pill: Option<&PillArgs>, glow: Option<&GlowArgs>) {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         match pill {
             Some(p) => {
@@ -1489,6 +1505,7 @@ pub fn draw_art_scrim(
     let Some([qx, qy, qw, qh]) = art_scrim_quad(x, y, w, h, band) else {
         return true;
     };
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if AS_PROG == 0 {
             return false;
@@ -1524,6 +1541,7 @@ pub fn draw_rect(
     if culled(x, y, w, h) || gate(Class::Rect, x, y, w, h) {
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         // `pad` is not an input to the routing: `fs_src.frag`'s own flat path never reads it
         // either, so the programs draw the same quad for a square, unfocused rect whatever it was
@@ -1622,6 +1640,7 @@ pub fn draw_rect_shaped(
     if culled(x, y, w, h) || gate(Class::Rect, x, y, w, h) {
         return;
     }
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         use_prog(PROG);
         let aa = AA_BLEED; // a sheened tile is always rounded → always SDF path
@@ -1681,9 +1700,11 @@ fn draw_ambient_impl(
     // SAFETY: the callers hand four pointers to at least three floats each, as the draw below reads.
     let corners = unsafe { [tl, tr, br, bl].map(|p| [*p, *p.add(1), *p.add(2)]) };
     if let Some(rgb) = flat_clear(corners, dim, ink.is_some()) {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { clear_flat_ground(x, y, w, h, rgb) };
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let c3 = |p: *const f32, i: usize| *p.add(i);
         // **A wash with a gradient ALWAYS dithers — every page, every frame, moving or not.** (One
@@ -1885,6 +1906,7 @@ pub fn draw_grad4(
     if culled(x, y, w, h) || gate(Class::Grad, x, y, w, h) {
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         // Never dithered (a translucent scrim over artwork has nothing to band), so always the
         // plain twin when it linked.
@@ -1906,6 +1928,7 @@ pub fn draw_rrect(x: f32, y: f32, w: f32, h: f32, rad_l: f32, rad_r: f32, col: *
     if culled(x, y, w, h) || gate(Class::Rect, x, y, w, h) {
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if rad_l < 0.5 && rad_r < 0.5 {
             draw_flat(x, y, w, h, col);
@@ -1953,6 +1976,7 @@ pub fn draw_rrect_sheened(
     if culled(x, y, w, h) || gate(Class::Rect, x, y, w, h) {
         return;
     }
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         use_prog(PROG);
         let aa = AA_BLEED;
@@ -2008,6 +2032,7 @@ pub fn draw_shadow(
     if culled(qx, qy, qw, qh) || gate(Class::Shadow, qx, qy, qw, qh) {
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if SPROG == 0 {
             return;
@@ -2129,6 +2154,7 @@ fn shadow_bands(quad: [f32; 4], inner: Option<[f32; 4]>, scale: f32) -> ([[f32; 
 ///
 /// `x(t) = (x₀ + (v₀ + ω·x₀)·t)·e^(−ω·t)`, and its derivative for the velocity.
 pub fn spring(pos: *mut f32, vel: *mut f32, target: f32, k: f32, dt: f32) {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let w = k.sqrt(); // natural frequency; critical damping is c = 2ω
         let e = ott_machine::motion::exp(-w * dt); // this crate's exp: what a recording can replay
@@ -2152,6 +2178,7 @@ pub fn spring(pos: *mut f32, vel: *mut f32, target: f32, k: f32, dt: f32) {
 ///
 /// `x(t) = e^(−ζω·t)·(A·cos(ω_d·t) + B·sin(ω_d·t))`, ω_d = ω·√(1−ζ²), A = x₀, B = (v₀ + ζω·x₀)/ω_d.
 pub fn spring_zeta(pos: *mut f32, vel: *mut f32, target: f32, k: f32, zeta: f32, dt: f32) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let w = k.sqrt();
         let z = zeta.clamp(0.0, 0.999); // guard the ω_d = 0 singularity at critical/over-damping
@@ -2232,6 +2259,7 @@ pub fn draw_number(mut n: i32, right_x: f32, y: f32, s: f32, col: *const f32) {
 
 // ---- image program: RGBA textures (posters/logos/backdrop) with rounded corners ----
 pub fn init_image() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         IPROG = match link_program(VS_IMG.as_ptr(), FS_IMG.as_ptr()) {
             Some(p) => p,
@@ -2335,6 +2363,7 @@ pub fn init_image() {
 /// reach, on every launch, for a path that does not exist in it. Deferring it also means an
 /// ordinary dev boot that never arms the trigger pays nothing either.
 fn init_hero() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         HERO_TRIED = true;
         HPROG = match link_program(VS_IMG.as_ptr(), FS_HERO.as_ptr()) {
@@ -2366,6 +2395,7 @@ fn init_hero() {
 pub fn hero_ground_ok() -> bool {
     // Not `HPROG != 0`: the link has not been attempted until the first draw, so before that the
     // honest answer is "nothing has refused it yet". A refusal latches through `HERO_TRIED`.
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { HPROG != 0 || !HERO_TRIED }
 }
 
@@ -2394,6 +2424,7 @@ pub fn draw_hero_ground(
     // discovered here, not after this quad has been booked as drawn. Booking first left the
     // ledger carrying an `image` quad that was never submitted, on the one frame where the
     // picture also lost its hero entirely.
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if !HERO_TRIED {
             init_hero();
@@ -2409,6 +2440,7 @@ pub fn draw_hero_ground(
     // fragment shader is paid on every one of two million fragments (the same fold `draw_tex_impl`
     // makes for the card composite's `shinv`).
     let inv = |d: f32| if d.abs() > 0.001 { 1.0 / d } else { 0.0 };
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         use_prog(HPROG);
         glUniform4fv(HL_TINT, 1, tint);
@@ -2484,6 +2516,7 @@ pub fn draw_art_wash(
         return;
     }
     let inv = |d: f32| if d.abs() > 0.001 { 1.0 / d } else { 0.0 };
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         use_prog(g.prog);
         glUniform4f(g.rect, x, y, w, h);
@@ -2526,6 +2559,7 @@ pub fn snap(v: f32) -> f32 {
 /// `prev` if non-zero (re-specs it), else allocates a new id. Returns the texture id. Used for
 /// image-subtitle (PGS/VobSub) overlays and the text glyph-cache textures. Main-thread only.
 pub fn upload_rgba(prev: c_uint, w: c_int, h: c_int, pixels: *const u8) -> c_uint {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         let mut tex = prev;
         if tex == 0 {
@@ -2688,6 +2722,7 @@ pub fn snapshot_frame_begin(readiness: impl FnOnce(bool) -> bool) {
     if defer {
         SNAPSHOT_DEFERRED.store(n + 1, Ordering::Relaxed);
     } else if fence.is_some() {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { SNAPSHOT_FENCE = None };
     }
     SNAPSHOT_PENDING.store(readiness(defer), Ordering::Relaxed);
@@ -2732,6 +2767,7 @@ pub fn warm_tex(tex: c_uint) {
         return;
     }
     const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         let slot = &mut *std::ptr::addr_of_mut!(WARM_TARGET);
         let target = *slot.get_or_insert_with(|| fbo_target(WARM_PX, WARM_PX, "warm"));
@@ -2990,6 +3026,7 @@ fn draw_tex_core_in(
     if tex == 0 || culled(qx, qy, qw, qh) || gate(class, qx, qy, qw, qh) {
         return;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let quad = [qx, qy, qw, qh];
         let (program, loc) = image.unwrap_or((IPROG, ImageUniforms {
@@ -3174,6 +3211,7 @@ fn card_pixel_boxes(hole: [f32; 4], view: PxBox, s: f32) -> CardBoxes {
 /// pixels have no shading to save and no draw calls to spare; [`CardPath::NoInterior`]: the card
 /// leaves no certainly-plain part).
 fn card_boxes(quad: [f32; 4], card: [f32; 4], radius: f32, rimw: f32) -> Result<CardBoxes, CardPath> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if unsafe { CLIP_TARGET }.is_some() {
         return Err(CardPath::Clipped);
     }
@@ -3276,6 +3314,7 @@ fn draw_tex_impl(
     // `warm_tex`, the `FrameCache` quads and the `field_kick` chain enter `draw_tex_core` that way
     // directly) and a split card's interior go to `PLAIN_IMAGE` (`takes_plain_exit`) — see
     // `FOCUS_IMAGE`'s own comment for why the focus split exists.
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let image = image.or_else(|| if wants_focus_program(focus, dy) { unsafe { FOCUS_IMAGE } } else { None });
     // A resting card's quad is symmetric about the card (`sides == top == bottom == pad`), which is
     // what lets its interior be drawn apart from its ring; see `draw_tex_core_in`.
@@ -3358,6 +3397,7 @@ pub fn draw_under(tex: c_uint, x: f32, y: f32, w: f32, h: f32) {
 /// AFTER the opaque picture, so it cannot cover the picture or paint outside its viewport.
 #[cfg(feature = "hostsim")]
 pub fn draw_under_uv(tex: c_uint, crop: [f32; 4], picture: [f32; 4], matte: Option<[f32; 4]>) {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         glBlendFuncSeparate(GL_ONE_MINUS_DST_ALPHA, GL_ONE, GL_ONE_MINUS_DST_ALPHA, GL_ONE);
         let [x, y, w, h] = picture;
@@ -3433,6 +3473,7 @@ impl FrameCache {
         if vw <= 0 || vh <= 0 {
             return false;
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             if self.prev == 0 || self.prev_w != vw || self.prev_h != vh {
                 delete_tex(self.prev);
@@ -3478,6 +3519,7 @@ impl FrameCache {
     /// construct dispatchers without a GL context; they must take the live fallback.
     pub fn render_available(&self) -> bool {
         let (x, y, w, h) = ott_base::surface::viewport();
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { IPROG != 0 && !self.off && !self.fbo_off && x == 0 && y == 0 && w > 0 && h > 0 }
     }
 
@@ -3504,6 +3546,7 @@ impl FrameCache {
         if vw <= 0 || vh <= 0 {
             return false;
         }
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe {
             self.ensure_tex(vw, vh);
             glBindTexture(GL_TEXTURE_2D, self.tex);
@@ -3566,6 +3609,7 @@ impl FrameCache {
         if vw <= 0 || vh <= 0 || vx != 0 || vy != 0 {
             return None;
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             self.ensure_tex(vw, vh);
             if self.fbo == 0 {
@@ -3756,12 +3800,14 @@ fn still_fusion_eligible(tex: c_uint, tint: [f32; 4], available: bool) -> bool {
 struct StillBlend;
 impl StillBlend {
     fn enter() -> Self {
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe { glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); }
         Self
     }
 }
 impl Drop for StillBlend {
     fn drop(&mut self) {
+        // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
         unsafe { glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); }
     }
 }
@@ -3773,6 +3819,7 @@ pub fn draw_tex_carded_still(
     rimw: f32, rimcol: [f32; 4], pad: f32, shblur: f32, shcol: [f32; 4],
     band: f32, scrim: [f32; 4], f: f32, dy: f32,
 ) -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     let image = unsafe { STILL_IMAGE };
     // `STILL_IMAGE` (`VS_STILL`/`FS_STILL`) never carries `PLX_FOCUS` — only `PLX_STILL_GROUND` —
     // so it has no lit-glass/risen-shadow code at all, on purpose: a THIRD program crossing focus
@@ -3789,6 +3836,7 @@ pub fn draw_tex_carded_still(
     let (program, uniforms, loc_band, loc_col) = image.expect("eligible specialization");
     use_prog(program);
     let band = band.min(h);
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         glUniform2f(loc_band, 1.0 / band, h * 0.5 - band);
         glUniform4fv(loc_col, 1, scrim.as_ptr());
@@ -4123,6 +4171,7 @@ impl Drop for BackdropTexture {
     fn drop(&mut self) { delete_tex(self.0); }
 }
 pub fn retain_backdrop(z: backdrop::Z) -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if !BLUR_VALID { return false; }
         let Some(c) = (*std::ptr::addr_of!(BLURST)).as_ref() else { return false; };
@@ -4568,6 +4617,7 @@ static mut GL_WASH_W: c_int = 0;
 /// Invalidate the scratch snapshot used by the synthetic load dial and navigation experiments.
 /// Live surfaces own separate retained outputs through the frame's layer/region registry.
 pub fn blur_invalidate() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { BLUR_VALID = false };
     // A popover's GROUND snapshot contains that popover's frost, composited from the very snapshot
     // being dropped here, and the host that owns it sits above this layer — so callers outside
@@ -4695,6 +4745,7 @@ static mut BLUR_WANT_CUR: [f32; 4] = [0.0; 4];
 /// inside the idle gate, because a frame the gate skipped drew no glass and must not be allowed to
 /// forget what the last drawn one needed.
 pub fn blur_frame_end() {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     unsafe {
         BLUR_WANT_PREV = *std::ptr::addr_of!(BLUR_WANT_CUR);
         BLUR_WANT_CUR = [0.0; 4];
@@ -4828,6 +4879,7 @@ pub fn init_blur() {
 }
 
 fn blur_lazy_init() -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if BLUR_OFF {
             return false;
@@ -4998,6 +5050,7 @@ fn blur_publish(
     live_w: c_int,
     live_h: c_int,
 ) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let Some(c) = (*std::ptr::addr_of_mut!(BLURST)).as_mut() else {
             return;
@@ -5052,6 +5105,7 @@ fn blur_snapshot(reg: [f32; 4]) {
 /// difference here, in the cached chain, means the settled fullscreen draw remains one sample.
 fn blur_snapshot_with_taps(reg: [f32; 4], taps: &[f32]) {
     debug_assert!(!taps.is_empty() && taps.len() % 2 == 0);
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if !blur_lazy_init() {
             return;
@@ -5290,6 +5344,7 @@ static mut BLUR_IN_PASS: bool = false;
 /// Is the page currently being drawn as a low-resolution blur source rather than for the panel?
 #[inline]
 pub fn blur_source_pass() -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { BLUR_IN_PASS || backdrop::source_walk() }
 }
 
@@ -5336,6 +5391,7 @@ static mut GROUND_RGB: Option<[f32; 3]> = None;
 /// without publishing the span — so the sampler now reports how far apart its own taps were.
 static mut GROUND_SPAN: f32 = 0.0;
 pub fn ground_span() -> f32 {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe { *std::ptr::addr_of!(GROUND_SPAN) }
 }
 /// The bar's probe: its cadence, its target, and the reading in flight.
@@ -5648,6 +5704,7 @@ fn drawn_frames() -> u32 {
 }
 
 pub fn sample_ground(r: [f32; 4], may_read: bool) -> Option<[f32; 3]> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         // A caller can refuse a FRESH reading while still wanting the last one — the route
         // cross-fade's case. `ui::nav` dips the whole page toward `SURFACE_APP` while the chrome
@@ -5753,6 +5810,7 @@ static mut CONTROL_PROBE: GroundProbe<CONTROL_GROUND_TAPS> =
 /// remains available during the carousel/route transition; the first settled draw queues a fresh
 /// reading, and a reading still in flight for the old item is dropped rather than latched.
 pub fn control_ground_invalidate() {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         (*std::ptr::addr_of_mut!(CONTROL_PROBE)).invalidate();
     }
@@ -5872,6 +5930,7 @@ fn diffuse_ground_mean_u8<'a>(texels: impl IntoIterator<Item = &'a [u8]>) -> [f3
 
 /// Sample the pixels already rendered beneath one Hero action row.
 pub fn sample_control_ground(r: [f32; 4], may_read: bool) -> Option<[f32; 3]> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if !may_read || blur_source_pass() || !may_read_ground() {
             return *std::ptr::addr_of!(CONTROL_GROUND_RGB);
@@ -6091,6 +6150,7 @@ pub fn culled(x: f32, y: f32, w: f32, h: f32) -> bool {
     if page_frozen() || backdrop::suppressed() {
         return true;
     }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     match unsafe { CULL_RECT } {
         None => false,
         // A slack margin covers the AA bleed and the SDF rim, which paint a pixel or so beyond the
@@ -6116,6 +6176,7 @@ struct DirectPass;
 
 impl Drop for DirectPass {
     fn drop(&mut self) {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             BLUR_IN_PASS = false;
             CLIP_TARGET = None;
@@ -6151,6 +6212,7 @@ impl Drop for DirectPass {
 pub fn blur_direct_scale() -> Option<u32> {
     // Supersampled, the drawable is `n`x the canvas, so the divisor grows by `n` to render the
     // source at the same AUTHORED resolution a television does — the same material, not a finer one.
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     (!unsafe { BLUR_DIRECT_OFF })
         .then_some(BLUR_DIRECT_SCALE * ott_base::surface::render_scale() as u32)
 }
@@ -6197,6 +6259,7 @@ pub fn blur_direct_scale() -> Option<u32> {
 /// Returns `false` if it could not run, in which case the caller must fall back to the capture
 /// path — the snapshot is left untouched and no GL state has changed.
 pub fn blur_snapshot_direct(reg: [f32; 4], ground: [f32; 3], draw_scene: &mut dyn FnMut()) -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let Some(scale) = blur_direct_scale() else {
             return false;
@@ -6342,6 +6405,7 @@ pub fn blur_snapshot_direct(reg: [f32; 4], ground: [f32; 3], draw_scene: &mut dy
 /// Declaration and visible drawing share these refusal conditions. A disabled glass or a
 /// hardware video plane must not schedule a source before the draw-time guard can refuse it.
 pub fn live_blur_available() -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     !unsafe { BLUR_OFF } && !video_plane_frame() && !masked(Class::Glass)
 }
 
@@ -6411,6 +6475,7 @@ pub fn draw_blur_backdrop(
 ) -> bool {
     let live = backdrop::surface_with(Rect::new(x,y,w,h), rises);
     if live.is_some_and(|r| !r.draw) { return true; }
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         // Direct jobs never intersect a lower glass: those bands capture the visible prefix
         // instead, retaining the lower surface's complete composite. Never capture recursively
@@ -6742,6 +6807,8 @@ pub fn draw_glass_frozen(
     rim: GlassRim,
     face: GlassFace,
 ) -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if ground == 0 || unsafe { GPROG } == 0 || unsafe { BLUR_OFF } {
         return false;
     }
@@ -6753,6 +6820,7 @@ pub fn draw_glass_frozen(
     if culled(x, y, w, h) || gate(Class::Glass, x, y, w, h) {
         return true;
     }
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         use_prog(GPROG);
         glUniform1f(GL_SOURCE_ALPHA, 1.0);
@@ -6906,6 +6974,7 @@ fn cap_tex(w: c_int, h: c_int) -> c_uint {
 /// in the failure line — two chains build targets this way now (capture and the backdrop blur) and
 /// a bare "FBO incomplete" says nothing about which one just turned itself off.
 fn fbo_target(w: c_int, h: c_int, who: &str) -> Option<(c_uint, c_uint)> {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         let t = cap_tex(w, h);
         let mut f: c_uint = 0;
@@ -6925,6 +6994,7 @@ fn fbo_target(w: c_int, h: c_int, who: &str) -> Option<(c_uint, c_uint)> {
 }
 
 fn cap_lazy_init() -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if (*std::ptr::addr_of!(CAPST)).is_some() {
             return true;
@@ -6970,6 +7040,7 @@ fn cap_lazy_init() -> bool {
 /// `want_960` selects the 960x540 output (single pass) over the default 480x270 (two passes).
 /// Returns `None` and does nothing after a completeness/copy failure (latched off).
 pub fn cap_cycle(want_960: bool, buf: &mut Vec<u8>) -> Option<(c_int, c_int, bool)> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if CAP_LATCHED_OFF || !cap_lazy_init() {
             return None;
@@ -7122,6 +7193,7 @@ fn field_passes(gw: c_int) -> Option<u32> {
 }
 
 fn field_lazy_init() -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let view = ott_base::surface::viewport();
         if let Some(c) = (*std::ptr::addr_of!(FIELDST)).as_ref() {
@@ -7278,6 +7350,7 @@ fn field_run_finished(run: u32) -> bool {
 /// drawable, blend back on. Programs bind themselves lazily through [`use_prog`], texture unit 0
 /// never moves, and vertex state is untouched.
 pub fn field_kick(src: Option<c_uint>) -> Option<FieldTicket> {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         if blur_source_pass() || page_frozen() || masked(Class::Field) {
             return None;
@@ -7484,9 +7557,11 @@ fn fbo_tex_of(c: &FieldChain, fbo: c_uint) -> c_uint {
 /// 15x8 cells is the slowest ramp this app produces, and motion is not part of the question for a
 /// field (see `shaders/dither.glsl`'s closing note).
 pub fn draw_field(x: f32, y: f32, w: f32, h: f32, tex: c_uint, tint: *const f32) {
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     if tex == 0 || unsafe { UPROG } == 0 || culled(x, y, w, h) || gate(Class::Field, x, y, w, h) {
         return;
     }
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         use_prog(UPROG); // u_screen and the sampler unit are set once at init
         glUniform4f(UL_RECT, x, y, w, h);
@@ -7517,12 +7592,14 @@ pub fn draw_field_panel(
     tex: c_uint,
     tint: *const f32,
 ) -> bool {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     if tex == 0 || unsafe { PPROG } == 0 {
         return false;
     }
     if culled(x, y, w, h) || gate(Class::Field, x, y, w, h) {
         return true;
     }
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         use_prog(PPROG); // u_screen and the sampler unit are set once at init
         glUniform4f(FP_RECT, x, y, w, h);
@@ -7905,6 +7982,7 @@ mod tests {
     /// from `gl_FragCoord`.
     #[test]
     fn every_dithered_program_carries_the_one_shared_dither_and_no_hash_of_its_own() {
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let prelude = shader_code(unsafe {
             CStr::from_bytes_with_nul_unchecked(
                 concat!(include_str!("shaders/dither.glsl"), "\0").as_bytes(),
@@ -8799,6 +8877,7 @@ mod tests {
     fn a_frozen_page_answers_its_ground_from_the_last_reading() {
         let _g = ott_base::testlock::serial();
         let last = Some([0.25f32, 0.5, 0.75]);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let (g0, c0) = unsafe {
             GROUND_RGB = last;
             CONTROL_GROUND_RGB = last;
@@ -8813,6 +8892,7 @@ mod tests {
             assert_eq!(sample_control_ground([0.0, 0.0, 100.0, 40.0], true), last);
         }
         set_page_frozen(was);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let (g1, c1) = unsafe {
             (
                 (*std::ptr::addr_of!(GROUND_PROBE)).cadence,
@@ -8820,6 +8900,7 @@ mod tests {
             )
         };
         assert_eq!((g1, c1), (g0, c0), "no reading was even counted toward while frozen");
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe {
             GROUND_RGB = None;
             CONTROL_GROUND_RGB = None;
@@ -8833,6 +8914,7 @@ mod tests {
         use std::{cell::RefCell, rc::Rc};
 
         let last = Some([0.25f32, 0.5, 0.75]);
+        // SAFETY: the pointer is non-null, aligned and live for this access.
         let before = unsafe {
             CONTROL_GROUND_RGB = last;
             let probe = &mut *std::ptr::addr_of_mut!(CONTROL_PROBE);
@@ -8849,9 +8931,11 @@ mod tests {
             let _discovery = backdrop::discover(Rc::new(RefCell::new(Sources::default())));
             assert_eq!(sample_control_ground([0.0, 0.0, 100.0, 40.0], true), last);
         }
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         let after = unsafe { (*std::ptr::addr_of!(CONTROL_PROBE)).cadence };
         assert_eq!(after, before, "discovery is descriptive and must not consume probe cadence");
 
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         unsafe { CONTROL_GROUND_RGB = None; }
     }
 

@@ -21,10 +21,12 @@ thread_local! {
 }
 
 pub(super) fn test_state() -> &'static mut MetadataState {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     TEST_STATE.with(|cell| unsafe { &mut *cell.get() })
 }
 
 pub(super) fn test_adapter() -> &'static std::sync::Arc<MetadataAdapter> {
+    // SAFETY: the pointer is non-null, aligned and live for this access.
     TEST_ADAPTER.with(|cell| unsafe { &*cell.get() })
 }
 

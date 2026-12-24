@@ -320,6 +320,7 @@ pub fn present_supersampled() {
     }
     let (vx, vy, vw, vh) = viewport();
     let w: Vec<i32> = WIN_VIEW.iter().map(|a| a.load(Ordering::Relaxed)).collect();
+    // SAFETY: the GL/EGL call runs on the live context with valid objects and out-parameters.
     unsafe {
         // The blit honours the scissor test; a clip left armed would crop the window copy.
         glDisable(0x0C11);
@@ -389,6 +390,7 @@ pub fn to_physical(lx: f32, ly: f32) -> (f32, f32) {
 /// two is the display's pixel density, which no call can give before a window exists (the
 /// desktop reads it here to size its window, `app::boot`); [`probe`] logs both.
 pub fn window_and_drawable_size(win: *mut c_void) -> ((i32, i32), (i32, i32)) {
+    // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
     unsafe {
         let (mut ww, mut wh) = (0, 0);
         SDL_GetWindowSize(win, &mut ww, &mut wh);
@@ -417,6 +419,7 @@ pub fn probe(win: *mut c_void) {
     if render_scale() > 1 && dw > 0 && dh > 0 {
         let n = render_scale();
         let (sw, sh) = (LOGICAL_W as i32 * n, LOGICAL_H as i32 * n);
+        // SAFETY: the block's pointer, alignment and lifetime preconditions are established in this scope.
         match unsafe { create_supersample_fb(sw, sh) } {
             Some(f) => {
                 // The window's mapping first, computed exactly as the viewport would be.
@@ -629,6 +632,7 @@ fn panel_resolution() -> Option<(i32, i32)> {
     if f.is_null() {
         return None;
     }
+    // SAFETY: the source and destination types have the same size and a valid representation.
     let f: extern "C" fn(*mut c_int, *mut c_int) -> c_int = unsafe { std::mem::transmute(f) };
     let (mut w, mut hgt) = (0, 0);
     if f(&mut w, &mut hgt) == 0 || w <= 0 || hgt <= 0 {

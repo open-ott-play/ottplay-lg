@@ -1961,6 +1961,9 @@ notices-verify:
 # arms, e.g. `if back { exit_player() } else if stop { exit_player() }` — which app.rs's key chain
 # is full of. The escape hatch is this repo's own habit: clippy suppresses it when each arm carries
 # its own comment. Comment the arms, do not reach for an `#[allow]`.
+#
+# `undocumented_unsafe_blocks` is the fourth named lint: every unsafe block, unsafe impl and unsafe
+# fn body carries a `// SAFETY:` comment saying what the code proves. Clean as of 2026-12-24.
 lint:
 	@# The first cargo call of `make check`, so the host `target` is seeded here (CARGO_TARGET_DIR,
 	@# when a lane exports one, is the dir cargo really uses; a relative one is relative to
@@ -1968,7 +1971,8 @@ lint:
 	$(CARGO_SEED) restore target rust-modules/target --env-var CARGO_TARGET_DIR --env-base rust-modules
 	cd rust-modules && PATH="$$HOME/.cargo/bin:$$PATH" cargo +$(RUST_TOOLCHAIN) clippy --workspace --all-targets -- \
 	  -A clippy::all \
-	  -D clippy::ifs_same_cond -D clippy::same_functions_in_if_condition -D clippy::if_same_then_else
+	  -D clippy::ifs_same_cond -D clippy::same_functions_in_if_condition -D clippy::if_same_then_else \
+	  -D clippy::undocumented_unsafe_blocks
 
 # ipk assembly: deb-style ar archive; the NDK ar emits GNU format (macOS ar is BSD)
 # pkg/appinfo.json is the ONE place the version is written; the ipk filename and everything else
