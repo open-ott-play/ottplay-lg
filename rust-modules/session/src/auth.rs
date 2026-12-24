@@ -2681,6 +2681,7 @@ fn probe_server_racing(
             Reach::No
         };
     };
+    #[allow(clippy::expect_used)] // a best winner is also a first winner
     let first = batch
         .first
         .as_ref()
@@ -3155,6 +3156,7 @@ fn resolve_roster_using_admission(
         observe(&plan, verdict);
         match reach {
             Reach::At(c, origin) => {
+                #[allow(clippy::expect_used)] // the matched reach resolves to a source
                 let s = source_from_reach(r, &plan, &Reach::At(c, origin.clone()), household)
                     .expect("matched reachable source");
                 // **`origin.log_form()`, not just `describe()`.** `SourceRef::describe` prints the
@@ -3557,6 +3559,7 @@ fn discover_and_store_with_resources_and_clock(ac: &AccountClient, client_id: &s
         Err(discovery) => return discovery,
     };
 
+    #[allow(clippy::expect_used)] // a reached roster has one authenticated primary
     let primary = resolution.admitted_machine_id.as_deref()
         .and_then(|machine_id| found.iter().position(|source| source.machine_id == machine_id))
         .expect("a reached roster has one authenticated primary");
@@ -3850,6 +3853,7 @@ fn server_roster_worker_with_output(sess: Session, epoch: u64, expected: Session
             return;
         }
     };
+    #[allow(clippy::expect_used)] // a reached roster has one authenticated primary
     let admitted_machine_id = resolution.admitted_machine_id
         .expect("a reached roster has one authenticated primary");
     output.terminal(AuthProgress::ServerRoster(ServerRosterProgress {
@@ -4320,7 +4324,9 @@ struct LiveProfileWorkIo<S> { switch: Option<S>, ask: PlaintextAsk }
 
 impl<S: FnOnce(&AccountClient, &str, Option<&str>) -> SwitchOutcome> ProfileWorkIo for LiveProfileWorkIo<S> {
     fn switch(&mut self, account: &AccountClient, uuid: &str, pin: Option<&str>) -> SwitchOutcome {
-        self.switch.take().expect("one switch request per profile worker")(account, uuid, pin)
+        #[allow(clippy::expect_used)] // one switch request per profile worker
+        let switch = self.switch.take().expect("one switch request per profile worker");
+        switch(account, uuid, pin)
     }
     fn resources(&mut self, account: &AccountClient) -> Result<Vec<Resource>, CallEvidence> { account.resources() }
     fn probe(&mut self, resource: &Resource, household: &[i64]) -> (Option<SourceRef>, SettledProbe) {

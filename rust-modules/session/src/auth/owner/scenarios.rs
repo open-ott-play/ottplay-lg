@@ -6,6 +6,8 @@
 //! so they live here, behind `test-support`, with the helper chain they build on. Nothing in this
 //! file exists in a shipping build.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)] // scenario fixtures fail loudly
+
 use super::*;
 
 pub struct OwnerHost;

@@ -50,7 +50,9 @@ impl CredentialPatch {
 
 fn write_patch(w: &mut Canon, patch: &CredentialPatch) {
     // Unlike the ordinary replay digest, this binding includes opaque fields.
-    w.str(&serde_json::to_string(patch).expect("credential patch serialization"));
+    #[allow(clippy::expect_used)] // the typed credential patch serializes
+    let encoded = serde_json::to_string(patch).expect("credential patch serialization");
+    w.str(&encoded);
     w.bool(patch.user.account_scope == ott_plex::plex::session::AccountScope::PmsOnly);
     w.seq(patch.profiles.len());
     for profile in &patch.profiles {
@@ -181,6 +183,7 @@ impl SessionMachine {
     pub(super) fn resume_managed(&mut self, emit: &mut impl FnMut(SessionFx)) -> bool {
         if !self.managed_credentials_current() || self.state.pending_commit.is_some()
             || self.state.pending_erase.is_some() { return false; }
+        #[allow(clippy::unwrap_used)] // the current managed credentials own their provenance
         let operation = self.state.managed.as_ref().unwrap().operation;
         let Some(req) = self.allocate(SessionOp::Managed, None) else { return false };
         // Re-publication of the already admitted seat must not re-register a
@@ -198,6 +201,7 @@ impl SessionMachine {
 
     pub(super) fn apply_managed_commit(&mut self, reply: CommitReply, commit: PendingCommit,
         emit: &mut impl FnMut(SessionFx)) -> bool {
+        #[allow(clippy::expect_used)] // a managed commit branch always carries its delta
         let managed = commit.delta.managed.expect("managed commit branch");
         let operation = managed.operation();
         let current = match &managed {
@@ -218,6 +222,7 @@ impl SessionMachine {
                     });
                 }
                 ManagedCommit::Resume { .. } => {
+                    #[allow(clippy::unwrap_used)] // a managed resume branch always owns its provenance
                     let value = self.state.managed.as_mut().unwrap();
                     value.req = reply.req;
                     value.epoch = reply.epoch;

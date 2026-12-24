@@ -110,14 +110,14 @@
       "measured_on": "2026-12-22"
     },
     "session/src/auth.rs": {
-      "limit": 4763,
-      "measured": 4763,
-      "measured_on": "2026-12-22"
+      "limit": 4769,
+      "measured": 4769,
+      "measured_on": "2026-12-24"
     },
     "session/src/auth/owner.rs": {
-      "limit": 5613,
-      "measured": 5613,
-      "measured_on": "2026-12-22"
+      "limit": 5652,
+      "measured": 5652,
+      "measured_on": "2026-12-24"
     },
     "src/app/adapters/poster.rs": {
       "limit": 4431,
