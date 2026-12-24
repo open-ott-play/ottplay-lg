@@ -645,8 +645,10 @@ const RETRY_FRAMES: u32 = 120;
 impl ViewStateState {
     fn mint_request_id(&mut self) -> u32 {
         let id = self.next_request_id;
-        self.next_request_id = self.next_request_id.checked_add(1)
+        #[allow(clippy::expect_used)] // a 32-bit request id cannot wrap in practice
+        let next = self.next_request_id.checked_add(1)
             .expect("viewstate request identity exhausted");
+        self.next_request_id = next;
         id
     }
 
@@ -966,6 +968,7 @@ pub fn pump_with_gate(
     let landed = match landed {
         Some(Completion { outcome: Outcome::Written(done), .. }) => Some(done),
         Some(Completion { outcome: Outcome::NotStarted, .. }) => {
+            #[allow(clippy::expect_used)] // the exact in-flight request remains present
             let r = self.sent.take().expect("the exact in-flight request remains present");
             self.restart_refused(r, keys, profile);
             None
@@ -973,6 +976,7 @@ pub fn pump_with_gate(
         None => None,
     };
     if let Some(done) = landed {
+        #[allow(clippy::expect_used)] // the exact in-flight request remains present
         let r = self.sent.take().expect("the exact in-flight request remains present");
         ott_base::eventlog::log(&format!(
             "viewstate: rk={} {} ok={} others={}",
@@ -1104,6 +1108,7 @@ pub struct OwnershipFixture {
 }
 
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 impl ViewStateState {
     fn fixture_req(&mut self, rk: &str) -> Req {
         let id = self.mint_request_id();

@@ -22,6 +22,7 @@ pub(super) fn plain_text(input: &str) -> Result<String, CatalogError> {
                 continue;
             }
         }
+        #[allow(clippy::expect_used)] // the loop only runs on a nonempty suffix
         let ch = rest.chars().next().expect("nonempty suffix");
         if ch == '\r' {
             decoded.push('\n');
@@ -60,6 +61,7 @@ pub(super) fn plain_text(input: &str) -> Result<String, CatalogError> {
                 continue;
             }
         }
+        #[allow(clippy::expect_used)] // the loop only runs on a nonempty suffix
         let ch = rest.chars().next().expect("nonempty suffix");
         output.push(ch);
         at += ch.len_utf8();

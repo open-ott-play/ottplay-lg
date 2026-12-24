@@ -306,7 +306,9 @@ impl SubSearchState {
                 if open.download.busy() { return false; }
                 if fold_language(&lang).is_some_and(|code| code == open.lang) { return false; }
                 self.supersede(adapter);
-                self.open.as_mut().unwrap().search_for(&lang);
+                #[allow(clippy::unwrap_used)] // the early return above proved an open item
+                let open = self.open.as_mut().unwrap();
+                open.search_for(&lang);
                 true
             }
             SubSearchCmd::Download { gen, hit } => {
@@ -374,6 +376,7 @@ impl SubSearchState {
     fn maybe_spawn(&mut self, adapter: &Arc<SubSearchAdapter>, keys: &ClientKeys) {
         if adapter.fetch.busy() || self.retry_cd > 0 { return; }
         let Some(work) = self.work() else { return };
+        #[allow(clippy::expect_used)] // a job implies an open item
         let open = self.open.as_ref().expect("a job implies an open item");
         let (sid, rk) = (open.sid, open.rk.clone());
         let Some(key) = keys.key(sid) else {

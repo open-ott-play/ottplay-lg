@@ -43,7 +43,9 @@ fn with_store<R>(f: impl FnOnce(&mut Store) -> R) -> R {
     let session_generation = ott_plex::plex::session::visible_generation();
     let settled = ott_plex::plex::session::peek_settled();
     if settled.is_none() && guard.as_ref().is_some_and(|s| s.generation == generation) {
-        return f(guard.as_mut().unwrap());
+        #[allow(clippy::unwrap_used)] // the guard was checked against this generation
+        let store = guard.as_mut().unwrap();
+        return f(store);
     }
     if guard.as_ref().map(|s| (s.generation, s.session_generation)) != Some((generation, session_generation)) {
         let who = ott_plex::plex::session::current_profile_key();
@@ -57,7 +59,9 @@ fn with_store<R>(f: impl FnOnce(&mut Store) -> R) -> R {
             .unwrap_or_else(|| sanitize(session.recents_for(&who).to_vec()));
         *guard = Some(Store { session_generation, generation, who, account, terms: Arc::new(terms) });
     }
-    f(guard.as_mut().expect("profile cache is populated"))
+    #[allow(clippy::expect_used)] // the cache was populated or matched above
+    let store = guard.as_mut().expect("profile cache is populated");
+    f(store)
 }
 
 /// Capture before screen processing. Borrowed terms thereafter perform no file or global read.

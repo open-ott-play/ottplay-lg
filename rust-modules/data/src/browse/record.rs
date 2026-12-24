@@ -52,7 +52,8 @@ pub fn take_from(adapter: &Arc<BrowseAdapter>) -> Option<Result> {
 
 pub fn encode(result: &Result) -> serde_json::Value {
     let landing = &result.landing;
-    serde_json::to_value(Wire { kind: "discovery".into(), version: 1,
+    #[allow(clippy::expect_used)] // the discovery wire is serializable
+    let encoded = serde_json::to_value(Wire { kind: "discovery".into(), version: 1,
         epoch: result.epoch, source: result.source as u32, sid: landing.client.id().raw(),
         client: result.instance, token_gen: landing.token_gen, name: landing.name.clone(),
         what: match &landing.what {
@@ -60,7 +61,8 @@ pub fn encode(result: &Result) -> serde_json::Value {
                 .map(|(key, title, kind)| (*key, title.clone(), kind.wire().into())).collect())),
             SrcWhat::Counts(counts) => What::Counts(counts.clone()),
         },
-    }).expect("discovery wire is serializable")
+    }).expect("discovery wire is serializable");
+    encoded
 }
 
 pub fn decode(value: serde_json::Value,

@@ -4039,6 +4039,7 @@ pub fn rotate_test_shelves_right(state: &mut PmsState) {
 }
 
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn seed_grid_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, rows: usize, items: usize) {
     ott_base::testlock::assert_held("the pms hub catalog (seed_grid_for_test)");
     seed_for_test(state, adapter, items, HubState::Ready);
@@ -4057,6 +4058,7 @@ pub fn seed_grid_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, rows:
 /// card's rating key, so a later call with another salt is a refresh that brought new cards and a
 /// call with the same salt is a row coming back with the cards it showed.
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn seed_ring_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, rows: usize, items: usize,
     salt: &dyn Fn(usize) -> usize, hold: (usize, usize)) {
     ott_base::testlock::assert_held("the pms hub catalog (seed_ring_for_test)");
@@ -4167,6 +4169,7 @@ pub fn land_kept_rows_for_test(state: &mut PmsState) -> bool {
 /// [`seed_grid_for_test`] with each row's provider identity named: `(hubIdentifier, key, title)`.
 /// A linked collection shelf is a `custom.collection.*` row, so its fixtures need both halves.
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn seed_named_hubs_for_test(
     state: &mut PmsState,
     adapter: &Arc<PmsAdapter>,
@@ -4188,6 +4191,7 @@ pub fn seed_named_hubs_for_test(
 }
 
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn seed_recent_window_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapter>, offset: usize, items: usize, more: bool) {
     seed_named_hubs_for_test(state, adapter, items,
         &[("home.movies.recent", "/hubs/home/recentlyAdded?type=1", "Recent")]);
@@ -4204,6 +4208,7 @@ pub fn seed_recent_window_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapte
 /// Give every card of the first shelf its own `UltraBlurColors` envelope (`blur_of(index)`), so a
 /// test can tell WHICH card a colour-keyed ground was keyed to. Call after a `seed_*_for_test`.
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn blur_first_shelf_for_test(state: &mut PmsState, blur_of: impl Fn(usize) -> [[f32; 3]; 4]) {
     let shelf = &mut state.srcs[0].last.as_mut().unwrap().shelves[0];
     for (i, item) in shelf.items.iter_mut().enumerate() {
@@ -4220,6 +4225,7 @@ pub fn blur_first_shelf_for_test(state: &mut PmsState, blur_of: impl Fn(usize) -
 /// post-playback refetch — a finished film leaving Continue Watching, the next episode replacing the
 /// one that was watched). Call after a `seed_*_for_test`.
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn edit_first_shelf_for_test(state: &mut PmsState, edit: impl FnOnce(&mut Vec<Arc<PmsMovie>>)) {
     let shelf = &mut state.srcs[0].last.as_mut().unwrap().shelves[0];
     edit(&mut shelf.items);
@@ -4372,6 +4378,7 @@ pub fn seed_hubs_response_for_test(state: &mut PmsState, adapter: &Arc<PmsAdapte
 /// last one with every shelf item `rk` rewritten by `edit`, held in `staged` for
 /// [`HubsCmd::Publish`](crate::stores::hubs::HubsCmd) to land. Publishes nothing.
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn stage_test_item(state: &mut PmsState, rk: &str, edit: &dyn Fn(&mut PmsMovie)) {
     ott_base::testlock::assert_held("the pms hub catalog (stage_test_item)");
     let source = state.srcs.first_mut().expect("a seeded source");

@@ -353,7 +353,9 @@ impl Validator {
                 }
             } else { self.last_seq = reply.seq; }
             while self.retired_ranges.front().is_some_and(|(start, _)| *start == self.last_seq + 1) {
-                self.last_seq = self.retired_ranges.pop_front().unwrap().1;
+                #[allow(clippy::unwrap_used)] // the front was matched just above
+                let retired = self.retired_ranges.pop_front().unwrap();
+                self.last_seq = retired.1;
             }
             if self.retired_ranges.len() > 4 { return Err("excess detail cancellation sequence gaps"); }
         }

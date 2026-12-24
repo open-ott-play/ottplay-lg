@@ -145,6 +145,7 @@ fn kinds(doc: &Document) -> Vec<String> {
     }.to_owned()).collect::<BTreeSet<_>>().into_iter().collect()
 }
 fn response(op: &str, runtime: &str, mut data: Value) -> Value {
+    #[allow(clippy::expect_used)] // the protocol response is an object
     let object = data.as_object_mut().expect("protocol response is an object");
     object.insert("op".into(), json!(op)); object.insert("runtime".into(), json!(runtime));
     object.insert("subject".into(), json!("global")); object.insert("version".into(), json!(1));
@@ -197,6 +198,7 @@ impl Protocol {
         if self.snapshot.as_ref().is_some_and(|s| now_ms >= s.expires) { self.snapshot = None; }
         if self.admission.as_ref().is_some_and(|a| now_ms >= a.expires) { self.admission = None; }
         if self.stage.as_ref().is_some_and(|s| !s.started && (now_ms >= s.idle || now_ms >= s.absolute)) {
+            #[allow(clippy::unwrap_used)] // the guard above matched a staged entry
             let s = self.stage.take().unwrap();
             self.terminal = Some(DurableStatus { operation_id: s.args["operation_id"].as_str().unwrap_or("").into(),
                 operation_runtime: Some(s.runtime), transaction_id: Some(s.id), outcome: Outcome::NotApplied,
@@ -353,6 +355,7 @@ impl Protocol {
                 if s.chunks.len()!=s.args["chunk_count"].as_u64().unwrap_or(0) as usize
                     || s.bytes.len()!=s.args["size_bytes"].as_u64().unwrap_or(0) as usize { return Err("incomplete"); }
                 if s.plan.is_none() { s.plan=Some(make_plan(s,cx)?); }
+                #[allow(clippy::unwrap_used)] // the plan was ensured just above
                 let plan=s.plan.as_ref().unwrap(); if offset>plan.rows.len() { return Err("invalid_request"); }
                 let end=(offset+max).min(plan.rows.len()); let r=&plan.intent.receipt;
                 json!({"blocker":if plan.ready {None} else {Some("metadata_conflict")},"context_revision":cx.context_revision,
@@ -390,6 +393,7 @@ impl Protocol {
         let Some(stage)=self.stage.as_ref().filter(|s| s.started && s.args["operation_id"]==operation_id) else {
             return response("commit","",json!({"error":"transaction_not_found"}));
         };
+        #[allow(clippy::unwrap_used)] // a started transaction owns its plan
         let receipt=stage.plan.as_ref().unwrap().intent.receipt.clone();
         let runtime=stage.runtime.clone(); let transaction=stage.id.clone();
         self.terminal=Some(DurableStatus {operation_id:operation_id.into(),operation_runtime:Some(runtime.clone()),
@@ -422,7 +426,9 @@ fn make_plan(s: &Stage, cx: &Context<'_>) -> Result<Plan> {
             counts.retained+=1; counts.updated+=usize::from(p.title!=f.title); counts.moved+=usize::from(*old!=i);
         } else {counts.added+=1;}
         let status=(cx.resolve)(f); let name=match status {Resolution::Resolved=>"resolved",Resolution::Missing=>"missing",Resolution::Ambiguous=>"ambiguous",Resolution::Unsupported=>"unsupported"};
-        resolution[name]=json!(resolution[name].as_u64().unwrap()+1);
+        #[allow(clippy::unwrap_used)] // the counter starts as a number and only counts up
+        let bumped=resolution[name].as_u64().unwrap()+1;
+        resolution[name]=json!(bumped);
         let mut row=json!({"entry_index":i,"state":status});
         if !ready { if let Some(index)=conflicts.get(&f.identity()) {row["metadata_conflict"]=json!({"incoming_entry_index":index,"reason":"title_mismatch"});} }
         rows.push(row);

@@ -444,10 +444,12 @@ impl SecHubs {
         true
     }
     fn revised(&mut self) {
-        self.revision = self
+        #[allow(clippy::expect_used)] // a 32-bit shelf revision cannot be exhausted in practice
+        let next = self
             .revision
             .checked_add(1)
             .expect("section shelf revision exhausted");
+        self.revision = next;
     }
 
     /// The published shelves — what a layout may be built from, and the only set a screen draws.

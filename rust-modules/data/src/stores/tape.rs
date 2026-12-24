@@ -55,7 +55,9 @@ pub fn admit(request: Value, launch: impl FnOnce() -> bool) -> bool {
             if value["request"] != request || !value["admitted"].is_boolean() {
                 t.failure = Some("mismatched content resource admission"); return false;
             }
-            value["admitted"].as_bool().unwrap()
+            #[allow(clippy::unwrap_used)] // the boolean check above admitted it
+            let admitted = value["admitted"].as_bool().unwrap();
+            admitted
         })
     } else { launch() };
     TAPE.with(|t| {
@@ -87,6 +89,7 @@ pub fn detail_cancellation(boundary: u64, retired: Value) -> Result<Value, &'sta
             let recorded = front["request"]["boundary"].as_u64().ok_or("invalid detail cancellation boundary")?;
             if recorded > boundary { return Ok(json!([])); }
             if recorded != boundary { return Err("mismatched detail cancellation boundary"); }
+            #[allow(clippy::unwrap_used)] // the front was validated just above
             let value = t.admissions.pop_front().unwrap();
             validate_admission(&value, 0)?;
             value
@@ -140,6 +143,7 @@ pub fn poll<T: serde::Serialize + serde::de::DeserializeOwned>(
             if t.supplied.front().is_none_or(|v| v["store"] != store || v["slot"] != slot) {
                 return None;
             }
+            #[allow(clippy::unwrap_used)] // the front was checked just above
             let value = t.supplied.pop_front().unwrap();
             match serde_json::from_value(value["data"].clone()) {
                 Ok(v) => Some(v),
@@ -180,6 +184,7 @@ pub fn poll_apply<T: serde::Serialize + serde::de::DeserializeOwned, O>(
             if t.supplied.front().is_none_or(|v| v["store"] != store || v["slot"] != slot) {
                 return None;
             }
+            #[allow(clippy::unwrap_used)] // the front was checked just above
             let value = t.supplied.pop_front().unwrap();
             let decoded = match serde_json::from_value(value["data"].clone()) {
                 Ok(value) => value,
