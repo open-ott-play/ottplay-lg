@@ -19,7 +19,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["4alvit","californiantiramisu","renovate[bot]"]'), github.event.pull_request.user.login) &&
       !github.event.pull_request.draft
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/auto-approve-reusable.yml@7bfbe9d92582b138fe3c7d27c2b199cb3dfc97cf
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/auto-approve-reusable.yml@20b6abe639e90b78e11b74ec0676a366b55e607f
     with:
       authors: '["4alvit","californiantiramisu","renovate[bot]"]'
       runner-labels: '["ubuntu-24.04"]'
