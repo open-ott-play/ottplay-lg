@@ -78,12 +78,22 @@ fn fold_key(s: &str) -> Vec<u32> {
     for c in s.chars().flat_map(char::to_lowercase) {
         match c {
             // Combining tilde / breve after the base letter make the distinct letter.
-            '\u{303}' if out.last() == Some(&base('n')) => *out.last_mut().unwrap() += 2,
+            '\u{303}' if out.last() == Some(&base('n')) => {
+                #[allow(clippy::unwrap_used)] // the guard above saw the last element
+                let last = out.last_mut().unwrap();
+                *last += 2;
+            }
             '\u{306}' if out.last() == Some(&base('у')) || out.last() == Some(&base('и')) => {
-                *out.last_mut().unwrap() += 2
+                #[allow(clippy::unwrap_used)] // the guard above saw the last element
+                let last = out.last_mut().unwrap();
+                *last += 2;
             }
             // Combining diaeresis after e makes yo.
-            '\u{308}' if out.last() == Some(&base('е')) => *out.last_mut().unwrap() += 2,
+            '\u{308}' if out.last() == Some(&base('е')) => {
+                #[allow(clippy::unwrap_used)] // the guard above saw the last element
+                let last = out.last_mut().unwrap();
+                *last += 2;
+            }
             '\u{300}'..='\u{36f}' => {}
             'ñ' => out.push(base('n') + 2),
             'ў' => out.push(base('у') + 2),

@@ -786,6 +786,7 @@ impl SecItems {
             if !page.iter().flatten().any(matches) {
                 continue;
             }
+            #[allow(clippy::unwrap_used)] // the page index was walked above
             let page = Arc::make_mut(&mut self.pages)[p].as_mut().unwrap();
             for m in Arc::make_mut(page)
                 .iter_mut()
@@ -1946,6 +1947,7 @@ impl BrowseState {
         true
     }
     #[cfg(any(test, feature = "test-support"))]
+    #[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
     pub fn prepare_discovery_replay_for_test(
         &mut self,
         adapter: &BrowseAdapter,
@@ -1966,6 +1968,7 @@ impl BrowseState {
         adapter.src_fetching.release();
     }
     #[cfg(any(test, feature = "test-support"))]
+    #[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
     pub fn discovery_policy_for_test(&self, adapter: &BrowseAdapter) -> (bool, u32, bool) {
         let source = self.sources.first().expect("a replay source");
         (
@@ -3711,6 +3714,7 @@ struct SrcFlight {
 
 /// Supply a transport observation, retaining the actual source epoch and captured lifecycle.
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn queue_discovery_for_owner_test(
     state: &mut BrowseState,
     adapter: &Arc<BrowseAdapter>,
@@ -3991,6 +3995,7 @@ pub fn seed_two_source_table_for_owner_test(state: &mut BrowseState) {
 }
 
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn seed_registered_table_for_owner_test(
     state: &mut BrowseState,
     sids: [ServerId; 2],
@@ -4072,6 +4077,7 @@ pub fn seed_query_choices_for_owner_test(
 }
 
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn prepare_page_for_owner_test(state: &mut BrowseState, sid: ServerId) {
     for source in &mut state.sources {
         source.sections_done = true;
@@ -4089,6 +4095,7 @@ pub fn prepare_page_for_owner_test(state: &mut BrowseState, sid: ServerId) {
 }
 
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn queue_genre_for_owner_test(
     state: &mut BrowseState,
     adapter: &BrowseAdapter,
@@ -4199,6 +4206,7 @@ pub fn set_adapter_fetching_for_test(adapter: &BrowseAdapter, fetching: bool) {
 }
 
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn spawn_owned_page_for_test(
     state: &BrowseState,
     adapter: &Arc<BrowseAdapter>,

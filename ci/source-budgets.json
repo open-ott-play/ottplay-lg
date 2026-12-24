@@ -15,24 +15,24 @@
       "measured_on": "2026-12-22"
     },
     "data/src/browse/mod.rs": {
-      "limit": 4310,
-      "measured": 4310,
-      "measured_on": "2026-12-22"
+      "limit": 4318,
+      "measured": 4318,
+      "measured_on": "2026-12-24"
     },
     "data/src/metadata.rs": {
-      "limit": 7109,
-      "measured": 7109,
-      "measured_on": "2026-12-22"
+      "limit": 7112,
+      "measured": 7112,
+      "measured_on": "2026-12-24"
     },
     "data/src/person.rs": {
-      "limit": 4828,
-      "measured": 4828,
-      "measured_on": "2026-12-22"
+      "limit": 4830,
+      "measured": 4830,
+      "measured_on": "2026-12-24"
     },
     "data/src/pms.rs": {
-      "limit": 4589,
-      "measured": 4589,
-      "measured_on": "2026-12-22"
+      "limit": 4596,
+      "measured": 4596,
+      "measured_on": "2026-12-24"
     },
     "gfx/src/gfx.rs": {
       "limit": 10462,

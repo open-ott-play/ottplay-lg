@@ -4007,6 +4007,7 @@ fn detail_generation(adapter: &MetadataAdapter) -> u32 {
 }
 
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 pub fn begin_detail_for_test(adapter: &MetadataAdapter, sid: ott_plex::plex::ServerId, rk: &str) -> u32 {
     ott_base::testlock::assert_held("the detail store (begin_detail_for_test)");
     let (gen, _, admission) = begin_detail_request(adapter, sid, rk);
@@ -4953,8 +4954,10 @@ fn alt_pump_stand_in(state: &mut MetadataState, library: Option<&str>) -> bool {
     // Marked whatever the outcome, so the ordinary build — where the trigger is not armed at all —
     // opens the `/tmp` file ONCE per item rather than on every frame of it.
     state.alt.stand_in_rk = d.rk.clone();
+    #[allow(clippy::unwrap_used)] // the guarded arm above holds the current detail
     let d = state.current.as_ref().unwrap();
     let Some(list) = alt_dev_stand_in(d, library) else { return false };
+    #[allow(clippy::unwrap_used)] // the guarded arm above holds the current detail
     let d = state.current.as_ref().unwrap();
     let held = &mut state.alt;
     held.sid = d.sid;

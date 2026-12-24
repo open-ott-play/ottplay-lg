@@ -245,7 +245,9 @@ impl CollectionState {
     }
 
     fn supersede(&mut self, adapter: &CollectionAdapter) {
-        self.generation = self.generation.checked_add(1).expect("collection generation exhausted");
+        #[allow(clippy::expect_used)] // a 32-bit collection generation cannot wrap in practice
+        let next = self.generation.checked_add(1).expect("collection generation exhausted");
+        self.generation = next;
         adapter.fetch.clear();
         self.retry_cd = 0;
     }
@@ -397,7 +399,9 @@ impl CollectionState {
         let Some(key) = keys.key(sid) else {
             self.retry_cd = RETRY_FRAMES;
             if c.shown() == 0 {
-                self.current.as_mut().unwrap().status = CollectionStatus::Failed;
+                #[allow(clippy::unwrap_used)] // an empty shown count keeps the current view
+                let current = self.current.as_mut().unwrap();
+                current.status = CollectionStatus::Failed;
                 self.revision += 1;
             }
             return;

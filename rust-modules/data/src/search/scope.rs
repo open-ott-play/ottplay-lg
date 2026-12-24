@@ -201,11 +201,9 @@ impl ScopeCache {
                 publication: build(household),
             });
         }
-        cache
-            .as_ref()
-            .expect("source scope cache was just built")
-            .publication
-            .clone()
+        #[allow(clippy::expect_used)] // the cache was just built above
+        let cached = cache.as_ref().expect("source scope cache was just built");
+        cached.publication.clone()
     }
 
     pub fn snapshot_with_directory(
@@ -228,7 +226,9 @@ impl ScopeCache {
                 publication: build_with_directory(directory, household),
             });
         }
-        cache.as_ref().expect("source scope cache was just built").publication.clone()
+        #[allow(clippy::expect_used)] // the cache was just built above
+        let cached = cache.as_ref().expect("source scope cache was just built");
+        cached.publication.clone()
     }
 }
 

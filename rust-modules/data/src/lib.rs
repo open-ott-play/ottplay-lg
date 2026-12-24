@@ -12,6 +12,10 @@
 //! switches the `cfg(not(test))` arms a dependent's tests need in their test form. The application
 //! crate enables it in `[dev-dependencies]` only, so no shipped build sees it.
 
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 pub mod browse; // Library browse: per-section paged catalog (sparse store + off-thread page fetches)
 pub mod catalog; // the catalog page's discover record, Membership and Load (plan W6)
 pub mod collection; // collection page model: tag resolution, header metadata and paged members

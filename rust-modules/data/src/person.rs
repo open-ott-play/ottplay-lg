@@ -707,10 +707,12 @@ impl PersonAdapter {
 /// currently held, so a slot that has left the roster cannot leave a latched claim behind it.
 impl PersonState {
     fn supersede(&mut self, adapter: &PersonAdapter) {
-        self.generation = self
+        #[allow(clippy::expect_used)] // a 32-bit person generation cannot wrap in practice
+        let next = self
             .generation
             .checked_add(1)
             .expect("person generation exhausted");
+        self.generation = next;
         adapter.clear_all();
         self.retry_cd.clear();
     }

@@ -408,6 +408,7 @@ pub fn sub_sections(
                 rows: bucket.into_iter().map(SubRow::InLanguage).collect(),
             });
         } else {
+            #[allow(clippy::expect_used)] // a bucket is never empty
             let row = SubRow::Flat(bucket.into_iter().next().expect("a bucket is never empty"));
             match sections.last_mut() {
                 Some(last) if last.header == SubHeader::Subtitles => last.rows.push(row),
