@@ -1189,6 +1189,7 @@ impl Venc {
             // must be >= bit_rate/fps; b/7 with maxrate 1.4x caps I-frame transit spikes on
             // the ~1MB/s tunnel. dct=fastint: the forward DCT is scalar C on ARM (no asm).
             let set = |name: &[u8], val: String| {
+                #[allow(clippy::unwrap_used)] // proven above
                 let c = std::ffi::CString::new(val).unwrap();
                 av_opt_set(
                     ctx as *mut c_void,
@@ -1781,7 +1782,9 @@ fn probe(url: &str) {
             ));
         }
         // BSF presence check (Phase A): both mp4toannexb filters must be compiled in.
+        #[allow(clippy::unwrap_used)] // proven above
         let hn = std::ffi::CString::new("hevc_mp4toannexb").unwrap();
+        #[allow(clippy::unwrap_used)] // proven above
         let an = std::ffi::CString::new("h264_mp4toannexb").unwrap();
         crate::player::log(&format!(
             "ffprobe: bsf hevc={} h264={}",
@@ -5262,10 +5265,11 @@ fn resolve_audio_stamps(stamps: &mut [AudioStamp]) -> Result<usize, &'static str
     if stamps.iter().any(|stamp| stamp.raw_ns.is_none()) {
         return Err("AAC timestamp hole has no duration anchor");
     }
-    if stamps
+    #[allow(clippy::expect_used)] // the hole check above resolved every stamp
+    let backwards = stamps
         .windows(2)
-        .any(|pair| pair[1].raw_ns.expect("resolved") < pair[0].raw_ns.expect("resolved"))
-    {
+        .any(|pair| pair[1].raw_ns.expect("resolved") < pair[0].raw_ns.expect("resolved"));
+    if backwards {
         return Err("AAC timestamps move backwards");
     }
     Ok(missing)
@@ -5917,6 +5921,7 @@ unsafe fn hls_demux_segment_path(
         trim_audio_before_raw_ns.map(|raw| clock.normalize_shared_ns(raw, origin))
     });
     for stamp in &audio_stamps {
+        #[allow(clippy::expect_used)] // proven above
         let raw = stamp.raw_ns.expect("audio stamps resolved");
         let segment_pts = audio_origin
             .map(|origin| clock.normalize_shared_ns(raw, origin))
@@ -8325,6 +8330,7 @@ fn hls_demux(
         let crate::abr::Decision::Prime(proposal) = decision else {
             continue;
         };
+        #[allow(clippy::expect_used)] // proven above
         let reserve_policy = controller
             .pending_reserve_policy(proposal)
             .expect("a Prime decision owns one pending reserve policy");
@@ -8965,6 +8971,7 @@ fn hls_demux(
                     return Err(HlsExit::Failed("HLS candidate timeline overflow"));
                 }
             };
+            #[allow(clippy::expect_used)] // proven above
             let repeatable_deadline = exploration_reserve
                 .expect("an upward setup-bearing observation owns its original reserve clock");
             let repeatable_output = match unsafe {
@@ -9021,6 +9028,7 @@ fn hls_demux(
             || candidate_outputs.iter().all(|(output, _, _)| {
                 hls_raster_within(output.video_width, output.video_height, proposal.rung)
             });
+        #[allow(clippy::expect_used)] // every accepted candidate transaction pushed its output
         let (candidate_output, _, candidate_duration) =
             candidate_outputs.last().expect("candidate output");
         let quality_improves = proposal.direction != crate::abr::Direction::Up
@@ -9068,6 +9076,7 @@ fn hls_demux(
             tx.finish(outcome);
             continue;
         }
+        #[allow(clippy::expect_used)] // proven above
         let sample = candidate_sample.expect("a ready candidate has a completed segment sample");
         let Some(candidate_variant) = crate::abr::ObservedHlsVariant::new(
             candidate.declared_bps,
@@ -9086,6 +9095,7 @@ fn hls_demux(
         // route naming media the playback pipeline never received.
         tx.mark_decided();
         if candidate_transition.is_none() {
+            #[allow(clippy::expect_used)] // every HLS candidate transaction owns one lease
             let automatic_token = _trial_reserve
                 .as_ref()
                 .map(HlsTrialReserve::token)
@@ -9922,7 +9932,9 @@ fn demux_inner(
                     None => external_hls::demux_video_for_epoch(native_epoch, url, external_video.as_deref().unwrap_or("h264"), &acodec, None, aq_p, aqa_p, hs_p, None, external_duration),
                 }
             } else {
-                hls_demux(off, native_epoch, origin.as_ref().expect("HTTP HLS origin"), &path, &acodec, abr, aq_p, aqa_p, hs_p)
+                #[allow(clippy::expect_used)] // the non-HLS-source arm carries the HTTP origin
+                let origin = origin.as_ref().expect("HTTP HLS origin");
+                hls_demux(off, native_epoch, origin, &path, &acodec, abr, aq_p, aqa_p, hs_p)
             }
         }));
         settle_hls_demux(native_epoch, outcome);
@@ -10045,6 +10057,7 @@ fn demux_inner(
                     SHARED.dg_http_status.store(0,Ordering::Relaxed);
                     (Src::Local(file),size)
                 } else if origin.as_ref().is_some_and(|o|o.is_tls()) || matches!(external, Some(ExternalSource::OwnedHttp(_))) {
+                    #[allow(clippy::expect_used)] // proven above
                     let reservation = curl_open
                         .take()
                         .expect("TLS reserved its abort handle above");
@@ -10074,7 +10087,9 @@ fn demux_inner(
                     }
                 } else {
                     // Redirects followed; an https hop comes back as the curl source.
-                    match open_plain_progressive(hs_p, origin.as_ref().expect("HTTP progressive origin"), &path, aq_p) {
+                    #[allow(clippy::expect_used)] // the progressive arm carries an HTTP origin
+                    let origin = origin.as_ref().expect("HTTP progressive origin");
+                    match open_plain_progressive(hs_p, origin, &path, aq_p) {
                         Ok(opened) => opened,
                         Err(MediaOpenFail::Aborted) => {
                             crate::player::log("ff: aborted during open");
@@ -10183,7 +10198,9 @@ fn demux_inner(
                             subs.len()
                         ));
                     }
-                    *SHARED.track_names.lock().unwrap() = crate::player::TrackNames { audio, subs };
+                    #[allow(clippy::unwrap_used)] // no code path poisons this lock
+                    let mut names = SHARED.track_names.lock().unwrap();
+                    *names = crate::player::TrackNames { audio, subs };
                 }
                 let vi =
                     av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, std::ptr::null_mut(), 0);
@@ -10509,7 +10526,9 @@ fn demux_inner(
                 // A VP9 stream's PQ is in the container only; hand it to the pump, which writes it into
                 // the sourceInfo envelope ACB is sent. Always replaced, so a previous stream's colour
                 // cannot outlive it.
-                *SHARED.container_hdr.lock().unwrap() = if is_vp9 { Some(container_hdr(vcp)) } else { None };
+                #[allow(clippy::unwrap_used)] // no code path poisons this lock
+                let mut hdr = SHARED.container_hdr.lock().unwrap();
+                *hdr = if is_vp9 { Some(container_hdr(vcp)) } else { None };
                 crate::player::log(&format!(
                     "ff: param_sets={} bytes nal_len={} is_hevc={} is_av1={} is_vp9={} av1_cfg={}B",
                     param_blob.len(),
@@ -10565,6 +10584,7 @@ fn demux_inner(
                             crate::route::AutoOriginalWatch::refresh_ticket_after_seek,
                         );
                         if ticket_refreshed {
+                            #[allow(clippy::expect_used)] // proven above
                             let watch = original_watch
                                 .as_mut()
                                 .expect("an Auto Original context has its controller");

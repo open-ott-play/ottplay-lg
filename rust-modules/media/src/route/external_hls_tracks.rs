@@ -168,6 +168,7 @@ impl HlsTrackRequest {
         test_globals::Guard::capture()
     }
     #[cfg(any(test, feature = "test-support"))]
+    #[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
     pub fn prepared_for_test(&self) -> PreparedHlsTrack {
         let presentation = &self.choice.catalog.presentation;
         PreparedHlsTrack(match self.choice.target {

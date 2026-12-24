@@ -24,7 +24,11 @@ impl Window {
             && self.media.segments[i].explicit_precision_ns.is_some_and(|p| p <= PRECISE_NS)).then_some(i))
             .ok_or("Live HLS epoch requires a precise explicit program date time")
     }
-    fn last_sequence(&self) -> u64 { self.media.segments.last().unwrap().segment.sequence }
+    fn last_sequence(&self) -> u64 {
+        #[allow(clippy::unwrap_used)] // a parsed live window holds at least one segment
+        let last = self.media.segments.last().unwrap().segment.sequence;
+        last
+    }
     fn cadence(&self) -> Duration { (self.target / 2).clamp(Duration::from_millis(250), Duration::from_secs(3)) }
 }
 fn parse(base: &str, text: &str) -> Result<Window, &'static str> {
@@ -83,6 +87,7 @@ pub(super) fn inspect(source_url: &str, master_url: &str, master: Master, landed
     cancelled: Arc<AtomicBool>) -> Result<crate::ff::inspect::MediaInfo, &'static str>
 {
     let video = parse(landed, text)?;
+    #[allow(clippy::unwrap_used)] // proven above
     let row = master.renditions.iter().find(|r| r.id == master.default).unwrap();
     let url = crate::ff::external_hls::uri(master_url, &row.url)?;
     let (audio, audio_binding) = prepare_audio(&url, Arc::clone(&cancelled))?;

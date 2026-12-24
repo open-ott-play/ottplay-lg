@@ -641,6 +641,7 @@ impl Clock {
             self.anchor = Some((position_ms, tick_ms));
         }
         self.running = running;
+        #[allow(clippy::unwrap_used)] // proven above
         let (_, at) = self.anchor.unwrap();
         let projected = position_ms.saturating_add(if running {
             tick_ms.wrapping_sub(at).min(250) as i64

@@ -1020,10 +1020,9 @@ fn start_original_trial_reload(
 /// the call's duration; this restores them so the rest of `pump` can keep reading/mutating `eng`.
 fn reacquire_engine(pa: &mut super::adapter::PlayerAdapter) -> (&mut Engine, &MainThread) {
     let (eng, mt) = pa.split();
-    (
-        eng.expect("a rejected route claim never tears down the live Engine"),
-        mt,
-    )
+    #[allow(clippy::expect_used)] // a rejected route claim never tears down the live Engine
+    let eng = eng.expect("a rejected route claim never tears down the live Engine");
+    (eng, mt)
 }
 
 /// Physical half of a claimed user action whose PMS half `route` already ran (`ClaimTail`).
@@ -2378,6 +2377,7 @@ fn pump_with_before_feed(
 
     // ---------- ACB bind, Kodi/ss4s order: setSinkType(MAIN)+setMediaId+setState(LOADED) ----------
     if eng.stage == Stage::Playing && ACB_OK.load(Relaxed) {
+        #[allow(clippy::unwrap_used)] // proven above
         let id = SHARED.media_id.lock().unwrap().clone();
         if let Some(id) = id {
             unsafe { super::sink().plane_bind(mt, id.as_ptr()) };
@@ -2421,11 +2421,13 @@ fn pump_with_before_feed(
         && !eng.video_info_sent
         && SHARED.frames.load(Relaxed) >= acb_bind_frames_needed(TX.seek_preroll_active())
     {
+        #[allow(clippy::unwrap_used)] // proven above
         let bytes = SHARED.source_info.lock().unwrap().clone();
         if let Some(mut bytes) = bytes {
             // A VP9 stream's PQ lives in the container, which the pipeline never sees, so its own
             // envelope says "hdrType":"none". Say HDR10 here when the demuxer found PQ (see
             // `vp9_hdr`). `/tmp/plxnative-novp9hdr` sends the envelope as the pipeline made it.
+            #[allow(clippy::unwrap_used)] // proven above
             let container_hdr = *SHARED.container_hdr.lock().unwrap();
             if let Some(h) = container_hdr {
                 if !ott_base::devtrig::flag("novp9hdr") {

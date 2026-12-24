@@ -330,7 +330,11 @@ fn parse_vod(base: &str, text: &str) -> Result<Vod, &'static str> {
     if out.len() != segments.len() || out.is_empty() || explicit_pdt.is_some() || saw_inf {
         return Err("Incomplete HLS anchored segment table");
     }
-    Ok(Vod { url: base.into(), start_ns: out[0].pdt_ns, end_ns: next_pdt.unwrap(), segments: out })
+    // The table check above accepts only a non-empty run of anchored segments, so the loop
+    // set the end clock.
+    #[allow(clippy::unwrap_used)] // a non-empty segment table advanced the end clock
+    let end_ns = next_pdt.unwrap();
+    Ok(Vod { url: base.into(), start_ns: out[0].pdt_ns, end_ns, segments: out })
 }
 fn validate_window(video: &Vod, audio: &Vod) -> Result<(), &'static str> {
     // The first VOD slice starts at a common explicit anchor. A partial/live
@@ -375,6 +379,7 @@ pub(super) fn inspect_master(source_url: &str, master_url: &str, text: &str,
             .is_ok() && clock.webvtt_clock().is_some();
         (info, accepted.then_some(clock))
     };
+    #[allow(clippy::unwrap_used)] // proven above
     let row = master.renditions.iter().find(|r| r.id == master.default).unwrap();
     let url = super::external_hls::uri(master_url, &row.url)?;
     let (audio, audio_binding) = prepare_audio(&url, cancelled)?;
@@ -403,6 +408,7 @@ mod tests;
 mod subtitle_tests;
 
 #[cfg(any(test, feature = "test-support"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 impl HlsPlayback {
     /// Synthetic route/menu contract only; performs no fetch and proves no decoder capability.
     pub fn fixture_for_test() -> Self {

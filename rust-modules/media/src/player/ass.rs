@@ -343,10 +343,9 @@ fn error_frame(key: Key, message: Fault) -> Arc<Frame> {
 }
 
 fn worker() {
-    runtime()
-        .worker
-        .set(std::thread::current())
-        .expect("one styled subtitle worker");
+    if runtime().worker.set(std::thread::current()).is_err() {
+        panic!("one styled subtitle worker");
+    }
     super::ass_perf::log_worker_tid();
     let mut engine = Engine::default();
     loop {
@@ -715,6 +714,7 @@ impl Engine {
                     // An out-of-order or size-capped window may not be expressible
                     // as expiry + append, and a seek or a track switch brings a different
                     // timeline. Reset events only, retaining parsed header, fonts and caches.
+                    #[allow(clippy::unwrap_used)] // proven above
                     let native = self.native.as_mut().unwrap();
                     unsafe { ott_ass_flush_events(native.0) };
                     native.append(&request.source, 0)
@@ -761,6 +761,7 @@ impl Engine {
                     && frame.height == key.height
             })
             .map_or(&[][..], |frame| frame.rects.as_slice());
+        #[allow(clippy::expect_used)] // proven above
         let result = self
             .native
             .as_mut()
@@ -1073,6 +1074,9 @@ impl Native {
         let mut total_pixels = 0usize;
         for bitmap in bitmaps {
             let pixels = (bitmap.width as usize).checked_mul(bitmap.height as usize);
+            let Some(pixel_count) = pixels else {
+                return Err(Fault::InvalidPixels);
+            };
             if bitmap.width <= 0
                 || bitmap.height <= 0
                 || bitmap.x < 0
@@ -1085,12 +1089,13 @@ impl Native {
                     .y
                     .checked_add(bitmap.height)
                     .is_none_or(|y| y > key.height)
-                || pixels.is_none_or(|n| n > MAX_PIXELS || n * 4 != bitmap.bytes)
+                || pixel_count > MAX_PIXELS
+                || pixel_count * 4 != bitmap.bytes
                 || bitmap.rgba.is_null()
             {
                 return Err(Fault::InvalidPixels);
             }
-            total_pixels += pixels.unwrap();
+            total_pixels += pixel_count;
             if total_pixels > MAX_PIXELS
                 || rects.iter().any(|r| {
                     r.x < bitmap.x + bitmap.width

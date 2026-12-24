@@ -414,7 +414,9 @@ impl OpenReservation {
     }
 
     fn into_abort(mut self) -> Arc<Abort> {
-        self.abort.take().expect("a reservation is consumed once")
+        #[allow(clippy::expect_used)] // every reservation constructor fills the abort
+        let abort = self.abort.take().expect("a reservation is consumed once");
+        abort
     }
 }
 

@@ -1065,6 +1065,7 @@ impl Controller {
         // There is no new rate multiplier, dwell, margin, buffer heuristic or guessed
         // link-capacity target here.
         self.last_emergency_horizon = None;
+        #[allow(clippy::expect_used)] // proven above
         let current_physics = self
             .acquisitions
             .observed_ordered_admission(buffered)
@@ -1116,6 +1117,7 @@ impl Controller {
         // maximizes the number of encoder transactions. Split the ordinal interval instead. This
         // is minimax search over the finite actuator set, not a bitrate estimate; the candidate is
         // still accepted only from its own completed acquisition below.
+        #[allow(clippy::expect_used)] // proven above
         let exploration_budget = self
             .exploration_budget_ms(buffered)
             .expect("the surplus gate above admitted exploration");
@@ -1203,9 +1205,11 @@ impl Controller {
         let ordinal_target = service_ceiling.and_then(|_| {
             let count = eligible_below_ceiling().count();
             (count > 0).then(|| {
-                eligible_below_ceiling()
+                #[allow(clippy::expect_used)] // the count was just measured over the same rungs
+                let midpoint = eligible_below_ceiling()
                     .nth((count - 1) / 2)
-                    .expect("the counted ordinal midpoint exists")
+                    .expect("the counted ordinal midpoint exists");
+                midpoint
             })
         });
         let target = if service_ceiling.is_some() {

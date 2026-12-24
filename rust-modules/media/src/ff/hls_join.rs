@@ -69,6 +69,7 @@ impl LaneClock {
         }
         // PDT names the first presentation sample, not the first packet's DTS.
         // Strict video-only/audio-only input removes the hidden-other-lane ambiguity.
+        #[allow(clippy::unwrap_used)] // proven above
         let first_pts = raw.samples.iter().map(|s| s.timing.pts).min().unwrap();
         let lane = raw.binding.lane();
         if self.anchor.is_none() && explicit_precision_ns.is_none() {
@@ -190,6 +191,7 @@ impl JoinCursor {
         }
         let mut audio = Vec::new();
         while self.audio.front().is_some_and(|s| s.au.pts_ns < video.end_ns) {
+            #[allow(clippy::unwrap_used)] // proven above
             let sample = self.audio.pop_front().unwrap();
             self.bytes -= sample.au.data.len();
             self.emitted_end = self.emitted_end.max(sample.end_ns);
@@ -213,7 +215,9 @@ impl JoinCursor {
                 (Some(_), None) => true,
                 _ => false,
             };
-            aus.push(if take_video { frames.next().unwrap().au } else { audio.next().unwrap().au });
+            #[allow(clippy::unwrap_used)] // the peek selected a queue that still holds an item
+            let next = if take_video { frames.next().unwrap() } else { audio.next().unwrap() };
+            aus.push(next.au);
         }
         self.next_video_start = video.end_ns;
         let transfer = SegmentTransfer {

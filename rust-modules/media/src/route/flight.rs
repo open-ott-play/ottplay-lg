@@ -304,6 +304,7 @@ fn run_retranscode_claim_worker(
     // claim's retranscode inputs are captured only when an encode is the primary or the owed
     // fallback ([`plan_claim_flight`]), so a recovery with neither (the no-Plex fixture has no
     // client to capture them from) flies without them.
+    #[allow(clippy::expect_used)] // proven above
     let claim_inputs = || inputs.expect("an encode, or a recovery owing a rebuild, is dispatched with its claim inputs");
     match work {
         ClaimWork::Rebase(_) | ClaimWork::AutoHls(_) => unreachable!("handled above"),

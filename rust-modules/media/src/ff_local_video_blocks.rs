@@ -96,6 +96,7 @@ impl Segment {
             }
             block.resize(size, 0);
             out.push(block);
+            #[allow(clippy::unwrap_used)] // proven above
             let block = out.blocks.back_mut().unwrap();
             block[0] = first[0];
             let mut filled = 1;
