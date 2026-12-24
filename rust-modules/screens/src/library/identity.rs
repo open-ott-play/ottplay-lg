@@ -116,7 +116,9 @@ impl KeyRegistry {
         let region = identity_region(&identity);
         let slot = region_index(region);
         let ordinal = self.next[slot];
-        self.next[slot] = ordinal.checked_add(1).expect("Library element-key space exhausted");
+        #[allow(clippy::expect_used)] // a 32-bit element key space cannot wrap in practice
+        let next = ordinal.checked_add(1).expect("Library element-key space exhausted");
+        self.next[slot] = next;
         self.counts[slot] += 1;
         let elem = region_base(region) | ordinal;
         let at = self.keys.len();

@@ -45,6 +45,7 @@ impl PlayerOverlayScreen {
             self.closing(fx);
             return;
         }
+        #[allow(clippy::expect_used)] // the early return above proved a pending commit
         let pending = self.pending_track_commit.take().expect("checked pending request");
         match outcome {
             TrackCommitOutcome::Rejected(why) => {

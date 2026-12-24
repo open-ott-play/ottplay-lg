@@ -3186,7 +3186,9 @@ impl<R, K: std::hash::Hash + Eq> RowSeats<R, K> {
     /// The next new row IS the old row at `position`, kept whole.
     pub(crate) fn keep(&mut self, position: usize) -> R {
         self.matched.push(Some(position));
-        self.old[position].take().expect("a kept row was standing")
+        #[allow(clippy::expect_used)] // a kept row was standing
+        let row = self.old[position].take().expect("a kept row was standing");
+        row
     }
 
     /// Where the old row for the new row at `position` stands: there, when it is the same row

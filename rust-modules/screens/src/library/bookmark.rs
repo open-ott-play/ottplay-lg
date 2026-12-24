@@ -103,6 +103,7 @@ impl LibraryScreen {
             self.pair.detail.elem_for(cx, &mut self.keys, slot, self.layout.cols())
         }) {
             fx.remember(group, elem);
+            #[allow(clippy::expect_used)] // a published bookmark target has an index
             let index = self
                 .pair
                 .detail

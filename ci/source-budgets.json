@@ -90,24 +90,24 @@
       "measured_on": "2026-12-24"
     },
     "screens/src/detail/mod.rs": {
-      "limit": 4874,
-      "measured": 4874,
-      "measured_on": "2026-12-22"
+      "limit": 4878,
+      "measured": 4878,
+      "measured_on": "2026-12-24"
     },
     "screens/src/home/mod.rs": {
-      "limit": 4016,
-      "measured": 4016,
-      "measured_on": "2026-12-22"
+      "limit": 4020,
+      "measured": 4020,
+      "measured_on": "2026-12-24"
     },
     "screens/src/login.rs": {
-      "limit": 4277,
-      "measured": 4277,
-      "measured_on": "2026-12-22"
+      "limit": 4279,
+      "measured": 4279,
+      "measured_on": "2026-12-24"
     },
     "screens/src/player/mod.rs": {
-      "limit": 5706,
-      "measured": 5706,
-      "measured_on": "2026-12-22"
+      "limit": 5707,
+      "measured": 5707,
+      "measured_on": "2026-12-24"
     },
     "session/src/auth.rs": {
       "limit": 4769,

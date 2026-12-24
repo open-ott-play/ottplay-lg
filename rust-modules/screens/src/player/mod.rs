@@ -2173,6 +2173,7 @@ impl PlayerScreen {
         if H::ui_mode(&cx.views) != ott_machine::machine::UiMode::Classic { return false; }
         match Self::hud_group_of(elem) {
             Some(GROUP_ROW) => {
+                #[allow(clippy::unwrap_used)] // the GROUP_ROW group always has an index
                 let index = player_hud::row_index(elem).unwrap();
                 !self.slot.enabled(index) || self.hud_geometry(cx).items.get(index as usize).copied().flatten().is_none()
             }

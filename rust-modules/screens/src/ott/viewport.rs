@@ -127,6 +127,7 @@ impl OttScreen {
             ScreenEvent::Async(id, AppMsg::PlayerViewportReply { outcome }) => {
                 let Some(pending) = self.viewport.pending.as_ref().filter(|request| request.reply.req == *id) else { return true; };
                 if !self.accepts_viewport_request(pending) { self.viewport.pending = None; return true; }
+                #[allow(clippy::expect_used)] // the guard above matched the pending viewport
                 let pending = self.viewport.pending.take().expect("matched pending viewport");
                 match (pending.action, outcome) {
                     (PlayerViewportAction::Set(_), PlayerViewportOutcome::Submitted) => {
