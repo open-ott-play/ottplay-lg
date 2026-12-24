@@ -589,6 +589,7 @@ impl<H: Host> ModalStack<H> {
             motion: PopoverMotion::at(0.0),
             ground_ready: false,
         });
+        #[allow(clippy::unwrap_used)] // proven above
         let motion = &mut self.surfaces.last_mut().unwrap().motion;
         motion.to(1.0);
         motion.hold_one_frame();

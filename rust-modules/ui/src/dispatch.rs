@@ -2732,6 +2732,7 @@ where
     fn push_lifecycle(&mut self, eid: EntryId, ev: ScreenEvent<H>, post: &mut Vec<Stamped<H>>) {
         if let Some(id) = self.nav.instance_of(eid) {
             if matches!(ev, ScreenEvent::Enter(Enter::Restored)) {
+                #[allow(clippy::expect_used)] // proven above
                 let memory = self.nav.entry(eid).expect("live entry").ret.memory.clone();
                 post.push(Stamped {
                     from: MachineId::Nav,
@@ -2779,6 +2780,7 @@ where
         let mut out: Vec<Stamped<H>> = Vec::new();
         let screen = {
             let Dispatcher { nav, present, input, .. } = self;
+            #[allow(clippy::expect_used)] // proven above
             let entry = nav.entry(eid).expect("checked above");
             let Split {
                 mounter,
@@ -2830,6 +2832,7 @@ where
         let mut out: Vec<Stamped<H>> = Vec::new();
         let screen = {
             let Dispatcher { nav, present, input, .. } = self;
+            #[allow(clippy::expect_used)] // proven above
             let entry = nav.entry(eid).expect("staged above");
             let Split { mounter, views, measure } = rig.split();
             let mut p = parts.clone();

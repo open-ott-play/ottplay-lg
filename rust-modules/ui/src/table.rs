@@ -2592,6 +2592,7 @@ impl TableView {
             }
         }
         // unreachable for a valid gi (draw early-returns when there are no rows)
+        #[allow(clippy::unwrap_used)] // proven above
         self.sections
             .iter()
             .flat_map(|s| s.rows.iter())

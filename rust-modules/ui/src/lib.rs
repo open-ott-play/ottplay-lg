@@ -5,6 +5,10 @@
 //! fields on the views that own them; the `Painter` folds a cascading alpha (and
 //! optional translate) into every draw op. Single-threaded, main-thread-only.
 //! (Design: docs/ui-framework.md — synthesized from a 3-way design workflow.)
+
+// No production unwrap or expect in this crate: the workspace's `warnings = "deny"`
+// turns either into a build error, so a new one cannot land here.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 // **This blankets the WHOLE `ui` tree, and that is wider than it reads.** An inner-attribute
 // `allow` on this module covers every `mod` beneath it, so no file under `ui/` — not
 // `dispatch.rs`, not `focus.rs`, not `hit.rs`, not a screen — can ever report dead code, and the

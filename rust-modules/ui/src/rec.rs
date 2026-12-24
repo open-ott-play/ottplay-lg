@@ -26,6 +26,8 @@
 //! empty queues, no timers, nothing in flight. A mid-session checkpoint is not promised.
 //!
 //! **Replay** is `ui::replay`. This module knows nothing about machines; it stores lines.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)] // a test-support fixture fails loudly
 #![allow(dead_code)] // phase 2: the product loop's tap lands with the recorder trigger
 
 use std::collections::HashMap;

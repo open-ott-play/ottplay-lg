@@ -298,7 +298,9 @@ impl<H: Host> NavStack<H> {
             inst: None,
             evicted: false,
         };
-        self.pending.as_mut().expect("read above").staged = Some(staged);
+        #[allow(clippy::expect_used)] // read above
+        let pending = self.pending.as_mut().expect("read above");
+        pending.staged = Some(staged);
         Some(id)
     }
 
@@ -409,6 +411,7 @@ impl<H: Host> NavStack<H> {
         staged: &mut Option<Entry<H>>,
     ) -> EntryId {
         if staged.as_ref().is_some_and(|e| e.arg.same_instance(&arg)) {
+            #[allow(clippy::expect_used)] // proven above
             let entry = staged.take().expect("checked");
             let id = entry.id;
             self.entries.push(entry);

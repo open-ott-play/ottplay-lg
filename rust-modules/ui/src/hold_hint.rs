@@ -619,7 +619,7 @@ pub(crate) fn glass_face() -> ott_gfx::gfx::GlassFace {
 const KEY: &std::ffi::CStr = c"OK";
 
 /// Plain spelling of the same physical key named by the shared hold capsule.
-pub fn key_label() -> &'static str { KEY.to_str().expect("ASCII key identity") }
+pub fn key_label() -> &'static str { KEY.to_str().unwrap_or("") }
 
 /// The catalog sentence, `{key}` held by the object-replacement character.
 fn sentence() -> String {
