@@ -204,20 +204,15 @@ pub(super) enum WireError {
     Queue(QueueError),
     Library(LibraryError),
 }
+/// Runtime token grammar is the canonical core's `plexRuntimeValid`; a VM
+/// failure fails closed because every caller treats `false` as rejection.
 fn runtime_valid(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 64
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    ott_shared_core::plex::plex_runtime_valid(value).unwrap_or(false)
 }
 fn wire_text(value: &str, limit: usize, nonempty: bool) -> bool {
     value.len() <= limit
         && (!nonempty || !value.trim().is_empty())
         && !value.chars().any(|c| c <= '\u{1f}' || c == '\u{7f}')
-}
-fn ids(value: &Value) -> Result<Vec<DecimalId>, WireError> {
-    ids_bounded(value, ITEM_LIMIT)
 }
 fn ids_bounded(value: &Value, limit: usize) -> Result<Vec<DecimalId>, WireError> {
     let rows = value.as_array().ok_or(WireError::InvalidRequest)?;
@@ -228,101 +223,69 @@ fn ids_bounded(value: &Value, limit: usize) -> Result<Vec<DecimalId>, WireError>
         .map(|v| DecimalId::parse(v.as_str().ok_or(WireError::InvalidRequest)?))
         .collect()
 }
-pub(super) fn parse(action: &str, params: &Value, runtime: &str) -> Result<PlexRequest, WireError> {
-    state_version(action, params)?;
-    let p = params.as_object().ok_or(WireError::InvalidRequest)?;
-    let extension_fields = usize::from(p.contains_key("state_version"));
-    if !runtime_valid(runtime) || p.get("runtime").and_then(Value::as_str) != Some(runtime) {
-        return Err(WireError::InvalidRequest);
-    }
-    let op = p
-        .get("op")
-        .and_then(Value::as_str)
-        .ok_or(WireError::InvalidRequest)?;
-    let kind = match op {
-        "play" => Some(PrepareKind::Play),
-        "preview" => Some(PrepareKind::Preview),
-        _ => None,
-    };
-    match action {
-        "plex_queue" => {
-            let request = if let Some(kind) = kind {
-                if p.len() != 3 + extension_fields {
-                    return Err(WireError::InvalidRequest);
-                }
-                QueueRequest::Prepare {
-                    kind,
-                    ids: ids(p.get("ids").ok_or(WireError::InvalidRequest)?)?,
-                }
-            } else if op == "repeat" {
-                if p.len() != 3 + extension_fields {
-                    return Err(WireError::InvalidRequest);
-                }
-                QueueRequest::Repeat(match p.get("repeat").and_then(Value::as_str) {
-                    Some("none") => RepeatPolicy::None,
-                    Some("all") => RepeatPolicy::All,
-                    _ => return Err(WireError::InvalidRequest),
-                })
-            } else {
-                if p.len() != 2 + extension_fields {
-                    return Err(WireError::InvalidRequest);
-                }
-                match op {
-                    "status" => QueueRequest::Status,
-                    "next" => QueueRequest::Next,
-                    "previous" => QueueRequest::Previous,
-                    "stop" => QueueRequest::Stop,
-                    _ => return Err(WireError::InvalidRequest),
-                }
-            };
-            Ok(PlexRequest::Queue(request))
-        }
-        "plex_library" => {
-            if op == "list" && p.len() == 2 {
-                return Ok(PlexRequest::Library(LibraryRequest::List));
-            }
-            let kind = kind.ok_or(WireError::InvalidRequest)?;
-            if p.keys().any(|k| {
-                ![
-                    "runtime",
-                    "op",
-                    "library_id",
-                    "query",
-                    "shuffle",
-                    "allow_truncate",
-                ]
-                .contains(&k.as_str())
-            }) {
-                return Err(WireError::InvalidRequest);
-            }
-            let selector = match (p.get("library_id"), p.get("query")) {
-                (Some(id), None) => LibrarySelector::Id(DecimalId::parse(
-                    id.as_str().ok_or(WireError::InvalidRequest)?,
-                )?),
-                (None, Some(Value::String(query))) if wire_text(query, 256, true) => {
-                    LibrarySelector::Query(query.clone())
-                }
-                _ => return Err(WireError::InvalidRequest),
-            };
-            let shuffle = match p.get("shuffle") {
-                None => false,
-                Some(Value::Bool(b)) => *b,
-                _ => return Err(WireError::InvalidRequest),
-            };
-            let allow_truncate = match p.get("allow_truncate") {
-                None => false,
-                Some(Value::Bool(true)) => true,
-                _ => return Err(WireError::InvalidRequest),
-            };
-            Ok(PlexRequest::Library(LibraryRequest::Prepare {
-                kind,
-                selector,
-                shuffle,
-                allow_truncate,
-            }))
-        }
+fn prepare_kind(op: &str) -> Result<PrepareKind, WireError> {
+    match op {
+        "play" => Ok(PrepareKind::Play),
+        "preview" => Ok(PrepareKind::Preview),
         _ => Err(WireError::InvalidRequest),
     }
+}
+fn decimal_ids(values: Option<Vec<String>>) -> Result<Vec<DecimalId>, WireError> {
+    values
+        .ok_or(WireError::InvalidRequest)?
+        .iter()
+        .map(|value| DecimalId::parse(value))
+        .collect()
+}
+/// Request admission is the canonical core's `plexRequestParse`; this boundary
+/// only projects its descriptor back into the module's typed request. The
+/// `state_version` negotiation stays in Rust ahead of the VM call because only
+/// serde distinguishes the JSON spellings `2` and `2.0`, which the core's
+/// number scalar cannot.
+pub(super) fn parse(action: &str, params: &Value, runtime: &str) -> Result<PlexRequest, WireError> {
+    state_version(action, params)?;
+    let descriptor = ott_shared_core::plex::plex_request_parse(action, params, runtime)
+        .map_err(|_| WireError::InvalidRequest)?
+        .ok_or(WireError::InvalidRequest)?;
+    let request = match (descriptor.kind.as_str(), descriptor.op.as_str()) {
+        ("queue", op @ ("play" | "preview")) => PlexRequest::Queue(QueueRequest::Prepare {
+            kind: prepare_kind(op)?,
+            ids: decimal_ids(descriptor.ids)?,
+        }),
+        ("queue", "repeat") => PlexRequest::Queue(QueueRequest::Repeat(
+            match descriptor.repeat.as_deref() {
+                Some("none") => RepeatPolicy::None,
+                Some("all") => RepeatPolicy::All,
+                _ => return Err(WireError::InvalidRequest),
+            },
+        )),
+        ("queue", "status") => PlexRequest::Queue(QueueRequest::Status),
+        ("queue", "next") => PlexRequest::Queue(QueueRequest::Next),
+        ("queue", "previous") => PlexRequest::Queue(QueueRequest::Previous),
+        ("queue", "stop") => PlexRequest::Queue(QueueRequest::Stop),
+        ("library", "list") => PlexRequest::Library(LibraryRequest::List),
+        ("library", op @ ("play" | "preview")) => {
+            let selector = descriptor
+                .selector
+                .as_deref()
+                .ok_or(WireError::InvalidRequest)?;
+            let selector = if let Some(id) = selector.strip_prefix("id:") {
+                LibrarySelector::Id(DecimalId::parse(id)?)
+            } else if let Some(query) = selector.strip_prefix("query:") {
+                LibrarySelector::Query(query.into())
+            } else {
+                return Err(WireError::InvalidRequest);
+            };
+            PlexRequest::Library(LibraryRequest::Prepare {
+                kind: prepare_kind(op)?,
+                selector,
+                shuffle: descriptor.shuffle.unwrap_or(false),
+                allow_truncate: descriptor.allow_truncate.unwrap_or(false),
+            })
+        }
+        _ => return Err(WireError::InvalidRequest),
+    };
+    Ok(request)
 }
 
 pub(super) fn queue_capability() -> Value {
@@ -362,24 +325,10 @@ fn checked_runtime(runtime: &str) -> Result<(), WireError> {
         Err(WireError::InvalidResult)
     }
 }
-fn public_title(value: &str, limit: usize) -> String {
-    let mut result = String::new();
-    for c in value.trim().chars() {
-        let c = if c <= '\u{1f}' || c == '\u{7f}' {
-            ' '
-        } else {
-            c
-        };
-        if result.len() + c.len_utf8() > limit {
-            break;
-        }
-        result.push(c);
-    }
-    if result.trim().is_empty() {
-        "Plex".into()
-    } else {
-        result
-    }
+/// Public title shaping is the canonical core's `plexPublicTitle`, including
+/// the "Plex" fallback for empty results.
+fn public_title(value: &str, limit: usize) -> Result<String, WireError> {
+    ott_shared_core::plex::plex_public_title(value, limit).map_err(|_| WireError::InvalidResult)
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum RecordKind {
@@ -476,7 +425,7 @@ fn prepare_bounded(
                 .ok_or(WireError::Queue(QueueError::MissingItem))?;
             Ok(PlexRecord {
                 id: id.0.clone(),
-                title: public_title(&record.title, 512),
+                title: public_title(&record.title, 512)?,
                 kind: record.kind,
                 playable: true,
             })
@@ -818,7 +767,7 @@ fn summary(row: &LibraryRow) -> Result<Value, WireError> {
         LibraryKind::Show => "show",
         LibraryKind::Other => return Err(WireError::Library(LibraryError::Unsupported)),
     };
-    Ok(json!({"id":row.id,"title":public_title(&row.title,160),"type":kind}))
+    Ok(json!({"id":row.id,"title":public_title(&row.title,160)?,"type":kind}))
 }
 /// The umbrella supplies shared caseless_key, not ASCII lowercase. Whitespace
 /// folding matches the current library selector without changing stored titles.

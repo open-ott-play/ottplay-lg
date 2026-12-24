@@ -7,6 +7,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub mod operators;
+pub mod plex;
 
 use rquickjs::{Context, Function, Object, Runtime};
 use serde::{Deserialize, Serialize};

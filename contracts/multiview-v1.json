@@ -1192,14 +1192,14 @@
       "Bearerfixture",
       "mytoken=fixture",
       "News / Weather",
-      "\u041d\u043e\u0432\u043e\u0441\u0442\u0438",
-      "\u65e5\u672c\u8a9e",
-      "\u2065"
+      "Новости",
+      "日本語",
+      "⁥"
     ],
     "rejected": [
       "Bearer fixture",
       "prefix Bearer fixture",
-      "Bearer\u00a0fixture",
+      "Bearer fixture",
       "blob:fixture",
       "  blob:fixture ",
       "\\fixture",
@@ -1208,13 +1208,13 @@
       " / ",
       "api key=fixture",
       "api key : fixture",
-      "token\u00a0=fixture",
-      "Authorization\u202f:fixture",
-      "\u65e5\u672c://fixture",
-      "\ue000/private/movie",
-      "to\u0301ken=fixture",
-      "api\u00a0key=fixture",
-      "token\u00e9=fixture"
+      "token =fixture",
+      "Authorization :fixture",
+      "日本://fixture",
+      "/private/movie",
+      "tóken=fixture",
+      "api key=fixture",
+      "tokené=fixture"
     ]
   },
   "native_delivery_rejections": [
