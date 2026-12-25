@@ -57,7 +57,12 @@ finite/caption readers keep their separate existing request policy.
 A fully exhausted preparation deadline or an attributed live disconnect enters
 the exact selected channel's recovery policy, including an exact CLI selection.
 It retries after 1, 2, 4, 8, 15 and then at most once every 30 seconds while that
-source and viewer intent remain valid. A destination refused while another
+source and viewer intent remain valid. A post-admission HLS parse/framing or
+decoder failure uses a separate bounded hls.js-style retry: one fresh
+same-source attempt after 500 ms, renewed only by a new selection, the next
+item, or thirty seconds of sustained native progress. A second consecutive
+media failure falls through to the ordinary terminal failure path instead of
+the transport retry ladder. A destination refused while another
 channel still plays is not a disconnected current channel: it is reported once
 and the playing channel remains selected, so its next CH+/CH− step can try the
 destination again. It never tries a neighboring channel.

@@ -135,8 +135,8 @@
       "measured_on": "2026-12-24"
     },
     "src/app/ott_runtime.rs": {
-      "limit": 9502,
-      "measured": 9502,
+      "limit": 9576,
+      "measured": 9576,
       "measured_on": "2026-12-25"
     },
     "src/app/run.rs": {

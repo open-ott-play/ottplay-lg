@@ -690,6 +690,95 @@ fn live_transport_recovery_requires_precise_closed_transient_cause() {
 }
 
 #[test]
+fn live_media_retry_uses_closed_parse_framing_and_decode_evidence_only() {
+    use ott_media::player::report::FailureDetails;
+    let parse = [
+        DemuxExitClass::HlsPlaylistInvalid, DemuxExitClass::HlsSegmentProbeFailed,
+        DemuxExitClass::HlsSegmentCodec, DemuxExitClass::HlsVideoFraming,
+        DemuxExitClass::HlsFirstIdr, DemuxExitClass::HlsAudioIdentity,
+        DemuxExitClass::HlsAudioEmpty, DemuxExitClass::HlsVideoTimestamp,
+        DemuxExitClass::HlsAudioTimestamp, DemuxExitClass::HlsAudioFraming,
+        DemuxExitClass::HlsNoVideoAu,
+    ];
+    for exit in DemuxExitClass::ALL {
+        let details = FailureDetails { demux_exit: exit, pipeline_error: 0, io_failure: None };
+        assert_eq!(recoverable_live_media(FailureKind::MediaSource, Some(details)),
+            parse.contains(&exit), "{exit:?}");
+    }
+    assert!(recoverable_live_media(FailureKind::TvPipeline, Some(FailureDetails {
+        demux_exit: DemuxExitClass::None, pipeline_error: 0, io_failure: None,
+    })));
+    assert!(recoverable_live_media(FailureKind::MediaSource, Some(FailureDetails {
+        demux_exit: DemuxExitClass::None, pipeline_error: 0,
+        io_failure: Some(IoFailureDetails::AudioDecode),
+    })));
+    assert!(recoverable_live_media(FailureKind::MediaSource, Some(FailureDetails {
+        demux_exit: DemuxExitClass::None, pipeline_error: 601, io_failure: None,
+    })));
+    assert!(!recoverable_live_media(FailureKind::MediaSource, None));
+    assert!(!recoverable_live_media(FailureKind::LoadTimeout, Some(FailureDetails {
+        demux_exit: DemuxExitClass::None, pipeline_error: 0, io_failure: None,
+    })));
+}
+
+#[test]
+fn post_admission_live_framing_failure_gets_one_bounded_same_channel_retry() {
+    let _serial = ott_base::testlock::serial();
+    let _reset = ResetMedia;
+    let mut app = fixture();
+    app.running = true;
+    app.ott.as_mut().unwrap().saving = true;
+    make_live(&mut app);
+    admit(&mut app, "first");
+    let _epoch = install_owned_engine(&mut app);
+    ott_media::player::SHARED.fail_demux(DemuxExitClass::HlsFirstIdr);
+    signal_error(&app, FailureKind::MediaSource);
+    let saved_playing = app.ott.as_ref().unwrap().playing.clone();
+    reconcile(&mut app);
+    {
+        let runtime = app.ott.as_mut().unwrap();
+        runtime.resolver_busy = true;
+        assert_eq!(runtime.status, "Live stream interrupted; retrying the same channel");
+        assert!(runtime.playing.is_none() && runtime.play_target.is_none()
+            && runtime.resolver_next.is_none());
+        let retry = runtime.continuity.pending_retry().expect("bounded media retry");
+        assert_eq!(retry.after, "first");
+        assert_eq!(retry.failures, 1);
+        assert_eq!(retry.not_before_ms - runtime.now_ms(), 500);
+        let decision = runtime.retry_continuity(retry.not_before_ms, &["first", "second"], true);
+        assert!(matches!(&decision, continuity::Decision::Start {
+            entry_id, reason: continuity::Reason::LiveRetry, ..
+        } if entry_id == "first"));
+        // The second attempt fails again without healthy progress.
+        runtime.playing = saved_playing;
+    }
+    signal_error(&app, FailureKind::MediaSource);
+    reconcile(&mut app);
+    let runtime = app.ott.as_ref().unwrap();
+    assert!(runtime.continuity.pending_retry().is_none(), "the media retry budget is spent");
+    assert_eq!(runtime.status, "Native playback failed");
+    assert!(runtime.playing.is_none() && runtime.play_target.is_none());
+    assert!(runtime.continuity.active_selection(runtime.generation).is_none());
+}
+
+#[test]
+fn finite_video_framing_failure_does_not_use_the_live_media_retry() {
+    let _serial = ott_base::testlock::serial();
+    let _reset = ResetMedia;
+    let mut app = fixture();
+    app.ott.as_mut().unwrap().saving = true;
+    admit(&mut app, "first");
+    let _epoch = install_owned_engine(&mut app);
+    ott_media::player::SHARED.fail_demux(DemuxExitClass::HlsFirstIdr);
+    signal_error(&app, FailureKind::MediaSource);
+    reconcile(&mut app);
+    let runtime = app.ott.as_ref().unwrap();
+    assert!(runtime.continuity.pending_retry().is_none());
+    assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
+    assert_eq!(runtime.status, "Native playback failed");
+}
+
+#[test]
 fn established_live_presentation_stall_queues_a_fresh_same_channel_attempt() {
     let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
