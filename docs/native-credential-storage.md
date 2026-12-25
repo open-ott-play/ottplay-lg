@@ -89,6 +89,22 @@ erasure epoch, an exact stored candidate and a fresh decrypted readback.
 There is no State plaintext or ACL fallback. Generic legacy writes cannot
 replace a State v2 record with a v1 record.
 
+## Compatibility warning without KeyManager3
+
+The helper announces `capabilities.keymanager` in its authenticated ordinary
+`Hello`. That value is a read-only capability probe; it does not create, seal
+or remove a key. The application records the last validated ordinary Hello and
+does not let a failed reply or an inspection handshake replace it.
+
+When the helper reports that KeyManager3 is unavailable, the application shows
+a localized warning before IPTV profile entry. It disables **Add profile** and
+the **Profile name** / **Source address or folder** edit controls, and refuses
+the corresponding actions before allocating a draft, opening an editor or
+attempting a save. This is a compatibility warning, not permission to store
+protected OTT Control or State with an ACL-only or plaintext fallback. Existing
+profiles remain selectable and playable. Host, simulator and test builds keep
+their application-side crypto and report the capability available.
+
 ## What still uses application-side cryptography
 
 Host and hostsim builds retain the original [application-side private

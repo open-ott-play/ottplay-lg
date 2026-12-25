@@ -27,6 +27,7 @@ use std::{
         },
     },
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU8, Ordering},
     time::{Duration, Instant},
 };
 
@@ -38,6 +39,26 @@ pub mod ott;
 const START_DEADLINE: Duration = Duration::from_secs(12);
 const IO_DEADLINE: Duration = Duration::from_secs(8);
 const DESCRIPTOR_MAX: u64 = 4096;
+
+const KEYMANAGER_UNOBSERVED: u8 = 0;
+const KEYMANAGER_AVAILABLE: u8 = 1;
+const KEYMANAGER_UNAVAILABLE: u8 = 2;
+/// Last capability announced by a validated ordinary Hello. No failure reply
+/// or inspection handshake may overwrite it.
+static KEYMANAGER: AtomicU8 = AtomicU8::new(KEYMANAGER_UNOBSERVED);
+
+/// `None` means no authenticated Hello has been observed in this process.
+pub fn keymanager_available() -> Option<bool> {
+    match KEYMANAGER.load(Ordering::Acquire) {
+        KEYMANAGER_AVAILABLE => Some(true),
+        KEYMANAGER_UNAVAILABLE => Some(false),
+        _ => None,
+    }
+}
+
+fn record_keymanager_available(available: bool) {
+    KEYMANAGER.store(if available { KEYMANAGER_AVAILABLE } else { KEYMANAGER_UNAVAILABLE }, Ordering::Release);
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClientError {
@@ -560,15 +581,24 @@ fn exchange_frames(
         _ => None,
     };
     let validated = match mode {
-        ConnectionMode::Ordinary => validate_hello(hello.clone(), descriptor),
-        ConnectionMode::Inspect => validate_inspect_hello(hello.clone(), descriptor),
+        ConnectionMode::Ordinary => validate_hello(hello.clone(), descriptor).map(Some),
+        ConnectionMode::Inspect => validate_inspect_hello(hello.clone(), descriptor).map(|()| None),
     };
-    if let Err(error) = validated {
-        if matches!(mode, ConnectionMode::Ordinary) {
-            read_helper_failure(root, generation, attempt.map(|a| a.nonce()));
+    let observation = match validated {
+        Ok(observation) => observation,
+        Err(error) => {
+            if matches!(mode, ConnectionMode::Ordinary) {
+                read_helper_failure(root, generation, attempt.map(|a| a.nonce()));
+            }
+            return Err(error);
         }
-        return Err(error);
+    };
+    #[cfg(not(test))]
+    if let Some(available) = observation {
+        record_keymanager_available(available);
     }
+    #[cfg(test)]
+    let _ = observation;
     wire::write_frame(stream, &command).map_err(|cause| frame_failure(mode, Stage::Wire, cause))?;
     match mode {
         ConnectionMode::Ordinary => read_response(stream, root, &descriptor.helper_generation),
@@ -630,11 +660,13 @@ fn read_response(stream: &mut impl Read, root: &Path, generation: &str) -> Resul
     Ok(response)
 }
 
-fn validate_hello(response: Response, descriptor: &Descriptor) -> Result<(), ClientError> {
+fn validate_hello(response: Response, descriptor: &Descriptor) -> Result<bool, ClientError> {
     match response {
         Response::Hello { protocol, nonce, helper_generation, capabilities }
             if protocol == wire::PROTOCOL && nonce == descriptor.nonce
-                && helper_generation == descriptor.helper_generation && capabilities.db8 => Ok(()),
+                && helper_generation == descriptor.helper_generation && capabilities.db8 => {
+                    Ok(capabilities.keymanager)
+                }
         Response::Error { code } => {
             let error = failed(Stage::HelloRejected, None, classify_error(code));
             failure::update(|f| f.wire = Some(code));
@@ -1018,6 +1050,28 @@ mod tests {
         ] {
             assert_eq!(validate_hello(Response::Hello { protocol, nonce, helper_generation: generation,
                 capabilities: wire::Capabilities { db8, keymanager: false } }, &descriptor), Err(ClientError::Protocol));
+        }
+    }
+
+    #[test]
+    fn validated_hello_reports_and_records_keymanager_capability() {
+        let _serial = ott_base::testlock::serial();
+        let descriptor = Descriptor {
+            protocol: wire::PROTOCOL, socket: wire::SOCKET_NAME.into(), uid: 1, pid: 1,
+            nonce: "01".repeat(16), helper_generation: "02".repeat(16),
+        };
+        for keymanager in [false, true] {
+            assert_eq!(
+                validate_hello(Response::Hello {
+                    protocol: wire::PROTOCOL,
+                    nonce: descriptor.nonce.clone(),
+                    helper_generation: descriptor.helper_generation.clone(),
+                    capabilities: wire::Capabilities { db8: true, keymanager },
+                }, &descriptor),
+                Ok(keymanager)
+            );
+            record_keymanager_available(keymanager);
+            assert_eq!(keymanager_available(), Some(keymanager));
         }
     }
 
