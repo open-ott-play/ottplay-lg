@@ -90,6 +90,24 @@ fn pure_manifest_retry_keeps_initial_selected_and_playback_requests_within_one_b
 }
 
 #[test]
+fn pure_live_bootstrap_accepts_a_cold_master_and_variant_past_the_old_three_second_cap() {
+    let _serial = ott_base::testlock::serial();
+    let master = "https://fixture.invalid/master.m3u8";
+    let selected = "https://fixture.invalid/selected.m3u8";
+    note_admitted_media(master, "", "");
+    let mut io = FakePlaylistFetch::new(vec![
+        (Duration::from_secs(5), Ok(master_manifest(master, "/selected.m3u8"))),
+        (Duration::from_secs(5), Ok(live_manifest(selected))),
+    ]);
+    let began = io.now;
+    let (_, media) = initial_playback_media(master, true, began + Duration::from_secs(60), &mut io)
+        .expect("a ten-second cold master→variant walk fits the thirty-second startup allowance");
+    assert_eq!(media.segments.len(), 1);
+    assert_eq!(io.requests.len(), 2);
+    assert!(io.requests.iter().all(|(_, at, _)| *at == began + STARTUP_PLAYLIST_ALLOWANCE));
+}
+
+#[test]
 fn pure_manifest_retry_never_renews_the_original_absolute_deadline() {
     let failure = transient_playlist_failure(TraceOutcome::Deadline);
     let mut io = FakePlaylistFetch::new(vec![

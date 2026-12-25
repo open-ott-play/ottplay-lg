@@ -718,6 +718,27 @@ fn explicit_step_inspection_failure_restores_playing_channel_and_retries_destina
 }
 
 #[test]
+fn refused_live_step_while_old_channel_plays_leaves_no_background_retry_or_target_footer() {
+    let _lock = ott_base::testlock::serial();
+    let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
+    let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
+    native_edge(&mut app, 0, 480, Edge::Down);
+    assert_eq!(queued(&app), Some("a"));
+    let runtime = app.ott.as_mut().unwrap();
+    let resolver = runtime.resolver_next.take().unwrap();
+    runtime.tx.send(Job::Play(resolver.generation, resolver.profile,
+        Err("Selected HLS playlist request timed out"))).unwrap();
+    runtime_tick(&mut app);
+    let runtime = app.ott.as_ref().unwrap();
+    assert!(runtime.continuity.pending_retry().is_none(),
+        "a refused switch is not a disconnected playing channel");
+    assert_eq!(runtime.selected.as_deref(), Some("c"));
+    assert!(!player_startup_pending(&app),
+        "the failed target must not cover the playing channel's footer");
+    assert!(player_startup::display(&app).is_none());
+}
+
+#[test]
 fn restored_playing_selection_does_not_retain_the_failed_destination_anchor() {
     let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
