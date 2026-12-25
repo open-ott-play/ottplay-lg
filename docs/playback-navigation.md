@@ -24,7 +24,12 @@ keys do not grant transport control over the failed decoder or bypass kiosk and
 parental checks.
 
 A destination can also be refused before the decoder is replaced. In that case,
-the previous channel can keep playing. Direct multiplexed MPEG-TS HLS currently
+the previous channel keeps playing, and the visible selection and player footer
+return to that playing channel instead of staying on the destination that never
+started. A refused destination does not run its own background retry while
+another channel holds the picture; the next CH+/CH− press steps from the
+playing channel, so a slow channel that has meanwhile warmed up is tried again.
+Direct multiplexed MPEG-TS HLS currently
 requires H.264 video with AAC audio, qualified embedded MP2 audio, or no audio;
 a refusal names common known codec pairs. [Embedded MP2](native-hls-mp2.md)
 uses the existing PCM audio pipeline after device capability checks.

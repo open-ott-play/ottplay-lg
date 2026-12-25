@@ -69,14 +69,14 @@ fn pure_manifest_retry_keeps_initial_selected_and_playback_requests_within_one_b
                 (Duration::from_millis(1), Ok(playlist_response())),
             ]);
             let began = io.now;
-            let response = fetch_with_retry(&mut io, began + Duration::from_secs(15), stage);
+            let response = fetch_with_retry(&mut io, began + Duration::from_secs(60), stage);
             if startup && outcome == TraceOutcome::Deadline {
                 assert_eq!(response.unwrap_err().outcome, TraceOutcome::Deadline);
                 assert_eq!(io.deadlines.len(), 1);
                 assert!(io.retries.is_empty());
             } else {
                 assert_eq!(response.unwrap(), playlist_response());
-                let outer = if startup { 3 } else { 15 };
+                let outer = if startup { STARTUP_PLAYLIST_ALLOWANCE.as_secs() } else { 15 };
                 assert_eq!(io.deadlines, vec![began + Duration::from_secs(outer); 2]);
                 assert_eq!(io.retries, vec![1]);
                 if startup {
@@ -116,8 +116,8 @@ fn pure_manifest_retry_does_not_shorten_a_valid_cold_proxy_response() {
         };
         let mut io = FakePlaylistFetch::new(vec![(response_time, Ok(playlist_response()))]);
         let began = io.now;
-        assert_eq!(fetch_with_retry(&mut io, began + Duration::from_secs(15), stage).unwrap(), playlist_response());
-        let outer = if matches!(stage, PlaylistStage::Initial | PlaylistStage::Selected) { 3 } else { 15 };
+        assert_eq!(fetch_with_retry(&mut io, began + Duration::from_secs(60), stage).unwrap(), playlist_response());
+        let outer = if matches!(stage, PlaylistStage::Initial | PlaylistStage::Selected) { STARTUP_PLAYLIST_ALLOWANCE.as_secs() } else { 15 };
         assert_eq!(io.deadlines, vec![began + Duration::from_secs(outer)]);
         assert_eq!(io.now.duration_since(began), response_time);
         assert!(io.waits.is_empty());
@@ -474,9 +474,10 @@ fn pure_live_bootstrap_cannot_renew_the_budget_at_a_selected_child() {
     let began = io.now;
     assert!(matches!(initial_playback_media(master, true, began + Duration::from_secs(90), &mut io),
         Err(HlsExit::OpenFailed { outcome: TraceOutcome::Deadline, .. })));
-    assert_eq!(io.now.duration_since(began), Duration::from_secs(3));
+    assert_eq!(io.now.duration_since(began), Duration::from_secs(3),
+        "the scripted selected-child failure is terminal even inside the 30-second allowance");
     assert_eq!(io.requests.len(), 2);
-    assert!(io.requests.iter().all(|(_, at, _)| *at == began + Duration::from_secs(3)));
+    assert!(io.requests.iter().all(|(_, at, _)| *at == began + STARTUP_PLAYLIST_ALLOWANCE));
 }
 
 #[test]

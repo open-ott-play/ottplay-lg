@@ -721,21 +721,33 @@ fn favorite_channel_step_records_favorite_identity_without_changing_source_selec
 }
 
 #[test]
-fn failed_channel_resolver_retains_admitted_browse_destination() {
+fn failed_channel_resolver_restores_the_playing_selection_for_the_next_step() {
     let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         let mut app = live_m3u_remote_app(mode, false);
         browse_focus::record(app.ott.as_mut().unwrap(), "c");
         rocker(&mut app, 480);
+        assert_eq!(queued(&app), Some("a"));
         let failed = app.ott.as_mut().unwrap().resolver_next.take().unwrap();
         app.ott.as_ref().unwrap().tx.send(Job::Play(failed.generation, failed.profile,
             Err("fixture channel resolution refused"))).unwrap();
         runtime_tick(&mut app);
-        let runtime = app.ott.as_ref().unwrap();
-        assert!(runtime.play_target.is_none());
-        assert_eq!(runtime.raw_view().selected_row.as_deref(), Some("a"));
-        assert_eq!(runtime.playing.as_ref().unwrap().selection_id, "c",
-            "failed navigation is not installed playback");
+        {
+            let runtime = app.ott.as_ref().unwrap();
+            assert!(runtime.play_target.is_none());
+            assert_eq!(runtime.playing.as_ref().unwrap().selection_id, "c",
+                "failed navigation is not installed playback");
+            assert_eq!(runtime.raw_view().selected_row.as_deref(), Some("c"),
+                "the channel that kept playing stays selected");
+        }
+        let direct = {
+            let mut runtime = app.ott.take().unwrap();
+            let result = playback_step::perform(&mut runtime, &mut app, 1);
+            app.ott = Some(runtime);
+            result
+        };
+        assert_eq!(direct, Ok(()), "the next step is accepted from the playing channel");
+        assert_eq!(queued(&app), Some("a"), "the next step targets the refused destination again");
     }
 }
