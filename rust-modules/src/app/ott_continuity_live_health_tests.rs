@@ -151,3 +151,22 @@ fn epoch_exhaustion_fails_closed_without_wrapping_or_restoring_budget() {
     assert_eq!(policy.consecutive_failures, 1);
     assert_eq!(policy.live_health_epoch, u64::MAX);
 }
+
+#[test]
+fn sustained_health_renews_the_bounded_media_retry_once_per_play_attempt() {
+    let mut policy = Continuity::new(7, None);
+    policy.user_selected(7, "channel");
+    let ids = ["channel", "neighbor"];
+    assert_eq!(policy.live_media_disconnected(7, "channel", 0), Decision::Wait);
+    assert!(matches!(policy.tick(7, 500, &ids, true),
+        Decision::Start { reason: Reason::LiveRetry, .. }));
+    assert_eq!(policy.live_media_disconnected(7, "channel", 600), Decision::Idle);
+    let mut health = Tracker::default();
+    for second in 0..30 {
+        assert!(!policy.observe_live_progress(&mut health,
+            Some(sample(600 + second * 1_000, second * 1_000))));
+    }
+    assert!(!policy.observe_live_progress(&mut health, Some(sample(30_600, 30_000))));
+    assert_eq!(policy.live_media_disconnected(7, "channel", 31_000), Decision::Wait);
+    assert_eq!(policy.pending_retry().unwrap().not_before_ms, 31_500);
+}

@@ -11,6 +11,10 @@ const FAILURE_DELAYS_MS: [u64; 4] = [0, 1_000, 2_000, 4_000];
 /// Attributed transient live failures retry the same source until intent is
 /// withdrawn. Backoff is capped, not the number of source-owned attempts.
 const LIVE_FAILURE_DELAYS_MS: [u64; 6] = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
+/// A post-admission parse/framing or decode failure gets one short hls.js-style
+/// same-source retry, separate from the transport outage ladder.
+const LIVE_MEDIA_RETRY_LIMIT: usize = 1;
+const LIVE_MEDIA_RETRY_DELAY_MS: u64 = 500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FailedContinuation {
@@ -99,6 +103,7 @@ pub(super) struct Continuity {
     waiting_after: Option<String>,
     failed: HashSet<String>,
     consecutive_failures: usize,
+    live_media_retries: usize,
     live_health_epoch: u64,
     failed_continuation: FailedContinuation,
     complete: bool,
@@ -118,6 +123,7 @@ impl Continuity {
             waiting_after: None,
             failed: HashSet::new(),
             consecutive_failures: 0,
+            live_media_retries: 0,
             live_health_epoch: 0,
             failed_continuation: FailedContinuation::None,
             complete: false,
@@ -284,6 +290,7 @@ impl Continuity {
             return;
         }
         self.consecutive_failures = 0;
+        self.live_media_retries = 0;
         self.retain_selection(generation, id);
     }
 
@@ -396,6 +403,7 @@ impl Continuity {
         self.issued_restore = None;
         self.complete |= complete;
         self.consecutive_failures = 0;
+        self.live_media_retries = 0;
         self.waiting_after = Some(order_id.into());
         self.advance(order_id, ids)
     }
@@ -467,6 +475,26 @@ impl Continuity {
         Decision::Wait
     }
 
+    /// A bounded hls.js-style retry for a post-admission parse/framing or
+    /// decode failure of a live source. It schedules one short same-source
+    /// cooldown; a spent budget or withdrawn intent returns Idle and leaves the
+    /// terminal failure policy to the caller.
+    pub fn live_media_disconnected(&mut self, generation: u64, id: &str, now_ms: u64) -> Decision {
+        if !self.accepts_end(generation, id)
+            || self.live_media_retries >= LIVE_MEDIA_RETRY_LIMIT
+        {
+            return Decision::Idle;
+        }
+        self.invalidate_live_health();
+        self.issued_restore = None;
+        self.waiting_after = Some(id.into());
+        self.live_media_retries = self.live_media_retries.saturating_add(1);
+        self.failed_continuation = FailedContinuation::SameCooldown {
+            not_before_ms: now_ms.saturating_add(LIVE_MEDIA_RETRY_DELAY_MS),
+        };
+        Decision::Wait
+    }
+
     /// Only sustained decoder progress renews a live retry budget. The caller
     /// supplies None while not actively playing the exact admitted live owner.
     /// This changes no selection, pending action, pause state or permission.
@@ -477,10 +505,14 @@ impl Continuity {
     ) -> bool {
         let sample = sample.filter(|sample| self.live_health_epoch != u64::MAX
             && self.accepts_end(sample.generation, sample.selection_id));
-        if health.observe(self.live_health_epoch, sample) && self.consecutive_failures > 0 {
-            self.consecutive_failures = 0;
-            true
-        } else { false }
+        if health.observe(self.live_health_epoch, sample) {
+            self.live_media_retries = 0;
+            if self.consecutive_failures > 0 {
+                self.consecutive_failures = 0;
+                return true;
+            }
+        }
+        false
     }
 
     fn invalidate_live_health(&mut self) {
@@ -521,7 +553,7 @@ impl Continuity {
         Some(PendingRetry {
             generation: self.generation,
             after: self.waiting_after.as_deref()?,
-            failures: self.consecutive_failures,
+            failures: self.consecutive_failures.max(self.live_media_retries),
             not_before_ms,
         })
     }
@@ -543,6 +575,7 @@ impl Continuity {
 
     fn start(&mut self, id: &str, position_ms: u64, reason: Reason) -> Decision {
         self.invalidate_live_health();
+        if reason != Reason::LiveRetry { self.live_media_retries = 0; }
         self.deferred = None;
         self.issued_restore = (reason == Reason::Restore).then(|| ResumePoint {
             entry_id: id.into(), position_ms,
@@ -1468,6 +1501,31 @@ mod live_recovery_tests {
         assert_eq!(pending.not_before_ms, 30_100);
         assert_eq!(policy.tick(7, 30_100, &["channel", "neighbor"], true),
             Decision::Start { entry_id: "channel".into(), position_ms: 0, reason: Reason::LiveRetry });
+    }
+
+    #[test]
+    fn live_media_failure_gets_one_short_same_source_retry_then_new_play_renews_it() {
+        let mut policy = Continuity::new(7, None);
+        policy.user_selected(7, "channel");
+        let ids = ["channel", "neighbor"];
+        assert_eq!(policy.live_media_disconnected(7, "channel", 100), Decision::Wait);
+        let pending = policy.pending_retry().unwrap();
+        assert_eq!(pending.after, "channel");
+        assert_eq!(pending.failures, 1);
+        assert_eq!(pending.not_before_ms, 600);
+        assert_eq!(policy.tick(7, 599, &ids, true), Decision::Wait);
+        assert!(matches!(policy.tick(7, 600, &ids, true),
+            Decision::Start { entry_id, reason: Reason::LiveRetry, .. } if entry_id == "channel"));
+        assert_eq!(policy.live_media_disconnected(7, "channel", 700), Decision::Idle);
+        assert!(policy.pending_retry().is_none());
+        policy.user_selected(7, "neighbor");
+        assert_eq!(policy.live_media_disconnected(7, "neighbor", 800), Decision::Wait);
+        let due = policy.pending_retry().unwrap().not_before_ms;
+        assert!(matches!(policy.tick(7, due, &ids, true),
+            Decision::Start { entry_id, reason: Reason::LiveRetry, .. } if entry_id == "neighbor"));
+        assert_eq!(policy.ended(7, "neighbor", &ids, true),
+            Decision::Start { entry_id: "channel".into(), position_ms: 0, reason: Reason::Next });
+        assert_eq!(policy.live_media_disconnected(7, "channel", due + 1), Decision::Wait);
     }
 }
 

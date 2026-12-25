@@ -2564,6 +2564,8 @@ impl Runtime {
         native_playback_diagnostics::freeze_failure(self, app, crate::app::clock::now());
         let live_retry = live && !lifecycle::viewer_paused()
             && recoverable_live_transport(details);
+        let live_media_retry = live && !lifecycle::viewer_paused() && !live_retry
+            && recoverable_live_media(kind, details);
         self.failed_playback = failed_playback::capture(self, app);
         let failure_continuation = playback_step::capture_failure(self, app);
         let plex_failure = transient::plex_remote::failure_event(self, app);
@@ -2587,6 +2589,17 @@ impl Runtime {
             self.apply_continuity(decision);
             self.changed();
             return;
+        }
+        if live_media_retry && !plex_failure {
+            // A parse/framing or decoder failure gets one bounded same-source
+            // retry. Once spent, the ordinary terminal failure path applies.
+            let decision = self.continuity.live_media_disconnected(self.generation, &current, self.now_ms());
+            if decision != continuity::Decision::Idle {
+                self.status = "Live stream interrupted; retrying the same channel".into();
+                self.apply_continuity(decision);
+                self.changed();
+                return;
+            }
         }
         if plex_failure || !advance_on_failure {
             self.continuity.stop(self.generation);
@@ -5463,7 +5476,8 @@ fn recoverable_live_preparation(reason: &str) -> bool {
 }
 
 /// Closed, current-native evidence only. A window slip needs positive server-state
-/// attribution; unknown/malformed/refused sources and decoder failures stay terminal.
+/// attribution; unknown/malformed/refused sources and decoder failures never
+/// borrow the unbounded transport recovery.
 fn recoverable_live_transport(details: Option<ott_media::player::report::FailureDetails>) -> bool {
     use ott_media::player::report::IoFailureDetails;
     use ott_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome, TransportClass};
@@ -5481,6 +5495,34 @@ fn recoverable_live_transport(details: Option<ott_media::player::report::Failure
         exit: DemuxExitClass::HlsShortBody,
         outcome: Some(TraceOutcome::Transport),
     }))
+}
+
+/// Closed post-admission media evidence for the one bounded hls.js-style retry:
+/// HLS parse/framing failures and decoder/pipeline failures. Transport, auth,
+/// trust, timeout and unknown causes keep their existing separate policies.
+fn recoverable_live_media(
+    kind: ott_media::player::FailureKind,
+    details: Option<ott_media::player::report::FailureDetails>,
+) -> bool {
+    use ott_media::player::report::IoFailureDetails;
+    use ott_media::player::FailureKind;
+    use ott_telemetry::telemetry::classes::DemuxExitClass;
+    let Some(details) = details else { return false; };
+    matches!(kind, FailureKind::TvPipeline)
+        || matches!(details.io_failure, Some(IoFailureDetails::AudioDecode))
+        || details.pipeline_error != 0
+        || matches!(details.demux_exit,
+            DemuxExitClass::HlsPlaylistInvalid
+                | DemuxExitClass::HlsSegmentProbeFailed
+                | DemuxExitClass::HlsSegmentCodec
+                | DemuxExitClass::HlsVideoFraming
+                | DemuxExitClass::HlsFirstIdr
+                | DemuxExitClass::HlsAudioIdentity
+                | DemuxExitClass::HlsAudioEmpty
+                | DemuxExitClass::HlsVideoTimestamp
+                | DemuxExitClass::HlsAudioTimestamp
+                | DemuxExitClass::HlsAudioFraming
+                | DemuxExitClass::HlsNoVideoAu)
 }
 
 pub(super) fn playback_allowed(app: &App) -> bool {
