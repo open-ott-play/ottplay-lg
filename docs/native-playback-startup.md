@@ -22,7 +22,7 @@ Historical diagnostics show that inspection and whole-segment processing can be 
 
 ## Channel-change information
 
-An accepted fullscreen next/previous request immediately reveals the selected target in the information footer. A separate source-fenced paint snapshot supplies the target title, artwork and available guide facts while the decoder is still acquiring it. This snapshot does not replace the actual playing identity or grant transport authority. Acquisition keeps the footer alive, normal auto-hide resumes after settling, and deliberate dismissal is respected. Repeated channel steps advance from the latest pending target and supersede older work; only the last valid request may commit.
+An accepted fullscreen next/previous request immediately reveals the selected target in the information footer. A separate source-fenced paint snapshot supplies the target title, artwork and available guide facts while the decoder is still acquiring it. This snapshot does not replace the actual playing identity or grant transport authority. Acquisition keeps the footer alive, normal auto-hide resumes after settling, and deliberate dismissal is respected. Repeated channel steps advance from the latest pending target and supersede older work; only the last valid request may commit. When a destination is refused while the previous channel keeps playing, that channel's selection and footer return to view; a retry cooldown does not present the failed target over a playing picture.
 
 The application resolver can run before the media route marks itself busy. During that exact current request, or a current paced same-channel recovery cooldown, the player displays loading rather than an outgoing decoder error. Cancellation, expiry, source/profile replacement and terminal failure retire that presentation. It does not clear native error flags or change playback authority.
 
@@ -46,15 +46,21 @@ For the recognised channel-proxy export route, a thirteen-digit timestamp q is o
 
 Initial and selected HLS playlist requests, and active playlist refreshes, may
 retry up to three positively identified transient network/server failures. The
-requests and short backoffs share the original absolute allowance (at most
-fifteen seconds); a valid first response keeps its full allowance. Refresh
+startup walk shares one absolute thirty-second allowance (a cold provider proxy
+answers its master in seconds and then needs seconds more for the selected
+variant); steady-state refreshes keep at most fifteen seconds. Retries share
+that allowance and never renew it; a valid first response keeps its full
+allowance. Refresh
 retries retain the same manifest, buffered A/V, cursor and decoder. Shared
 finite/caption readers keep their separate existing request policy.
 
 A fully exhausted preparation deadline or an attributed live disconnect enters
 the exact selected channel's recovery policy, including an exact CLI selection.
 It retries after 1, 2, 4, 8, 15 and then at most once every 30 seconds while that
-source and viewer intent remain valid. It never tries a neighboring channel.
+source and viewer intent remain valid. A destination refused while another
+channel still plays is not a disconnected current channel: it is reported once
+and the playing channel remains selected, so its next CH+/CH− step can try the
+destination again. It never tries a neighboring channel.
 Thirty seconds of sustained native position progress renews the fast retry
 allowance; merely entering Playing or briefly showing a picture does not.
 Finite-file failure handling retains its existing bounded policy.

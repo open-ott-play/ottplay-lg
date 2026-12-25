@@ -295,6 +295,20 @@ pub(super) fn capture_pending_live_retry(runtime: &Runtime, app: &App, generatio
     anchor.retry_exact = true;
     Some(FailureContinuation { list, anchor: Some(anchor) })
 }
+/// A refused channel change never replaces the picture that kept playing: show
+/// that channel as the selected/focused row again and retire the failed step
+/// anchor. The next CH press then steps from what the viewer actually sees
+/// instead of from a destination that never started.
+pub(super) fn restore_playing_selection(runtime: &mut Runtime, app: &App) {
+    let Some(id) = runtime.playing.as_ref()
+        .filter(|playing| playing_matches(playing, app))
+        .map(|playing| playing.selection_id.clone()) else { return; };
+    runtime.selected = Some(id.clone());
+    browse_focus::record(runtime, &id);
+    runtime.continuity.retain_selection(runtime.generation, &id);
+    runtime.explicit_step.clear();
+}
+
 /// Display-only evidence for the exact pre-admission live cooldown. This
 /// borrows the retained failed attempt; it cannot create a request or permission.
 pub(super) fn pending_live_retry_display<'a>(runtime: &'a Runtime, app: &App)

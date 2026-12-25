@@ -6602,14 +6602,24 @@ fn tick_with_start(
                     && !expired
                     && !superseded
                     && runtime.kiosk_resolve_failed(app, generation);
+                // A destination refused while the previous channel keeps playing
+                // is a failed switch, not a live-stream disconnect: the retained
+                // picture stays selected and the failed attempt does not spin in
+                // an unbounded same-channel cooldown over it.
+                let outgoing_playing = runtime.playing.as_ref()
+                    .filter(|playing| playing_matches(playing, app))
+                    .map(|playing| playing.selection_id.clone());
                 let startup_retry = response_failed && !resolved && !expired && !superseded
                     && failed_live_selection && transient_preparation && !pinned_retry
+                    && outgoing_playing.is_none()
                     && playback_allowed(app) && !lifecycle::viewer_paused()
                     && commands::pending_catalog_current(&runtime)
                     && runtime.pending_attachment_current() && transient::target_current(&runtime);
                 let catalog_failure = response_failed
                     && !pinned_retry && !startup_retry
                     && commands::catalog_failure(&mut runtime, app);
+                let pin_required = response.as_ref().err()
+                    .is_some_and(|error| parental_runtime::is_pin_required(error));
                 let reply = match response {
                     Ok(()) => {
                         runtime.status.clear();
@@ -6703,6 +6713,12 @@ fn tick_with_start(
                         });
                     }
                 }
+                if response_failed && !superseded && !pinned_retry && !startup_retry
+                    && !pin_required && playback_allowed(app) && runtime.play_target.is_none()
+                    && outgoing_playing.is_some()
+                {
+                    playback_step::restore_playing_selection(&mut runtime, app);
+                }
                 runtime.changed();
             }
             Job::PlexPrepared(owner, id, result) => {
@@ -6750,6 +6766,12 @@ fn tick_with_start(
                 let decision = runtime.continuity_failed(&id, &refs, runtime.selection_complete(), Some(resolver_generation));
                 if playback_allowed(app) { runtime.apply_continuity(decision); }
             });
+        }
+        if !pinned_retry && playback_allowed(app) && runtime.play_target.is_none()
+            && runtime.playing.as_ref().is_some_and(|playing| playing_matches(playing, app))
+            && !parental_runtime::is_pin_required(error)
+        {
+            playback_step::restore_playing_selection(&mut runtime, app);
         }
         runtime.changed();
     }

@@ -511,15 +511,23 @@ trait PlaylistFetchIo {
     fn retrying(&mut self, number: u8);
 }
 
+/// One absolute allowance for the first master→variant walk of a channel start.
+/// A cold provider proxy answers its master in seconds (measured 3–11 s) and
+/// then needs seconds more for the selected variant; the live refresh keeps its
+/// own 15-second allowance.
+const STARTUP_PLAYLIST_ALLOWANCE: Duration = Duration::from_secs(30);
+
 fn fetch_with_retry(io: &mut impl PlaylistFetchIo, deadline: Instant, stage: PlaylistStage)
     -> Result<(String, String), FetchFailure>
 {
     // The first playback walk is deliberately a different policy from a live
-    // refresh. It gets one immediate retry and a short absolute allowance; a
-    // deadline is terminal, rather than an invitation to spend the steady
-    // state's 15-second recovery window before the first frame.
+    // refresh. It gets one immediate retry and the same 30-second allowance that
+    // lets a cold provider open its upstream (the provider's master→variant hop
+    // alone is measured in seconds, and an earlier 3-second cap aborted the cold
+    // start on many channels before it could finish). A deadline is terminal
+    // for this attempt; the source-owned recovery ladder owns any later retry.
     let startup = matches!(stage, PlaylistStage::Initial | PlaylistStage::Selected);
-    let deadline = deadline.min(io.now() + if startup { Duration::from_secs(3) } else { Duration::from_secs(15) });
+    let deadline = deadline.min(io.now() + if startup { STARTUP_PLAYLIST_ALLOWANCE } else { Duration::from_secs(15) });
     let attempts = if matches!(stage, PlaylistStage::Shared) { 1 } else if startup { 2 } else { 3 };
     let cancelled = || FetchFailure { reason: "HLS request cancelled",
         outcome: TraceOutcome::Refused, cancelled: true };
@@ -718,7 +726,7 @@ fn inspect_from_first(url: &str, cancelled: Arc<AtomicBool>, mut first: Option<(
         let fetched = match first.take() {
             Some(response) => Ok(response),
             None => fetch_in_session(&url, &mut Owner::Inspect(&cancelled), &mut transport,
-                Instant::now() + Duration::from_secs(15), stage, depth as u8)
+                Instant::now() + STARTUP_PLAYLIST_ALLOWANCE, stage, depth as u8)
                 .map_err(FetchFailure::preparation_reason),
         };
         let (landed, text) = match fetched {
@@ -873,9 +881,10 @@ struct AdmittedMedia {
 }
 
 /// The longest a note may be reused, in seconds. Admission and playback are seconds apart on a
-/// channel change, and a step back to a channel read this recently is the same case; a note older
-/// than this belongs to a request nobody is starting.
-const ADMITTED_MEDIA_MAX_AGE_S: u64 = 3;
+/// channel change — the segment probe after the note can itself take seconds on a cold proxy —
+/// and a step back to a channel read this recently is the same case; a note older than this
+/// belongs to a request nobody is starting.
+const ADMITTED_MEDIA_MAX_AGE_S: u64 = 15;
 
 /// Provider session tokens rotate between inspection and playback. Keep the
 /// stable URL shape, and the names/values of non-credential profile options,
@@ -953,7 +962,7 @@ fn initial_playback_media(source: &str, allow_master: bool, deadline: Instant,
 fn walk_playback_media(source: &str, allow_master: bool, deadline: Instant,
     io: &mut impl InitialPlaylistIo, startup: bool) -> Result<(String, Media), HlsExit>
 {
-    let deadline = deadline.min(io.now() + if startup { Duration::from_secs(3) } else { Duration::from_secs(15) });
+    let deadline = deadline.min(io.now() + if startup { STARTUP_PLAYLIST_ALLOWANCE } else { Duration::from_secs(15) });
     let mut url = ott_data::ott::http_url(source).ok_or(HlsExit::Failed("Invalid HLS address"))?;
     for depth in 0..4 {
         if io.stopped() { return Err(HlsExit::Aborted); }
@@ -1083,7 +1092,7 @@ pub(super) fn demux_video_for_epoch(
     let recovery_generation = SHARED.hls_candidate_generation.load(Ordering::Acquire);
     let allow_live_bootstrap = may_bootstrap_live_entry(entry_duration_ns, presentation.is_some());
     let (mut media_url, first_media) = initial_playback_media(url, allow_live_bootstrap,
-        Instant::now() + Duration::from_secs(15),
+        Instant::now() + STARTUP_PLAYLIST_ALLOWANCE,
         &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl, startup: false })?;
     let mut first_media = Some((media_url.clone(), first_media));
     'refresh: loop {

@@ -693,7 +693,7 @@ fn failed_live_channel_keeps_bound_header_without_leaving_fullscreen_or_advancin
 }
 
 #[test]
-fn explicit_step_inspection_failure_does_not_reuse_outgoing_channel_anchor() {
+fn explicit_step_inspection_failure_restores_playing_channel_and_retries_destination() {
     let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
@@ -709,15 +709,37 @@ fn explicit_step_inspection_failure_does_not_reuse_outgoing_channel_anchor() {
     assert_eq!(runtime.playing.as_ref().unwrap().selection_id, "c");
     assert_eq!(route::playback_identity(&app.player.session), original,
         "refusal does not replace the still-valid outgoing native source");
-    assert_eq!(runtime.selected.as_deref(), Some("a"));
-    assert_eq!(playback_step::target(runtime, &app, 1).unwrap(), "b",
-        "next explicit CH must advance from failed destination a, not retry it forever");
-    assert_eq!(playback_step::target(runtime, &app, -1).unwrap(), "c",
-        "previous explicit CH must return to outgoing c, not skip behind it");
+    assert_eq!(runtime.selected.as_deref(), Some("c"),
+        "the marker returns to the channel that kept playing");
+    assert_eq!(playback_step::target(runtime, &app, 1).unwrap(), "a",
+        "next explicit CH steps from the playing channel and retries the refused destination");
+    assert_eq!(playback_step::target(runtime, &app, -1).unwrap(), "b",
+        "previous explicit CH steps back from the playing channel in the list");
 }
 
 #[test]
-fn explicit_failed_step_anchor_rejects_profile_media_catalog_and_navigation_changes() {
+fn refused_live_step_while_old_channel_plays_leaves_no_background_retry_or_target_footer() {
+    let _lock = ott_base::testlock::serial();
+    let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
+    let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
+    native_edge(&mut app, 0, 480, Edge::Down);
+    assert_eq!(queued(&app), Some("a"));
+    let runtime = app.ott.as_mut().unwrap();
+    let resolver = runtime.resolver_next.take().unwrap();
+    runtime.tx.send(Job::Play(resolver.generation, resolver.profile,
+        Err("Selected HLS playlist request timed out"))).unwrap();
+    runtime_tick(&mut app);
+    let runtime = app.ott.as_ref().unwrap();
+    assert!(runtime.continuity.pending_retry().is_none(),
+        "a refused switch is not a disconnected playing channel");
+    assert_eq!(runtime.selected.as_deref(), Some("c"));
+    assert!(!player_startup_pending(&app),
+        "the failed target must not cover the playing channel's footer");
+    assert!(player_startup::display(&app).is_none());
+}
+
+#[test]
+fn restored_playing_selection_does_not_retain_the_failed_destination_anchor() {
     let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for change in ["profile", "media", "catalog", "navigation", "playback", "choice", "stop"] {
@@ -727,15 +749,13 @@ fn explicit_failed_step_anchor_rejects_profile_media_catalog_and_navigation_chan
         let resolver = runtime.resolver_next.take().unwrap();
         runtime.tx.send(Job::Play(resolver.generation, resolver.profile, Err("inspection refused"))).unwrap();
         runtime_tick(&mut app);
-        assert_eq!(playback_step::target(app.ott.as_ref().unwrap(), &app, 1).unwrap(), "b");
+        assert_eq!(app.ott.as_ref().unwrap().selected.as_deref(), Some("c"));
         let mut runtime = app.ott.take().unwrap();
         match change {
             "profile" => runtime.saved.profiles.profiles[0].source.push_str("?replacement"),
             "media" => runtime.catalog.entries.iter_mut().find(|row|row.id=="a").unwrap().media =
                 MediaLocator::Http { url:"https://replacement.invalid/other.m3u8".into() },
             "catalog" => {
-                // Compatible publication/append retains the captured queue;
-                // replacing its actual order must retire the failed intent.
                 assert_eq!(runtime.catalog.entries.iter().map(|entry| entry.id.as_str()).collect::<Vec<_>>(),
                     ["c", "a", "b"]);
                 runtime.catalog.entries.rotate_left(1);
@@ -748,11 +768,11 @@ fn explicit_failed_step_anchor_rejects_profile_media_catalog_and_navigation_chan
             _ => unreachable!(),
         }
         let next = playback_step::target(&runtime, &app, 1);
-        if change == "catalog" {
-            assert_eq!(next.as_ref().ok().map(String::as_str), Some("a"),
-                "retired failed a cannot override the still-playing c's normal successor");
+        assert_ne!(next.as_ref().ok().map(String::as_str), Some("b"),
+            "no retained failed destination may steer the next step after {change}");
+        if matches!(change, "media" | "catalog" | "navigation" | "playback") {
+            assert_eq!(next.ok().as_deref(), Some("a"), "{change}");
         }
-        assert_ne!(next.ok().as_deref(), Some("b"), "retired failed intent cannot steer {change}");
         app.ott = Some(runtime);
     }
 }
