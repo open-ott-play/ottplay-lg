@@ -128,6 +128,44 @@ fn inspection_root_child_and_selected_segment_use_one_private_context() {
 }
 
 #[test]
+fn inspection_renews_a_stale_child_refusal_once_from_a_fresh_master() {
+    let _serial = curl();
+    let mut segment = Reply::ok("", b"");
+    segment.status = 403;
+    let server = SessionServer::new(vec![
+        Reply::ok("", MASTER),
+        Reply::ok("", b"<h1>Forbidden (No client session found)</h1>"),
+        Reply::ok("", MASTER),
+        Reply::ok("", MEDIA),
+        segment,
+    ]);
+    assert!(inspect(&format!("{}/root.m3u8", server.base), Arc::new(AtomicBool::new(false))).is_err());
+    let heads = server.heads();
+    assert_eq!(heads.len(), 5);
+    assert!(heads[0].starts_with("GET /root.m3u8 "));
+    assert!(heads[1].starts_with("GET /selected.m3u8 "));
+    assert!(heads[2].starts_with("GET /root.m3u8 "), "a stale session refusal renews the master");
+    assert!(heads[3].starts_with("GET /selected.m3u8 "));
+    assert!(heads[4].starts_with("GET /part.ts "));
+}
+
+#[test]
+fn inspection_retries_a_stale_child_refusal_once_and_then_keeps_the_error() {
+    let _serial = curl();
+    let server = SessionServer::new(vec![
+        Reply::ok("", MASTER),
+        Reply::ok("", b"<h1>Forbidden (No client session found)</h1>"),
+        Reply::ok("", MASTER),
+        Reply::ok("", b"<h1>Forbidden (No client session found)</h1>"),
+    ]);
+    assert_eq!(
+        inspect(&format!("{}/root.m3u8", server.base), Arc::new(AtomicBool::new(false))).unwrap_err(),
+        "Invalid HLS playlist header"
+    );
+    assert_eq!(server.heads().len(), 4);
+}
+
+#[test]
 fn sniffed_root_response_is_consumed_once_and_keeps_its_context() {
     let _serial = curl();
     let mut segment = Reply::ok("", b"").requiring("sid=sniff-session");
