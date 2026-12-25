@@ -839,6 +839,8 @@ pub(super) struct Runtime {
     public_preferences: public_preferences::State,
     loaded: bool,
     state_load: StateLoad,
+    // A validated helper Hello reported no KeyManager3 capability.
+    keymanager_unavailable: bool,
     boot_resume: boot_resume::State,
     cancel: Arc<AtomicBool>,
     catalog_tx: SyncSender<CatalogEvent>,
@@ -1347,6 +1349,7 @@ impl Runtime {
             public_preferences: public_preferences::State::default(),
             loaded: false,
             state_load: StateLoad::Idle,
+            keymanager_unavailable: false,
             boot_resume: Default::default(),
             cancel: Arc::new(AtomicBool::new(false)),
             catalog_tx,
@@ -1612,6 +1615,9 @@ impl Runtime {
             return Err(CHANGED);
         }
         if let Some(error) = self.settings_write_refusal() {
+            return Err(error);
+        }
+        if let Some(error) = self.keymanager_refusal() {
             return Err(error);
         }
         Ok(())
@@ -3337,12 +3343,20 @@ impl Runtime {
         }
     }
 
+    fn keymanager_refusal(&self) -> Option<&'static str> {
+        self.keymanager_unavailable.then_some(
+            "KeyManager3 is unavailable on this TV; IPTV profiles cannot be added or edited",
+        )
+    }
+
     fn profile_add_refusal(&self) -> Option<&'static str> {
-        self.saved
-            .profiles
-            .check_addition(self.provider)
-            .err()
-            .map(|error| error.message())
+        self.keymanager_refusal().or_else(|| {
+            self.saved
+                .profiles
+                .check_addition(self.provider)
+                .err()
+                .map(|error| error.message())
+        })
     }
 
     fn category_label(&self) -> Option<String> {
@@ -3760,6 +3774,12 @@ impl Runtime {
                     item.enabled = self.loaded && !self.saving && refusal.is_none();
                     item.detail = refusal.unwrap_or_default().into();
                 }
+                if matches!(id, "profile.source" | "profile.name") {
+                    if let Some(refusal) = self.keymanager_refusal() {
+                        item.enabled = false;
+                        item.detail = refusal.into();
+                    }
+                }
                 item
             })
             .chain(std::iter::once(smart_home::entry(self)))
@@ -4123,6 +4143,9 @@ impl Runtime {
         }
     }
     fn open_setup(&mut self, profile: ProviderProfile, is_new: bool) -> Result<(), &'static str> {
+        if let Some(error) = self.keymanager_refusal() {
+            return Err(error);
+        }
         if is_new {
             self.saved
                 .profiles
@@ -4245,6 +4268,9 @@ impl Runtime {
         profile: ProviderProfile,
         original: Option<&ProviderProfile>,
     ) -> Result<Saved, &'static str> {
+        if let Some(error) = self.keymanager_refusal() {
+            return Err(error);
+        }
         let current = self
             .saved
             .profiles
@@ -5844,6 +5870,7 @@ fn tick_with_start(
                 runtime.pending_category_choice = None;
                 runtime.pending_playing_favorite = None;
                 runtime.state_load = StateLoad::Idle;
+                runtime.keymanager_unavailable = private::keymanager_available() == Some(false);
                 let browse = (runtime.page, runtime.provider);
                 match result {
                     Ok((saved, entropy)) => {
@@ -8019,6 +8046,11 @@ fn handle_action(
             }
             if key == "profile.add" {
                 if let Some(error) = runtime.profile_add_refusal() {
+                    return Err(error);
+                }
+            }
+            if matches!(key.as_str(), "profile.source" | "profile.name") {
+                if let Some(error) = runtime.keymanager_refusal() {
                     return Err(error);
                 }
             }

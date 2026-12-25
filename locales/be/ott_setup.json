@@ -31,5 +31,6 @@
   "ott.profile_no_matches": "Супадзенняў няма. Ачысціце пошук, каб паказаць усё.",
   "ott.profile_empty": "Спіс пусты.",
   "ott.profile_provider_limit": "У гэтага правайдара ўжо 15 профіляў.",
-  "ott.profile_total_limit": "Дасягнуты ліміт колькасці профіляў на гэтай прыладзе."
+  "ott.profile_total_limit": "Дасягнуты ліміт колькасці профіляў на гэтай прыладзе.",
+  "ott.profile_storage_unavailable": "KeyManager3 недоступны на гэтым тэлевізары; профілі IPTV нельга дадаваць або змяняць."
 }

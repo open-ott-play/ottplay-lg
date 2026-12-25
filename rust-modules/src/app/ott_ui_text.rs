@@ -266,6 +266,9 @@ fn view_in(mut view: OttView, cx: &LocaleContext) -> OttView {
                 if let Some(name) = row.content_title.as_deref().filter(|name| !name.is_empty()) {
                     row.title = msg::ott_profile_edit_in(cx, name);
                 }
+                if row.detail == "KeyManager3 is unavailable on this TV; IPTV profiles cannot be added or edited" {
+                    row.detail = msg::ott_profile_storage_unavailable_in(cx).into();
+                }
             }
             OttAction::ShowProviders if row.id == "action/providers" =>
                 row.title = msg::ott_providers_in(cx).into(),

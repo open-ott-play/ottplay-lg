@@ -31,5 +31,6 @@
   "ott.profile_no_matches": "Sin resultados. Borra la búsqueda para mostrar todo.",
   "ott.profile_empty": "Esta lista está vacía.",
   "ott.profile_provider_limit": "Este proveedor ya tiene 15 perfiles.",
-  "ott.profile_total_limit": "Se ha alcanzado el límite de perfiles de este dispositivo."
+  "ott.profile_total_limit": "Se ha alcanzado el límite de perfiles de este dispositivo.",
+  "ott.profile_storage_unavailable": "KeyManager3 no está disponible en este televisor; no se pueden añadir ni editar perfiles IPTV."
 }

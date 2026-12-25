@@ -26,7 +26,12 @@ pub(super) fn rows(runtime: &Runtime, profile: &ProviderProfile) -> Vec<OttRow> 
             format!("Edit {}", profile.name), String::new(),
             OttAction::EditProfile { context, target: profile.id.clone() }, false);
         item.content_title = Some(profile.name.clone());
-        item.enabled = runtime.profile_edit_epoch != 0 && runtime.settings_write_refusal().is_none();
+        item.enabled = runtime.profile_edit_epoch != 0
+            && runtime.settings_write_refusal().is_none()
+            && runtime.keymanager_refusal().is_none();
+        if let Some(refusal) = runtime.keymanager_refusal() {
+            item.detail = refusal.into();
+        }
         item
     });
     if runtime.interface_mode().index() == 0
@@ -53,6 +58,9 @@ impl Runtime {
     pub(super) fn open_profile_edit(&mut self, app: &mut App, profile: ProviderProfile)
         -> Result<(), &'static str>
     {
+        if let Some(error) = self.keymanager_refusal() {
+            return Err(error);
+        }
         if !supported(profile.kind) { return Err("This provider uses its own connection flow"); }
         let target = profile.id.clone();
         if matches!(profile.kind, ProviderKind::Xtream | ProviderKind::Stalker | ProviderKind::Edem | ProviderKind::Operator(_)) {
@@ -78,6 +86,9 @@ impl Runtime {
     pub(super) fn open_source_profile_editor(&mut self, app: &mut App, profile: ProviderProfile,
         original: Option<ProviderProfile>, save_only: bool) -> Result<(), &'static str>
     {
+        if let Some(error) = self.keymanager_refusal() {
+            return Err(error);
+        }
         self.edit_serial.checked_add(1)
             .ok_or("Editor session limit reached; reopen the player")?;
         let value = profile.source.clone();
