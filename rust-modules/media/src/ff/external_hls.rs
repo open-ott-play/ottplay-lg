@@ -706,20 +706,55 @@ fn inspect_from_first(url: &str, cancelled: Arc<AtomicBool>, mut first: Option<(
     let source_url = ott_data::ott::http_url(url).ok_or("Invalid HLS address")?;
     let mut url = source_url.clone();
     let mut subtitle_master = None;
-    for depth in 0..4 {
+    // A provider may keep one client session per channel and answer a child
+    // playlist from an earlier master fetch with an HTTP 200 refusal page, or
+    // take longer than the startup allowance while it opens the upstream. One
+    // fresh walk from the source URL repairs either without letting a terminal
+    // malformed playlist spin.
+    let mut retry_from_source = true;
+    let mut depth = 0usize;
+    while depth < 4 {
         let stage = if depth == 0 { PlaylistStage::Initial } else { PlaylistStage::Selected };
-        let (landed, text) = match first.take() {
-            Some(response) => response,
+        let fetched = match first.take() {
+            Some(response) => Ok(response),
             None => fetch_in_session(&url, &mut Owner::Inspect(&cancelled), &mut transport,
-                Instant::now() + Duration::from_secs(15), stage, depth)
-                .map_err(FetchFailure::preparation_reason)?,
+                Instant::now() + Duration::from_secs(15), stage, depth as u8)
+                .map_err(FetchFailure::preparation_reason),
+        };
+        let (landed, text) = match fetched {
+            Ok(response) => response,
+            Err(reason) => {
+                if depth > 0 && retry_from_source && matches!(reason,
+                    "Selected HLS playlist request timed out" | "HLS playlist body transfer timed out")
+                {
+                    retry_from_source = false;
+                    depth = 0;
+                    url = source_url.clone();
+                    subtitle_master = None;
+                    continue;
+                }
+                return Err(reason);
+            }
         };
         if text.lines().any(|line| line.trim().strip_prefix("#EXT-X-STREAM-INF:")
             .and_then(|raw| attrs(raw).ok()).is_some_and(|a| a.contains_key("AUDIO")))
         {
             return super::hls_presentation::inspect_master(&source_url, &landed, &text, cancelled);
         }
-        match parse(&landed, &text)? {
+        let playlist = match parse(&landed, &text) {
+            Ok(playlist) => playlist,
+            Err(error) => {
+                if depth > 0 && retry_from_source && error == "Invalid HLS playlist header" {
+                    retry_from_source = false;
+                    depth = 0;
+                    url = source_url.clone();
+                    subtitle_master = None;
+                    continue;
+                }
+                return Err(error);
+            }
+        };
+        match playlist {
             Playlist::Master(mut variants) => {
                 variants.sort_by_key(|v| v.bandwidth);
                 let selected = &variants[0];
@@ -783,6 +818,7 @@ fn inspect_from_first(url: &str, cancelled: Arc<AtomicBool>, mut first: Option<(
                 return Ok(info);
             }
         }
+        depth += 1;
     }
     Err("HLS playlist nesting exceeds limit")
 }
