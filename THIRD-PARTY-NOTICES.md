@@ -321,7 +321,7 @@ stated; election does not alter your rights under the other arms.
 | addr2line | 0.27.1 | Apache-2.0 OR MIT | The `addr2line` authors |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | Jonas Schievink, oyvindln |
 | allocator-api2 | 0.2.21 | MIT OR Apache-2.0 | The allocator-api2 contributors; upstream MIT notice has no named holder (licenses/allocator-api2.txt) |
-| anyhow | 1.0.104 | MIT OR Apache-2.0 | David Tolnay |
+| anyhow | 1.0.105 | MIT OR Apache-2.0 | David Tolnay |
 | bitflags | 2.13.0 | MIT OR Apache-2.0 | 2014 The Rust Project Developers |
 | bitstream-io | 4.10.0 | MIT/Apache-2.0 | 2017 Brian Langenberger |
 | bytemuck | 1.25.0 | Zlib OR Apache-2.0 OR MIT | 2019 Daniel "Lokathor" Gee |
@@ -371,7 +371,7 @@ stated; election does not alter your rights under the other arms.
 | bitvec | 1.1.1 | Copyright (c) 2018 myrrlyn (Alexander Payne) |
 | bitvec_helpers | 4.0.2 | Copyright (c) 2026 quietvoid |
 | core_maths | 0.1.1 | Copyright (c) 2024 Robert Bastian |
-| dolby_vision | 3.4.0 | Copyright (c) 2026 quietvoid. Parses and rewrites Dolby Vision RPUs for the Profile 7 to 8.1 conversion (`ott_media`'s `ff.rs`); used unmodified, with no optional features |
+| dolby_vision | 3.5.0 | Copyright (c) 2026 quietvoid. Parses and rewrites Dolby Vision RPUs for the Profile 7 to 8.1 conversion (`ott_media`'s `ff.rs`); used unmodified, with no optional features |
 | funty | 2.0.0 | Copyright (c) 2020 myrrlyn (Alexander Payne) |
 | libm | 0.2.16 | Copyright (c) 2018 Jorge Aparicio and the third-party copyright notices preserved verbatim in `licenses/libm.txt` |
 | qrcodegen | 1.8.0 | Copyright (c) Project Nayuki. The complete upstream MIT notice is preserved in `licenses/qrcodegen.txt` |
