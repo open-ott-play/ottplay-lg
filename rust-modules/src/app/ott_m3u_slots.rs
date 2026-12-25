@@ -115,10 +115,12 @@ impl Runtime {
                     self.page, self.provider, number, inventory,
                 ]).to_string().as_bytes());
                 let detail = claims.iter().map(|(_, (_, profile))| profile.name.as_str()).collect::<Vec<_>>().join(", ");
-                let mut item = row(target.clone(), format!("{number}: —"), detail,
+                let refusal = self.profile_add_refusal();
+                let mut item = row(target.clone(), format!("{number}: —"),
+                    refusal.map(str::to_owned).unwrap_or(detail),
                     OttAction::EditProfile { context, target }, false);
                 item.enabled = claims.is_empty() && self.profile_edit_epoch != 0
-                    && self.settings_write_refusal().is_none() && self.profile_add_refusal().is_none();
+                    && self.settings_write_refusal().is_none() && refusal.is_none();
                 rows.push(item);
             }
         }

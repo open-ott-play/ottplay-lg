@@ -130,5 +130,9 @@
   "ott.profile_total_limit": {
     "value": "This installation has reached its profile limit.",
     "description": "Native profile capacity validation: total limit."
+  },
+  "ott.profile_storage_unavailable": {
+    "value": "KeyManager3 is unavailable on this TV; IPTV profiles cannot be added or edited.",
+    "description": "Compatibility warning shown before IPTV profile entry when KeyManager3 is missing."
   }
 }

@@ -150,6 +150,7 @@ pub fn text_in<'a>(source: &'a str, cx: &LocaleContext) -> &'a str {
         "Profile setup" => msg::ott_profile_setup_in(cx),
         "Enter the connection details supplied by your provider" => msg::ott_profile_help_in(cx),
         "Enter a source address or folder" => msg::ott_profile_source_help_in(cx),
+        "KeyManager3 is unavailable on this TV; IPTV profiles cannot be added or edited" => msg::ott_profile_storage_unavailable_in(cx),
         "Save profile" => msg::ott_profile_save_in(cx),
         "Not set" => msg::ott_profile_not_set_in(cx),
         "Set" => msg::ott_profile_set_in(cx),

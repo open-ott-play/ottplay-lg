@@ -839,6 +839,8 @@ pub(super) struct Runtime {
     public_preferences: public_preferences::State,
     loaded: bool,
     state_load: StateLoad,
+    // A validated helper Hello reported no KeyManager3 capability.
+    keymanager_unavailable: bool,
     boot_resume: boot_resume::State,
     cancel: Arc<AtomicBool>,
     catalog_tx: SyncSender<CatalogEvent>,
@@ -1347,6 +1349,7 @@ impl Runtime {
             public_preferences: public_preferences::State::default(),
             loaded: false,
             state_load: StateLoad::Idle,
+            keymanager_unavailable: false,
             boot_resume: Default::default(),
             cancel: Arc::new(AtomicBool::new(false)),
             catalog_tx,
@@ -1612,6 +1615,9 @@ impl Runtime {
             return Err(CHANGED);
         }
         if let Some(error) = self.settings_write_refusal() {
+            return Err(error);
+        }
+        if let Some(error) = self.keymanager_refusal() {
             return Err(error);
         }
         Ok(())
@@ -3337,12 +3343,20 @@ impl Runtime {
         }
     }
 
+    fn keymanager_refusal(&self) -> Option<&'static str> {
+        self.keymanager_unavailable.then_some(
+            "KeyManager3 is unavailable on this TV; IPTV profiles cannot be added or edited",
+        )
+    }
+
     fn profile_add_refusal(&self) -> Option<&'static str> {
-        self.saved
-            .profiles
-            .check_addition(self.provider)
-            .err()
-            .map(|error| error.message())
+        self.keymanager_refusal().or_else(|| {
+            self.saved
+                .profiles
+                .check_addition(self.provider)
+                .err()
+                .map(|error| error.message())
+        })
     }
 
     fn category_label(&self) -> Option<String> {
@@ -3760,6 +3774,12 @@ impl Runtime {
                     item.enabled = self.loaded && !self.saving && refusal.is_none();
                     item.detail = refusal.unwrap_or_default().into();
                 }
+                if matches!(id, "profile.source" | "profile.name") {
+                    if let Some(refusal) = self.keymanager_refusal() {
+                        item.enabled = false;
+                        item.detail = refusal.into();
+                    }
+                }
                 item
             })
             .chain(std::iter::once(smart_home::entry(self)))
@@ -4123,6 +4143,9 @@ impl Runtime {
         }
     }
     fn open_setup(&mut self, profile: ProviderProfile, is_new: bool) -> Result<(), &'static str> {
+        if let Some(error) = self.keymanager_refusal() {
+            return Err(error);
+        }
         if is_new {
             self.saved
                 .profiles
@@ -4245,6 +4268,9 @@ impl Runtime {
         profile: ProviderProfile,
         original: Option<&ProviderProfile>,
     ) -> Result<Saved, &'static str> {
+        if let Some(error) = self.keymanager_refusal() {
+            return Err(error);
+        }
         let current = self
             .saved
             .profiles
@@ -5844,6 +5870,7 @@ fn tick_with_start(
                 runtime.pending_category_choice = None;
                 runtime.pending_playing_favorite = None;
                 runtime.state_load = StateLoad::Idle;
+                runtime.keymanager_unavailable = private::keymanager_available() == Some(false);
                 let browse = (runtime.page, runtime.provider);
                 match result {
                     Ok((saved, entropy)) => {
@@ -6575,14 +6602,24 @@ fn tick_with_start(
                     && !expired
                     && !superseded
                     && runtime.kiosk_resolve_failed(app, generation);
+                // A destination refused while the previous channel keeps playing
+                // is a failed switch, not a live-stream disconnect: the retained
+                // picture stays selected and the failed attempt does not spin in
+                // an unbounded same-channel cooldown over it.
+                let outgoing_playing = runtime.playing.as_ref()
+                    .filter(|playing| playing_matches(playing, app))
+                    .map(|playing| playing.selection_id.clone());
                 let startup_retry = response_failed && !resolved && !expired && !superseded
                     && failed_live_selection && transient_preparation && !pinned_retry
+                    && outgoing_playing.is_none()
                     && playback_allowed(app) && !lifecycle::viewer_paused()
                     && commands::pending_catalog_current(&runtime)
                     && runtime.pending_attachment_current() && transient::target_current(&runtime);
                 let catalog_failure = response_failed
                     && !pinned_retry && !startup_retry
                     && commands::catalog_failure(&mut runtime, app);
+                let pin_required = response.as_ref().err()
+                    .is_some_and(|error| parental_runtime::is_pin_required(error));
                 let reply = match response {
                     Ok(()) => {
                         runtime.status.clear();
@@ -6676,6 +6713,12 @@ fn tick_with_start(
                         });
                     }
                 }
+                if response_failed && !superseded && !pinned_retry && !startup_retry
+                    && !pin_required && playback_allowed(app) && runtime.play_target.is_none()
+                    && outgoing_playing.is_some()
+                {
+                    playback_step::restore_playing_selection(&mut runtime, app);
+                }
                 runtime.changed();
             }
             Job::PlexPrepared(owner, id, result) => {
@@ -6723,6 +6766,12 @@ fn tick_with_start(
                 let decision = runtime.continuity_failed(&id, &refs, runtime.selection_complete(), Some(resolver_generation));
                 if playback_allowed(app) { runtime.apply_continuity(decision); }
             });
+        }
+        if !pinned_retry && playback_allowed(app) && runtime.play_target.is_none()
+            && runtime.playing.as_ref().is_some_and(|playing| playing_matches(playing, app))
+            && !parental_runtime::is_pin_required(error)
+        {
+            playback_step::restore_playing_selection(&mut runtime, app);
         }
         runtime.changed();
     }
@@ -8019,6 +8068,11 @@ fn handle_action(
             }
             if key == "profile.add" {
                 if let Some(error) = runtime.profile_add_refusal() {
+                    return Err(error);
+                }
+            }
+            if matches!(key.as_str(), "profile.source" | "profile.name") {
+                if let Some(error) = runtime.keymanager_refusal() {
                     return Err(error);
                 }
             }

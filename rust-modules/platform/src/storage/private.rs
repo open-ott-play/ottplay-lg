@@ -141,6 +141,13 @@ pub fn root() -> PathBuf {
     }
 }
 
+/// Whether the authenticated helper reported KeyManager3 availability.
+/// `None` means no ordinary Hello has been observed yet. Host, simulator and
+/// test builds retain application-side crypto and report the capability available.
+pub fn keymanager_available() -> Option<bool> {
+    if USE_HELPER { super::client::keymanager_available() } else { Some(true) }
+}
+
 /// IO boundary; run on the storage worker, never in a screen's step.
 pub fn load(namespace: Namespace) -> Result<Option<Value>, Error> {
     check_fixture_authority()?;

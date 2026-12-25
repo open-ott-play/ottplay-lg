@@ -177,6 +177,77 @@ fn full_provider_still_opens_existing_scalar_and_structured_profiles() {
 }
 
 #[test]
+fn keymanager_unavailable_warns_and_refuses_iptv_profile_entry() {
+    let _serial = ott_base::testlock::serial();
+    let warning =
+        "KeyManager3 is unavailable on this TV; IPTV profiles cannot be added or edited";
+    let localized = msg::ott_profile_storage_unavailable_in(i18n::current());
+    let mut app = app_fixture();
+    for kind in [
+        ProviderKind::M3u,
+        ProviderKind::Xtream,
+        ProviderKind::Stalker,
+    ] {
+        let mut runtime = full_runtime(kind);
+        assert!(!runtime.keymanager_unavailable);
+        runtime.saved.profiles.profiles.pop();
+        runtime.keymanager_unavailable = true;
+        let view = runtime.view();
+        let add = view
+            .rows
+            .iter()
+            .find(|row| row.id == "action/profile.add")
+            .unwrap();
+        assert!(!add.enabled, "{kind:?}");
+        assert_eq!(add.detail, localized);
+        let edit = view
+            .rows
+            .iter()
+            .find(|row| row.id.starts_with("action/profile.edit/"))
+            .unwrap();
+        assert!(!edit.enabled, "{kind:?}");
+        assert_eq!(edit.detail, localized);
+        let load = view
+            .rows
+            .iter()
+            .find(|row| matches!(row.action, OttAction::SelectProfile(_)))
+            .unwrap();
+        assert!(load.enabled, "existing profile must remain selectable for {kind:?}");
+        let before = runtime.saved.clone();
+        let serials = (runtime.edit_serial, runtime.setup_serial);
+        for key in ["profile.add", "profile.source", "profile.name"] {
+            assert_eq!(
+                handle_action(
+                    &mut runtime,
+                    &mut app,
+                    OttAction::EditSetting(key.into())
+                ),
+                Err(warning),
+                "{kind:?} {key}"
+            );
+        }
+        assert_eq!((runtime.edit_serial, runtime.setup_serial), serials);
+        assert!(
+            runtime.edit_profile.is_none()
+                && runtime.setup.is_none()
+                && runtime.edit_session.is_none()
+        );
+        assert_eq!(
+            serde_json::to_value(&runtime.saved).unwrap(),
+            serde_json::to_value(&before).unwrap()
+        );
+        runtime.page = "settings";
+        open_settings_group(&mut runtime, "profiles");
+        let view = runtime.view();
+        for id in ["profile.add", "profile.source", "profile.name"] {
+            let row = view.rows.iter().find(|row| row.id == id).unwrap();
+            assert!(!row.enabled, "{id} for {kind:?}");
+            assert_eq!(row.detail, localized, "{id} for {kind:?}");
+        }
+    }
+}
+
+#[test]
 fn releasing_one_slot_reenables_add_for_both_editor_types() {
     let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();

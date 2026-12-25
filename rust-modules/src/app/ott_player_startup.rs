@@ -76,6 +76,11 @@ pub(super) fn pending(app: &App) -> bool {
     if lifecycle::viewer_paused() {
         return false;
     }
+    // A refused channel change restored the selection to the picture that kept
+    // playing; its cooldown must not present the failed target over it.
+    if runtime.playing.as_ref().is_some_and(|playing| playing_matches(playing, app)) {
+        return false;
+    }
     if playback_step::pending_live_retry_display(runtime, app).is_some() { return true; }
     let Some(retry) = runtime.continuity.pending_retry() else {
         return false;
