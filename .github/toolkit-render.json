@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": "venus-os-ci-toolkit/scripts/install_release.py",
-  "revision": "d31a7e0297069e2ea8d7f8c0ebe445ab059fd471",
+  "revision": "1848c1ca0c4b2e3e02971b6cea2f77e5e82e8e17",
   "channel": "stable",
   "files": {
     ".githooks/commit-msg": "be8170622f15f3fac8f63f93bfb11ba07e69e7499dd8e55dcff05aec9c0828c7",
@@ -17,7 +17,7 @@
     "scripts/actionlint_compat.py": "f6dfd402d63eaaee7c22ec2050724edab1b0705b421e7171b8678e57d7f54110",
     "scripts/agent-config-paths.txt": "c1872a95f672f1e1313664fc74beda33e5d59cfd5682b1eb8eaabe3df31fae82",
     "scripts/async_process.py": "38add2beeba6d2261546c107e8f24c6f7644874ecdebc94db4547088b1462b31",
-    "scripts/attribution-allowlist.txt": "84827f5236b352df692cc2e8793ea4625e5e5ad42cfb3b09abd03e06afa98669",
+    "scripts/attribution-allowlist.txt": "80587a64619e2123053fb0b74cb75aa56a0f0360b6b1db1cb6e16b0cc781406d",
     "scripts/change_scope.py": "bbe924d8a807a0bfb0c8560b81c7664571568a6ee067fcad290821eef504ebc6",
     "scripts/check_agent_config.py": "45b95e337496046fd64a4d7254d500a08e20e4f7731335676b9bc3a6334048ed",
     "scripts/check_attribution.py": "842ea8b9ed80c18628094c24d36641da32546ee943ebe18922856606c4a8c25c",
