@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": "venus-os-ci-toolkit/scripts/install_release.py",
-  "revision": "4b3bddac920c8dba040c330ac1e5488b27b26110",
+  "revision": "6b70855d05f0fc2d731cdc3fd4ee04c05bc4ca3b",
   "channel": "stable",
   "files": {
     ".githooks/commit-msg": "be8170622f15f3fac8f63f93bfb11ba07e69e7499dd8e55dcff05aec9c0828c7",
@@ -23,7 +23,7 @@
     "scripts/check_attribution.py": "842ea8b9ed80c18628094c24d36641da32546ee943ebe18922856606c4a8c25c",
     "scripts/install-hooks.sh": "14aee0c579d813a57d6ef7f75cddf60b311274a5a905854095c37df3bc8d497f",
     "scripts/release.py": "5a91eda4071265fbb13d73e0b49a16339e3a996bf68ed07d372203b4b0eb5492",
-    "scripts/release_proven_head.py": "477a2b897c893cf8cb60912f4468fb3348e842e6718b28e21ad6cc1e92772a8f",
+    "scripts/release_proven_head.py": "ea6025c1e171e66d5c9dd43319dd92971007746eea274732fb85017883d8e65f",
     "scripts/workflow_contracts.py": "a4328d56a61c16f9d1eeb5bd585fb6f0b17f2dc1730383a87e0bb176065ceb31"
   }
 }
