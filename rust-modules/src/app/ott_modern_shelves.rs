@@ -100,7 +100,7 @@ pub(super) fn eligible(runtime: &Runtime) -> bool {
 /// known state until its own lazy loader reports a newer one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum FolderState {
-    Active, Loading, Ready, Empty, #[cfg(test)] AuthRequired, Unconfigured, Offline,
+    Active, Loading, Ready, Empty, #[cfg(all(test, feature = "hostsim"))] AuthRequired, Unconfigured, Offline,
 }
 
 impl FolderState {
@@ -110,7 +110,7 @@ impl FolderState {
             Self::Loading => "Loading…",
             Self::Ready => "Ready",
             Self::Empty => "Empty",
-            #[cfg(test)]
+            #[cfg(all(test, feature = "hostsim"))]
             Self::AuthRequired => "Sign in required",
             Self::Unconfigured => "Not set",
             Self::Offline => "Offline",
