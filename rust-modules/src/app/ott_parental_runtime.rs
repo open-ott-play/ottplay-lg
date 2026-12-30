@@ -875,6 +875,14 @@ pub(super) fn ui_gate(
         return ui_gate(runtime, app, &OttAction::EditSetting("torrent.selection".into()));
     }
     if let OttAction::Play(id) = action {
+        // A retained row of another enabled provider has no active-catalogue
+        // binding yet. Its canonical profile switch happens first; the normal
+        // parental gate runs again when Play is replayed from the fresh catalogue.
+        if !runtime.catalog.entries.iter().any(|entry| entry.id == *id)
+            && super::ott_runtime::modern_shelves::cached_owner(runtime, id).is_some()
+        {
+            return Ok(());
+        }
         return match runtime.require_parental_selection(id) {
             Err(LOCKED) => {
                 if current_ui_owner(app).is_none() || current_ui_owner(app) != runtime.reply {

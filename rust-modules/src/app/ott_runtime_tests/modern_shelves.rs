@@ -512,3 +512,239 @@ fn merged_provider_occurrences_share_the_bounded_budget_and_fall_back_together()
     assert!(view.shelves.is_empty(), "exceeding the cap falls back to the complete flat grid");
     assert_eq!(view.rows.len(), active + 4 + provider_count + 1);
 }
+
+fn prefetch_profile(runtime: &Runtime, id: &str) -> ProviderProfile {
+    runtime.saved.profiles.profiles.iter()
+        .find(|profile| profile.id == id).unwrap().clone()
+}
+
+#[test]
+fn prefetch_targets_only_enabled_non_active_provider_profiles() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = multi_provider_fixture();
+    let runtime = app.ott.as_mut().unwrap();
+    // Plex needs an App capture owner and the Local profile has no source; the
+    // enabled M3U profile is the first eligible background target.
+    assert_eq!(runtime.next_modern_prefetch_target().unwrap().id, "m3u-fixture");
+    let cached = cached_provider_catalog(ProviderKind::M3u, &["m3u-live-1"]);
+    seed_cached(runtime, "m3u-fixture", super::super::modern_shelves::FolderState::Ready, cached);
+    assert!(runtime.next_modern_prefetch_target().is_none());
+    // A source change retires the stale catalogue and makes the profile eligible.
+    runtime.saved.profiles.profiles.iter_mut()
+        .find(|profile| profile.id == "m3u-fixture").unwrap().source =
+        "https://playlist.invalid/new.m3u".into();
+    runtime.sync_saved_context();
+    assert!(runtime.modern_catalogs.get("m3u-fixture").is_none());
+    assert_eq!(runtime.next_modern_prefetch_target().unwrap().id, "m3u-fixture");
+    // Classic never schedules background catalogue network work.
+    runtime.saved.settings.insert("interfaceMode".into(), json!(0));
+    assert!(runtime.next_modern_prefetch_target().is_none());
+}
+
+#[test]
+fn background_prefetch_ready_catalogue_appears_in_merged_shelves() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = multi_provider_fixture();
+    let runtime = app.ott.as_mut().unwrap();
+    let profile = prefetch_profile(runtime, "m3u-fixture");
+    let saved_before = serde_json::to_value(&runtime.saved).unwrap();
+    let token = runtime.begin_modern_prefetch_for_test(&profile);
+    assert_eq!(runtime.view().rows[2].detail, "M3U · Loading…");
+    runtime.modern_prefetch_tx.try_send(CatalogEvent::Batch(token,
+        cached_provider_catalog(ProviderKind::M3u, &["m3u-live-1", "m3u-live-2"]))).unwrap();
+    runtime.modern_prefetch_tx.try_send(CatalogEvent::Finished(token, Ok(()))).unwrap();
+    runtime.drain_modern_prefetch();
+    assert!(runtime.modern_prefetch_in_flight_profile_for_test().is_none());
+    // Ready rows stay presentation-only and do not grant playback or alter saved state.
+    let view = runtime.view();
+    assert_eq!(view.rows[2].detail, "M3U · Ready");
+    assert_eq!(view.shelves.iter().map(|shelf| shelf.title.as_str()).collect::<Vec<_>>(),
+        [ott_platform::i18n::msg::ott_providers(), ott_platform::i18n::msg::browse_library_all(),
+            "Films", "3D", "Home TV · All", "Home TV · News"]);
+    assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved_before);
+    assert!(runtime.playing.is_none() && runtime.resolver_next.is_none());
+    assert!(runtime.next_modern_prefetch_target().is_none());
+}
+
+#[test]
+fn background_prefetch_reports_real_auth_empty_offline_and_cancel_outcomes() {
+    use super::super::modern_shelves::FolderState;
+    let _lock = ott_base::testlock::serial();
+    for (case, expected) in [
+        ("auth", Some(FolderState::AuthRequired)),
+        ("empty", Some(FolderState::Empty)),
+        ("offline", Some(FolderState::Offline)),
+        ("cancel", None),
+    ] {
+        let mut app = multi_provider_fixture();
+        let runtime = app.ott.as_mut().unwrap();
+        let profile = prefetch_profile(runtime, "m3u-fixture");
+        let token = runtime.begin_modern_prefetch_for_test(&profile);
+        let outcome = match case {
+            "auth" => CatalogEvent::Finished(token, Err("Provider authorization failed")),
+            "empty" => CatalogEvent::Finished(token, Ok(())),
+            "offline" => CatalogEvent::Finished(token, Err("Provider request failed or timed out")),
+            _ => CatalogEvent::Finished(token, Err("Provider request cancelled")),
+        };
+        runtime.modern_prefetch_tx.try_send(outcome).unwrap();
+        runtime.drain_modern_prefetch();
+        match expected {
+            Some(state) => {
+                assert_eq!(runtime.modern_catalogs.get("m3u-fixture").map(|entry| entry.state),
+                    Some(state), "{case}");
+                let label = match state {
+                    FolderState::AuthRequired => "Sign in required",
+                    FolderState::Empty => "Empty",
+                    FolderState::Offline => "Offline",
+                    _ => unreachable!(),
+                };
+                assert_eq!(runtime.view().rows[2].detail, format!("M3U · {label}"), "{case}");
+                assert!(runtime.view().shelves.iter().all(|shelf| !shelf.id.starts_with("provider:")),
+                    "{case}: no rows for a non-ready provider");
+            }
+            None => {
+                assert!(runtime.modern_catalogs.get("m3u-fixture").is_none(), "cancel is not an outcome");
+                assert_eq!(runtime.view().rows[2].detail, "M3U · Ready");
+                // Cancellation leaves the profile eligible for a later attempt.
+                assert_eq!(runtime.next_modern_prefetch_target().unwrap().id, "m3u-fixture");
+            }
+        }
+    }
+}
+
+#[test]
+fn background_prefetch_ignores_stale_tokens_disabled_and_now_active_profiles() {
+    let _lock = ott_base::testlock::serial();
+    for case in ["token", "disabled", "resourced", "active"] {
+        let mut app = multi_provider_fixture();
+        let runtime = app.ott.as_mut().unwrap();
+        let profile = prefetch_profile(runtime, "m3u-fixture");
+        let token = runtime.begin_modern_prefetch_for_test(&profile);
+        let event_token = if case == "token" { token + 7 } else { token };
+        if case == "disabled" {
+            runtime.saved.profiles.profiles.iter_mut()
+                .find(|p| p.id == "m3u-fixture").unwrap().enabled = false;
+        } else if case == "resourced" {
+            runtime.saved.profiles.profiles.iter_mut()
+                .find(|p| p.id == "m3u-fixture").unwrap().source =
+                "https://playlist.invalid/changed.m3u".into();
+            runtime.prune_modern_prefetch();
+        } else if case == "active" {
+            runtime.saved.profiles.active_profile = Some("m3u-fixture".into());
+        }
+        runtime.modern_prefetch_tx.try_send(CatalogEvent::Batch(event_token,
+            cached_provider_catalog(ProviderKind::M3u, &["m3u-live-1"]))).unwrap();
+        runtime.modern_prefetch_tx.try_send(CatalogEvent::Finished(event_token, Ok(()))).unwrap();
+        runtime.drain_modern_prefetch();
+        assert!(runtime.modern_catalogs.get("m3u-fixture").is_none(), "{case}");
+        if case == "token" {
+            assert_eq!(runtime.modern_prefetch_in_flight_profile_for_test().as_deref(),
+                Some("m3u-fixture"));
+        } else {
+            assert!(runtime.modern_prefetch_in_flight_profile_for_test().is_none(), "{case}");
+        }
+    }
+}
+
+#[test]
+fn merging_play_requires_one_retained_owner_and_never_guesses() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = multi_provider_fixture();
+    let runtime = app.ott.as_mut().unwrap();
+    runtime.write_permit.revoke();
+    // Unknown ids and ids owned by the active catalogue are never redirected.
+    assert_eq!(super::super::modern_shelves::cached_owner(runtime, "missing"), None);
+    let active_id = runtime.catalog.entries[0].id.clone();
+    assert_eq!(super::super::modern_shelves::cached_owner(runtime, &active_id), None);
+    let cached = cached_provider_catalog(ProviderKind::M3u, &["m3u-live-1"]);
+    seed_cached(runtime, "m3u-fixture", super::super::modern_shelves::FolderState::Ready, cached.clone());
+    assert_eq!(super::super::modern_shelves::cached_owner(runtime, "m3u-live-1"),
+        Some(("m3u-fixture".into(), "https://playlist.invalid/list.m3u".into())));
+    // A second retained owner for the same canonical id is refused, not guessed.
+    runtime.saved.profiles.profiles.push(ProviderProfile {
+        id: "xtream-fixture".into(), name: "Xtream".into(), kind: ProviderKind::Xtream,
+        source: "https://xtream.invalid/portal".into(), source_alias: String::new(), enabled: true,
+    });
+    seed_cached(runtime, "xtream-fixture", super::super::modern_shelves::FolderState::Ready, cached);
+    assert_eq!(super::super::modern_shelves::cached_owner(runtime, "m3u-live-1"), None);
+}
+
+#[test]
+fn play_on_retained_provider_row_starts_canonical_profile_switch_and_defers_item() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = multi_provider_fixture();
+    let mut runtime = app.ott.take().unwrap();
+    // Saving a profile switch validates every stored profile; the unused Local
+    // fixture needs a valid path while remaining ineligible for network prefetch.
+    runtime.saved.profiles.profiles.iter_mut()
+        .find(|p| p.id == "local-empty").unwrap().source = "/media/library".into();
+    let cached = cached_provider_catalog(ProviderKind::M3u, &["m3u-live-1"]);
+    seed_cached(&mut runtime, "m3u-fixture", super::super::modern_shelves::FolderState::Ready, cached);
+    runtime.write_permit.revoke();
+    assert!(runtime.modern_pending_play.is_none());
+    let result = handle_action(&mut runtime, &mut app, OttAction::Play("m3u-live-1".into()));
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(runtime.modern_pending_play, Some(super::super::modern_shelves::PendingPlay {
+        profile_id: "m3u-fixture".into(),
+        source: "https://playlist.invalid/list.m3u".into(),
+        item_id: "m3u-live-1".into(),
+    }));
+    // The item is not played from the cached snapshot: the canonical profile
+    // switch is still pending and the old active catalogue remains bound.
+    assert!(runtime.resolver_next.is_none() && runtime.playing.is_none());
+    assert_eq!(runtime.saved.profiles.active_profile.as_deref(), Some("portal-fixture"));
+    // Another viewer action retires the deferred intent.
+    handle_action(&mut runtime, &mut app, OttAction::ShowSettings).unwrap();
+    assert!(runtime.modern_pending_play.is_none());
+    // An unknown id is refused explicitly instead of manufacturing playback.
+    let result = handle_action(&mut runtime, &mut app, OttAction::Play("no-such-item".into()));
+    assert_eq!(result, Err("Video is no longer in the catalogue"));
+}
+
+#[test]
+fn deferred_play_replays_only_from_the_fresh_canonical_catalogue() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = multi_provider_fixture();
+    let mut runtime = app.ott.take().unwrap();
+    let profile = prefetch_profile(&runtime, "m3u-fixture");
+    let pending = super::super::modern_shelves::PendingPlay {
+        profile_id: profile.id.clone(),
+        source: profile.source.clone(),
+        item_id: "m3u-live-1".into(),
+    };
+    // Wrong active source: the intent is retired without playback.
+    runtime.modern_pending_play = Some(pending.clone());
+    super::super::modern_shelves::replay_pending_play(&mut runtime, &mut app);
+    assert!(runtime.modern_pending_play.is_none());
+    assert!(runtime.resolver_next.is_none() && runtime.playing.is_none());
+
+    // Canonical switch completed: fresh active catalogue owns the item.
+    runtime.saved.profiles.active_profile = Some(profile.id.clone());
+    runtime.provider = ProviderKind::M3u;
+    runtime.catalog = cached_provider_catalog(ProviderKind::M3u, &["m3u-live-1"]);
+    runtime.catalog_owner = Some((profile.id.clone(), profile.source.clone()));
+    runtime.catalog_complete = true;
+    runtime.catalog_loading = false;
+    runtime.catalog_revision += 1;
+    runtime.write_permit.revoke();
+    runtime.modern_pending_play = Some(pending.clone());
+    super::super::modern_shelves::replay_pending_play(&mut runtime, &mut app);
+    assert!(runtime.modern_pending_play.is_none());
+    assert!(runtime.play_target.is_some() || runtime.resolver_next.is_some() || runtime.playing.is_some(),
+        "canonical Play must be admitted from the fresh catalogue");
+
+    // Fresh catalogue no longer contains the item: refuse and say so.
+    let mut app = multi_provider_fixture();
+    let mut runtime = app.ott.take().unwrap();
+    let profile = prefetch_profile(&runtime, "m3u-fixture");
+    runtime.saved.profiles.active_profile = Some(profile.id.clone());
+    runtime.provider = ProviderKind::M3u;
+    runtime.catalog = cached_provider_catalog(ProviderKind::M3u, &["m3u-live-other"]);
+    runtime.catalog_owner = Some((profile.id.clone(), profile.source.clone()));
+    runtime.catalog_complete = true;
+    runtime.modern_pending_play = Some(pending);
+    super::super::modern_shelves::replay_pending_play(&mut runtime, &mut app);
+    assert!(runtime.modern_pending_play.is_none());
+    assert_eq!(runtime.status, "This item is no longer available from its provider");
+    assert!(runtime.resolver_next.is_none() && runtime.playing.is_none());
+}

@@ -585,6 +585,48 @@ fn folder_shelf_row_without_cover_keeps_the_shared_provider_shape() {
     }
 }
 
+#[test]
+fn provider_folder_states_remain_container_rows_without_playback() {
+    let _guard = ott_base::testlock::serial();
+    let mut view = (*folder_fixture()).clone();
+    let states = [
+        "M3U · Loading…",
+        "M3U · Sign in required",
+        "M3U · Offline",
+        "M3U · Empty",
+    ];
+    let base = view.rows.len();
+    for (index, detail) in states.iter().enumerate() {
+        let id = format!("state-{index}");
+        let mut row = navigation_row(&format!("provider-folder:{id}"),
+            OttAction::SelectProfile(id.clone()));
+        row.title = format!("Provider {index}");
+        row.content_title = Some(row.title.clone());
+        row.detail = (*detail).into();
+        view.rows.push(row);
+    }
+    view.shelves[0].rows.extend(base..base + states.len());
+    let (d, _) = mount_snapshot(Arc::new(view));
+    let current = screen(&d);
+    let shelf = current.shelves.iter().find(|shelf|
+        current.snapshot.shelves[shelf.snapshot_index].id == "ott-presentation:providers")
+        .expect("folder shelf");
+    assert!(!shelf.landscape);
+    let mut seen = 0;
+    for key in &shelf.keys {
+        let row = &current.snapshot.rows[current.media_keys[key]];
+        if let OttAction::SelectProfile(id) = &row.action {
+            if let Some(index) = id.strip_prefix("state-").and_then(|value| value.parse::<usize>().ok()) {
+                assert_eq!(row.detail, states[index]);
+                assert!(row.media.is_none());
+                seen += 1;
+            }
+            assert!(!id.starts_with("provider-folder:"), "folder rows stay container actions");
+        }
+    }
+    assert_eq!(seen, states.len(), "every non-ready provider still has a folder card");
+}
+
 fn merged_folder_fixture() -> Arc<OttView> {
     let mut view = (*folder_fixture()).clone();
     let mut merged = view.rows[0].clone();
