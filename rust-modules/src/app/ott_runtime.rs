@@ -805,6 +805,10 @@ pub(super) struct Runtime {
     clock_anchor: Option<ott_base::task::time::ClockSample>,
     wall_clock_ms: u64,
     catalog: Catalog,
+    /// Last complete catalogues retained for Modern multi-provider shelves.
+    modern_catalogs: BTreeMap<String, modern_shelves::CachedCatalog>,
+    /// Profile identity/source that owns the current `catalog` work.
+    catalog_owner: Option<(String, String)>,
     catalog_diagnostics: catalog_diagnostics::State,
     preplay: preplay::State,
     playback_failure: playback_failure::State,
@@ -1315,6 +1319,8 @@ impl Runtime {
             clock_anchor: None,
             wall_clock_ms: 0,
             catalog: Catalog::default(),
+            modern_catalogs: BTreeMap::new(),
+            catalog_owner: None,
             catalog_diagnostics: Default::default(),
             preplay: Default::default(),
             playback_failure: Default::default(),
@@ -1810,7 +1816,12 @@ impl Runtime {
     fn load_catalog_profile(&mut self, profile: Option<ProviderProfile>, temporary: bool) {
         let previous_generation = self.generation;
         if !temporary {
+            self.stash_modern_catalog();
+            self.catalog_owner = profile.as_ref().map(|profile| (profile.id.clone(), profile.source.clone()));
+            self.prune_modern_catalogs();
             classic_source::release(self);
+        } else {
+            self.catalog_owner = None;
         }
         transient::discard(self);
         self.cancel_catalog();
@@ -3944,8 +3955,10 @@ impl Runtime {
             rows.extend(organization_ui::entry(self));
         }
         rows.extend(companion_adapter::rows(self));
-        // Modern keeps every enabled provider visible as a folder shelf above the selected catalogue.
+        // Modern keeps every enabled provider visible as a folder shelf above the selected catalogue,
+        // then appends the retained catalogues of the other enabled providers.
         rows.extend(modern_shelves::folder_rows(self));
+        rows.extend(modern_shelves::merged_rows(self));
         if self.page == "channels" && self.interface_mode() == ott_machine::machine::UiMode::Classic
             && self.loaded && rows.is_empty()
             && self.effective_profile().is_none_or(|profile| profile.source.is_empty())
@@ -6933,11 +6946,13 @@ fn tick_with_start(
         if result.is_err() { boot_resume::retire(&mut runtime); }
         if result.is_ok() {
             runtime.catalog_diagnostics.clear();
+            runtime.remember_modern_catalog();
         } else {
             runtime.catalog_diagnostics.failed(
                 runtime.generation,
                 catalog_diagnostics::Failure::CatalogFailed,
             );
+            runtime.prune_modern_catalogs();
         }
         runtime.status = result.err().map(str::to_owned).unwrap_or_else(|| {
             runtime
@@ -7972,6 +7987,12 @@ fn handle_action(
         OttAction::Play(id) => {
             if !playback_allowed(app) {
                 return Err("Playback is suspended");
+            }
+            if !runtime.catalog.entries.iter().any(|entry| entry.id == id)
+                && runtime.modern_catalogs.values().any(|cached|
+                    cached.catalog.entries.iter().any(|entry| entry.id == id))
+            {
+                return Err("This item belongs to another provider; open that provider to play it");
             }
             if !random_play && player_browse::play_current(runtime, app, &id)? {
                 return Ok(());

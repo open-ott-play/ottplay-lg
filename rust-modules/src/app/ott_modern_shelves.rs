@@ -1,7 +1,7 @@
 //! Category shelves borrow the current All projection; they do not own another
 //! catalogue, source selection or playback order.
 use super::{OttAction, OttRow, Runtime};
-use ott_data::ott::MAX_CATALOG_ENTRIES;
+use ott_data::ott::{Catalog, MAX_CATALOG_ENTRIES, ProviderKind, ProviderProfile};
 use ott_machine::machine::UiMode;
 use ott_screens::ott::OttShelf;
 use std::collections::{HashMap, HashSet};
@@ -12,9 +12,69 @@ const ALL_SHELF_ID: &str = "ott-presentation:all";
 pub(super) const PROVIDERS_SHELF_ID: &str = "ott-presentation:providers";
 /// Stable row-id prefix for a provider folder card. The profile id is the identity.
 const FOLDER_ROW_PREFIX: &str = "provider-folder:";
+/// Stable row-id prefix for a media row retained from a non-active provider's
+/// already loaded catalogue. The row id namespaces the canonical entry identity.
+pub(super) const MERGED_ROW_PREFIX: &str = "provider-item:";
 /// A single provider stays on the ordinary flat All shelf; folders earn their
 /// shelf only when there is a choice to make.
 const MIN_PROVIDER_FOLDERS: usize = 2;
+
+/// The last complete catalogue observed for a provider profile. It is only a
+/// presentation cache: playback still uses the active profile's canonical
+/// catalogue and commands. The source guards against showing stale rows after
+/// the profile address changes.
+#[derive(Clone, Debug)]
+pub(super) struct CachedCatalog {
+    pub source: String,
+    pub state: FolderState,
+    pub catalog: Catalog,
+}
+
+impl CachedCatalog {
+    pub(super) fn ready(profile: &ProviderProfile, catalog: Catalog) -> Self {
+        let state = if catalog.entries.is_empty() { FolderState::Empty } else { FolderState::Ready };
+        Self { source: profile.source.clone(), state, catalog }
+    }
+}
+
+/// A cached snapshot is valid only while its profile still exists, is enabled
+/// and still points at the same configured source.
+fn cached<'a>(runtime: &'a Runtime, profile: &ProviderProfile) -> Option<&'a CachedCatalog> {
+    runtime.modern_catalogs.get(&profile.id)
+        .filter(|entry| entry.source == profile.source)
+}
+
+impl Runtime {
+    /// Retain the complete catalogue of the profile that was just loaded so it
+    /// remains visible while another profile is active. Presentation only.
+    pub(super) fn stash_modern_catalog(&mut self) {
+        let Some((id, source)) = self.catalog_owner.clone() else { return; };
+        if !self.catalog_complete { return; }
+        let Some(profile) = self.saved.profiles.profiles.iter()
+            .find(|profile| profile.id == id && profile.enabled && profile.source == source)
+        else { return; };
+        self.modern_catalogs.insert(id, CachedCatalog::ready(profile, self.catalog.clone()));
+    }
+
+    /// Record the current complete catalogue under its owning profile.
+    pub(super) fn remember_modern_catalog(&mut self) {
+        self.prune_modern_catalogs();
+        let Some((id, source)) = self.catalog_owner.clone() else { return; };
+        if !self.catalog_complete { return; }
+        let Some(profile) = self.saved.profiles.profiles.iter()
+            .find(|profile| profile.id == id && profile.enabled && profile.source == source)
+        else { return; };
+        self.modern_catalogs.insert(id, CachedCatalog::ready(profile, self.catalog.clone()));
+    }
+
+    /// Retire snapshots whose profile disappeared, was disabled, or changed
+    /// its configured source. Called on catalogue ownership changes.
+    pub(super) fn prune_modern_catalogs(&mut self) {
+        let profiles = &self.saved.profiles.profiles;
+        self.modern_catalogs.retain(|id, entry| profiles.iter().any(|profile|
+            profile.id == *id && profile.enabled && profile.source == entry.source));
+    }
+}
 
 /// Presentation memory only, never accepted as a command or read authority.
 /// Category navigation and user ordering do not replace the underlying source.
@@ -35,10 +95,13 @@ pub(super) fn eligible(runtime: &Runtime) -> bool {
         && runtime.transient.candidate.is_none()
 }
 
-/// What the folder card can honestly say about its source without loading every
-/// provider at once. Only the active profile has live catalogue progress.
+/// What a provider card or cached catalogue can honestly say. The active
+/// profile has live progress; a retained background catalogue keeps its last
+/// known state until its own lazy loader reports a newer one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum FolderState { Active, Loading, Ready, Unconfigured, Offline }
+pub(super) enum FolderState {
+    Active, Loading, Ready, Empty, #[cfg(all(test, feature = "hostsim"))] AuthRequired, Unconfigured, Offline,
+}
 
 impl FolderState {
     pub(super) const fn label(self) -> &'static str {
@@ -46,6 +109,9 @@ impl FolderState {
             Self::Active => "Active",
             Self::Loading => "Loading…",
             Self::Ready => "Ready",
+            Self::Empty => "Empty",
+            #[cfg(all(test, feature = "hostsim"))]
+            Self::AuthRequired => "Sign in required",
             Self::Unconfigured => "Not set",
             Self::Offline => "Offline",
         }
@@ -65,15 +131,17 @@ pub(super) struct ProviderFolder {
     pub action: OttAction,
 }
 
-fn folder_state(runtime: &Runtime, profile: &super::ProviderProfile,
+fn folder_state(runtime: &Runtime, profile: &ProviderProfile,
     effective: Option<&str>, failed: bool) -> FolderState {
     if profile.source.is_empty() { return FolderState::Unconfigured; }
-    if effective != Some(profile.id.as_str()) { return FolderState::Ready; }
+    if effective != Some(profile.id.as_str()) {
+        return cached(runtime, profile).map_or(FolderState::Ready, |entry| entry.state);
+    }
     if failed { return FolderState::Offline; }
     if runtime.catalog_loading { return FolderState::Loading; }
     if runtime.catalog_complete {
         if runtime.saved.profiles.active_profile.as_deref() == Some(profile.id.as_str()) {
-            FolderState::Active
+            if runtime.catalog.entries.is_empty() { FolderState::Empty } else { FolderState::Active }
         } else { FolderState::Ready }
     } else { FolderState::Loading }
 }
@@ -125,9 +193,100 @@ pub(super) fn folder_rows(runtime: &Runtime) -> Vec<OttRow> {
     }).collect()
 }
 
-/// Project saved canonical rows plus the optional provider-folders tail into
-/// shelves. `catalogue_len` is the exact filtered catalogue prefix; anything
-/// after it must be the folder cards emitted by `folder_rows`.
+fn profile_title(profile: &ProviderProfile) -> String {
+    match profile.name.trim() {
+        "" => super::commands::provider_name(profile.kind).to_owned(),
+        name => name.to_owned(),
+    }
+}
+
+fn enabled_profiles(runtime: &Runtime) -> impl Iterator<Item = &ProviderProfile> {
+    ProviderKind::all().into_iter().flat_map(move |kind|
+        runtime.saved.profiles.profiles.iter().filter(move |profile|
+            profile.enabled && profile.kind == kind
+                && !super::managed::shadows_profile(runtime, profile)))
+}
+
+/// Retained rows for every enabled non-active provider whose complete catalogue
+/// was already observed. Canonical entry ids shared with the active catalogue
+/// or an earlier provider are skipped so a Play(id) action stays unambiguous.
+/// Provider order is the registry order, then saved profile order.
+pub(super) fn merged_rows(runtime: &Runtime) -> Vec<OttRow> {
+    if !eligible(runtime) { return Vec::new(); }
+    let effective = runtime.effective_profile().map(|profile| profile.id.clone());
+    let mut seen: HashSet<String> = runtime.catalog.entries.iter().map(|entry| entry.id.clone()).collect();
+    let mut rows = Vec::new();
+    for profile in enabled_profiles(runtime) {
+        if effective.as_deref() == Some(profile.id.as_str()) { continue; }
+        let Some(entry) = cached(runtime, profile) else { continue; };
+        if entry.state != FolderState::Ready { continue; }
+        for item in &entry.catalog.entries {
+            if !seen.insert(item.id.clone()) { continue; }
+            let row_id = format!("{MERGED_ROW_PREFIX}{}:{}", profile.id, item.id);
+            let mut row = super::ui_projection::row(row_id.clone(), item.title.clone(),
+                item.category.clone(), OttAction::Play(item.id.clone()), false);
+            row.content_title = Some(item.title.clone());
+            row.media = super::ui_projection::entry(item, &row_id, None);
+            row.description = item.description.clone();
+            row.poster = super::entry_poster(item);
+            rows.push(row);
+        }
+    }
+    rows
+}
+
+/// Build one bounded shelf per retained provider category (and an All shelf for
+/// that provider) over the merged row tail. Titles name the owning provider so
+/// a category label never pretends to belong to the active source.
+fn merged_provider_shelves(runtime: &Runtime, merged: &[OttRow], base: usize,
+    occurrences: &mut usize) -> Option<Vec<OttShelf>> {
+    let effective = runtime.effective_profile().map(|profile| profile.id.clone());
+    let mut shelves = Vec::new();
+    for profile in enabled_profiles(runtime) {
+        if effective.as_deref() == Some(profile.id.as_str()) { continue; }
+        let Some(entry) = cached(runtime, profile) else { continue; };
+        if entry.state != FolderState::Ready { continue; }
+        let prefix = format!("{MERGED_ROW_PREFIX}{}:", profile.id);
+        let positions: HashMap<&str, usize> = merged.iter().enumerate()
+            .filter(|(_, row)| row.id.starts_with(&prefix))
+            .map(|(index, row)| (row.id.as_str(), base + index)).collect();
+        if positions.is_empty() { continue; }
+        let title = profile_title(profile);
+        let all = positions.values().copied().collect::<Vec<_>>();
+        let mut all = all;
+        all.sort_unstable();
+        shelves.push(OttShelf {
+            id: format!("provider:{}:all", profile.id),
+            title: format!("{title} · {}", ott_platform::i18n::msg::browse_library_all()),
+            rows: all,
+        });
+        let Ok(groups) = entry.catalog.checked_category_groups() else { return None; };
+        for category in groups {
+            let indices = category.indices.into_iter()
+                .filter_map(|index| entry.catalog.entries.get(index))
+                .filter_map(|item| positions.get(format!("{prefix}{}", item.id).as_str()).copied());
+            let mut collected = Vec::new();
+            for index in indices {
+                if *occurrences >= MAX_CATALOG_ENTRIES { return None; }
+                *occurrences += 1;
+                collected.push(index);
+            }
+            if !collected.is_empty() {
+                shelves.push(OttShelf {
+                    id: format!("provider:{}:category:{}", profile.id, category.id),
+                    title: format!("{title} · {}", category.label),
+                    rows: collected,
+                });
+            }
+        }
+    }
+    Some(shelves)
+}
+
+/// Project saved canonical rows plus the optional provider-folders tail and
+/// retained provider-catalogue tail into shelves. `catalogue_len` is the exact
+/// filtered active-catalogue prefix; anything after it must be the folder cards
+/// emitted by `folder_rows` followed by the rows emitted by `merged_rows`.
 pub(super) fn project(runtime: &Runtime, rows: &[OttRow], catalogue_len: usize) -> Vec<OttShelf> {
     if !eligible(runtime) || catalogue_len == 0 || catalogue_len > rows.len() { return Vec::new(); }
     let catalogue = &rows[..catalogue_len];
@@ -140,18 +299,26 @@ pub(super) fn project(runtime: &Runtime, rows: &[OttRow], catalogue_len: usize) 
     let folders = provider_folders(runtime);
     let folder_count = if folders.len() >= MIN_PROVIDER_FOLDERS { folders.len() } else { 0 };
     let tail = &rows[catalogue_len..];
-    if tail.len() != folder_count { return Vec::new(); }
-    if folder_count > 0 && folders.iter().zip(tail).any(|(folder, row)|
+    if tail.len() < folder_count { return Vec::new(); }
+    let folder_tail = &tail[..folder_count];
+    if folder_count > 0 && folders.iter().zip(folder_tail).any(|(folder, row)|
         row.id != folder.row_id
             || row.action != folder.action
             || row.enabled != folder.enabled
             || row.media.is_some()
             || row.content_title.as_deref() != Some(folder.title.as_str()))
     { return Vec::new(); }
+    let merged_tail = &tail[folder_count..];
+    let merged = merged_rows(runtime);
+    if merged_tail.len() != merged.len() || merged_tail.iter().zip(&merged).any(|(row, expected)|
+        row.id != expected.id || row.action != expected.action || row.enabled != expected.enabled
+            || row.media != expected.media || row.content_title != expected.content_title)
+    { return Vec::new(); }
     let mut identities = HashSet::new();
     if !rows.iter().all(|row| identities.insert(row.id.as_str())) { return Vec::new(); }
     let mut shelves = Vec::new();
-    // All, every real category and the folder shelf share one total occurrence budget.
+    // All, every real category, the folder shelf and every retained provider
+    // row/category share one total occurrence budget.
     let mut occurrences = rows.len();
     if occurrences > MAX_CATALOG_ENTRIES { return Vec::new(); }
     if let Some(projection) = runtime.organization_projection() {
@@ -169,7 +336,9 @@ pub(super) fn project(runtime: &Runtime, rows: &[OttRow], catalogue_len: usize) 
             shelves.push(OttShelf { id: category.id, title: category.label, rows });
         }
     }
-    complete_with_folders(catalogue_len, folder_count, shelves)
+    let Some(provider_shelves) = merged_provider_shelves(runtime, merged_tail,
+        catalogue_len + folder_count, &mut occurrences) else { return Vec::new(); };
+    complete_layout(catalogue_len, folder_count, merged_tail.len(), shelves, provider_shelves)
 }
 
 /// Ancestor categories can repeat each canonical row many times. Admit the
@@ -187,15 +356,23 @@ fn bounded_rows(indices: impl Iterator<Item = usize>, total: &mut usize) -> Opti
 /// All preserves every canonical row, including uncategorised content. Real
 /// categories keep their source identities/order; malformed or oversized maps
 /// retain the ordinary flat grid instead of truncating content or sharing keys.
+#[cfg(test)]
 fn complete_with_folders(catalogue_len: usize, folder_count: usize,
-    mut shelves: Vec<OttShelf>) -> Vec<OttShelf> {
+    shelves: Vec<OttShelf>) -> Vec<OttShelf> {
+    complete_layout(catalogue_len, folder_count, 0, shelves, Vec::new())
+}
+
+fn complete_layout(catalogue_len: usize, folder_count: usize, merged_count: usize,
+    mut shelves: Vec<OttShelf>, provider_shelves: Vec<OttShelf>) -> Vec<OttShelf> {
     if catalogue_len == 0 || catalogue_len > MAX_CATALOG_ENTRIES { return Vec::new(); }
     let folder_total = catalogue_len.checked_add(folder_count);
     let Some(folder_total) = folder_total.filter(|total| *total <= MAX_CATALOG_ENTRIES) else {
         return Vec::new();
     };
+    let Some(total_rows) = folder_total.checked_add(merged_count)
+        .filter(|total| *total <= MAX_CATALOG_ENTRIES) else { return Vec::new(); };
     let mut identities = HashSet::new();
-    let mut total = folder_total;
+    let mut total = total_rows;
     for shelf in &shelves {
         if shelf.id.is_empty() || shelf.id == ALL_SHELF_ID
             || shelf.id == PROVIDERS_SHELF_ID || !identities.insert(&shelf.id)
@@ -211,8 +388,28 @@ fn complete_with_folders(catalogue_len: usize, folder_count: usize,
             return Vec::new();
         }
     }
+    for shelf in &provider_shelves {
+        if shelf.id.is_empty() || shelf.id == ALL_SHELF_ID || shelf.id == PROVIDERS_SHELF_ID
+            || !identities.insert(&shelf.id)
+        {
+            return Vec::new();
+        }
+        if !shelf.id.ends_with(":all") {
+            total = match total.checked_add(shelf.rows.len()).filter(|total| *total <= MAX_CATALOG_ENTRIES) {
+                Some(total) => total,
+                None => return Vec::new(),
+            };
+        }
+        let mut seen = HashSet::new();
+        if shelf.rows.is_empty() || shelf.rows.iter().any(|&index|
+            index < folder_total || index >= total_rows || !seen.insert(index))
+        {
+            return Vec::new();
+        }
+    }
     drop(identities);
     shelves.retain(|shelf| !shelf.rows.is_empty());
+    shelves.extend(provider_shelves);
     shelves.insert(0, OttShelf { id: ALL_SHELF_ID.into(),
         title: ott_platform::i18n::msg::browse_library_all().into(), rows: (0..catalogue_len).collect() });
     if folder_count > 0 {

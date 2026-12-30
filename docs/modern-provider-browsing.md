@@ -50,16 +50,44 @@ facts: the active profile shows Loading while its catalogue is loading, Active
 when complete, or Offline after a catalogue failure (still selectable for retry);
 a configured background profile shows Ready; a profile with no source shows Not
 set and cannot be selected. Selecting a folder keeps the canonical profile and
-source binding for later playback — it does not merge catalogues or load every
-provider at once. The current active catalogue stays below the folder shelf, and
-Up/Down/Left/Right and navigation memory treat the folder shelf like any other
-row.
+source binding for later playback; it never carries a playback locator itself.
+The current active catalogue stays below the folder shelf, and Up/Down/Left/Right
+and navigation memory treat the folder shelf like any other row.
 
-Folder cards count toward the same 50,000-occurrence limit as All and category
-rows. Exceeding it, or a malformed row/shelf map, falls back to the complete flat
-grid with the canonical rows. Full simultaneous multi-provider browsing
-(implementing a merged catalogue across all providers without an active-profile
-switch) remains future work.
+### Retained provider catalogues
+
+The runtime keeps the last complete catalogue observed for each enabled profile
+in a presentation-only cache guarded by the profile id and configured source. On
+a profile switch or catalogue completion the previous complete catalogue is
+retained, so Modern can show several providers at once without reloading them:
+
+- The folder shelf remains at the top in provider registry order and saved
+  profile order. Folder state is honest: active Loading/Active/Offline/Empty,
+  and cached background providers show Ready, Empty, Loading, Offline or
+  Sign in required as reported by their own loader/cache.
+- After the active All and category shelves, every retained provider contributes
+  one **All** shelf (titled `<provider> · All`) and one shelf per real category
+  (`<provider> · <category>`), using that provider's own category membership.
+- Retained rows are namespaced (`provider-item:<profile>:<entry>`) but keep the
+  canonical `Play(entry_id)` action. Entries whose canonical id already belongs
+  to the active catalogue or an earlier provider are skipped, so an id never
+  points at two owners.
+- Up/Down move across provider folders, active categories and retained provider
+  shelves; Left/Right move inside the current shelf. Existing shelf memory keeps
+  each row's remembered item and scroll, and Enter on a provider folder still
+  performs the canonical `SelectProfile` action.
+- A disabled or removed profile, or a profile whose source changed, retires its
+  cached shelves instead of showing stale rows.
+
+Folder cards, All shelves and every category occurrence share the same
+50,000-occurrence limit. Exceeding it, or a malformed row/shelf map, falls back
+to the complete flat grid with the canonical rows; no provider is truncated.
+
+Playback of a retained non-active provider item is not yet wired through a
+background profile switch. Pressing Play on such a row is refused with an
+explicit message; opening that provider (folder) selects its canonical profile
+and loads it normally. Lazy background loading of every enabled profile at
+startup and source-bound playback without a profile switch remain future work.
 
 In the unfiltered **All** view, Left and Right move within a category. Up and
 Down, including the mouse wheel, move between rows and return to that row's
