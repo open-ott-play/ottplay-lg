@@ -294,7 +294,9 @@ mod m3u_slots;
 #[path = "ott_menu_visibility.rs"]
 mod menu_visibility;
 #[path = "ott_modern_shelves.rs"]
-mod modern_shelves;
+pub(super) mod modern_shelves;
+#[path = "ott_modern_prefetch.rs"]
+mod modern_prefetch;
 #[path = "ott_native_controls.rs"]
 mod native_controls;
 #[path = "ott_native_playback_diagnostics.rs"]
@@ -807,6 +809,12 @@ pub(super) struct Runtime {
     catalog: Catalog,
     /// Last complete catalogues retained for Modern multi-provider shelves.
     modern_catalogs: BTreeMap<String, modern_shelves::CachedCatalog>,
+    /// Bounded background loading of non-active provider catalogues.
+    modern_prefetch: modern_prefetch::State,
+    modern_prefetch_tx: SyncSender<CatalogEvent>,
+    modern_prefetch_rx: Receiver<CatalogEvent>,
+    /// Canonical cross-provider Play waiting for its profile's own catalogue.
+    modern_pending_play: Option<modern_shelves::PendingPlay>,
     /// Profile identity/source that owns the current `catalog` work.
     catalog_owner: Option<(String, String)>,
     catalog_diagnostics: catalog_diagnostics::State,
@@ -1272,6 +1280,7 @@ impl Runtime {
         let (tx, rx) = mpsc::channel();
         let (metadata_tx, metadata_rx) = mpsc::channel();
         let (catalog_tx, catalog_rx) = mpsc::sync_channel(4);
+        let (modern_prefetch_tx, modern_prefetch_rx) = mpsc::sync_channel(4);
         Self {
             multiview_connection: Default::default(),
             multiview_driver: Default::default(),
@@ -1320,6 +1329,10 @@ impl Runtime {
             wall_clock_ms: 0,
             catalog: Catalog::default(),
             modern_catalogs: BTreeMap::new(),
+            modern_prefetch: modern_prefetch::State::default(),
+            modern_prefetch_tx,
+            modern_prefetch_rx,
+            modern_pending_play: None,
             catalog_owner: None,
             catalog_diagnostics: Default::default(),
             preplay: Default::default(),
@@ -1680,6 +1693,7 @@ impl Runtime {
                 }
             });
         self.observe_organization_context();
+        self.prune_modern_catalogs();
         browse_focus::reconcile(self);
     }
     fn changed(&mut self) {
@@ -6839,6 +6853,7 @@ fn tick_with_start(
     runtime.rearm_source_work(app);
     runtime.usb_delayed_mount_tick_at(app, runtime.now_ms());
     runtime.launch_catalog_from_app(app);
+    runtime.pump_modern_prefetch();
     let mut incoming = Catalog::default();
     let mut finished = None;
     for _ in 0..4 {
@@ -6948,11 +6963,12 @@ fn tick_with_start(
             runtime.catalog_diagnostics.clear();
             runtime.remember_modern_catalog();
         } else {
-            runtime.catalog_diagnostics.failed(
-                runtime.generation,
-                catalog_diagnostics::Failure::CatalogFailed,
-            );
+            let failure = result.err()
+                .map(catalog_diagnostics::Failure::from_catalogue)
+                .unwrap_or(catalog_diagnostics::Failure::CatalogFailed);
+            runtime.catalog_diagnostics.failed(runtime.generation, failure);
             runtime.prune_modern_catalogs();
+            runtime.modern_pending_play = None;
         }
         runtime.status = result.err().map(str::to_owned).unwrap_or_else(|| {
             runtime
@@ -6963,6 +6979,7 @@ fn tick_with_start(
         });
         runtime.changed();
         playing_favorite::catalog_finished(&mut runtime);
+        modern_shelves::replay_pending_play(&mut runtime, app);
     }
     if runtime.catalog_dirty {
         transient::accepted_catalog_update(&mut runtime);
@@ -7651,6 +7668,11 @@ fn handle_action(
     // Cancelling pending Home work is neither navigation nor a new effect.
     // Do it before Back handlers or refusal gates can return without a tick.
     home_integration::cancel_on_back(runtime, &selected);
+    // Any accepted or refused viewer action other than the deferred Play itself
+    // retires a cross-provider Play intent waiting for its catalogue.
+    if !matches!(&selected, OttAction::Play(_)) {
+        runtime.modern_pending_play = None;
+    }
     if runtime.page == smart_home::PAGE && matches!(selected, OttAction::Back) {
         smart_home::retire(runtime);
     }
@@ -7988,11 +8010,35 @@ fn handle_action(
             if !playback_allowed(app) {
                 return Err("Playback is suspended");
             }
-            if !runtime.catalog.entries.iter().any(|entry| entry.id == id)
-                && runtime.modern_catalogs.values().any(|cached|
-                    cached.catalog.entries.iter().any(|entry| entry.id == id))
-            {
-                return Err("This item belongs to another provider; open that provider to play it");
+            runtime.modern_pending_play = None;
+            if !runtime.catalog.entries.iter().any(|entry| entry.id == id) {
+                let Some((profile_id, source)) = modern_shelves::cached_owner(runtime, &id)
+                else {
+                    return Err("This item is no longer available from its provider");
+                };
+                let Some(profile) = runtime.saved.profiles.profiles.iter()
+                    .find(|profile| profile.id == profile_id && profile.source == source
+                        && profile.enabled)
+                    .cloned()
+                else {
+                    return Err("This provider profile is no longer available");
+                };
+                profile.validate().map_err(|_| "Invalid provider profile")?;
+                if runtime.saved.profiles.active_profile.as_deref() == Some(profile.id.as_str()) {
+                    return Err("The provider catalogue is not ready yet");
+                }
+                // The canonical profile switch selects the owner and reloads its
+                // source; the item replays only from that fresh active catalogue.
+                let mut saved = runtime.saved.clone();
+                saved.profiles.active_profile = Some(profile.id.clone());
+                runtime.save(saved, None, true)?;
+                runtime.modern_pending_play = Some(modern_shelves::PendingPlay {
+                    profile_id: profile.id,
+                    source: profile.source,
+                    item_id: id.clone(),
+                });
+                runtime.cancel_setup();
+                return Ok(());
             }
             if !random_play && player_browse::play_current(runtime, app, &id)? {
                 return Ok(());

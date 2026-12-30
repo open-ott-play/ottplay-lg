@@ -63,8 +63,10 @@ retained, so Modern can show several providers at once without reloading them:
 
 - The folder shelf remains at the top in provider registry order and saved
   profile order. Folder state is honest: active Loading/Active/Offline/Empty,
-  and cached background providers show Ready, Empty, Loading, Offline or
-  Sign in required as reported by their own loader/cache.
+  and background providers show Loading while their own request is in flight,
+  Ready once its complete catalogue is retained, Empty for a successful empty
+  scan, Sign in required for an authorization failure, or Offline for any other
+  failure. Only a Ready retained catalogue contributes provider shelves.
 - After the active All and category shelves, every retained provider contributes
   one **All** shelf (titled `<provider> · All`) and one shelf per real category
   (`<provider> · <category>`), using that provider's own category membership.
@@ -83,11 +85,33 @@ Folder cards, All shelves and every category occurrence share the same
 50,000-occurrence limit. Exceeding it, or a malformed row/shelf map, falls back
 to the complete flat grid with the canonical rows; no provider is truncated.
 
-Playback of a retained non-active provider item is not yet wired through a
-background profile switch. Pressing Play on such a row is refused with an
-explicit message; opening that provider (folder) selects its canonical profile
-and loads it normally. Lazy background loading of every enabled profile at
-startup and source-bound playback without a profile switch remain future work.
+### Background loading and playing retained rows
+
+At startup and while Modern is loaded, the runtime fills the retained cache
+with one bounded background request at a time, in provider registry and saved
+profile order. Each request uses only the provider's normal catalogue transport
+and scans the enabled, configured, non-active profiles that do not yet have a
+current retained catalogue. It is skipped for Plex (which requires the App
+capture owner) and filesystem Local profiles (which require a verified folder
+grant); HTTP server-library Local profiles are ordinary network sources and may
+be prefetched. A failed or empty profile is not retried in a loop for the same
+source; changing its source, selecting it explicitly or disabling it prunes the
+attempted record. Results, cancellation and stale tokens are accepted only while
+the profile still exists, is enabled, keeps the same source, is not hidden by a
+managed Plex server and has not become the active owner. A cancelled request
+records no outcome and remains eligible. Prefetch never selects a profile,
+answers a remote command, or grants playback authority.
+
+Pressing Play on a retained non-active provider row is a canonical profile
+switch: when exactly one enabled non-active Ready cached catalogue owns the
+item's canonical id, the runtime saves the profile selection and defers the item
+until that provider's own catalogue has finished loading. The deferred Play is
+replayed only if the fresh active catalogue still owns the item; otherwise the
+intent is retired and the status reports that the item is no longer available
+from its provider. Ambiguous or unknown ids are refused, never guessed, and any
+other viewer action, profile change or failed catalogue retires the pending
+intent. The cached snapshot itself never authorizes playback, and the ordinary
+parental, policy and source-binding gates run again when the Play is replayed.
 
 In the unfiltered **All** view, Left and Right move within a category. Up and
 Down, including the mouse wheel, move between rows and return to that row's

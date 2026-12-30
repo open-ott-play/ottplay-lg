@@ -1,6 +1,6 @@
 //! Category shelves borrow the current All projection; they do not own another
 //! catalogue, source selection or playback order.
-use super::{OttAction, OttRow, Runtime};
+use super::{App, OttAction, OttRow, Runtime};
 use ott_data::ott::{Catalog, MAX_CATALOG_ENTRIES, ProviderKind, ProviderProfile};
 use ott_machine::machine::UiMode;
 use ott_screens::ott::OttShelf;
@@ -34,6 +34,12 @@ impl CachedCatalog {
     pub(super) fn ready(profile: &ProviderProfile, catalog: Catalog) -> Self {
         let state = if catalog.entries.is_empty() { FolderState::Empty } else { FolderState::Ready };
         Self { source: profile.source.clone(), state, catalog }
+    }
+
+    /// A failure or unsupported outcome carries only the honest folder state,
+    /// never rows borrowed from an earlier snapshot.
+    pub(super) fn state_only(profile: &ProviderProfile, state: FolderState) -> Self {
+        Self { source: profile.source.clone(), state, catalog: Catalog::default() }
     }
 }
 
@@ -73,6 +79,7 @@ impl Runtime {
         let profiles = &self.saved.profiles.profiles;
         self.modern_catalogs.retain(|id, entry| profiles.iter().any(|profile|
             profile.id == *id && profile.enabled && profile.source == entry.source));
+        self.prune_modern_prefetch();
     }
 }
 
@@ -100,7 +107,7 @@ pub(super) fn eligible(runtime: &Runtime) -> bool {
 /// known state until its own lazy loader reports a newer one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum FolderState {
-    Active, Loading, Ready, Empty, #[cfg(test)] AuthRequired, Unconfigured, Offline,
+    Active, Loading, Ready, Empty, AuthRequired, Unconfigured, Offline,
 }
 
 impl FolderState {
@@ -110,7 +117,6 @@ impl FolderState {
             Self::Loading => "Loading…",
             Self::Ready => "Ready",
             Self::Empty => "Empty",
-            #[cfg(test)]
             Self::AuthRequired => "Sign in required",
             Self::Unconfigured => "Not set",
             Self::Offline => "Offline",
@@ -132,12 +138,19 @@ pub(super) struct ProviderFolder {
 }
 
 fn folder_state(runtime: &Runtime, profile: &ProviderProfile,
-    effective: Option<&str>, failed: bool) -> FolderState {
+    effective: Option<&str>, failure: Option<super::catalog_diagnostics::Failure>) -> FolderState {
     if profile.source.is_empty() { return FolderState::Unconfigured; }
     if effective != Some(profile.id.as_str()) {
+        if runtime.prefetching(profile) { return FolderState::Loading; }
         return cached(runtime, profile).map_or(FolderState::Ready, |entry| entry.state);
     }
-    if failed { return FolderState::Offline; }
+    if failure.is_some() {
+        return if matches!(failure, Some(super::catalog_diagnostics::Failure::AuthorizationRequired)) {
+            FolderState::AuthRequired
+        } else {
+            FolderState::Offline
+        };
+    }
     if runtime.catalog_loading { return FolderState::Loading; }
     if runtime.catalog_complete {
         if runtime.saved.profiles.active_profile.as_deref() == Some(profile.id.as_str()) {
@@ -151,7 +164,7 @@ fn folder_state(runtime: &Runtime, profile: &ProviderProfile,
 pub(super) fn provider_folders(runtime: &Runtime) -> Vec<ProviderFolder> {
     let effective = runtime.effective_profile().map(|profile| profile.id.clone());
     let effective = effective.as_deref();
-    let failed = runtime.catalog_diagnostics.current_failure(runtime.generation).is_some();
+    let failure = runtime.catalog_diagnostics.current_failure(runtime.generation);
     let mut folders = Vec::new();
     for kind in super::ProviderKind::all() {
         for profile in runtime.saved.profiles.profiles.iter()
@@ -163,7 +176,7 @@ pub(super) fn provider_folders(runtime: &Runtime) -> Vec<ProviderFolder> {
                 "" => provider.to_owned(),
                 name => name.to_owned(),
             };
-            let state = folder_state(runtime, profile, effective, failed);
+            let state = folder_state(runtime, profile, effective, failure);
             folders.push(ProviderFolder {
                 profile_id: profile.id.clone(),
                 row_id: format!("{FOLDER_ROW_PREFIX}{}", profile.id),
@@ -200,7 +213,7 @@ fn profile_title(profile: &ProviderProfile) -> String {
     }
 }
 
-fn enabled_profiles(runtime: &Runtime) -> impl Iterator<Item = &ProviderProfile> {
+pub(super) fn enabled_profiles(runtime: &Runtime) -> impl Iterator<Item = &ProviderProfile> {
     ProviderKind::all().into_iter().flat_map(move |kind|
         runtime.saved.profiles.profiles.iter().filter(move |profile|
             profile.enabled && profile.kind == kind
@@ -423,6 +436,63 @@ fn complete_layout(catalogue_len: usize, folder_count: usize, merged_count: usiz
 #[cfg(test)]
 fn complete(catalogue_len: usize, shelves: Vec<OttShelf>) -> Vec<OttShelf> {
     complete_with_folders(catalogue_len, 0, shelves)
+}
+
+/// Explicit browse intent captured when a retained row of a non-active provider
+/// is played. It never carries playback authority of its own: the canonical
+/// profile switch must complete and the item must exist in that provider's
+/// freshly loaded active catalogue before the normal Play action is replayed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct PendingPlay {
+    pub profile_id: String,
+    pub source: String,
+    pub item_id: String,
+}
+
+/// The single enabled, non-active profile whose retained complete catalogue owns
+/// `id`. Ambiguous ids are refused rather than guessed.
+pub(super) fn cached_owner(runtime: &Runtime, id: &str) -> Option<(String, String)> {
+    let effective = runtime.effective_profile().map(|profile| profile.id.clone());
+    let mut owners = enabled_profiles(runtime)
+        .filter(|profile| effective.as_deref() != Some(profile.id.as_str()))
+        .filter_map(|profile| {
+            let entry = cached(runtime, profile)?;
+            (entry.state == FolderState::Ready
+                && entry.catalog.entries.iter().any(|item| item.id == id))
+                .then(|| (profile.id.clone(), profile.source.clone()))
+        });
+    let first = owners.next()?;
+    owners.next().is_none().then_some(first)
+}
+
+/// Replay a pending cross-provider Play only after the canonical profile switch
+/// finished loading its own catalogue. Any profile/source mismatch, cancellation
+/// or absent item retires the intent without manufacturing playback authority.
+pub(super) fn replay_pending_play(runtime: &mut Runtime, app: &mut App) {
+    let Some(pending) = runtime.modern_pending_play.take() else { return; };
+    let Some(profile) = runtime.active().cloned() else { return; };
+    if profile.id != pending.profile_id || profile.source != pending.source {
+        return;
+    }
+    if runtime.catalog_owner.as_ref()
+        != Some(&(pending.profile_id.clone(), pending.source.clone()))
+    {
+        return;
+    }
+    if !runtime.catalog_complete { return; }
+    if !runtime.catalog.entries.iter().any(|entry| entry.id == pending.item_id) {
+        runtime.status = "This item is no longer available from its provider".into();
+        runtime.changed();
+        return;
+    }
+    super::apply_ui_action(
+        runtime,
+        app,
+        OttAction::Play(pending.item_id),
+        true,
+        true,
+        false,
+    );
 }
 
 #[cfg(test)]

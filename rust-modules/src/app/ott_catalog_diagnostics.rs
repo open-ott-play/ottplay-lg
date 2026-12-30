@@ -7,6 +7,7 @@ use std::cell::Cell;
 #[serde(rename_all = "snake_case")]
 pub(super) enum Failure {
     CatalogFailed,
+    AuthorizationRequired,
     SourceUnavailable,
     LoaderUnavailable,
     CatalogLimit,
@@ -19,6 +20,23 @@ impl Failure {
             _ => Self::CatalogFailed,
         }
     }
+
+    /// Classify a provider catalogue failure from its existing fixed message.
+    pub(super) fn from_catalogue(message: &str) -> Self {
+        if is_authorization_failure(message) {
+            Self::AuthorizationRequired
+        } else {
+            Self::CatalogFailed
+        }
+    }
+}
+
+/// Provider transports report authentication refusal without a separate typed
+/// error, so only their fixed authorization wording is recognised here.
+pub(super) fn is_authorization_failure(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
+    lower.contains("authorization") || lower.contains("unauthorized")
+        || lower.contains("authentication") || lower.contains("sign in")
 }
 
 #[derive(Default)]
