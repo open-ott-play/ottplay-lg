@@ -373,3 +373,142 @@ fn provider_folder_occurrences_share_the_catalogue_occurrence_budget() {
     }
     assert!(view.rows[count + 1..].iter().all(|row| matches!(row.action, OttAction::SelectProfile(_))));
 }
+
+fn cached_provider_catalog(kind: ProviderKind, ids: &[&str]) -> ott_data::ott::Catalog {
+    let _ = kind;
+    let template = ott_data::ott::CatalogEntry {
+        protection: None, id: String::new(), title: String::new(), category: "News".into(),
+        description: "Programme".into(), synopsis: None, poster: String::new(),
+        media: ott_data::ott::MediaLocator::Http { url: "https://media.invalid/live.ts".into() },
+        duration_ms: None, provider_id: Some("live".into()), provider_id_field: None,
+        live: Some(Default::default()),
+    };
+    let entries: Vec<_> = ids.iter().enumerate().map(|(index, id)| {
+        let mut entry = template.clone();
+        entry.id = (*id).into();
+        entry.title = format!("Cached {index}");
+        entry
+    }).collect();
+    let memberships = entries.iter().map(|entry| CategoryMembership {
+        entry_id: entry.id.clone(), category_id: "news".into(),
+    }).collect();
+    ott_data::ott::Catalog {
+        entries,
+        hierarchy: Some(CategoryHierarchy {
+            nodes: vec![CategoryNode { id: "news".into(), parent: None, label: "News".into(),
+                anonymous_fingerprint: None, source_identity: None }],
+            memberships,
+        }),
+    }
+}
+
+fn seed_cached(runtime: &mut Runtime, profile_id: &str, state: super::super::modern_shelves::FolderState,
+    catalog: ott_data::ott::Catalog) {
+    let profile = runtime.saved.profiles.profiles.iter()
+        .find(|profile| profile.id == profile_id).unwrap().clone();
+    runtime.modern_catalogs.insert(profile_id.into(),
+        super::super::modern_shelves::CachedCatalog { source: profile.source, state, catalog });
+}
+
+#[test]
+fn merged_modern_shelves_include_retained_catalogues_of_other_providers() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = multi_provider_fixture();
+    let runtime = app.ott.as_mut().unwrap();
+    let cached = cached_provider_catalog(ProviderKind::M3u, &["m3u-live-1", "m3u-live-2"]);
+    seed_cached(runtime, "m3u-fixture", super::super::modern_shelves::FolderState::Ready, cached);
+    let view = runtime.view();
+    assert_eq!(view.rows.len(), 8, "2 active + 4 folders + 2 retained provider rows");
+    assert_eq!(view.shelves.iter().map(|shelf| shelf.title.as_str()).collect::<Vec<_>>(),
+        [ott_platform::i18n::msg::ott_providers(), ott_platform::i18n::msg::browse_library_all(),
+            "Films", "3D", "Home TV · All", "Home TV · News"]);
+    assert_eq!(view.shelves[0].rows, [2, 3, 4, 5]);
+    assert_eq!(view.shelves[4].rows, [6, 7]);
+    assert_eq!(view.shelves[5].rows, [6, 7]);
+    let merged = &view.rows[6..];
+    assert_eq!(merged.iter().map(|row| row.action.clone()).collect::<Vec<_>>(),
+        ["m3u-live-1", "m3u-live-2"].map(|id| OttAction::Play(id.into())));
+    assert!(merged.iter().all(|row| row.id.starts_with(super::super::modern_shelves::MERGED_ROW_PREFIX)
+        && row.media.is_some() && row.enabled));
+    assert_eq!(merged[0].content_title.as_deref(), Some("Cached 0"));
+    assert_eq!(view.rows[2].detail, "M3U · Ready");
+    let merged_titles = view.shelves.iter().skip(4).map(|shelf| shelf.title.as_str()).collect::<Vec<_>>();
+    assert_eq!(merged_titles, ["Home TV · All", "Home TV · News"]);
+    assert!(view.shelves[4].rows.iter().all(|&index| index >= 6));
+}
+
+#[test]
+fn merged_catalogue_dedupes_canonical_ids_already_owned_by_the_active_provider() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = multi_provider_fixture();
+    let runtime = app.ott.as_mut().unwrap();
+    let active_ids: Vec<_> = runtime.catalog.entries.iter().map(|entry| entry.id.clone()).collect();
+    let refs: Vec<&str> = active_ids.iter().map(String::as_str).collect();
+    let cached = cached_provider_catalog(ProviderKind::M3u, &refs);
+    seed_cached(runtime, "m3u-fixture", super::super::modern_shelves::FolderState::Ready, cached);
+    let view = runtime.view();
+    assert_eq!(view.rows.len(), 6, "duplicate canonical entries are skipped");
+    assert!(view.shelves.iter().all(|shelf| !shelf.id.starts_with("provider:")));
+}
+
+#[test]
+fn merged_catalogue_folder_state_reports_empty_auth_offline_and_loading_without_rows() {
+    let _lock = ott_base::testlock::serial();
+    use super::super::modern_shelves::FolderState;
+    for (state, label) in [(FolderState::Empty, "Empty"), (FolderState::AuthRequired, "Sign in required"),
+        (FolderState::Offline, "Offline"), (FolderState::Loading, "Loading…")]
+    {
+        let mut app = multi_provider_fixture();
+        let runtime = app.ott.as_mut().unwrap();
+        seed_cached(runtime, "m3u-fixture", state,
+            cached_provider_catalog(ProviderKind::M3u, &["m3u-live-1"]));
+        let view = runtime.view();
+        assert_eq!(view.rows.len(), 6, "{label} retains only folders and active rows");
+        assert_eq!(view.rows[2].detail, format!("M3U · {label}"));
+        assert!(view.shelves.iter().all(|shelf| !shelf.id.starts_with("provider:")));
+    }
+}
+
+#[test]
+fn merged_provider_occurrences_share_the_bounded_budget_and_fall_back_together() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = multi_provider_fixture();
+    let runtime = app.ott.as_mut().unwrap();
+    let template = runtime.catalog.entries[0].clone();
+    let active = ott_data::ott::MAX_CATALOG_ENTRIES / 2 - 6;
+    runtime.catalog.entries = (0..active).map(|index| {
+        let mut entry = template.clone();
+        entry.id = format!("active-{index}");
+        entry
+    }).collect();
+    runtime.catalog.hierarchy = Some(CategoryHierarchy {
+        nodes: vec![CategoryNode { id: "films".into(), parent: None, label: "Films".into(),
+            anonymous_fingerprint: None, source_identity: None }],
+        memberships: runtime.catalog.entries.iter().map(|entry| CategoryMembership {
+            entry_id: entry.id.clone(), category_id: "films".into(),
+        }).collect(),
+    });
+    let provider_count = (ott_data::ott::MAX_CATALOG_ENTRIES - 2 * active - 4) / 2;
+    let ids: Vec<String> = (0..provider_count).map(|index| format!("m3u-{index}")).collect();
+    let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let cached = cached_provider_catalog(ProviderKind::M3u, &refs);
+    seed_cached(runtime, "m3u-fixture", super::super::modern_shelves::FolderState::Ready, cached);
+    runtime.catalog_revision += 1;
+    let view = runtime.view();
+    assert_eq!(view.shelves.iter().map(|shelf| shelf.rows.len()).sum::<usize>(),
+        ott_data::ott::MAX_CATALOG_ENTRIES);
+    assert!(view.shelves.iter().any(|shelf| shelf.id.starts_with("provider:m3u-fixture:category:")));
+    let runtime = app.ott.as_mut().unwrap();
+    let mut grown = cached_provider_catalog(ProviderKind::M3u, &refs);
+    let mut entry = template.clone();
+    entry.id = "m3u-extra".into();
+    grown.entries.push(entry);
+    grown.hierarchy.as_mut().unwrap().memberships.push(CategoryMembership {
+        entry_id: "m3u-extra".into(), category_id: "news".into(),
+    });
+    seed_cached(runtime, "m3u-fixture", super::super::modern_shelves::FolderState::Ready, grown);
+    runtime.catalog_revision += 1;
+    let view = runtime.view();
+    assert!(view.shelves.is_empty(), "exceeding the cap falls back to the complete flat grid");
+    assert_eq!(view.rows.len(), active + 4 + provider_count + 1);
+}

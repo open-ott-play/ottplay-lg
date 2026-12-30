@@ -584,3 +584,53 @@ fn folder_shelf_row_without_cover_keeps_the_shared_provider_shape() {
         assert!(matches!(row.action, OttAction::SelectProfile(_)));
     }
 }
+
+fn merged_folder_fixture() -> Arc<OttView> {
+    let mut view = (*folder_fixture()).clone();
+    let mut merged = view.rows[0].clone();
+    merged.id = "provider-item:m3u-fixture:m3u-live-1".into();
+    merged.title = "Cached live".into();
+    merged.content_title = Some("Cached live".into());
+    merged.action = OttAction::Play("m3u-live-1".into());
+    view.rows.push(merged);
+    view.shelves.push(OttShelf { id: "provider:m3u-fixture:all".into(),
+        title: "Home TV · All".into(), rows: vec![18] });
+    view.shelves.push(OttShelf { id: "provider:m3u-fixture:category:news".into(),
+        title: "Home TV · News".into(), rows: vec![18] });
+    Arc::new(view)
+}
+
+#[test]
+fn merged_provider_and_category_shelves_share_vertical_navigation_and_row_memory() {
+    let _guard = ott_base::testlock::serial();
+    let (mut d, mut rig) = mount_snapshot(merged_folder_fixture());
+    let mut now = 256;
+    assert_item(&d, "category-a", "entry-0");
+    // Up enters the provider folder shelf, Right moves inside it.
+    step(&mut d, &mut rig, &mut now, Key::Up);
+    assert_item(&d, "ott-presentation:providers", "provider-folder:plex-a");
+    step(&mut d, &mut rig, &mut now, Key::Right);
+    assert_item(&d, "ott-presentation:providers", "provider-folder:plex-b");
+    // Down walks the active categories and then the retained provider shelves.
+    step(&mut d, &mut rig, &mut now, Key::Down);
+    assert_item(&d, "category-a", "entry-0");
+    step(&mut d, &mut rig, &mut now, Key::Down);
+    assert_item(&d, "category-b", "entry-0");
+    step(&mut d, &mut rig, &mut now, Key::Right);
+    assert_item(&d, "category-b", "entry-12");
+    step(&mut d, &mut rig, &mut now, Key::Down);
+    assert_item(&d, "provider:m3u-fixture:all", "provider-item:m3u-fixture:m3u-live-1");
+    step(&mut d, &mut rig, &mut now, Key::Down);
+    assert_item(&d, "provider:m3u-fixture:category:news", "provider-item:m3u-fixture:m3u-live-1");
+    // Up restores each row's remembered item, including the provider shelves.
+    step(&mut d, &mut rig, &mut now, Key::Up);
+    assert_item(&d, "provider:m3u-fixture:all", "provider-item:m3u-fixture:m3u-live-1");
+    step(&mut d, &mut rig, &mut now, Key::Up);
+    assert_item(&d, "category-b", "entry-12");
+    step(&mut d, &mut rig, &mut now, Key::Up);
+    assert_item(&d, "category-a", "entry-0");
+    step(&mut d, &mut rig, &mut now, Key::Up);
+    assert_item(&d, "ott-presentation:providers", "provider-folder:plex-b");
+    assert!(rig.actions.iter().all(|action| matches!(action,
+        OttAction::Preview(_) | OttAction::PreviewAt { .. } | OttAction::FocusAt { .. })));
+}
