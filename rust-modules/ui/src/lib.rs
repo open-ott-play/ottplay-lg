@@ -72,6 +72,7 @@ pub mod runtime_warning;
 pub mod label;
 pub mod linked_heading; // linked shelf-entry control: shared entry/heading geometry, focus and hits
 pub mod master_detail; // RESTRUCTURE (spec §10): reusable two-region focus/return/follow policy
+pub mod modern; // the Modern design system: one type scale, card anatomy, shelf rhythm and HUD tokens for media and live channels
 // Library is owned by screens::library; its legacy state/focus model is retired.
 // `login` retired (phase 6): the QR sign-in is `screens::login::LoginScreen` now, an owned
 // `Screen` mounted through `app::bridge` rather than a `Popover` reached through `app.rs`'s key

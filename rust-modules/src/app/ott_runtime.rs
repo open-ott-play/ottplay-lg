@@ -3854,6 +3854,7 @@ impl Runtime {
             }
         };
         // Count this exact filtered list before unrelated action rows are appended.
+        let catalogue_len = rows.len();
         let catalog_progress = ui_projection::catalog(
             self.page,
             rows.len(),
@@ -3943,6 +3944,8 @@ impl Runtime {
             rows.extend(organization_ui::entry(self));
         }
         rows.extend(companion_adapter::rows(self));
+        // Modern keeps every enabled provider visible as a folder shelf above the selected catalogue.
+        rows.extend(modern_shelves::folder_rows(self));
         if self.page == "channels" && self.interface_mode() == ott_machine::machine::UiMode::Classic
             && self.loaded && rows.is_empty()
             && self.effective_profile().is_none_or(|profile| profile.source.is_empty())
@@ -4043,7 +4046,7 @@ impl Runtime {
         } else {
             self.search_page_id().unwrap_or_else(|| self.page.into())
         };
-        let shelves = modern_shelves::project(self, &rows);
+        let shelves = modern_shelves::project(self, &rows, catalogue_len);
         let shelf_context = (!shelves.is_empty()).then(|| modern_shelves::context(self));
         OttView {
             shelf_context,

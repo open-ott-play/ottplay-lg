@@ -221,3 +221,155 @@ fn all_plus_membership_overflow_keeps_every_canonical_row_in_the_flat_view() {
         assert_eq!(row.action, OttAction::Play(entry.id.clone()));
     }
 }
+
+fn multi_provider_fixture() -> Box<App> {
+    let mut app = fixture();
+    let runtime = app.ott.as_mut().unwrap();
+    runtime.saved.profiles.profiles.extend([
+        ProviderProfile {
+            id: "m3u-fixture".into(), name: "Home TV".into(), kind: ProviderKind::M3u,
+            source: "https://playlist.invalid/list.m3u".into(), source_alias: String::new(), enabled: true,
+        },
+        ProviderProfile {
+            id: "local-empty".into(), name: "Unused local".into(), kind: ProviderKind::Local,
+            source: String::new(), source_alias: String::new(), enabled: true,
+        },
+        ProviderProfile {
+            id: "plex-fixture".into(), name: "Plex Home".into(), kind: ProviderKind::Plex,
+            source: "server-fixture".into(), source_alias: String::new(), enabled: true,
+        },
+        ProviderProfile {
+            id: "plex-off".into(), name: "Disabled Plex".into(), kind: ProviderKind::Plex,
+            source: "server-off".into(), source_alias: String::new(), enabled: false,
+        },
+    ]);
+    runtime.sync_saved_context();
+    runtime.changed();
+    app
+}
+
+#[test]
+fn modern_shows_every_enabled_provider_as_folders_above_the_active_catalogue() {
+    let _lock = ott_base::testlock::serial();
+    let app = multi_provider_fixture();
+    let runtime = app.ott.as_ref().unwrap();
+    let saved = serde_json::to_value(&runtime.saved).unwrap();
+    let view = runtime.view();
+    assert_eq!(view.rows.len(), 6, "two canonical catalogue rows and four enabled provider folders");
+    assert_eq!(view.shelves.iter().map(|shelf| shelf.title.as_str()).collect::<Vec<_>>(),
+        [ott_platform::i18n::msg::ott_providers(), ott_platform::i18n::msg::browse_library_all(), "Films", "3D"]);
+    assert_eq!(view.shelves[0].id, super::super::modern_shelves::PROVIDERS_SHELF_ID);
+    assert_eq!(view.shelves[1].id, "ott-presentation:all");
+    assert_eq!(view.shelves[0].rows, [2, 3, 4, 5]);
+    assert_eq!(view.shelves[1].rows, [0, 1]);
+    assert_eq!(view.shelves[2].rows, [0, 1]);
+    assert_eq!(view.shelves[3].rows, [1]);
+    // Provider registry order: M3U, VPortal, Local, Plex; disabled profile absent.
+    let folders = &view.rows[2..];
+    assert_eq!(folders.iter().map(|row| row.title.as_str()).collect::<Vec<_>>(),
+        ["Home TV", "Fixture", "Unused local", "Plex Home"]);
+    assert_eq!(folders[0].detail, "M3U · Ready");
+    assert_eq!(folders[1].detail, "VPortal · Active");
+    assert_eq!(folders[2].detail, "Local videos · Not set");
+    assert_eq!(folders[3].detail, "Plex · Ready");
+    assert_eq!(folders.iter().map(|row| row.action.clone()).collect::<Vec<_>>(),
+        ["m3u-fixture", "portal-fixture", "local-empty", "plex-fixture"]
+            .map(|id| OttAction::SelectProfile(id.into())));
+    assert!(folders.iter().all(|row| row.media.is_none() && row.poster.is_none()));
+    assert_eq!(folders.iter().map(|row| row.enabled).collect::<Vec<_>>(),
+        [true, true, false, true]);
+    assert!(folders.iter().all(|row| row.content_title.as_deref() == Some(row.title.as_str())));
+    for row in &view.rows[..2] {
+        assert_eq!(row.action, OttAction::Play(row.id.clone()));
+        assert!(runtime.catalog.entries.iter().any(|entry| entry.id == row.id));
+    }
+    assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
+    assert!(runtime.playing.is_none() && runtime.resolver_next.is_none());
+}
+
+#[test]
+fn a_single_enabled_provider_never_gains_a_redundant_folder_layer() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = fixture();
+    let runtime = app.ott.as_mut().unwrap();
+    runtime.saved.profiles.profiles.push(ProviderProfile {
+        id: "plex-off".into(), name: "Disabled Plex".into(), kind: ProviderKind::Plex,
+        source: "server-off".into(), source_alias: String::new(), enabled: false,
+    });
+    runtime.changed();
+    let view = runtime.view();
+    assert_eq!(view.rows.len(), 2);
+    assert_eq!(view.shelves.iter().map(|shelf| shelf.title.as_str()).collect::<Vec<_>>(),
+        [ott_platform::i18n::msg::browse_library_all(), "Films", "3D"]);
+    assert!(view.shelves.iter().all(|shelf| shelf.id != super::super::modern_shelves::PROVIDERS_SHELF_ID));
+    assert!(view.rows.iter().all(|row| !matches!(row.action, OttAction::SelectProfile(_))));
+}
+
+#[test]
+fn provider_folder_state_tracks_the_active_catalogue_loading_and_failure() {
+    let _lock = ott_base::testlock::serial();
+    for case in 0..3 {
+        let mut app = multi_provider_fixture();
+        let runtime = app.ott.as_mut().unwrap();
+        match case {
+            0 => { runtime.catalog_complete = false; runtime.catalog_loading = true; }
+            1 => {
+                runtime.catalog_complete = false;
+                runtime.catalog_loading = false;
+                runtime.catalog_diagnostics.failed(runtime.generation,
+                    super::super::catalog_diagnostics::Failure::CatalogFailed);
+            }
+            _ => {}
+        }
+        let view = runtime.view();
+        let active = &view.rows[3];
+        assert_eq!(active.id, "provider-folder:portal-fixture");
+        match case {
+            0 => assert_eq!(active.detail, "VPortal · Loading…"),
+            1 => { assert_eq!(active.detail, "VPortal · Offline"); assert!(active.enabled, "offline folder remains selectable for retry"); }
+            _ => assert_eq!(active.detail, "VPortal · Active"),
+        }
+        if case == 1 {
+            // The last good canonical rows are still presented below the folder shelf.
+            assert_eq!(view.shelves[0].rows, [2, 3, 4, 5]);
+            assert_eq!(view.shelves[1].rows, [0, 1]);
+        }
+    }
+}
+
+#[test]
+fn provider_folder_occurrences_share_the_catalogue_occurrence_budget() {
+    let _lock = ott_base::testlock::serial();
+    let mut app = multi_provider_fixture();
+    let runtime = app.ott.as_mut().unwrap();
+    let count = ott_data::ott::MAX_CATALOG_ENTRIES - 4;
+    let template = runtime.catalog.entries[0].clone();
+    runtime.catalog.entries = (0..count).map(|index| {
+        let mut entry = template.clone();
+        entry.id = format!("bounded-item-{index}");
+        entry
+    }).collect();
+    runtime.catalog.hierarchy = Some(CategoryHierarchy { nodes: vec![], memberships: vec![] });
+    runtime.catalog_revision += 1;
+    let view = runtime.view();
+    assert_eq!(view.rows.len(), count + 4);
+    // All (count) + folders (4) == MAX_CATALOG_ENTRIES exactly.
+    assert_eq!(view.shelves.iter().map(|shelf| shelf.rows.len()).sum::<usize>(), ott_data::ott::MAX_CATALOG_ENTRIES);
+    assert_eq!(view.shelves[0].id, super::super::modern_shelves::PROVIDERS_SHELF_ID);
+    assert_eq!(view.shelves[0].rows, [count, count + 1, count + 2, count + 3]);
+    assert_eq!(view.shelves[1].rows, (0..count).collect::<Vec<_>>());
+
+    let runtime = app.ott.as_mut().unwrap();
+    let mut entry = runtime.catalog.entries[0].clone();
+    entry.id = "bounded-item-extra".into();
+    runtime.catalog.entries.push(entry);
+    runtime.catalog_revision += 1;
+    let view = runtime.view();
+    assert_eq!(view.rows.len(), count + 5);
+    assert!(view.shelves.is_empty(), "one more catalogue entry must fall back to the flat grid");
+    for (row, entry) in view.rows[..count + 1].iter().zip(&runtime.catalog.entries) {
+        assert_eq!(row.id, entry.id);
+        assert_eq!(row.action, OttAction::Play(entry.id.clone()));
+    }
+    assert!(view.rows[count + 1..].iter().all(|row| matches!(row.action, OttAction::SelectProfile(_))));
+}

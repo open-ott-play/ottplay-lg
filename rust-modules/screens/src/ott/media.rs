@@ -207,7 +207,7 @@ pub(super) fn presentation(view: &OttView) -> Option<bool> {
 }
 
 pub(super) fn style(landscape: bool) -> cards::RowStyle {
-    if landscape { cards::RowStyle::EPISODE } else { cards::GRID_STYLE }
+    ott_ui::modern::card::row_style(landscape)
 }
 
 pub(super) fn columns(landscape: bool) -> usize {
@@ -365,7 +365,7 @@ impl<H: AppLike<Memory = PageMemory>> StackPage<H> for Page<'_> {
     fn shelf_foot(&self, _cx: &Cx<'_, H>, _section: Section) -> f32 { ott_ui::consts::UNDER_LABEL_AIR }
 }
 
-const HEADING_HEIGHT: f32 = ott_ui::theme::size::HEADLINE as f32 + 2.0 * ott_ui::theme::space::MD;
+const HEADING_HEIGHT: f32 = ott_ui::modern::shelf::HEADING_HEIGHT;
 
 fn shelf_style(landscape: bool) -> &'static cards::RowStyle {
     static PORTRAIT: std::sync::OnceLock<cards::RowStyle> = std::sync::OnceLock::new();

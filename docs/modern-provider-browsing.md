@@ -17,6 +17,50 @@ horizontal row for each real provider category. It uses the same catalogue,
 category membership and user-defined ordering as the Classic channel list. Native Plex Home continues to use its
 server-provided hubs; the OTT catalogue does not invent Plex recommendations.
 
+## One Modern design system
+
+Modern cards, shelves and the player HUD share the tokens in
+`ott_ui::modern`, with Plex as the reference:
+
+- **Type scale:** one ladder for hero/HUD title, shelf heading, bold card title,
+  card meta/programme line and badge.
+- **Card anatomy:** media, live channel and provider-folder cards share the same
+  radius, focus scale, two-pixel focus keyline, title/meta roles and line clamps.
+  Sources differ only in artwork fit (cover for film/episode, contained logo for
+  a live channel or folder) and in whether a programme/progress line is real.
+- **Shelf rhythm:** one heading height and row gap for every shelf.
+- **Player HUD:** scrims, title/context/detail blocks, transport row, rail,
+  badges and control icons read one set of sizes and alphas.
+
+These are presentation roles, not per-source styles. Classic keeps its own
+presentation unchanged.
+
+## All providers in one Modern view
+
+In the unfiltered Modern channel list, when at least two enabled profiles exist
+across all providers, a **Providers** folder shelf is placed above **All** and the
+category shelves. Every enabled profile is a portrait container card at the same
+time; provider registry order and the saved profile order decide placement.
+Profiles hidden by a managed Plex server and disabled profiles are omitted. A
+single enabled profile keeps the original folderless shelves.
+
+Each folder card performs the existing canonical `SelectProfile` container
+action; it never carries a playback locator. Its state comes from real runtime
+facts: the active profile shows Loading while its catalogue is loading, Active
+when complete, or Offline after a catalogue failure (still selectable for retry);
+a configured background profile shows Ready; a profile with no source shows Not
+set and cannot be selected. Selecting a folder keeps the canonical profile and
+source binding for later playback — it does not merge catalogues or load every
+provider at once. The current active catalogue stays below the folder shelf, and
+Up/Down/Left/Right and navigation memory treat the folder shelf like any other
+row.
+
+Folder cards count toward the same 50,000-occurrence limit as All and category
+rows. Exceeding it, or a malformed row/shelf map, falls back to the complete flat
+grid with the canonical rows. Full simultaneous multi-provider browsing
+(implementing a merged catalogue across all providers without an active-profile
+switch) remains future work.
+
 In the unfiltered **All** view, Left and Right move within a category. Up and
 Down, including the mouse wheel, move between rows and return to that row's
 remembered item. Each row keeps its own horizontal scroll. Opening an item's

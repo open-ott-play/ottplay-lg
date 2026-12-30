@@ -402,3 +402,29 @@ fn modern_footer_keeps_proven_ordinal_while_loading_buffering_or_seeking() {
     }
     assert_eq!(playing.ott.as_ref().unwrap().live.as_ref().unwrap().ordinal, Some(3450));
 }
+
+#[test]
+fn plex_hud_layout_and_chrome_use_the_shared_modern_hud_tokens() {
+    let motion = HudMotion::new();
+    let slot = ControlSlot::Discs(Controls::for_item(true, true, true, false));
+    let base = super::super::classic::geometry(slot, &motion, 1, &FixtureMeasure);
+    let plan = compose_plex(base, slot, &motion, Some(0), "", None, None, &FixtureMeasure);
+    let x = hud::MARGIN_X;
+    assert_eq!(plan.title, Rect::new(x, hud::TITLE_TOP, hud::TITLE_W, hud::TITLE_H));
+    assert_eq!(plan.context, Rect::new(x, hud::CONTEXT_TOP, hud::CONTEXT_W, hud::CONTEXT_H));
+    assert_eq!(plan.detail, Rect::new(x, hud::DETAIL_TOP, hud::DETAIL_W, hud::DETAIL_H));
+    assert_eq!(plan.title_lines, hud::TITLE_MAX_LINES);
+    assert_eq!(plan.geometry.playbar, Rect::new(x, SCR_H - hud::RAIL_BOTTOM, SCR_W - 2.0 * x, hud::RAIL_H));
+    assert_eq!(plan.geometry.row_anchor, RowAnchor {
+        right: SCR_W - x, top: SCR_H - hud::CONTROL_ROW_BOTTOM, h: hud::CONTROL_ROW_H,
+    });
+    assert_eq!(plan.geometry.grab, Rect::new(x,
+        SCR_H - hud::RAIL_BOTTOM - hud::GRAB_TOP_OFFSET, SCR_W - 2.0 * x, hud::GRAB_H));
+    let row = plan.geometry.row;
+    let first = plan.geometry.items[BTN_N as usize - 1].expect("rightmost control");
+    assert_eq!(first, Rect::new(SCR_W - x - row.h, SCR_H - hud::CONTROL_ROW_BOTTOM,
+        hud::CONTROL_ROW_H, hud::CONTROL_ROW_H));
+    assert_eq!(plan.geometry.row, row);
+    assert_eq!(hud::TITLE_SIZE, ott_ui::modern::type_scale::HERO);
+    assert_eq!(hud::BADGE_SIZE, ott_ui::modern::type_scale::BADGE);
+}
