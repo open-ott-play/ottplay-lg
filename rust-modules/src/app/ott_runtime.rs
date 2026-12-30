@@ -8012,33 +8012,33 @@ fn handle_action(
             }
             runtime.modern_pending_play = None;
             if !runtime.catalog.entries.iter().any(|entry| entry.id == id) {
-                let Some((profile_id, source)) = modern_shelves::cached_owner(runtime, &id)
-                else {
-                    return Err("This item is no longer available from its provider");
-                };
-                let Some(profile) = runtime.saved.profiles.profiles.iter()
-                    .find(|profile| profile.id == profile_id && profile.source == source
-                        && profile.enabled)
-                    .cloned()
-                else {
-                    return Err("This provider profile is no longer available");
-                };
-                profile.validate().map_err(|_| "Invalid provider profile")?;
-                if runtime.saved.profiles.active_profile.as_deref() == Some(profile.id.as_str()) {
-                    return Err("The provider catalogue is not ready yet");
+                // A retained row owned by another enabled provider switches to
+                // that canonical profile and replays from its fresh catalogue.
+                // Other ids keep the legacy path (favorites, locator binds and
+                // their own availability diagnostics).
+                if let Some((profile_id, source)) = modern_shelves::cached_owner(runtime, &id) {
+                    let Some(profile) = runtime.saved.profiles.profiles.iter()
+                        .find(|profile| profile.id == profile_id && profile.source == source
+                            && profile.enabled)
+                        .cloned()
+                    else {
+                        return Err("This provider profile is no longer available");
+                    };
+                    profile.validate().map_err(|_| "Invalid provider profile")?;
+                    if runtime.saved.profiles.active_profile.as_deref() == Some(profile.id.as_str()) {
+                        return Err("The provider catalogue is not ready yet");
+                    }
+                    let mut saved = runtime.saved.clone();
+                    saved.profiles.active_profile = Some(profile.id.clone());
+                    runtime.save(saved, None, true)?;
+                    runtime.modern_pending_play = Some(modern_shelves::PendingPlay {
+                        profile_id: profile.id,
+                        source: profile.source,
+                        item_id: id.clone(),
+                    });
+                    runtime.cancel_setup();
+                    return Ok(());
                 }
-                // The canonical profile switch selects the owner and reloads its
-                // source; the item replays only from that fresh active catalogue.
-                let mut saved = runtime.saved.clone();
-                saved.profiles.active_profile = Some(profile.id.clone());
-                runtime.save(saved, None, true)?;
-                runtime.modern_pending_play = Some(modern_shelves::PendingPlay {
-                    profile_id: profile.id,
-                    source: profile.source,
-                    item_id: id.clone(),
-                });
-                runtime.cancel_setup();
-                return Ok(());
             }
             if !random_play && player_browse::play_current(runtime, app, &id)? {
                 return Ok(());
