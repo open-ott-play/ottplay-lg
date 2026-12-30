@@ -518,3 +518,69 @@ fn modern_browse_settings_two_backs_restore_exact_occurrence_and_each_shelf_view
         }
     }
 }
+
+fn folder_fixture() -> Arc<OttView> {
+    let ids: Vec<String> = (0..16).map(|i| format!("entry-{i}")).collect();
+    let refs: Vec<_> = ids.iter().map(String::as_str).collect();
+    let mut view = (*card_snapshot("channels", 1, OttMediaKind::LiveChannel, &refs, "entry-0")).clone();
+    view.shelf_context = Some("presentation-source".into());
+    for (id, title) in [("plex-a", "Plex Home"), ("plex-b", "Plex Kids")] {
+        let mut row = navigation_row(&format!("provider-folder:{id}"), OttAction::SelectProfile(id.into()));
+        row.title = title.into();
+        row.content_title = Some(title.into());
+        row.detail = "Plex · Ready".into();
+        view.rows.push(row);
+    }
+    view.shelves = vec![
+        OttShelf { id: "ott-presentation:providers".into(), title: "Providers".into(), rows: vec![16, 17] },
+        OttShelf { id: "category-a".into(), title: "First category".into(), rows: (0..12).collect() },
+        OttShelf { id: "category-b".into(), title: "Second category".into(), rows: vec![0, 12, 13, 14, 15] },
+    ];
+    Arc::new(view)
+}
+
+#[test]
+fn provider_folder_shelf_renders_portrait_containers_and_keeps_canonical_selection() {
+    let _guard = ott_base::testlock::serial();
+    let (mut d, mut rig) = mount_snapshot(folder_fixture());
+    let mut now = 256;
+    let current = screen(&d);
+    assert_eq!(current.shelves.iter().map(|shelf| shelf.landscape).collect::<Vec<_>>(),
+        [false, true, true], "folder cards are portrait containers beside the live shelf");
+    // The active catalogue still owns the first selected occurrence.
+    assert_item(&d, "category-a", "entry-0");
+    step(&mut d, &mut rig, &mut now, Key::Up);
+    assert_item(&d, "ott-presentation:providers", "provider-folder:plex-a");
+    step(&mut d, &mut rig, &mut now, Key::Right);
+    assert_item(&d, "ott-presentation:providers", "provider-folder:plex-b");
+    step(&mut d, &mut rig, &mut now, Key::Left);
+    assert_item(&d, "ott-presentation:providers", "provider-folder:plex-a");
+    // Folder selection is a canonical container action, never a playback id.
+    rig.actions.clear();
+    frame(&mut d, &mut rig, now, vec![key(Key::Ok, tick(now))]);
+    frame(&mut d, &mut rig, now + 16, vec![key_up(Key::Ok, tick(now + 16))]);
+    now += 32;
+    settle(&mut d, &mut rig, &mut now);
+    assert!(rig.actions.iter().any(|action| action == &OttAction::SelectProfile("plex-a".into())),
+        "actions: {:?}", rig.actions);
+    assert!(rig.actions.iter().all(|action| !matches!(action, OttAction::Play(id) if id.starts_with("provider-folder:"))));
+    // Down from the folder shelf returns to the remembered catalogue shelf item.
+    step(&mut d, &mut rig, &mut now, Key::Down);
+    assert_item(&d, "category-a", "entry-0");
+}
+
+#[test]
+fn folder_shelf_row_without_cover_keeps_the_shared_provider_shape() {
+    let _guard = ott_base::testlock::serial();
+    let view = folder_fixture();
+    let (d, _) = mount_snapshot(view);
+    let current = screen(&d);
+    let shelf = current.shelves.iter().find(|shelf|
+        current.snapshot.shelves[shelf.snapshot_index].id == "ott-presentation:providers").expect("folder shelf");
+    assert!(!shelf.landscape);
+    for key in &shelf.keys {
+        let row = &current.snapshot.rows[current.media_keys[key]];
+        assert!(row.media.is_none());
+        assert!(matches!(row.action, OttAction::SelectProfile(_)));
+    }
+}

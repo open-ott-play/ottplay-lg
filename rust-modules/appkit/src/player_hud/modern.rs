@@ -11,6 +11,7 @@ use ott_ui::consts::{SCR_H, SCR_W};
 use ott_ui::hstack::{Align, HStack, Item};
 use ott_ui::icons;
 use ott_ui::label::{HAlign, Label};
+use ott_ui::modern::{hud, type_scale};
 use ott_ui::palette::color;
 use ott_ui::text_view::TextView;
 use ott_ui::vstack::{Anchor, VStack};
@@ -93,12 +94,12 @@ fn control_rects(controls: Controls, motion: &HudMotion, focused: Option<i32>,
 fn compose_plex(base: HudGeometry, slot: ControlSlot, _motion: &HudMotion,
     _focused: Option<i32>, _label: &str, _playing: Option<&NowPlaying>, _wall_now_s: Option<i64>,
     _measure: &dyn Measure) -> Layout {
-    let x = 72.0;
+    let x = hud::MARGIN_X;
     let w = SCR_W - 2.0 * x;
-    let rail_y = SCR_H - 88.0;
-    let rail_h = 6.0;
-    let row_y = SCR_H - 192.0;
-    let row_h = 48.0;
+    let rail_y = SCR_H - hud::RAIL_BOTTOM;
+    let rail_h = hud::RAIL_H;
+    let row_y = SCR_H - hud::CONTROL_ROW_BOTTOM;
+    let row_h = hud::CONTROL_ROW_H;
     let mut items = [None; BTN_N as usize];
     let mut row = base.row;
     if let ControlSlot::Discs(controls) = slot {
@@ -109,7 +110,7 @@ fn compose_plex(base: HudGeometry, slot: ControlSlot, _motion: &HudMotion,
             let rect = Rect::new(right - row_h, row_y, row_h, row_h);
             items[i as usize] = Some(rect);
             left = left.min(rect.x);
-            right -= row_h + 16.0;
+            right -= row_h + hud::CONTROL_GAP;
         }
         row = Rect::new(left, row_y, (SCR_W - x) - left, row_h);
     } else {
@@ -118,11 +119,11 @@ fn compose_plex(base: HudGeometry, slot: ControlSlot, _motion: &HudMotion,
     // Plex has no Info/Chapters pills on the player HUD; the row keeps its geometry for
     // focus but the bottom tabs are not presented or focusable on the television.
     let tabs = [None; HUD_TABS];
-    let title = Rect::new(x, 40.0, 1100.0, 96.0);
-    let context = Rect::new(x, 140.0, 900.0, 34.0);
-    let detail = Rect::new(x, 230.0, 800.0, 64.0);
+    let title = Rect::new(x, hud::TITLE_TOP, hud::TITLE_W, hud::TITLE_H);
+    let context = Rect::new(x, hud::CONTEXT_TOP, hud::CONTEXT_W, hud::CONTEXT_H);
+    let detail = Rect::new(x, hud::DETAIL_TOP, hud::DETAIL_W, hud::DETAIL_H);
     let geometry = HudGeometry {
-        grab: Rect::new(x, rail_y - 44.0, w, 104.0),
+        grab: Rect::new(x, rail_y - hud::GRAB_TOP_OFFSET, w, hud::GRAB_H),
         playbar: Rect::new(x, rail_y, w, rail_h),
         row,
         row_anchor: RowAnchor { right: SCR_W - x, top: row_y, h: row_h },
@@ -132,7 +133,7 @@ fn compose_plex(base: HudGeometry, slot: ControlSlot, _motion: &HudMotion,
         tabs,
         band: HudBand::from_controls_top(row_y),
     };
-    Layout { geometry, panel: Rect::FULL, context, title, title_lines: 2,
+    Layout { geometry, panel: Rect::FULL, context, title, title_lines: hud::TITLE_MAX_LINES,
         detail, art: None }
 }
 
@@ -227,21 +228,21 @@ fn quality_badge(raster: (i32, i32)) -> Option<&'static str> {
 }
 
 fn draw_plex_scrim(p: Painter, opacity: OsdOpacity) {
-    let top = theme::scrim_black(opacity.background_alpha(0.52));
+    let top = theme::scrim_black(opacity.background_alpha(hud::SCRIM_TOP_ALPHA));
     let clear = theme::scrim_black(0.0);
-    p.rect(Rect::new(0.0, 0.0, SCR_W, 320.0), 0.0, top, clear, 0.0);
-    p.rect(Rect::new(0.0, SCR_H - 360.0, SCR_W, 360.0), 0.0, clear,
-        theme::scrim_black(opacity.background_alpha(0.88)), 0.0);
+    p.rect(Rect::new(0.0, 0.0, SCR_W, hud::SCRIM_TOP_H), 0.0, top, clear, 0.0);
+    p.rect(Rect::new(0.0, SCR_H - hud::SCRIM_BOTTOM_H, SCR_W, hud::SCRIM_BOTTOM_H), 0.0, clear,
+        theme::scrim_black(opacity.background_alpha(hud::SCRIM_BOTTOM_ALPHA)), 0.0);
 }
 
 fn draw_badge(p: Painter, text: &str, x: f32, y: f32, measure: &dyn Measure) -> f32 {
     if text.is_empty() { return 0.0; }
-    let w = measure.width_str(text, theme::size::MICRO, false).next_up().ceil() + 24.0;
-    let r = Rect::new(x, y, w, 32.0);
-    let fill = theme::scrim_black(0.55);
-    p.rect(r, 4.0, fill, fill, 0.0);
+    let w = measure.width_str(text, type_scale::BADGE, false).next_up().ceil() + hud::BADGE_TEXT_PAD;
+    let r = Rect::new(x, y, w, hud::BADGE_H);
+    let fill = theme::scrim_black(hud::BADGE_ALPHA);
+    p.rect(r, hud::BADGE_RADIUS, fill, fill, 0.0);
     if let Ok(cs) = CString::new(text) {
-        Label::new(cs.as_ptr(), theme::size::MICRO, color(ott_ui::palette::Role::Text, theme::TEXT_SECONDARY))
+        Label::new(cs.as_ptr(), type_scale::BADGE, color(ott_ui::palette::Role::Text, theme::TEXT_SECONDARY))
             .h(HAlign::Center).draw(p, r);
     }
     w
@@ -264,11 +265,11 @@ fn draw_information_plex(p: Painter, layout: &Layout, playing: Option<&NowPlayin
     let dim = color(ott_ui::palette::Role::Text, theme::TEXT_SECONDARY);
     let x = layout.title.x;
     let width = layout.title.w;
-    let title = TextView::new(content.title, theme::size::HERO, white).bold()
-        .max_lines(2).with_measure(measure);
+    let title = TextView::new(content.title, hud::TITLE_SIZE, white).bold()
+        .max_lines(hud::TITLE_MAX_LINES).with_measure(measure);
     let title_h = title.measure_h(width);
     title.draw(p, Rect::new(x, layout.title.y, width, title_h));
-    let mut y = layout.title.y + title_h + 10.0;
+    let mut y = layout.title.y + title_h + hud::INFO_GAP;
     let kind = match content.kind {
         NowPlayingKind::Live => ott_platform::i18n::msg::modern_player_live(),
         NowPlayingKind::Replay => ott_platform::i18n::msg::modern_player_replay(),
@@ -280,37 +281,37 @@ fn draw_information_plex(p: Painter, layout: &Layout, playing: Option<&NowPlayin
     if playing.year > 0 { meta.push(playing.year.to_string()); }
     if playing.dur_ms > 0 { meta.push(super::classic::fmt_time(playing.dur_ms * 1_000_000, false)); }
     let meta = meta.join(" · ");
-    let line_h = TextView::new("", theme::size::BODY, dim).with_measure(measure).line_h();
-    TextView::new(&meta, theme::size::BODY, dim).max_lines(1).with_measure(measure)
+    let line_h = TextView::new("", hud::META_SIZE, dim).with_measure(measure).line_h();
+    TextView::new(&meta, hud::META_SIZE, dim).max_lines(1).with_measure(measure)
         .draw(p, Rect::new(x, y, width, line_h));
-    y += line_h + 10.0;
+    y += line_h + hud::INFO_GAP;
     let mut bx = x;
     let mut badges = 0;
     let mut badge = |text: String| {
-        if badges >= 4 || bx > x + width - 120.0 { return; }
+        if badges >= hud::BADGE_MAX || bx > x + width - 120.0 { return; }
         let w = draw_badge(p, &text, bx, y, measure);
-        if w > 0.0 { bx += w + 8.0; badges += 1; }
+        if w > 0.0 { bx += w + hud::BADGE_GAP; badges += 1; }
     };
     if let Some(quality) = quality_badge(model.video_raster) { badge(quality.to_owned()); }
-    if badges > 0 { y += 32.0 + 12.0; }
+    if badges > 0 { y += hud::BADGE_H + 12.0; }
     let detail = if let Some(next) = content.next {
         format!("{} {next}", ott_platform::i18n::msg::modern_player_next())
     } else { content.description.to_owned() };
     if !detail.is_empty() && y + line_h < layout.detail.y + layout.detail.h {
-        TextView::new(&detail, theme::size::CAPTION, dim).max_lines(2)
+        TextView::new(&detail, hud::CAPTION_SIZE, dim).max_lines(2)
             .with_measure(measure).draw(p, Rect::new(x, y, 760.0, layout.detail.h));
     }
     let right = SCR_W - x;
     let wall = clocks.wall().to_owned();
     if !wall.is_empty() {
         if let Ok(cs) = CString::new(wall) {
-            Label::new(cs.as_ptr(), theme::size::CAPTION, dim).h(HAlign::Right)
+            Label::new(cs.as_ptr(), hud::CAPTION_SIZE, dim).h(HAlign::Right)
                 .draw(p, Rect::new(right - 360.0, 48.0, 360.0, 30.0));
         }
     }
     if let Some(end) = ends_at(playing, model.wall_now_s) {
         if let Ok(cs) = CString::new(format!("Ends at {end}")) {
-            Label::new(cs.as_ptr(), theme::size::CAPTION, dim).h(HAlign::Right)
+            Label::new(cs.as_ptr(), hud::CAPTION_SIZE, dim).h(HAlign::Right)
                 .draw(p, Rect::new(right - 360.0, 82.0, 360.0, 30.0));
         }
     }
@@ -320,7 +321,7 @@ fn draw_controls_plex(p: Painter, layout: &Layout, controls: Controls, motion: &
     focused: Option<i32>, label: &str, measure: &dyn Measure) {
     let _clip = ott_ui::screen::ClipScope::open_in(p, layout.geometry.row);
     let white = color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY);
-    let fill = theme::scrim_black(0.52);
+    let fill = theme::scrim_black(hud::CONTROL_FILL_ALPHA);
     for i in 0..BTN_N {
         let Some(rect) = layout.geometry.items[i as usize] else { continue; };
         let enabled = controls.enabled(i);
@@ -329,21 +330,21 @@ fn draw_controls_plex(p: Painter, layout: &Layout, controls: Controls, motion: &
         let r = if live { rect.scaled(motion.scale(i).max(1.0)) } else { rect };
         if live {
             p.rect(r, r.h * 0.5, fill, fill, 0.0);
-            p.rring(r, r.h * 0.5, 2.0, white);
+            p.rring(r, r.h * 0.5, ott_ui::modern::card::FOCUS_RING_PX, white);
         }
         let ink = if live { white } else { theme::with_a(white, 0.78) };
         let icon = controls.icon(i);
-        let isz = 24.0;
+        let isz = hud::CONTROL_ICON;
         icons::draw(p, icon, Rect::new(r.cx() - isz * 0.5, r.cy() - isz * 0.5, isz, isz), ink);
     }
     if let Some(i) = focused.filter(|_| !label.is_empty()) {
         if let Some(rect) = layout.geometry.items[i as usize] {
             if let Ok(cs) = CString::new(label) {
-                let lw = measure.width_str(label, theme::size::CAPTION, false) + 24.0;
-                let lx = (rect.x + rect.w - lw).max(72.0);
+                let lw = measure.width_str(label, hud::CAPTION_SIZE, false) + 24.0;
+                let lx = (rect.x + rect.w - lw).max(hud::MARGIN_X);
                 let r = Rect::new(lx, rect.y - 40.0, lw, 34.0);
                 p.rect(r, 17.0, fill, fill, 0.0);
-                Label::new(cs.as_ptr(), theme::size::CAPTION, white)
+                Label::new(cs.as_ptr(), hud::CAPTION_SIZE, white)
                     .h(HAlign::Center).draw(p, r);
             }
         }
