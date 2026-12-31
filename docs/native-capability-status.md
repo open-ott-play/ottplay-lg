@@ -85,6 +85,23 @@ inventory; unsupported keys must not be described as applied. Actual EPG feed
 coverage, Magic Remote response, sustained decoding, picture/sound synchronism and
 error recovery require later acceptance on the exact television package.
 
+## Modern multi-provider status (2026-12-30)
+
+Since the frozen 0.4.23 inventory, Modern has gained the shared Plex-derived design
+tokens, the Providers folder shelf, merged cached provider catalogues, bounded
+background prefetch for enabled non-active providers, and canonical `Play` from
+Modern shelves with a legacy fallback when a cached owner is missing
+(#209–#212, beta 0.5.38). Background prefetch covers ordinary HTTP provider
+transport (including server-library Local profiles); Plex keeps using its
+canonical foreground loader because it needs an App capture owner, and filesystem
+Local roots keep using the verified folder grant and foreground loader. Real
+background network loading was exercised only through host-simulated catalog
+events, not against live provider accounts.
+
+Still not verified: visual parity of Modern on the physical LG TV at 1920×1080
+and 1280×720, sustained decoding and error recovery on device, live proxy session
+counts while zapping, and the ARM candidate package built from the current source.
+
 ## Verification record
 
 Source tests cover real screen dispatch, saved interface choices, category and

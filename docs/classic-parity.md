@@ -1,6 +1,8 @@
 # Classic parity: the original player's screen menu and its key path
 
-Status: audit + pinned contract. `contracts/classic-screen-menu-v1.json` is the
+Status: audit + pinned contract. Modern design and multi-provider browsing
+status as of 2026-12-30 is recorded in `docs/native-capability-status.md`; this
+file covers the Classic screen menu and key path. `contracts/classic-screen-menu-v1.json` is the
 extracted reference (FOSS `47adabad`, `src/ui/menu-registry.ts`); this file records
 what the Classic presentation still does differently and what closing each gap
 means. It is the checklist the parity work is graded against, not a claim of

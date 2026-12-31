@@ -119,6 +119,19 @@ current track inventory and its supported operations.
 The D-pad option serves remotes without dedicated FF/REW keys. It can also make frequent jumps
 through filler sections in anime more convenient while preserving the ordinary D-pad default.
 
+## Live-proxy session behaviour (reviewed 2026-12-30)
+
+The native client opens one admission walk and, when the 15 s admission note is
+fresh, one playback start for the same source; a refused destination does not run
+its own background retry while another channel holds the picture, and CH+/CH−
+steps from the playing channel. Return to a recently admitted channel reuses the
+note without spending it. Combined with the NAS proxy's keep-alive playlists and
+`fetchIntervalMultiplier: 1.0` (see `docs/native-zap-latency.md`), a zap or
+return does not leave a second active proxy session behind. This was verified from
+the source and the read-only live configuration, not from a packet capture or a
+physical television; live session counts under real zapping remain a human
+acceptance item.
+
 ## Synthetic regression
 
 Use a fresh evidence directory for each run. No household account is needed:
