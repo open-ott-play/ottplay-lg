@@ -83,3 +83,25 @@ return is the second slow change. Its age is the whole guard — a note older th
 fifteen seconds is discarded, and the playback's own refresh follows the live edge
 from whatever the start used. Three tests pin the reuse, the repeated start and the
 fallback (`external_hls_fetch_tests`).
+
+## Current `hls-proxy` behaviour (reviewed 2026-12-30)
+
+The live NAS configuration was checked read-only against
+`terraform-portainer-synology/deployments/hls-proxy/CONFIG.local.md`:
+
+- `fetchIntervalMultiplier: 1.0` — the remote playlist refreshes at least once per
+  segment; the stock `1.5` no longer stretches the variant wait.
+- `fastStartChunks` and `fastStartChunksWhenPlaylistIsShort` are absent from
+  `local.json`, so the stock `2` / `4` apply instead of the old `1` / `1`
+  overrides. The first served window has at least two ready segments.
+- `minDownloadPeriod: 3000`, `minDownloadSpeed: 62500`, `speedCheckMultiplier: 0.5`
+  remain the tuned slow-source checks.
+- The shared frontend keeps HTTP/1.1 upstream keep-alive for playlists and
+  `/status.json`; `/status.json` is gzipped, playlists are not gzipped.
+  `Access-Control-Allow-Private-Network: true` is present in the frontend
+  `http` block. `useUserAgent` stays empty and file logging stays off by default.
+
+These are transport-level changes on the proxy; they do not remove either
+master → variant walk described above. The admission-note reuse remains the only
+native-side saving measured for the second hop. Physical-TV start latency after
+these changes has not been re-measured and remains a human acceptance item.
